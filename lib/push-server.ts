@@ -1,6 +1,11 @@
-import webpush from "web-push";
+import * as webpushModule from "web-push";
 import { isTrustedPushEndpoint } from "./push-endpoint";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+// v3 is CommonJS; v4 exposes named ESM exports.
+const webpush = "default" in webpushModule
+  ? webpushModule.default as typeof webpushModule
+  : webpushModule;
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;

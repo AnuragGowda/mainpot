@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ sendNotification: vi.fn(), setVapidDetails: vi.fn() }));
-vi.mock("web-push", () => ({ default: mocks }));
+vi.mock("web-push", () => mocks);
 import { sendWebPush } from "./push-server";
 
 describe("push delivery destination enforcement", () => {
@@ -20,5 +20,18 @@ describe("push delivery destination enforcement", () => {
       { endpoint: subscription.endpoint, keys: { p256dh: "key", auth: "auth" } },
       JSON.stringify({ title: "Game ready" }), { TTL: 60, urgency: "normal" },
     );
+  });
+
+  it("also supports the CommonJS export used by web-push v3", async () => {
+    vi.resetModules();
+    vi.doMock("web-push", () => ({ default: mocks }));
+    try {
+      const { sendWebPush: sendWithCommonJS } = await import("./push-server");
+      await sendWithCommonJS({ endpoint: "https://web.push.apple.com/device", p256dh: "key", auth: "auth" }, {}, 60);
+      expect(mocks.sendNotification).toHaveBeenCalledOnce();
+    } finally {
+      vi.doUnmock("web-push");
+      vi.resetModules();
+    }
   });
 });
