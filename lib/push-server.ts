@@ -50,7 +50,8 @@ function configureWebPush(): void {
 export async function sendWebPush(
   subscription: { endpoint: string; p256dh: string; auth: string },
   payload: Record<string, unknown>,
-  ttlSeconds: number
+  ttlSeconds: number,
+  topic?: string
 ): Promise<void> {
   // Validate again at delivery: direct Data API writes and legacy rows never
   // get to bypass the subscription route's destination check.
@@ -64,6 +65,6 @@ export async function sendWebPush(
       keys: { p256dh: subscription.p256dh, auth: subscription.auth },
     },
     JSON.stringify(payload),
-    { TTL: ttlSeconds, urgency: "normal" }
+    { TTL: ttlSeconds, urgency: "normal", timeout: 7_000, topic }
   );
 }

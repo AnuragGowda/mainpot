@@ -143,6 +143,7 @@ try {
       "test-payment-plan-security.mts", "test-atomic-ledger-activity.mts",
       "test-lobby-name-security.mts", "test-seat-recovery-security.mts", "test-seat-claim-security.mts", "test-seat-write-security.mts",
       "test-maintenance-privileges.mts", "test-correction-lock-order.mts", "test-profile-entitlement-security.mts", "test-game-participant-write-security.mts", "test-atomic-lifecycle-activity.mts",
+      "test-push-delivery.mts",
     ];
     const focusedScripts = process.env.MAINPOT_DB_ASSURANCE_SCRIPTS?.split(",");
     if (focusedScripts?.some(script => !assuranceScripts.includes(script))) {

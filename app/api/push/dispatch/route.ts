@@ -1,8 +1,10 @@
 import { requestIsSameOrigin } from "@/lib/request-origin";
 import { createServerSupabase } from "@/lib/supabase-server";
-import { getPushAdminClient, pushIsConfigured, sendWebPush } from "@/lib/push-server";
+import { getPushAdminClient, pushIsConfigured } from "@/lib/push-server";
+import { deliverQueuedPush } from "@/lib/push-delivery";
 import type { GamePushEvent } from "@/lib/push-client";
-import { getPushRecipientIds } from "@/lib/push-recipients";
+
+export const maxDuration = 30;
 
 const allowedEvents = new Set<GamePushEvent>([
   "player_joined",
@@ -14,12 +16,6 @@ interface DispatchBody {
   gameId?: unknown;
   event?: unknown;
   subjectPlayerId?: unknown;
-}
-
-interface PushSubscriptionRow {
-  endpoint: string;
-  p256dh: string;
-  auth: string;
 }
 
 function isUuid(value: unknown): value is string {
@@ -43,90 +39,27 @@ export async function POST(request: Request) {
     || !allowedEvents.has(body.event as GamePushEvent)) {
     return new Response(null, { status: 400 });
   }
-  const event = body.event as GamePushEvent;
 
-  const [{ data: game }, { data: membership }] = await Promise.all([
-    admin.from("games").select("id,code,name,status,host_user_id").eq("id", body.gameId).maybeSingle(),
-    admin.from("players").select("id").eq("game_id", body.gameId).eq("user_id", user.id).limit(1).maybeSingle(),
-  ]);
-  if (!game || !membership) return new Response(null, { status: 403 });
-
-  let subjectName: string | null = null;
-  let dedupeKey: string = event;
-  if (event === "player_joined") {
-    if (!isUuid(body.subjectPlayerId)) return new Response(null, { status: 400 });
-    const { data: subject } = await admin
-      .from("players")
-      .select("id,name,user_id,joined_at")
-      .eq("id", body.subjectPlayerId)
-      .eq("game_id", body.gameId)
-      .maybeSingle();
-    if (!subject || subject.user_id !== user.id
-      || Date.now() - new Date(subject.joined_at).getTime() > 10 * 60 * 1000) {
-      return new Response(null, { status: 403 });
-    }
-    subjectName = subject.name;
-    dedupeKey = `${event}:${subject.id}`;
-  } else {
-    const requiredStatus = event === "game_settling" ? "settling" : "ended";
-    if (game.host_user_id !== user.id || game.status !== requiredStatus) {
-      return new Response(null, { status: 403 });
-    }
+  const subjectPlayerId = body.event === "player_joined" ? body.subjectPlayerId : null;
+  if (body.event === "player_joined" && !isUuid(subjectPlayerId)) {
+    return new Response(null, { status: 400 });
   }
 
-  const { error: claimError } = await admin.from("push_dispatches").insert({
-    game_id: body.gameId,
-    event_type: event,
-    dedupe_key: dedupeKey,
+  const { data: dispatchId, error } = await admin.rpc("enqueue_push_dispatch", {
+    input_game_id: body.gameId,
+    input_event: body.event,
+    input_sender_user_id: user.id,
+    input_subject_player_id: subjectPlayerId,
   });
-  if (claimError?.code === "23505") return new Response(null, { status: 204 });
-  if (claimError) return new Response(null, { status: 500 });
+  if (error) return new Response(null, { status: error.code === "42501" ? 403 : 503 });
+  if (!dispatchId) return new Response(null, { status: 204 });
 
-  const { data: playerRows } = await admin
-    .from("players")
-    .select("user_id,left_at")
-    .eq("game_id", body.gameId);
-  const recipientIds = getPushRecipientIds(playerRows ?? [], event, user.id);
-  if (recipientIds.length === 0) return new Response(null, { status: 204 });
-
-  const { data: rows, error: subscriptionsError } = await admin
-    .from("push_subscriptions")
-    .select("endpoint,p256dh,auth")
-    .in("user_id", recipientIds);
-  if (subscriptionsError || !rows?.length) return new Response(null, { status: 204 });
-
-  const playerCount = (playerRows ?? []).filter((player) => player.left_at === null).length;
-  const content = event === "player_joined"
-    ? {
-        title: `${subjectName ?? "A player"} joined ${game.name}`,
-        body: `${playerCount} ${playerCount === 1 ? "player is" : "players are"} at the table.`,
-      }
-    : event === "game_settling"
-      ? { title: "Cash-outs are ready", body: `${game.name} is moving to settlement.` }
-      : { title: "Settlement is ready", body: `${game.name}’s final payments are ready to review.` };
-  const payload = {
-    ...content,
-    icon: "/icon-192x192.png",
-    badge: "/icon-192x192.png",
-    tag: `mainpot-${body.gameId}-${event}`,
-    url: `/game/${game.code}`,
-  };
-
-  const expiredEndpoints: string[] = [];
-  const subscriptions = rows as PushSubscriptionRow[];
-  const results = await Promise.allSettled(subscriptions.map(async (subscription) => {
-    try {
-      await sendWebPush(subscription, payload, event === "player_joined" ? 600 : 86_400);
-    } catch (cause) {
-      const statusCode = (cause as { statusCode?: number }).statusCode;
-      if (statusCode === 404 || statusCode === 410) expiredEndpoints.push(subscription.endpoint);
-      throw cause;
-    }
-  }));
-
-  if (expiredEndpoints.length) {
-    await admin.from("push_subscriptions").delete().in("endpoint", expiredEndpoints);
+  try {
+    const { sent } = await deliverQueuedPush(admin, dispatchId);
+    return Response.json({ sent }, { status: 202 });
+  } catch {
+    // The durable event can still be expanded or retried by the worker.
+    console.error("Mainpot could not process an accepted push dispatch");
+    return Response.json({ queued: true }, { status: 202 });
   }
-  const sent = results.filter((result) => result.status === "fulfilled").length;
-  return Response.json({ sent }, { status: 202 });
 }
