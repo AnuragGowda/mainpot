@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { withTimeout } from "@/lib/request-timeout";
+import { checkPasswordBreach } from "@/lib/password-breach";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -27,6 +28,7 @@ export default function SignInPage() {
   const [mode, setMode] = useState<AuthMode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [allowUncheckedPassword, setAllowUncheckedPassword] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
   const [emailLinkSent, setEmailLinkSent] = useState<"signin" | "signup" | null>(null);
@@ -126,6 +128,18 @@ export default function SignInPage() {
     setAuthError(null);
     setAuthStatus(null);
     try {
+      if (mode === "signup" && !allowUncheckedPassword) {
+        const result = await checkPasswordBreach(password);
+        if (result === "leaked") {
+          setAuthError("This password has appeared in a data breach. Choose a different password.");
+          return;
+        }
+        if (result === "unavailable") {
+          setAllowUncheckedPassword(true);
+          setAuthError("We could not check this password against known breaches. Submit again to create your account without that check, or choose another password.");
+          return;
+        }
+      }
       const transferToken = await prepareAnonymousAccountTransfer(email);
       if (mode === "signup") {
         const { data, error } = await withTimeout(supabase.auth.signUp({
@@ -295,7 +309,7 @@ export default function SignInPage() {
                   <Input label="Display name" disabled={!isHydrated} value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" placeholder="Alex" maxLength={PLAYER_NAME_MAX_LENGTH} />
                 ) : null}
                 <Input label="Email" disabled={!isHydrated} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required placeholder="you@example.com" />
-                <Input label="Password" disabled={!isHydrated} type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={6} required placeholder="At least 6 characters" />
+                <Input label="Password" disabled={!isHydrated || loading} type="password" value={password} onChange={(event) => { setPassword(event.target.value); setAllowUncheckedPassword(false); }} autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={6} required placeholder="At least 6 characters" />
                 <Button type="submit" disabled={!isHydrated} fullWidth loading={loading}>
                   {mode === "signin" ? "Sign in" : "Create account"}
                 </Button>
@@ -308,7 +322,7 @@ export default function SignInPage() {
               ) : null}
               <p className="mt-6 text-center text-sm text-gray-500">
                 {mode === "signin" ? "New to Mainpot?" : "Already have an account?"}{" "}
-                <button type="button" disabled={!isHydrated} onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setAuthError(null); setAuthStatus(null); }} className="font-medium text-gray-900 hover:text-gray-600 disabled:opacity-50">
+                <button type="button" disabled={!isHydrated || loading} onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setAllowUncheckedPassword(false); setAuthError(null); setAuthStatus(null); }} className="font-medium text-gray-900 hover:text-gray-600 disabled:opacity-50">
                   {mode === "signin" ? "Create an account" : "Sign in"}
                 </button>
               </p>
