@@ -64,11 +64,21 @@ export async function signOutUser(): Promise<"signed-out" | "local-only"> {
   if (!supabase) {
     return "signed-out";
   }
+  const { data: { session: originalSession }, error: originalSessionError } = await supabase.auth.getSession();
   const { error } = await supabase.auth.signOut();
   if (!error) return "signed-out";
   // The installed SDK can remove the browser session before returning a
   // remote logout error. Never claim that account is still signed in.
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   if (!sessionError && !session) return "local-only";
+  // A newer SDK retains the session on global failure. Only clear the same
+  // session we tried to sign out, not a replacement created in another tab.
+  if (!originalSessionError && !sessionError && originalSession && session
+    && originalSession.refresh_token === session.refresh_token) {
+    await supabase.auth.signOut({ scope: "local" });
+    // Local scope may return the remote revocation error after clearing cookies.
+    const { data: { session: remaining }, error: remainingError } = await supabase.auth.getSession();
+    if (!remainingError && !remaining) return "local-only";
+  }
   throw new Error("Could not sign out. Check your connection and try again.");
 }
