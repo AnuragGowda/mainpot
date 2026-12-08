@@ -15,10 +15,10 @@ describe("push delivery destination enforcement", () => {
 
   it("sends a stored browser push service subscription", async () => {
     const subscription = { endpoint: "https://web.push.apple.com/device", p256dh: "key", auth: "auth" };
-    await sendWebPush(subscription, { title: "Game ready" }, 60);
+    await sendWebPush(subscription, { title: "Game ready" }, 60, "ab1234");
     expect(mocks.sendNotification).toHaveBeenCalledWith(
       { endpoint: subscription.endpoint, keys: { p256dh: "key", auth: "auth" } },
-      JSON.stringify({ title: "Game ready" }), { TTL: 60, urgency: "normal" },
+      JSON.stringify({ title: "Game ready" }), { TTL: 60, urgency: "normal", timeout: 7_000, topic: "ab1234" },
     );
   });
 

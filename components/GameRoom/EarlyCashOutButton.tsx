@@ -52,17 +52,22 @@ export default function EarlyCashOutButton({
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     const triggerElement = triggerRef.current;
+    const dialogElement = dialogRef.current;
     document.body.style.overflow = "hidden";
-    // The amount input autofocuses. Never move focus away from someone who
-    // has already started editing while the dialog's effects are running.
-    if (!dialogRef.current?.contains(document.activeElement)) cancelRef.current?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
       window.requestAnimationFrame(() => {
-        if (!dialogRef.current?.isConnected) triggerElement?.focus();
+        if (!dialogElement?.isConnected) triggerElement?.focus();
       });
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    // Preserve input autofocus, but restore focus inside the sheet when its
+    // currently focused button disappears as the user changes modes.
+    if (!dialogRef.current?.contains(document.activeElement)) cancelRef.current?.focus();
+  }, [open, mode]);
 
   useEffect(() => {
     if (!open) return;

@@ -31,6 +31,11 @@ begin
     )
     and not exists (
       select 1 from public.players where user_id = user_row.id
+    )
+    -- Expired guest games and their grants were removed above. Any remaining
+    -- grant gives this identity access to a retained room, even without a seat.
+    and not exists (
+      select 1 from public.game_access where user_id = user_row.id
     );
 end;
 $$;

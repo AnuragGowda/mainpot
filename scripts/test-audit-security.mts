@@ -109,6 +109,25 @@ async function run() {
   const gameB = await createGame(hostB.client, "Audit game B");
   const hostBInGameA = await joinGame(hostB.client, gameA.code, "Audit actor");
 
+  const feedbackOwn = await hostA.client.from("game_feedback").insert({
+    game_id: gameA.game_id, player_id: gameA.player_id, score: 4, confusing: "synthetic feedback",
+  }).select("id").single();
+  assert(!feedbackOwn.error && feedbackOwn.data?.id, "participant can submit feedback for their own seat");
+  const feedbackUnattributed = await hostA.client.from("game_feedback").insert({
+    game_id: gameA.game_id, player_id: null, score: 3,
+  }).select("id").single();
+  assert(!feedbackUnattributed.error && feedbackUnattributed.data?.id, "participant can submit unattributed feedback");
+  await expectDenied(() => hostA.client.from("game_feedback").insert({
+    game_id: gameA.game_id, player_id: hostBInGameA.player_id, score: 4,
+  }).select("id"), "another participant's feedback attribution");
+  await expectDenied(() => hostA.client.from("game_feedback").insert({
+    game_id: gameA.game_id, player_id: gameB.player_id, score: 4,
+  }).select("id"), "cross-game feedback attribution");
+  await expectDenied(() => outsider.client.from("game_feedback").insert({
+    game_id: gameA.game_id, player_id: null, score: 4,
+  }).select("id"), "non-participant feedback");
+  console.log("✓ feedback permits own-seat and unattributed submissions and rejects other attribution");
+
   const beforeEvents = await admin.from("game_events").select("id").eq("game_id", gameB.game_id);
   assert(!beforeEvents.error, "service role can count Game B events");
   await expectDenied(

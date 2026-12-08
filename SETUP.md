@@ -253,6 +253,23 @@ separate production Supabase project. Do not reuse local or staging keys.
    announcing the beta. Record the deployment, migration version, and result
    in the release notes.
 
+### Web Push retry worker
+
+The dispatch endpoint records an authorized alert before attempting delivery.
+To resume queued work independently of the initiating browser on the official
+`mainpot.app` deployment, set `MAINPOT_PUSH_RETRY_SECRET` in the server's
+production environment and store the same random value, at least 32
+characters, in the production Supabase Vault as `mainpot_push_retry_secret`.
+The `retry-mainpot-push-deliveries` database Cron job calls the fixed production
+worker URL every minute when work is due. Provision the Vault secret for the
+`mainpot.app` project after the worker route is deployed.
+
+In Supabase Cron, check that the job is active. Confirm the worker returns
+HTTP 200 on a due batch via the pg_net response status or application request
+logs. Browser delivery should be checked separately on an opted-in device.
+Without the Vault secret the database does not call the production worker.
+Join alerts expire after 10 minutes and settlement alerts after one day.
+
 ### Production smoke test
 
 1. Create a game as the host and open its invite on a second device/browser.

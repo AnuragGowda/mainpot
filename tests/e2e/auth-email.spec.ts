@@ -1,9 +1,11 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
+import { stubPasswordRange } from "./password-range-stub";
 
 // Auth fault interception must reach the page in WebKit. Installed-app
 // service-worker behavior is exercised independently in pwa-flow.ts.
 test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ context }) => { await stubPasswordRange(context); });
 
 // Mailpit belongs exclusively to mainpot-e2e. Never send test emails through
 // the production provider or save one-time capabilities in test evidence.

@@ -306,7 +306,7 @@ export default function SelfHostPage() {
             <p className="mt-5 text-base leading-8 text-gray-600">
               The default development command starts both the application and its local Supabase services. The first run downloads the required container images and applies the database migrations.
             </p>
-            <pre tabIndex={0} aria-label="Local quick start commands" className="mt-7 max-w-full overflow-x-auto rounded-2xl bg-gray-950 p-5 text-sm leading-7 text-gray-200 shadow-lg shadow-gray-950/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"><code>{`git clone ${GITHUB_URL}.git
+            <pre tabIndex={0} role="region" aria-label="Local quick start commands" className="mt-7 max-w-full overflow-x-auto rounded-2xl bg-gray-950 p-5 text-sm leading-7 text-gray-200 shadow-lg shadow-gray-950/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"><code>{`git clone ${GITHUB_URL}.git
 cd mainpot
 npm install
 npm run dev`}</code></pre>

@@ -196,7 +196,7 @@ export default function ConfirmButton({
         className={className}
         aria-haspopup="dialog"
         aria-expanded={confirming}
-        aria-controls={dialogId}
+        aria-controls={confirming ? dialogId : undefined}
         {...rest}
       >
         {children}
