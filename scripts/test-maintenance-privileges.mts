@@ -31,6 +31,22 @@ begin
     or has_function_privilege('authenticated', 'public.purge_expired_product_ops_outbox()', 'EXECUTE') then
     raise exception 'Browser identities can execute maintenance';
   end if;
+  if has_function_privilege('authenticated', 'public.consume_rate_limit(text,integer,integer)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.consume_rate_limit(text,integer,integer)', 'EXECUTE') then
+    raise exception 'Internal rate limit helper exposed to browser identities';
+  end if;
+  if has_function_privilege('authenticated', 'public.game_has_status(uuid,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'mainpot_private.game_has_status(uuid,text)', 'EXECUTE')
+    or not has_function_privilege('service_role', 'public.game_has_status(uuid,text)', 'EXECUTE') then
+    raise exception 'Game status helper privileges are incorrect';
+  end if;
+  if (select count(distinct d.objid) from pg_depend d
+      where d.classid = 'pg_policy'::regclass
+        and d.refobjid = 'mainpot_private.game_has_status(uuid,text)'::regprocedure) <> 8
+    or exists (select 1 from pg_depend d where d.classid = 'pg_policy'::regclass
+      and d.refobjid = 'public.game_has_status(uuid,text)'::regprocedure) then
+    raise exception 'Game status policy dependencies did not move intact';
+  end if;
   if not has_function_privilege('service_role', 'public.purge_expired_mainpot_data()', 'EXECUTE')
     or not has_function_privilege('service_role', 'public.purge_expired_product_ops_outbox()', 'EXECUTE') then
     raise exception 'Trusted maintenance role lost access';
@@ -59,6 +75,10 @@ declare
   room_id uuid;
   host_id uuid;
   player_id uuid;
+  retained_guest uuid := gen_random_uuid();
+  expired_only_guest uuid := gen_random_uuid();
+  orphan_guest uuid := gen_random_uuid();
+  recent_guest uuid := gen_random_uuid();
 begin
   insert into public.games (
     id, code, name, host_session_id, host_name, buy_in_amount, host_is_anonymous, expires_at
@@ -66,6 +86,15 @@ begin
     (expired_game, 'PURGEX', 'Expired guest room', 'cleanup-host', 'Host', 20, true, now() - interval '1 day'),
     (current_game, 'PURGEC', 'Current guest room', 'cleanup-host', 'Host', 20, true, now() + interval '1 day'),
     (saved_game, 'PURGES', 'Saved account room', 'cleanup-host', 'Host', 20, false, null);
+
+  insert into auth.users (id, is_anonymous, created_at) values
+    (retained_guest, true, now() - interval '31 days'),
+    (expired_only_guest, true, now() - interval '31 days'),
+    (orphan_guest, true, now() - interval '31 days'),
+    (recent_guest, true, now());
+  insert into public.game_access (game_id, user_id) values
+    (current_game, retained_guest), (saved_game, retained_guest),
+    (expired_game, retained_guest), (expired_game, expired_only_guest);
 
   foreach room_id in array array[expired_game, current_game, saved_game] loop
     insert into public.players (game_id, session_id, name, is_host)
@@ -106,6 +135,13 @@ begin
     or exists (select 1 from public.early_cash_outs where game_id = expired_game)
     or exists (select 1 from public.settlement_payments where game_id = expired_game) then
     raise exception 'Expired guest room and ledger should be removed';
+  end if;
+  if not exists (select 1 from auth.users where id = retained_guest)
+    or (select count(*) from public.game_access where user_id = retained_guest and game_id in (current_game, saved_game)) <> 2
+    or exists (select 1 from public.game_access where game_id = expired_game)
+    or exists (select 1 from auth.users where id in (expired_only_guest, orphan_guest))
+    or not exists (select 1 from auth.users where id = recent_guest) then
+    raise exception 'Retained access, expired-only guests, or age boundary behaved incorrectly';
   end if;
   if (select count(*) from public.games where id in (current_game, saved_game)) <> 2
     or (select count(*) from public.early_cash_outs where game_id in (current_game, saved_game) and status = 'locked') <> 2
