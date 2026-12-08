@@ -66,3 +66,19 @@ test("an unlisted password proceeds to account creation", async ({ page }) => {
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();
 });
+
+test("the shared stub covers pages in independent browser contexts", async ({ browser, baseURL }) => {
+  const { createDeviceContext } = await import("./device-context");
+  const context = await createDeviceContext(browser, { baseURL });
+  try {
+    const independent = await context.newPage();
+    await independent.goto("/signin");
+    const result = await independent.evaluate(async () => {
+      const response = await fetch("/api/password-range", { method: "POST", body: "ABCDE" });
+      return { status: response.status, body: await response.text() };
+    });
+    expect(result).toEqual({ status: 200, body: `${"0".repeat(35)}:0\r\n` });
+  } finally {
+    await context.close();
+  }
+});
