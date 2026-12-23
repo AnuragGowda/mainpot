@@ -2,6 +2,20 @@ import { createHmac } from "node:crypto";
 
 export class HostReportError extends Error {}
 
+export function normalizeTimestamp(value) {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2}(?:\.\d+)?)(Z|[+-]\d{2}(?::?\d{2})?)$/u.exec(value);
+  if (!match) return null;
+  const [, day, time, offset] = match;
+  const zone = offset === "Z" || /^[+-]00(?::?00)?$/u.test(offset)
+    ? "Z" : `${offset.slice(0, 3)}:${offset.replace(":", "").slice(3) || "00"}`;
+  const normalized = `${day}T${time}${zone}`;
+  const instant = Date.parse(normalized);
+  if (!Number.isFinite(instant) || new Date(day).toISOString().slice(0, 10) !== day || time.startsWith("24:")) return null;
+  const fraction = time.split(".")[1]?.replace(/0+$/u, "");
+  return `${new Date(instant).toISOString().slice(0, 19)}${fraction ? `.${fraction}` : ""}Z`;
+}
+
 const dateET = new Intl.DateTimeFormat("en", {
   timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
 });
@@ -70,11 +84,13 @@ export function readLedgers(snapshots) {
       const players = new Map((playersByGame.get(game.id) ?? []).map((player) => [player.id, player]));
       const events = eventsByGame.get(game.id) ?? [];
       const requests = (requestByGame.get(game.id) ?? []).map((request) => ({
-        user: request.owner_user_id, session: request.session_id, name: request.host_name,
+        user: request.owner_user_id, session: request.session_id, name: request.host_name, guest: request.owner_is_anonymous,
       }));
       const audit = events.filter((event) => event.event_type === "game_created").map((event) => {
         const seat = players.get(event.actor_player_id);
-        return { user: seat?.user_id, session: seat?.session_id, name: event.metadata?.player_name };
+        return {
+          user: seat?.user_id, session: seat?.session_id, name: event.metadata?.player_name, guest: seat?.user_is_anonymous,
+        };
       });
       const buyInSeats = (entriesByGame.get(game.id) ?? [])
         .filter((entry) => entry.verified === true && positiveAmount(entry.amount) && players.has(entry.player_id))
@@ -87,7 +103,7 @@ export function readLedgers(snapshots) {
       const finalizedAt = events
         .filter((event) => event.event_type === "game_finalized")
         .map((event) => Date.parse(event.created_at))
-        .filter((time) => time >= Date.parse(createdAt) && time <= Date.parse(snapshot.observed_at));
+        .filter((time) => (!createdAt || time >= Date.parse(createdAt)) && time <= Date.parse(snapshot.observed_at));
       ledgers.set(game.id, {
         id: game.id,
         code: game.code,
@@ -96,6 +112,8 @@ export function readLedgers(snapshots) {
         requests: [...(previous?.requests ?? []), ...requests],
         // An absent/deleted seat still carries the immutable name, when present.
         audit: [...(previous?.audit ?? []), ...audit],
+        observedGuestHosts: [...(previous?.observedGuestHosts ?? []),
+          ...(game.host_is_anonymous && game.host_user_id ? [game.host_user_id] : [])],
         currentHostName: game.host_name,
         everTransferred: Boolean(previous?.everTransferred || events.some((event) => event.event_type === "host_transferred")),
         expiresAt: game.host_is_anonymous ? game.expires_at : null,
@@ -117,9 +135,78 @@ export function readLedgers(snapshots) {
     const auditNames = unique(ledger.audit.map((creator) => creator.name));
     if (request) ledger.recordedName = request.name;
     else if (unique(auditNames.map(normalizeHostName)).length === 1) ledger.recordedName = auditNames[0];
-    ledger.conflictingCreator = !ledger.creator && (ledger.requests.length > 0 || ledger.audit.some((entry) => entry.user));
+    ledger.seatAccounts = unique(ledger.audit.map((entry) => entry.user));
+    ledger.creatorSeatDisagreement = Boolean(ledger.creator && ledger.seatAccounts.some((user) => user !== ledger.creator.user));
+    ledger.matchingSessionConflict = Boolean(ledger.creator?.session && ledger.audit
+      .some((entry) => entry.user && entry.user !== ledger.creator.user && entry.session === ledger.creator.session));
+    ledger.guestStatus = ledger.creator && (
+      ledger.observedGuestHosts.includes(ledger.creator.user) || [...ledger.requests, ...ledger.audit]
+        .some((entry) => entry.user === ledger.creator.user && entry.guest === true)
+        ? true : [...ledger.requests, ...ledger.audit].find((entry) => entry.user === ledger.creator.user && entry.guest === false)?.guest ?? null
+    );
+    ledger.conflictingCreator = ledger.creatorSeatDisagreement
+      || (!ledger.creator && (ledger.requests.length > 0 || ledger.seatAccounts.length > 0));
   }
   return ledgers;
+}
+
+export function reconcileCreatorAccounts(ledgers, snapshots, reviewedLinks) {
+  const claims = groupBy(snapshots.flatMap((snapshot) => snapshot.account_transfer_claims ?? []), (claim) => claim.source_user_id);
+  const globalReviews = new Map();
+  const gameReviews = new Map();
+  for (const link of reviewedLinks ?? []) {
+    if (link.game_id && !ledgers.has(link.game_id)) {
+      throw new HostReportError("A reviewed account link references a game absent from the ledger inputs.");
+    }
+    if (link.game_id && !gameReviews.has(link.game_id)) gameReviews.set(link.game_id, new Map());
+    const links = link.game_id ? gameReviews.get(link.game_id) : globalReviews;
+    if (links.has(link.source_user_id) && links.get(link.source_user_id) !== link.target_user_id) {
+      throw new HostReportError("Reviewed account links contain conflicting targets for one source and scope.");
+    }
+    links.set(link.source_user_id, link.target_user_id);
+  }
+
+  function resolveAccount(user, ledger) {
+    const visited = new Set();
+    let earliestClaim = Date.parse(ledger.createdAt);
+    let reviewed = false;
+    let claimBacked = false;
+    while (user) {
+      if (visited.has(user)) return { user: null, evidence: "ambiguous" };
+      visited.add(user);
+      const review = gameReviews.get(ledger.id)?.get(user) ?? globalReviews.get(user);
+      if (review) {
+        reviewed = true;
+        user = review;
+        continue;
+      }
+      const eligibleClaims = (claims.get(user) ?? []).filter((claim) => Date.parse(claim.claimed_at) >= earliestClaim);
+      const targets = unique(eligibleClaims.map((claim) => claim.claimed_by_user_id));
+      if (targets.length > 1) return { user: null, evidence: "ambiguous" };
+      if (!targets.length) {
+        return { user, accounts: [...visited], evidence: reviewed ? "reviewed" : claimBacked ? "claimBacked" : "original" };
+      }
+      claimBacked = true;
+      earliestClaim = Math.min(...eligibleClaims.map((claim) => Date.parse(claim.claimed_at)));
+      user = targets[0];
+    }
+    return { user: null, evidence: "ambiguous" };
+  }
+
+  for (const ledger of ledgers.values()) {
+    const original = ledger.creator?.user;
+    const resolution = resolveAccount(original, ledger);
+    const seats = ledger.seatAccounts.filter((user) => user !== original).map((user) => resolveAccount(user, ledger));
+    const compatibleSeats = seats.every((seat) => seat.user && seat.user === resolution.user);
+    ledger.identityUser = compatibleSeats ? resolution.user : null;
+    ledger.identityAccounts = ledger.identityUser ? unique([resolution, ...seats].flatMap((entry) => entry.accounts)) : [];
+    ledger.attributionEvidence = !ledger.identityUser ? "ambiguous"
+      : [resolution, ...seats].some((entry) => entry.evidence === "reviewed") ? "reviewed"
+      : [resolution, ...seats].some((entry) => entry.evidence === "claimBacked") ? "claimBacked"
+      : "original";
+    if (claims.has(original)) ledger.guestStatus = true;
+    if (original && !ledger.identityUser) ledger.conflictingCreator = true;
+  }
 }
 
 export function opaqueProductOpsId(salt, prefix, value) {

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildHostReport } from "./mainpot-host-report.mjs";
-import { normalizeHostName, opaqueProductOpsId } from "./mainpot-host-report-data.mjs";
+import { normalizeHostName, normalizeTimestamp, opaqueProductOpsId } from "./mainpot-host-report-data.mjs";
 
 const observed = "2026-12-23T18:00:00Z";
 const created = "2026-12-10T06:00:00Z";
@@ -21,7 +21,7 @@ function snapshot(observed_at = observed) {
 function addGame(data, id, {
   user = "external-account-fixture", session = "browser-fixture", name = "Sample Host",
   time = created, status = "active", finalAt, expiresAt = null,
-  currentUser = user, currentName = name, code = id, seats = 2, originalSeat = true,
+  currentUser = user, currentName = name, code = id, seats = 2, originalSeat = true, creatorGuest,
 } = {}) {
   data.games.push({
     id, code, created_at: time, status, host_user_id: currentUser, host_name: currentName,
@@ -33,6 +33,7 @@ function addGame(data, id, {
       id: playerId, game_id: id,
       user_id: seat === 0 && originalSeat ? user : null,
       session_id: seat === 0 && originalSeat ? session : null,
+      user_is_anonymous: seat === 0 ? creatorGuest : null,
     });
     data.buy_ins.push({ game_id: id, player_id: playerId, amount: "20.00", verified: true });
   }
@@ -41,6 +42,11 @@ function addGame(data, id, {
     metadata: { player_name: name }, created_at: time,
   });
   if (finalAt) data.game_events.push({ game_id: id, event_type: "game_finalized", created_at: finalAt });
+}
+
+function addRequest(data, game_id, owner_user_id, session_id, host_name = "Requester Fixture") {
+  data.game_creation_requests ??= [];
+  data.game_creation_requests.push({ game_id, owner_user_id, session_id, host_name, owner_is_anonymous: true });
 }
 
 function event(id, key = id, {
@@ -83,8 +89,10 @@ test("scoped aliases let a browser suggest a repeat without upgrading an event-o
   const current = snapshot();
   addGame(current, "sample-game-a", { name: "Sample First" });
   addGame(current, "sample-game-b", { name: "Sample Second", time: "2026-10-05T16:00:00Z" });
-  current.product_ops_events.push(event("deleted-guest-game"));
-  assert.equal(report(current).aggregate.periods.recent30.coverage.productOpsOnlyWeakDeviceMatches, 1);
+  current.product_ops_events.push(event("same-night", "same-night"), event("deleted-guest-game", "deleted-guest-game", {
+    time: "2026-12-11T06:00:00Z",
+  }));
+  assert.equal(report(current).aggregate.periods.recent30.coverage.productOpsOnlyWeakDeviceMatches, 2);
   const result = report(current, [], {
     ...settings,
     aliases: [{ user_id: "external-account-fixture", names: ["Sample First", "Sample Second"], label: "Fixture Alias" }],
@@ -93,11 +101,13 @@ test("scoped aliases let a browser suggest a repeat without upgrading an event-o
   assert.equal(recent.cohorts.outsideOwner.ledgerCreations, 1);
   assert.equal(recent.hostAccounts.repeatOutsideOwner, 0);
   assert.equal(recent.hostAccounts.possibleAdditionalRepeats, 1);
-  assert.equal(recent.coverage.productOpsOnlyAmbiguousCreations, 1);
+  assert.equal(recent.coverage.productOpsOnlyAmbiguousCreations, 2);
   assert.deepEqual(result.privateDetails.periods.recent30.hostsWithLedgerCreations[0], {
-    confirmedHostedDisplayNames: ["Sample First"], ledgerCreations: 1,
-    verifiedMultiplayer: 1, completed: 0, lastHostedET: "2026-12-10",
-    inferredDisplayName: "Fixture Alias", sameDeviceAdditionalCreations: 1, lastSameDeviceCreationET: "2026-12-10",
+    confirmedHostedDisplayNames: ["Sample First"], ledgerCreations: 1, distinctHostingNightsET: 1,
+    originalCreatorAccounts: 1, originalBrowserSessions: 1,
+    verifiedMultiplayer: 1, verifiedMultiplayerNightsET: 1, completedCreations: 0, lastHostedET: "2026-12-10",
+    inferredDisplayName: "Fixture Alias", sameDeviceAdditionalCreations: 2,
+    sameDeviceAdditionalNightsET: 1, lastSameDeviceCreationET: "2026-12-11",
   });
 });
 
@@ -123,7 +133,7 @@ test("keeps mixed historical coverage separate and deduplicates ledger and Produ
   assert.equal(aggregate.evidenceCoverage.ledgerSnapshotCount, 2);
   assert.equal(all.cohorts.outsideOwner.ledgerCreations, 4);
   assert.equal(all.cohorts.outsideOwner.verifiedMultiplayer, 4);
-  assert.equal(all.cohorts.outsideOwner.completed, 1);
+  assert.equal(all.cohorts.outsideOwner.completedCreations, 1);
   assert.equal(all.cohorts.outsideOwner.archiveOnly, 2);
   assert.equal(all.cohorts.outsideOwner.expiredRetained, 1);
   assert.equal(all.coverage.ledgerCreationsWithoutMatchedProductOps, 2);
@@ -151,8 +161,8 @@ test("distinguishes quick multiplayer, quick solo and completions of unknown dur
     { game_id: "solo-quick", player_id: "multi-quick-seat-1", verified: true, amount: "20.00" },
   );
   const cohort = report(current).aggregate.periods.allAvailable.cohorts.outsideOwner;
-  assert.equal(cohort.completed, 4);
-  assert.equal(cohort.completedMultiplayer, 3);
+  assert.equal(cohort.completedCreations, 4);
+  assert.equal(cohort.completedMultiplayerCreations, 3);
   assert.equal(cohort.quickFinishes, 2);
   assert.equal(cohort.quickFinishesVerifiedMultiplayer, 1);
   assert.equal(cohort.quickFinishesBelowMultiplayerThreshold, 1);
@@ -197,6 +207,138 @@ test("does not assign a creator when the archival account evidence changed witho
   const result = report(current, [archive]);
   assert.equal(result.aggregate.periods.allAvailable.cohorts.ambiguous.ledgerCreations, 1);
   assert.equal(result.aggregate.periods.allAvailable.coverage.conflictingCreatorEvidence, 1);
+});
+
+test("matching sessions never resolve guest-requester conflicts with a founder creation seat", () => {
+  const current = snapshot();
+  const founder = "owner-account-fixture";
+  for (const id of ["unreviewed", "reviewed", "claimed"]) {
+    addGame(current, id, { user: founder, name: "Seat Fixture", status: "ended", finalAt: "2026-12-10T06:08:00Z" });
+    addRequest(current, id, `${id}-guest-fixture`, "browser-fixture");
+  }
+  addGame(current, "clear-outside");
+  current.account_transfer_claims = [
+    { source_user_id: "claimed-guest-fixture", claimed_by_user_id: founder, claimed_at: "2026-12-11 00:00:00+00" },
+    { source_user_id: "unreviewed-guest-fixture", claimed_by_user_id: founder, claimed_at: "2026-12-01 00:00:00+00" },
+  ];
+  const output = report(current, [], {
+    ...settings,
+    aliases: [{ user_id: "unreviewed-guest-fixture", names: ["Requester Fixture"], label: "Seat Fixture" }],
+    reviewed_account_links: [{ source_user_id: "reviewed-guest-fixture", target_user_id: founder }],
+  });
+  const period = output.aggregate.periods.allAvailable;
+  assert.equal(period.cohorts.founder.completedCreations, 2);
+  assert.equal(period.cohorts.outsideOwner.ledgerCreations, 1);
+  assert.equal(period.cohorts.outsideOwner.verifiedMultiplayer, 1);
+  assert.equal(period.cohorts.outsideOwner.finishedInPeriod, 0);
+  assert.equal(period.cohorts.ambiguous.completedCreations, 1);
+  assert.equal(period.coverage.conflictingCreatorEvidence, 3);
+  assert.equal(period.coverage.rawLedgerIdentities.rawGuestAccounts, 3);
+  assert.equal(period.hostAccounts.rawGuestAccounts, 0);
+  assert.equal(period.coverage.unresolvedCreatorConflicts, 1);
+  assert.equal(period.coverage.mappedByClaim, 1);
+  assert.equal(period.coverage.mappedByReview, 1);
+  assert.deepEqual(output.privateDetails.ledgerAttributionToReview[0], {
+    createdET: "2026-12-10", recordedCreatorDisplayName: "Requester Fixture", currentHostDisplayName: "Seat Fixture",
+    hostTransferObserved: false, conflictingCreatorEvidence: true, creatorSeatDisagreement: true, matchingSessionConflict: true,
+  });
+  assert.doesNotMatch(JSON.stringify(output), /unreviewed-guest-fixture|owner-account-fixture|browser-fixture/);
+});
+
+test("a game-scoped review cannot reconcile another game and conflicting claim targets remain ambiguous", () => {
+  const current = snapshot();
+  for (const id of ["reviewed-room", "another-room"]) {
+    addGame(current, id, { user: "owner-account-fixture" });
+    addRequest(current, id, "original-guest", "browser-fixture");
+  }
+  current.account_transfer_claims = [
+    { source_user_id: "original-guest", claimed_by_user_id: "owner-account-fixture", claimed_at: "2026-12-11T00:00:00Z" },
+    { source_user_id: "original-guest", claimed_by_user_id: "other-account-fixture", claimed_at: "2026-12-12T00:00:00Z" },
+  ];
+  const config = {
+    ...settings,
+    reviewed_account_links: [{
+      source_user_id: "original-guest", target_user_id: "owner-account-fixture", game_id: "reviewed-room",
+    }],
+  };
+  const period = report(current, [], config).aggregate.periods.allAvailable;
+  assert.equal(period.cohorts.founder.ledgerCreations, 1);
+  assert.equal(period.cohorts.ambiguous.ledgerCreations, 1);
+  assert.equal(period.cohorts.outsideOwner.ledgerCreations, 0);
+  assert.throws(() => report(current, [], {
+    ...config, reviewed_account_links: [...config.reviewed_account_links,
+      { ...config.reviewed_account_links[0], target_user_id: "other-account-fixture" }],
+  }), /conflicting targets/);
+});
+
+test("three verified linked original identities make one repeat host and same-night duplicates do not make a repeat", () => {
+  const current = snapshot();
+  for (const [index, time] of ["2026-12-10T06:00:00Z", "2026-12-11T03:30:00Z", "2026-12-12T03:00:00Z"].entries()) {
+    addGame(current, `guest-room-${index}`, { user: `guest-${index}`, session: `browser-${index}`, creatorGuest: true, time });
+  }
+  const unlinked = report(current).aggregate.periods.allAvailable;
+  assert.equal(unlinked.hostAccounts.outsideOwner, 3);
+  assert.equal(unlinked.hostAccounts.repeatOutsideOwner, 0);
+  const reviewed = {
+    ...settings, reviewed_account_links: [
+      { source_user_id: "guest-1", target_user_id: "guest-0" },
+      { source_user_id: "guest-2", target_user_id: "guest-0" },
+    ],
+  };
+  const output = report(current, [], reviewed);
+  const { hostAccounts, cohorts } = output.aggregate.periods.allAvailable;
+  assert.equal(hostAccounts.outsideOwner, 1);
+  assert.equal(hostAccounts.rawCreatorAccounts, 3);
+  assert.equal(hostAccounts.rawGuestAccounts, 3);
+  assert.equal(hostAccounts.rawBrowserSessions, 3);
+  assert.equal(hostAccounts.hostsWithMultipleGames, 1);
+  assert.equal(hostAccounts.repeatOutsideOwner, 1);
+  assert.equal(hostAccounts.repeatVerifiedMultiplayer, 1);
+  assert.equal(cohorts.outsideOwner.distinctHostingNightsET, 2);
+  assert.equal(cohorts.outsideOwner.ledgerCreations, 3);
+  assert.equal(output.privateDetails.periods.allAvailable.hostsWithLedgerCreations[0].originalCreatorAccounts, 3);
+
+  current.games.find((game) => game.id === "guest-room-2").created_at = "2026-12-11T04:00:00Z";
+  const singleNight = report(current, [], reviewed).aggregate.periods.allAvailable;
+  assert.equal(singleNight.hostAccounts.hostsWithMultipleGames, 1);
+  assert.equal(singleNight.hostAccounts.repeatOutsideOwner, 0);
+  assert.equal(singleNight.hostAccounts.repeatVerifiedMultiplayer, 0);
+});
+
+test("period finish dates, archived UTC offsets and historical aggregate overlap stay independent", () => {
+  assert.equal(normalizeTimestamp("2026-11-20 18:00:03.000400+00"), "2026-11-20T18:00:03.0004Z");
+  assert.equal(normalizeTimestamp("2026-11-20 13:00:03.000400-05"), "2026-11-20T18:00:03.0004Z");
+  assert.equal(normalizeTimestamp("2026-02-31 18:00:03+00"), null);
+  const current = snapshot();
+  addGame(current, "finished-later", {
+    time: "2026-11-20 18:00:00+00", status: "ended", finalAt: "2026-11-25 06:00:00+00",
+  });
+  addGame(current, "recent-without-finish-date", { status: "ended" });
+  addGame(current, "undated-but-finished", { time: null, status: "ended", finalAt: "2026-11-26 06:00:00+00" });
+  const archived = snapshot("2026-11-22 18:00:00+00");
+  addGame(archived, "finished-later", { time: "2026-11-20T18:00:00Z" });
+  const archivedCreation = event("finished-later", "archived-event", { time: "2026-11-20 18:00:00+00" });
+  archived.product_ops_events.push(archivedCreation);
+  current.product_ops_events.push({ ...archivedCreation, occurred_at: "2026-11-20T18:00:00Z" });
+  const legacy = {
+    fromET: "2026-11-01", untilETExclusive: "2026-12-01",
+    counts: { productOpsCreations: 40, outsideOwnerCompletedMultiplayerCreations: 5 },
+    unrecognizedPrivateName: "PRIVATE ARCHIVE FIXTURE",
+  };
+  const { aggregate } = buildHostReport(current, [archived], settings, { salt, historicalAggregates: [legacy] });
+  const { prior30, recent30, allAvailable } = aggregate.periods;
+  assert.equal(prior30.cohorts.outsideOwner.completedCreations, 1);
+  assert.equal(prior30.cohorts.outsideOwner.finishedInPeriod, 0);
+  assert.equal(recent30.cohorts.outsideOwner.completedCreations, 1);
+  assert.equal(recent30.cohorts.outsideOwner.finishedInPeriod, 2);
+  assert.equal(recent30.cohorts.outsideOwner.completedCreationsWithoutFinalizationDate, 1);
+  assert.equal(allAvailable.cohorts.outsideOwner.completedCreations, 3);
+  assert.equal(allAvailable.coverage.productOpsCreations, 1);
+  assert.equal(aggregate.evidenceCoverage.conflictingProductOpsKeys, 0);
+  assert.equal(aggregate.historicalAggregates[0].counts.productOpsCreations, 40);
+  assert.equal(aggregate.historicalAggregates[0].overlappingRowEvidence.ledgerCreationDates.observedDays, 1);
+  assert.equal(aggregate.historicalAggregates[0].overlappingRowEvidence.ledgerFinalizationDates.observedDays, 2);
+  assert.doesNotMatch(JSON.stringify(aggregate), /PRIVATE ARCHIVE FIXTURE/);
 });
 
 test("keeps unknown buy-in coverage distinct from a known ledger below the threshold", () => {
@@ -277,11 +419,16 @@ test("CLI writes owner-only aggregate and private reports without names or IDs i
     const settingsFile = join(folder, "settings.json");
     const privateFile = join(folder, "private.json");
     const aggregateFile = join(folder, "aggregate.json");
+    const historicalFile = join(folder, "historical.json");
     writeFileSync(snapshotFile, JSON.stringify(current), { mode: 0o600 });
     writeFileSync(settingsFile, JSON.stringify(settings), { mode: 0o600 });
+    writeFileSync(historicalFile, JSON.stringify({
+      fromET: "2026-11-01", untilETExclusive: "2026-12-01", counts: { ledgerCreations: 4 },
+      displayName: "PRIVATE HISTORICAL FIXTURE",
+    }), { mode: 0o600 });
     const script = fileURLToPath(new URL("./mainpot-host-report.mjs", import.meta.url));
     const args = [script, "--current", snapshotFile, "--settings", settingsFile,
-      "--private-out", privateFile, "--aggregate-out", aggregateFile];
+      "--private-out", privateFile, "--aggregate-out", aggregateFile, "--historical-aggregate", historicalFile];
     const execute = (cli = args) => spawnSync(process.execPath, cli, {
       encoding: "utf8", timeout: 5_000, stdio: ["ignore", "pipe", "pipe"],
     });
@@ -290,7 +437,8 @@ test("CLI writes owner-only aggregate and private reports without names or IDs i
     assert.equal(result.stdout + result.stderr, "");
     const aggregate = readFileSync(aggregateFile, "utf8");
     const details = readFileSync(privateFile, "utf8");
-    assert.doesNotMatch(aggregate, /Sample Host|fixture|synthetic-ledger-identifier/);
+    assert.doesNotMatch(aggregate, /Sample Host|fixture|synthetic-ledger-identifier|PRIVATE HISTORICAL FIXTURE/);
+    assert.equal(JSON.parse(aggregate).historicalAggregates[0].counts.ledgerCreations, 4);
     assert.match(details, /Sample Host/);
     assert.doesNotMatch(details, /external-account-fixture|synthetic-ledger-identifier/);
     assert.equal(statSync(privateFile).mode & 0o777, 0o600);

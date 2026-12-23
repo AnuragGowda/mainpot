@@ -4,26 +4,20 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import {
   HostReportError, easternDate, groupBy, normalizeHostName, opaqueProductOpsId,
-  readLedgers, readProductOps, subtractDays, unique, weakName,
+  readLedgers, readProductOps, reconcileCreatorAccounts, subtractDays, unique, weakName,
 } from "./mainpot-host-report-data.mjs";
-import { validateInputs } from "./mainpot-host-report-input.mjs";
-
-function accountCohort(user, founderUsers, qaUsers) {
-  if (founderUsers.has(user)) return "founder";
-  if (qaUsers.has(user)) return "qa";
-  return user ? "outsideOwner" : "ambiguous";
-}
+import { historicalAggregate, normalizeSnapshot, validateInputs } from "./mainpot-host-report-input.mjs";
 
 function classifyLedgers(ledgers, journeys, settings, asOf) {
   const founderUsers = new Set(settings.founder.user_ids);
   for (const id of settings.founder.anchor_game_ids ?? []) {
-    const user = ledgers.get(id)?.creator?.user;
+    const user = ledgers.get(id)?.identityUser;
     if (!user) throw new HostReportError("A founder anchor has no attributable creator. Supply the verified founder account instead.");
     founderUsers.add(user);
   }
   for (const code of settings.founder.anchor_codes ?? []) {
     const matches = [...ledgers.values()].filter((game) => game.code?.toUpperCase() === code.trim().toUpperCase());
-    const user = matches.length === 1 && matches[0].creator?.user;
+    const user = matches.length === 1 && matches[0].identityUser;
     if (!user) throw new HostReportError("A founder room-code anchor is ambiguous or lacks creator evidence.");
     founderUsers.add(user);
   }
@@ -40,14 +34,20 @@ function classifyLedgers(ledgers, journeys, settings, asOf) {
   for (const ledger of ledgers.values()) {
     const creator = ledger.creator;
     const journey = journeyByGame.get(ledger.id);
-    ledger.cohort = qaGames.has(ledger.id) || [...(journey?.ids ?? [])].some((id) => qaJourneys.has(id))
-      ? "qa" : accountCohort(creator?.user, founderUsers, qaUsers);
+    const accounts = ledger.identityAccounts;
+    if (qaGames.has(ledger.id) || [...(journey?.ids ?? [])].some((id) => qaJourneys.has(id))) ledger.cohort = "qa";
+    else if (!ledger.identityUser) ledger.cohort = "ambiguous";
+    else if (accounts.some((user) => founderUsers.has(user))) ledger.cohort = "founder";
+    else if (accounts.some((user) => qaUsers.has(user))) ledger.cohort = "qa";
+    else ledger.cohort = "outsideOwner";
     ledger.expired = Boolean(ledger.expiresAt && Date.parse(ledger.expiresAt) <= Date.parse(asOf));
-    ledger.quickFinish = ledger.completed && Number.isFinite(ledger.finalizedAt)
+    ledger.finalizedDay = ledger.completed && Number.isFinite(ledger.finalizedAt) ? easternDate(ledger.finalizedAt) : null;
+    ledger.quickFinish = ledger.finalizedDay && ledger.createdAt
       ? ledger.finalizedAt - Date.parse(ledger.createdAt) <= (settings.quick_finish_minutes ?? 10) * 60_000
       : null;
     const nameKey = normalizeHostName(ledger.recordedName);
-    const alias = (aliases.get(creator?.user) ?? []).find((entry) =>
+    const scopedAliases = [...(aliases.get(creator?.user) ?? []), ...(aliases.get(ledger.identityUser) ?? [])];
+    const alias = scopedAliases.find((entry) =>
       entry.names.some((name) => normalizeHostName(name) === nameKey));
     ledger.nameKey = normalizeHostName(alias?.label ?? ledger.recordedName);
     ledger.nameLabel = alias?.label ?? ledger.recordedName;
@@ -78,7 +78,7 @@ function inferDeviceLinks(ledgers, journeys, salt) {
   for (const journey of journeys) {
     if (journey.gameId || !journey.day || journey.qa) continue;
     const matches = journey.actors.flatMap((actor) => byActor.get(actor) ?? []);
-    const users = unique(matches.map(({ ledger }) => ledger.creator.user));
+    const users = unique(matches.map(({ ledger }) => ledger.identityUser));
     const names = unique(matches.map(({ ledger }) => ledger.nameKey));
     if (journey.actors.length === 1 && users.length === 1 && names.length === 1 && matches.length
       && matches.every(({ ledger, corroborated }) => corroborated && ledger.cohort === "outsideOwner" && ledger.nameKey)) {
@@ -90,14 +90,35 @@ function inferDeviceLinks(ledgers, journeys, salt) {
   }
 }
 
-function summarize(games, journeys, unkeyedCreations, contains, window, allNames) {
+function nights(rows) {
+  return new Set(rows.map((row) => row.day).filter(Boolean));
+}
+
+function rawIdentityCounts(games) {
+  const originals = [...groupBy(games, (game) => game.creator?.user).values()];
+  return {
+    rawCreatorAccounts: originals.length,
+    rawGuestAccounts: originals.filter((rows) => rows.some((game) => game.guestStatus === true)).length,
+    rawCreatorAccountsWithUnknownGuestStatus: originals.filter((rows) => rows.every((game) => game.guestStatus == null)).length,
+    rawBrowserSessions: unique(games.map((game) => game.creator?.session)).length,
+  };
+}
+
+function summarize(allGames, journeys, unkeyedCreations, contains, window, allNames) {
+  const games = window.fromET ? allGames.filter((game) => contains(game.day)) : allGames;
+  const finished = allGames.filter((game) => contains(game.finalizedDay));
   const cohortMetrics = Object.fromEntries(["outsideOwner", "founder", "qa", "ambiguous"].map((cohort) => {
     const rows = games.filter((game) => game.cohort === cohort);
+    const finishesInPeriod = finished.filter((game) => game.cohort === cohort);
     return [cohort, {
       ledgerCreations: rows.length,
+      distinctHostingNightsET: nights(rows).size,
       verifiedMultiplayer: rows.filter((game) => game.multiplayer).length,
-      completed: rows.filter((game) => game.completed).length,
-      completedMultiplayer: rows.filter((game) => game.multiplayer && game.completed).length,
+      completedCreations: rows.filter((game) => game.completed).length,
+      completedMultiplayerCreations: rows.filter((game) => game.multiplayer && game.completed).length,
+      finishedInPeriod: finishesInPeriod.length,
+      multiplayerFinishedInPeriod: finishesInPeriod.filter((game) => game.multiplayer).length,
+      completedCreationsWithoutFinalizationDate: rows.filter((game) => game.completed && !game.finalizedDay).length,
       quickFinishes: rows.filter((game) => game.quickFinish).length,
       quickFinishesVerifiedMultiplayer: rows.filter((game) => game.quickFinish && game.multiplayer === true).length,
       quickFinishesBelowMultiplayerThreshold: rows.filter((game) => game.quickFinish && game.multiplayer === false).length,
@@ -108,7 +129,8 @@ function summarize(games, journeys, unkeyedCreations, contains, window, allNames
       archiveOnly: rows.filter((game) => game.availability === "archiveOnly").length,
     }];
   }));
-  const hostGroups = groupBy(games.filter((game) => game.cohort === "outsideOwner"), (game) => game.creator.user);
+  const outside = games.filter((game) => game.cohort === "outsideOwner");
+  const hostGroups = groupBy(outside, (game) => game.identityUser);
   const creations = journeys.filter((journey) => contains(journey.day));
   const withoutLedger = creations.filter((journey) => !journey.gameId);
   const inferred = withoutLedger.filter((journey) => journey.inferredUser);
@@ -116,14 +138,21 @@ function summarize(games, journeys, unkeyedCreations, contains, window, allNames
   const lastDate = (rows) => rows.map((game) => game.day).filter(Boolean).sort().at(-1) ?? null;
   const hosts = [...hostGroups].map(([user, rows]) => {
     const deviceOnly = inferredGroups.get(user) ?? [];
+    const hostedNights = nights(rows);
+    const deviceOnlyNights = [...nights(deviceOnly)].filter((day) => !hostedNights.has(day));
     return {
       confirmedHostedDisplayNames: unique(rows.map((game) => game.recordedName)).sort(),
       ledgerCreations: rows.length,
+      distinctHostingNightsET: hostedNights.size,
+      originalCreatorAccounts: unique(rows.map((game) => game.creator.user)).length,
+      originalBrowserSessions: unique(rows.map((game) => game.creator.session)).length,
       verifiedMultiplayer: rows.filter((game) => game.multiplayer).length,
-      completed: rows.filter((game) => game.completed).length,
+      verifiedMultiplayerNightsET: nights(rows.filter((game) => game.multiplayer)).size,
+      completedCreations: rows.filter((game) => game.completed).length,
       lastHostedET: lastDate(rows),
       inferredDisplayName: deviceOnly.length ? allNames.get(user) : null,
       sameDeviceAdditionalCreations: deviceOnly.length,
+      sameDeviceAdditionalNightsET: deviceOnlyNights.length,
       lastSameDeviceCreationET: lastDate(deviceOnly) ?? null,
     };
   });
@@ -132,6 +161,7 @@ function summarize(games, journeys, unkeyedCreations, contains, window, allNames
     .map(([user, rows]) => ({
       inferredDisplayName: allNames.get(user),
       sameDeviceCreations: rows.length,
+      sameDeviceHostingNightsET: nights(rows).size,
       lastSameDeviceCreationET: lastDate(rows),
     }));
   candidateOnly.sort((a, b) => b.sameDeviceCreations - a.sameDeviceCreations
@@ -139,7 +169,7 @@ function summarize(games, journeys, unkeyedCreations, contains, window, allNames
   hosts.sort((a, b) => b.ledgerCreations - a.ledgerCreations
     || (b.lastHostedET ?? "").localeCompare(a.lastHostedET ?? "")
     || a.confirmedHostedDisplayNames.join(" ").localeCompare(b.confirmedHostedDisplayNames.join(" ")));
-  const repeat = hosts.filter((host) => host.ledgerCreations >= 2);
+  const repeat = hosts.filter((host) => host.distinctHostingNightsET >= 2);
   const finalizations = journeys.filter((journey) => contains(journey.finalizedDay));
   const gameIdsWithTelemetryCreation = new Set(journeys.filter((journey) => journey.day).map((journey) => journey.gameId));
   return {
@@ -148,21 +178,29 @@ function summarize(games, journeys, unkeyedCreations, contains, window, allNames
       cohorts: cohortMetrics,
       hostAccounts: {
         outsideOwner: hosts.length,
+        ...rawIdentityCounts(outside),
+        hostsWithMultipleGames: hosts.filter((host) => host.ledgerCreations >= 2).length,
         repeatOutsideOwner: repeat.length,
-        repeatVerifiedMultiplayer: hosts.filter((host) => host.verifiedMultiplayer >= 2).length,
-        possibleAdditionalRepeats: hosts.filter((host) => host.ledgerCreations === 1 && host.sameDeviceAdditionalCreations).length
-          + candidateOnly.filter((candidate) => candidate.sameDeviceCreations >= 2).length,
+        repeatVerifiedMultiplayer: hosts.filter((host) => host.verifiedMultiplayerNightsET >= 2).length,
+        possibleAdditionalRepeats: hosts.filter((host) => host.distinctHostingNightsET < 2
+          && host.distinctHostingNightsET + host.sameDeviceAdditionalNightsET >= 2).length
+          + candidateOnly.filter((candidate) => candidate.sameDeviceHostingNightsET >= 2).length,
       },
       coverage: {
         ledgerCreations: games.length,
+        rawLedgerIdentities: rawIdentityCounts(games),
         ledgerCreationsWithoutCreationDate: games.filter((game) => !game.day).length,
         creatorFromRequest: games.filter((game) => game.creatorSource === "creationRequest").length,
         creatorFromAudit: games.filter((game) => game.creatorSource === "creationAudit").length,
         conflictingCreatorEvidence: games.filter((game) => game.conflictingCreator).length,
+        unresolvedCreatorConflicts: games.filter((game) => game.conflictingCreator && !game.identityUser).length,
+        mappedByReview: games.filter((game) => game.attributionEvidence === "reviewed").length,
+        mappedByClaim: games.filter((game) => game.attributionEvidence === "claimBacked").length,
         buyInLedgerAvailable: games.filter((game) => game.multiplayer !== null).length,
         buyInLedgerFromArchive: games.filter((game) => game.archivedBuyInEvidence).length,
         ledgerCreationsWithoutMatchedProductOps: games.filter((game) => !gameIdsWithTelemetryCreation.has(game.id)).length,
         productOpsCreations: creations.length,
+        productOpsCreationActors: unique(creations.flatMap((journey) => journey.actors)).length,
         productOpsCreationsUnkeyed: unkeyedCreations.filter(contains).length,
         productOpsCreationsLinkedToLedger: creations.length - withoutLedger.length,
         productOpsCreationsWithoutLedger: withoutLedger.length,
@@ -198,9 +236,10 @@ function span(days) {
   return { firstET: sorted[0] ?? null, lastET: sorted.at(-1) ?? null, observedDays: new Set(sorted).size };
 }
 
-export function buildHostReport(current, history, settings, { salt } = {}) {
+export function buildHostReport(current, history, settings, { salt, historicalAggregates = [] } = {}) {
+  const currentSnapshot = normalizeSnapshot(current);
   const byObservationTime = new Map();
-  for (const snapshot of [...history, current]) {
+  for (const snapshot of [...history.map(normalizeSnapshot), currentSnapshot]) {
     const time = Date.parse(snapshot?.observed_at);
     if (byObservationTime.has(time) && !isDeepStrictEqual(byObservationTime.get(time), snapshot)) {
       throw new HostReportError("Different snapshots share the same observation time. Combine their source arrays first.");
@@ -208,14 +247,15 @@ export function buildHostReport(current, history, settings, { salt } = {}) {
     byObservationTime.set(time, snapshot);
   }
   const snapshots = [...byObservationTime.values()].sort((a, b) => Date.parse(a?.observed_at) - Date.parse(b?.observed_at));
-  validateInputs(current, snapshots, settings);
+  validateInputs(currentSnapshot, snapshots, settings);
   const ledgers = readLedgers(snapshots);
+  reconcileCreatorAccounts(ledgers, snapshots, settings.reviewed_account_links);
   const { journeys, unkeyedCreations, conflictingKeys } = readProductOps(snapshots, ledgers, settings, salt);
-  classifyLedgers(ledgers, journeys, settings, current.observed_at);
+  classifyLedgers(ledgers, journeys, settings, currentSnapshot.observed_at);
   inferDeviceLinks(ledgers, journeys, salt);
 
   const games = [...ledgers.values()];
-  const end = easternDate(current.observed_at);
+  const end = easternDate(currentSnapshot.observed_at);
   const recentStart = subtractDays(end, 30);
   const priorStart = subtractDays(end, 60);
   const periods = {
@@ -224,7 +264,7 @@ export function buildHostReport(current, history, settings, { salt } = {}) {
     prior30: { fromET: priorStart, untilETExclusive: recentStart },
   };
   const aggregate = {
-    version: 1,
+    version: 2,
     timeZone: "America/New_York",
     observedOnET: end,
     quickFinishThresholdMinutes: settings.quick_finish_minutes ?? 10,
@@ -232,11 +272,24 @@ export function buildHostReport(current, history, settings, { salt } = {}) {
       ledgerSnapshotCount: snapshots.length,
       productOpsSnapshotCount: snapshots.filter((snapshot) => Array.isArray(snapshot.product_ops_events)).length,
       ledgerCreationDates: span(games.map((game) => game.day)),
+      ledgerFinalizationDates: span(games.map((game) => game.finalizedDay)),
       productOpsCreationDates: span(journeys.map((journey) => journey.day)),
       productOpsFinalizationDates: span(journeys.map((journey) => journey.finalizedDay)),
       conflictingProductOpsKeys: conflictingKeys,
     },
     periods: {},
+    historicalAggregates: historicalAggregates.map(historicalAggregate).map((entry) => {
+      const within = (day) => day && day >= entry.fromET && day < entry.untilETExclusive;
+      return {
+        ...entry,
+        overlappingRowEvidence: {
+          ledgerCreationDates: span(games.map((game) => game.day).filter(within)),
+          ledgerFinalizationDates: span(games.map((game) => game.finalizedDay).filter(within)),
+          productOpsCreationDates: span(journeys.map((journey) => journey.day).filter(within)),
+          productOpsFinalizationDates: span(journeys.map((journey) => journey.finalizedDay).filter(within)),
+        },
+      };
+    }),
   };
   const privateDetails = {
     periods: {},
@@ -252,18 +305,19 @@ export function buildHostReport(current, history, settings, { salt } = {}) {
       currentHostDisplayName: game.currentHostName ?? null,
       hostTransferObserved: game.everTransferred,
       conflictingCreatorEvidence: game.conflictingCreator,
+      creatorSeatDisagreement: game.creatorSeatDisagreement,
+      matchingSessionConflict: game.matchingSessionConflict,
     })),
   };
   const allNames = new Map();
   const namedOutsideGames = games.filter((game) => game.cohort === "outsideOwner" && game.nameLabel)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.nameLabel.localeCompare(b.nameLabel));
   for (const game of namedOutsideGames) {
-    if (!allNames.has(game.creator.user)) allNames.set(game.creator.user, game.nameLabel);
+    if (!allNames.has(game.identityUser)) allNames.set(game.identityUser, game.nameLabel);
   }
   for (const [period, window] of Object.entries(periods)) {
     const contains = (day) => Boolean(day && (!window.fromET || day >= window.fromET && day < window.untilETExclusive));
-    const periodGames = window.fromET ? games.filter((game) => contains(game.day)) : games;
-    const result = summarize(periodGames, journeys, unkeyedCreations, contains, window, allNames);
+    const result = summarize(games, journeys, unkeyedCreations, contains, window, allNames);
     aggregate.periods[period] = result.aggregate;
     privateDetails.periods[period] = {
       hostsWithLedgerCreations: result.privateHosts,
@@ -352,6 +406,7 @@ function runReport() {
     ({ values: options } = parseArgs({
       options: {
         current: { type: "string" }, history: { type: "string", multiple: true },
+        "historical-aggregate": { type: "string", multiple: true },
         settings: { type: "string" }, "salt-file": { type: "string" },
         "private-out": { type: "string" }, "aggregate-out": { type: "string" },
       },
@@ -371,7 +426,7 @@ function runReport() {
     jsonInput(options.current),
     (options.history ?? []).map(jsonInput),
     jsonInput(options.settings),
-    { salt },
+    { salt, historicalAggregates: (options["historical-aggregate"] ?? []).map(jsonInput) },
   );
   if (aggregatePath) saveReport(aggregatePath, report.aggregate);
   if (privatePath) saveReport(privatePath, report);

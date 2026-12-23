@@ -1,9 +1,9 @@
-import { HostReportError, normalizeHostName } from "./mainpot-host-report-data.mjs";
+import { HostReportError, normalizeHostName, normalizeTimestamp } from "./mainpot-host-report-data.mjs";
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isString = (value) => typeof value === "string" && value.trim().length > 0;
-const isDateTime = (value) => isString(value) && /(?:Z|[+-]\d{2}:?\d{2})$/iu.test(value)
-  && Number.isFinite(Date.parse(value));
+const isDateTime = (value) => Boolean(normalizeTimestamp(value));
+const isBoolean = (value) => typeof value === "boolean";
 const optional = (check) => (value) => value === undefined || value === null || check(value);
 const strings = (values) => Array.isArray(values) && values.every(isString);
 const environment = (value) => ["production", "staging", "development"].includes(value);
@@ -16,9 +16,12 @@ const snapshotRows = {
   games: {
     id: isString, created_at: optional(isDateTime), status: (value) => ["active", "settling", "ended"].includes(value),
     code: optional(isString), host_user_id: optional(isString), host_name: optional(isString),
-    host_is_anonymous: optional((value) => typeof value === "boolean"), expires_at: optional(isDateTime),
+    host_is_anonymous: optional(isBoolean), expires_at: optional(isDateTime),
   },
-  players: { id: isString, game_id: isString, user_id: optional(isString), session_id: optional(isString) },
+  players: {
+    id: isString, game_id: isString, user_id: optional(isString), session_id: optional(isString),
+    user_is_anonymous: optional(isBoolean),
+  },
   buy_ins: {
     game_id: isString, player_id: isString,
     verified: optional((value) => typeof value === "boolean"),
@@ -31,6 +34,10 @@ const snapshotRows = {
   },
   game_creation_requests: {
     game_id: optional(isString), owner_user_id: isString, host_name: isString, session_id: isString,
+    owner_is_anonymous: optional(isBoolean),
+  },
+  account_transfer_claims: {
+    source_user_id: isString, claimed_by_user_id: isString, claimed_at: isDateTime,
   },
   product_ops_events: {
     idempotency_key: isString, actor_id: isString, journey_id: optional(isString),
@@ -51,6 +58,9 @@ function validateSettings(settings) {
       && values.every((link) => validObject(link, { journey_id: isString, game_id: isString }))),
     aliases: optional((values) => Array.isArray(values)
       && values.every((alias) => validObject(alias, { user_id: isString, names: strings, label: isString }))),
+    reviewed_account_links: optional((values) => Array.isArray(values)
+      && values.every((link) => validObject(link, { source_user_id: isString, target_user_id: isString, game_id: optional(isString) })
+        && link.source_user_id !== link.target_user_id)),
   })) {
     throw new HostReportError("Invalid host-report settings.");
   }
@@ -84,7 +94,9 @@ export function validateInputs(current, snapshots, settings) {
     }
     const observed = Date.parse(snapshot.observed_at);
     if (snapshot.games.some((game) => Date.parse(game.created_at) > observed)
-      || (snapshot.product_ops_events ?? []).some((event) => Date.parse(event.occurred_at) > observed)) {
+      || (snapshot.product_ops_events ?? []).some((event) => Date.parse(event.occurred_at) > observed)
+      || (snapshot.account_transfer_claims ?? []).some((claim) => Date.parse(claim.claimed_at) > observed
+        || claim.source_user_id === claim.claimed_by_user_id)) {
       throw new HostReportError("A snapshot contains evidence dated after its observation timestamp.");
     }
     if (new Set(snapshot.games.map((game) => game.id)).size !== snapshot.games.length
@@ -95,4 +107,49 @@ export function validateInputs(current, snapshots, settings) {
   if (snapshots.at(-1) !== current) {
     throw new HostReportError("The current snapshot must have the latest observation time.");
   }
+}
+
+const dateFields = {
+  games: ["created_at", "expires_at"],
+  game_events: ["created_at"],
+  product_ops_events: ["occurred_at"],
+  account_transfer_claims: ["claimed_at"],
+};
+
+export function normalizeSnapshot(snapshot) {
+  if (!isObject(snapshot)) return snapshot;
+  const normalized = { ...snapshot, observed_at: normalizeTimestamp(snapshot.observed_at) ?? snapshot.observed_at };
+  for (const [table, fields] of Object.entries(dateFields)) {
+    if (!Array.isArray(snapshot[table])) continue;
+    normalized[table] = snapshot[table].map((row) => {
+      if (!isObject(row)) return row;
+      const result = { ...row };
+      for (const field of fields) {
+        if (field in row) result[field] = normalizeTimestamp(row[field]) ?? row[field];
+      }
+      return result;
+    });
+  }
+  return normalized;
+}
+
+const archivedCounters = new Set([
+  "ledgerCreations", "verifiedMultiplayer", "completedCreations", "finishedInPeriod",
+  "outsideOwnerLedgerCreations", "outsideOwnerVerifiedMultiplayer", "outsideOwnerCompletedCreations",
+  "outsideOwnerCompletedMultiplayerCreations", "outsideOwnerFinishedInPeriod",
+  "productOpsCreations", "productOpsFinalizations",
+]);
+const isDay = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value)
+  && Boolean(normalizeTimestamp(`${value}T00:00:00Z`));
+
+export function historicalAggregate(input) {
+  if (!validObject(input, { fromET: isDay, untilETExclusive: isDay, counts: isObject })
+    || input.fromET >= input.untilETExclusive
+    || !Object.keys(input.counts).length
+    || !Object.entries(input.counts).every(([key, value]) =>
+      archivedCounters.has(key) && Number.isSafeInteger(value) && value >= 0)) {
+    throw new HostReportError("Invalid historical aggregate. Supply an Eastern date window and supported count fields.");
+  }
+  const { fromET, untilETExclusive, counts } = input;
+  return { fromET, untilETExclusive, counts };
 }
