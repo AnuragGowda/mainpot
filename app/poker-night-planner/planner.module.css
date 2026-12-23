@@ -1,0 +1,94 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ante-ink);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.table :is(th, td) {
+  padding: .625rem .25rem;
+  border-bottom: 1px solid var(--ante-border);
+  vertical-align: top;
+}
+
+.table th {
+  font-weight: 500;
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.table thead {
+  color: #4b5563;
+}
+
+.table tfoot th,
+.table tfoot td {
+  font-weight: 600;
+  border-bottom: 0;
+}
+
+.breakRow {
+  background: var(--ante-canvas);
+  color: #4b5563;
+}
+
+.sheet {
+  display: none;
+}
+
+@media (max-width: 399px) {
+  .table {
+    font-size: .8125rem;
+  }
+}
+
+@media print {
+  .sheet {
+    display: block;
+    background: white;
+    color: black;
+    font-family: system-ui, sans-serif;
+    font-size: 10pt;
+    line-height: 1.35;
+  }
+
+  .sheet :is(header, section) {
+    margin-bottom: 10pt;
+  }
+
+  .sheet :is(h1, h2) {
+    break-after: avoid;
+    font-weight: 700;
+    margin-bottom: 3pt;
+  }
+
+  .sheet h1 { font-size: 20pt; }
+  .sheet h2 { font-size: 13pt; }
+  .sheet p { margin-block: 3pt; }
+
+  .sheet table {
+    color: black;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .sheet :is(th, td) {
+    border-bottom-color: #bbb;
+    padding: 2pt 4pt;
+  }
+
+  .sheet :is(tr, li) {
+    break-inside: avoid;
+  }
+
+  .sheet ul {
+    list-style: square outside;
+    padding-left: 16pt;
+  }
+}
