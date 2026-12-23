@@ -79,15 +79,15 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.locator("#create-template")).toBeVisible();
     await page.locator("#create-template").click();
     await page.getByRole("option", { name: originalTemplateName, exact: true }).click();
-    await expect(page.getByText("Roster reminder", { exact: true })).toBeVisible();
-    await expect(page.getByText("Alex, Jordan", { exact: true })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Jordan", exact: true })).toBeVisible();
 
     await page.getByText("Manage saved templates", { exact: true }).click();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByLabel("Template name", { exact: true }).fill(updatedTemplateName);
     await page.getByLabel("Saved game name", { exact: true }).fill("Saturday account game");
     await page.getByLabel("Saved buy-in", { exact: true }).fill("25");
-    await page.getByLabel("Roster reminder", { exact: true }).fill("Alex, Jordan, Sam");
+    await page.getByLabel("Preferred roster", { exact: true }).fill("Alex, Jordan, Sam");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: `docs/audits/2026-09-26/evidence/template-edit-${test.info().project.name}.png`, fullPage: true });
     await page.getByRole("button", { name: "Save template", exact: true }).click();
@@ -99,7 +99,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("option", { name: updatedTemplateName, exact: true }).click();
     await expect(page.locator("#create-game-name")).toHaveValue("Saturday account game");
     await expect(page.locator("#create-buy-in")).toHaveValue("25");
-    await expect(page.getByText("Alex, Jordan, Sam", { exact: true })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Sam", exact: true })).toBeVisible();
 
     await page.getByText("Manage saved templates", { exact: true }).click();
     await page.getByRole("button", { name: "Remove", exact: true }).click();

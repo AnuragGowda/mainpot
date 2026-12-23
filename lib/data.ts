@@ -29,6 +29,7 @@ import { productOpsEnabled, trackProductOpsEvent } from "./product-ops";
 import { dispatchGamePush } from "./push-client";
 import { DUPLICATE_LOBBY_NAME_MESSAGE, lobbyNameKey, validateGameName, validatePlayerName } from "./name-validation";
 import { withTimeout } from "./request-timeout";
+import { MAX_REGULAR_SEATS, uniqueRosterNames } from "./regular-roster";
 
 export { isSupabaseConfigured };
 
@@ -344,6 +345,7 @@ async function createGameLocal(
   userId?: string | null,
   acquisitionSource?: AcquisitionSource | null,
   hostIsPlaying = true,
+  regularNames: readonly string[] = [],
 ): Promise<{ code: string; gameId: string }> {
   const store = loadStore();
   const sessionId = getSessionId();
@@ -424,6 +426,9 @@ async function createGameLocal(
       createdAt: now,
     });
   }
+  for (const regular of regularNames) {
+    recordHostManagedPlayerLocal(store, player, regular, 0, randomUUID());
+  }
   persistStore(store);
   emitSnapshot(gameId, store);
 
@@ -452,7 +457,8 @@ async function setGameAcquisitionSourceLocal(
 async function joinGameLocal(
   code: string,
   playerName: string,
-  userId?: string | null
+  userId: string | null | undefined,
+  requestOpeningBuyIn: boolean,
 ): Promise<{ gameId: string; playerId: string }> {
   const store = loadStore();
   const sessionId = getSessionId();
@@ -491,17 +497,6 @@ async function joinGameLocal(
     user_id: userId ?? null,
   };
   store.players.push(player);
-  const openingBuyIn: BuyIn = {
-    id: randomUUID(),
-    game_id: game.id,
-    player_id: player.id,
-    amount: round2(game.buy_in_amount),
-    type: "buy_in",
-    fronted_by_player_id: null,
-    verified: false,
-    created_at: player.joined_at,
-  };
-  store.buyIns.push(openingBuyIn);
   addLocalEvent(store, {
     gameId: game.id,
     eventType: "player_joined",
@@ -510,19 +505,32 @@ async function joinGameLocal(
     metadata: { player_name: playerName },
     createdAt: player.joined_at,
   });
-  addLocalEvent(store, {
-    gameId: game.id,
-    eventType: "buy_in_added",
-    actorPlayerId: player.id,
-    subjectPlayerId: player.id,
-    amount: openingBuyIn.amount,
-    metadata: {
-      player_name: player.name,
-      buy_in_id: openingBuyIn.id,
-      buy_in_type: "buy_in",
-    },
-    createdAt: player.joined_at,
-  });
+  if (requestOpeningBuyIn) {
+    const openingBuyIn: BuyIn = {
+      id: randomUUID(),
+      game_id: game.id,
+      player_id: player.id,
+      amount: round2(game.buy_in_amount),
+      type: "buy_in",
+      fronted_by_player_id: null,
+      verified: false,
+      created_at: player.joined_at,
+    };
+    store.buyIns.push(openingBuyIn);
+    addLocalEvent(store, {
+      gameId: game.id,
+      eventType: "buy_in_added",
+      actorPlayerId: player.id,
+      subjectPlayerId: player.id,
+      amount: openingBuyIn.amount,
+      metadata: {
+        player_name: player.name,
+        buy_in_id: openingBuyIn.id,
+        buy_in_type: "buy_in",
+      },
+      createdAt: player.joined_at,
+    });
+  }
   persistStore(store);
   emitSnapshot(game.id, store);
 
@@ -562,6 +570,20 @@ async function addHostPlayerLocal(
   if (store.players.filter((player) => player.game_id === gameId && !player.left_at).length >= 12) {
     throw new Error("This game already has the maximum number of players.");
   }
+  const player = recordHostManagedPlayerLocal(store, host, name, openingBuyIn, operationKey);
+  persistStore(store);
+  emitSnapshot(gameId, store);
+  return player;
+}
+
+function recordHostManagedPlayerLocal(
+  store: LocalStore,
+  host: Player,
+  name: string,
+  openingBuyIn: number,
+  operationKey: string,
+): Player {
+  const gameId = host.game_id;
   const now = new Date().toISOString();
   const player: Player = {
     id: randomUUID(), game_id: gameId, name, session_id: null, user_id: null,
@@ -585,8 +607,6 @@ async function addHostPlayerLocal(
       metadata: { player_name: name, buy_in_id: buyIn.id, buy_in_type: "buy_in" }, createdAt: now,
     });
   }
-  persistStore(store);
-  emitSnapshot(gameId, store);
   return player;
 }
 
@@ -1393,6 +1413,7 @@ function gameCreationSignature(input: {
   sessionId: string;
   userId: string;
   hostIsPlaying: boolean;
+  regularNames?: readonly string[];
 }): string {
   return JSON.stringify(input);
 }
@@ -1437,6 +1458,7 @@ async function createGameSupabase(
   _userId?: string | null,
   acquisitionSource?: AcquisitionSource | null,
   hostIsPlaying = true,
+  regularNames: readonly string[] = [],
 ): Promise<{ code: string; gameId: string }> {
   const { client, userId } = await ensureSupabaseReady();
   const sessionId = getSessionId();
@@ -1447,6 +1469,7 @@ async function createGameSupabase(
     sessionId,
     userId,
     hostIsPlaying,
+    regularNames: regularNames.length ? regularNames : undefined,
   });
   let request = getGameCreationRequest(signature);
 
@@ -1460,6 +1483,7 @@ async function createGameSupabase(
         input_session_id: sessionId,
         input_host_is_playing: hostIsPlaying,
         input_operation_key: request.operationKey,
+        ...(regularNames.length ? { input_regular_names: regularNames } : {}),
       })
       .abortSignal(signal)
       .single(), "We couldn't confirm whether your game was created. Retry to safely continue.");
@@ -1478,13 +1502,14 @@ async function createGameSupabase(
       }
       return { code: row.code, gameId: row.game_id };
     }
-    if (error?.code === "23505") {
+    if (error?.code === "23505" && !error.message.includes("name")) {
       // A room-code collision is known not to have committed this request, so
       // a new operation/code is safe. All unknown outcomes retain their key.
       clearGameCreationRequest(request.operationKey);
       request = getGameCreationRequest(signature);
       continue;
     }
+    if (error?.code === "23505") throw new Error(DUPLICATE_LOBBY_NAME_MESSAGE);
     if (error?.code === "PGRST202") {
       throw new Error("Update this game database to enable safe game creation retries.");
     }
@@ -1512,7 +1537,7 @@ async function setGameAcquisitionSourceSupabase(
 async function joinGameSupabase(
   code: string,
   playerName: string,
-  _userId?: string | null
+  requestOpeningBuyIn: boolean,
 ): Promise<{ gameId: string; playerId: string }> {
   const { client } = await ensureSupabaseReady();
   const sessionId = getSessionId();
@@ -1523,6 +1548,7 @@ async function joinGameSupabase(
       input_code: normalized,
       input_player_name: playerName,
       input_session_id: sessionId,
+      ...(requestOpeningBuyIn ? {} : { input_request_opening_buy_in: false }),
     })
     .abortSignal(signal)
     .single(), "We couldn't confirm whether you joined. Retry to safely continue.");
@@ -2063,7 +2089,7 @@ export async function createGame(
   buyInAmount: number,
   userId?: string | null,
   acquisitionSource?: AcquisitionSource | null,
-  options?: { hostIsPlaying?: boolean },
+  options?: { hostIsPlaying?: boolean; regularNames?: readonly string[] },
 ): Promise<{ code: string; gameId: string }> {
   const gameNameError = validateGameName(name);
   if (gameNameError) throw new Error(gameNameError);
@@ -2075,11 +2101,20 @@ export async function createGame(
 
   const normalizedGameName = name.trim();
   const normalizedHostName = hostName.trim();
+  const regularNames = (options?.regularNames ?? []).map((regular) => regular.trim());
+  if (regularNames.length > MAX_REGULAR_SEATS) throw new Error("Choose up to 11 other players.");
+  for (const regular of regularNames) {
+    const nameError = validatePlayerName(regular);
+    if (nameError) throw new Error(nameError);
+  }
+  if (uniqueRosterNames([normalizedHostName, ...regularNames]).length !== regularNames.length + 1) {
+    throw new Error(DUPLICATE_LOBBY_NAME_MESSAGE);
+  }
   const hostIsPlaying = options?.hostIsPlaying ?? true;
   const localStorageMode = usingLocalStorage();
   const result = await (localStorageMode
-    ? createGameLocal(normalizedGameName, normalizedHostName, buyInAmount, userId, acquisitionSource, hostIsPlaying)
-    : createGameSupabase(normalizedGameName, normalizedHostName, buyInAmount, userId, acquisitionSource, hostIsPlaying));
+    ? createGameLocal(normalizedGameName, normalizedHostName, buyInAmount, userId, acquisitionSource, hostIsPlaying, regularNames)
+    : createGameSupabase(normalizedGameName, normalizedHostName, buyInAmount, userId, acquisitionSource, hostIsPlaying, regularNames));
   trackProductOpsEvent("game.created", { storage_mode: localStorageMode ? "local_storage" : "supabase" }, result.gameId);
   return result;
 }
@@ -2141,16 +2176,18 @@ export async function submitGameFeedback(
 export async function joinGame(
   code: string,
   playerName: string,
-  userId?: string | null
+  userId?: string | null,
+  options?: { requestOpeningBuyIn?: boolean },
 ): Promise<{ gameId: string; playerId: string }> {
   const playerNameError = validatePlayerName(playerName);
   if (playerNameError) throw new Error(playerNameError);
 
   const normalizedPlayerName = playerName.trim();
   const localStorageMode = usingLocalStorage();
+  const requestOpeningBuyIn = options?.requestOpeningBuyIn ?? true;
   const result = await (localStorageMode
-    ? joinGameLocal(code, normalizedPlayerName, userId)
-    : joinGameSupabase(code, normalizedPlayerName, userId));
+    ? joinGameLocal(code, normalizedPlayerName, userId, requestOpeningBuyIn)
+    : joinGameSupabase(code, normalizedPlayerName, requestOpeningBuyIn));
   if (productOpsEnabled()) {
     void getGameSnapshot(result.gameId).then((snapshot) => {
       if (snapshot.players.length === 2) trackProductOpsEvent("game.second_player_joined", { storage_mode: localStorageMode ? "local_storage" : "supabase" }, result.gameId);
@@ -2164,6 +2201,31 @@ export async function joinGame(
 
 export async function getGame(code: string): Promise<Game | null> {
   return usingLocalStorage() ? getGameLocal(code) : getGameSupabase(code);
+}
+
+/** Reuse only names, and only from a table the current viewer hosted. */
+export async function getRematchRoster(code: string): Promise<string[]> {
+  const normalized = normalizeRoomCode(code);
+  if (!normalized) return [];
+  if (usingLocalStorage()) {
+    const store = loadStore();
+    const game = store.games.find((candidate) => candidate.code === normalized
+      && candidate.status === "ended" && candidate.host_session_id === getSessionId());
+    if (!game) return [];
+    return uniqueRosterNames(store.players
+      .filter((player) => player.game_id === game.id && !player.is_host)
+      .map((player) => player.name));
+  }
+
+  const { client, userId } = await ensureSupabaseReady();
+  const { data: game, error: gameError } = await client.from("games").select("id")
+    .eq("code", normalized).eq("status", "ended").eq("host_user_id", userId).maybeSingle();
+  if (gameError) throw gameError;
+  if (!game) return [];
+  const { data: players, error: playersError } = await client.from("players").select("name")
+    .eq("game_id", game.id).eq("is_host", false).order("joined_at");
+  if (playersError) throw playersError;
+  return uniqueRosterNames((players ?? []).map((player) => player.name));
 }
 
 /** Adds a seat and its optional opening buy-in atomically, without signing in as that player. */

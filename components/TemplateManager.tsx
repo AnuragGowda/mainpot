@@ -39,7 +39,7 @@ export default function TemplateManager({ templates, onChanged }: { templates: G
           <Input label="Template name" value={draft.name} maxLength={80} disabled={busy} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
           <Input label="Saved game name" value={draft.gameName} maxLength={80} disabled={busy} onChange={(event) => setDraft({ ...draft, gameName: event.target.value })} />
           <Input label="Saved buy-in" value={draft.buyIn} inputMode="decimal" prefix="$" disabled={busy} onChange={(event) => setDraft({ ...draft, buyIn: event.target.value })} />
-          <Input label="Roster reminder" value={draft.roster} disabled={busy} onChange={(event) => setDraft({ ...draft, roster: event.target.value })} />
+          <Input label="Preferred roster" value={draft.roster} disabled={busy} onChange={(event) => setDraft({ ...draft, roster: event.target.value })} />
           <div className="flex gap-2"><Button type="submit" loading={busy}>Save template</Button><Button variant="secondary" disabled={busy} onClick={() => { setEditing(null); setError(""); }}>Cancel</Button></div>
         </form> : null}
       </li>)}

@@ -83,6 +83,24 @@ export function seatClaimFromFragment(): string | null {
   return token;
 }
 
+/** Keep a pasted private invitation on the normal seat-claim route. */
+export function pastedSeatClaimPath(invite: string, origin: string): string | null {
+  const [, fragment] = invite.trim().split("#", 2);
+  const token = new URLSearchParams(fragment).get("seat");
+  if (token === null) return null;
+  let url: URL;
+  try {
+    url = new URL(invite.trim(), origin);
+  } catch {
+    throw new Error("This seat link is invalid. Ask the host for a new link.");
+  }
+  const code = /^\/game\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(url.pathname)?.[1];
+  if (!code || url.origin !== origin || !SEAT_TOKEN_PATTERN.test(token)) {
+    throw new Error("This seat link is invalid here. Open the host’s original link or ask for a new one.");
+  }
+  return `/game/${code.toUpperCase()}#seat=${token}`;
+}
+
 /** Remove a capability from browser history only after the server confirms it. */
 export function clearSeatClaimFragment(): void {
   window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);

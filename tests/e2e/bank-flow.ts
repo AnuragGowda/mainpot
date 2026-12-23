@@ -96,7 +96,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
       phase = `${device} join`;
       await page.goto(host.url());
       await page.locator("#join-prompt-name").fill(name);
-      await page.getByRole("button", { name: "Join", exact: true }).click();
+      await page.getByRole("button", { name: /^Join and request / }).click();
       await expect(page.locator("#join-prompt-name")).toHaveCount(0, { timeout: 15_000 });
       await expect(page.getByRole("heading", { name: "Shared bank regression" })).toBeVisible();
     }

@@ -33,6 +33,7 @@ export default function JoinPrompt({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const nameRef = useRef("");
+  const joining = useRef(false);
 
   useEffect(() => {
     const savedName = getPlayerName() ?? "";
@@ -87,8 +88,8 @@ export default function JoinPrompt({
     if (name.trim()) setPlayerName(name.trim());
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleJoin(requestOpeningBuyIn: boolean) {
+    if (joining.current) return;
     const trimmedName = name.trim();
     const nameError = validatePlayerName(trimmedName, "Enter your name to join.");
     if (nameError) {
@@ -98,11 +99,12 @@ export default function JoinPrompt({
     }
 
     setError(null);
+    joining.current = true;
     setLoading(true);
     try {
       setPlayerName(trimmedName);
       const userId = await getCurrentUserId();
-      const result = await joinGame(game.code, trimmedName, userId);
+      const result = await joinGame(game.code, trimmedName, userId, { requestOpeningBuyIn });
       markPostGameEntry(game.code);
       try {
         await onJoined(result.gameId);
@@ -126,7 +128,14 @@ export default function JoinPrompt({
         setError(message);
       }
       setLoading(false);
+    } finally {
+      joining.current = false;
     }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void handleJoin(false);
   }
 
   return (
@@ -172,11 +181,14 @@ export default function JoinPrompt({
               </span>
             </p>
             <p className="col-span-2 text-xs leading-5 text-gray-600">
-              Joining records this opening buy-in for the host to review.
+              You can take a seat now and request chips later. Buy-in requests go to the host for approval.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+          <p className="mt-3 text-sm text-gray-600">
+            Already on the host’s list? Ask them for your private seat link before creating a seat.
+          </p>
+          <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-3">
             <Input
               id="join-prompt-name"
               ref={nameInputRef}
@@ -192,7 +204,10 @@ export default function JoinPrompt({
               error={error ?? undefined}
             />
             <Button type="submit" fullWidth loading={loading}>
-              Join
+              Join without a buy-in
+            </Button>
+            <Button variant="secondary" fullWidth disabled={loading} onClick={() => void handleJoin(true)}>
+              Join and request {formatCurrency(game.buy_in_amount)}
             </Button>
           </form>
           <nav aria-label="Join options" className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-gray-200 pt-4 text-sm">

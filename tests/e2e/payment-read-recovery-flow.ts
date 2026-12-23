@@ -17,7 +17,7 @@ async function createGame(host: Page, name: string) {
 async function joinGame(page: Page, gameUrl: string, name: string) {
   await page.goto(gameUrl);
   await page.locator("#join-prompt-name").fill(name);
-  await page.getByRole("button", { name: "Join", exact: true }).click();
+  await page.getByRole("button", { name: /^Join and request / }).click();
   await expect(page.locator("#join-prompt-name")).toHaveCount(0, { timeout: 15_000 });
 }
 

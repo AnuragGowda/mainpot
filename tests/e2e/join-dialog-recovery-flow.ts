@@ -38,9 +38,9 @@ export async function runJoinDialogRecoveryFlow(browser: Browser, baseURL: strin
       await page.screenshot({ path: test.info().outputPath(`join-${viewport.width}x${viewport.height}-top.png`) });
       await page.locator("#join-game-details").getByText("$20.00", { exact: true }).scrollIntoViewIfNeeded();
       await expect(page.getByText("$20.00", { exact: true })).toBeInViewport();
-      await page.getByText("Joining records this opening buy-in for the host to review.").scrollIntoViewIfNeeded();
-      await page.getByRole("button", { name: "Join", exact: true }).scrollIntoViewIfNeeded();
-      await expect(page.getByRole("button", { name: "Join", exact: true })).toBeInViewport();
+      await page.getByText("You can take a seat now and request chips later.").scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: /^Join and request / }).scrollIntoViewIfNeeded();
+      await expect(page.getByRole("button", { name: /^Join and request / })).toBeInViewport();
       await page.screenshot({ path: test.info().outputPath(`join-${viewport.width}x${viewport.height}-bottom.png`) });
 
       if (viewport.width === 568) {

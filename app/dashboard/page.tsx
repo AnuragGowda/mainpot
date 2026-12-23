@@ -466,9 +466,9 @@ export default function DashboardPage() {
                         {formatSignedNet(game.netResult)}
                       </p>
                       <Link
-                        href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}`}
+                        href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}&rematch=${encodeURIComponent(game.gameCode)}`}
                         aria-label={`Play ${game.gameName} again`}
-                        className="rounded-md px-2 py-1 text-xs font-semibold text-gray-600 transition hover:bg-gray-100 hover:text-gray-950"
+                        className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-gray-600 transition hover:bg-gray-100 hover:text-gray-950"
                       >
                         Rematch
                       </Link>

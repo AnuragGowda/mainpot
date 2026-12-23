@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -11,6 +11,7 @@ import { getGame, joinGame, usingLocalStorage } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
 import { formatCurrency } from "@/lib/format";
 import { normalizeRoomCode } from "@/lib/roomcode";
+import { pastedSeatClaimPath } from "@/lib/seat-claim";
 import { getPlayerName, setActiveGame, setPlayerName } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { PLAYER_NAME_MAX_LENGTH, validatePlayerName } from "@/lib/name-validation";
@@ -41,6 +42,8 @@ export default function JoinGamePage() {
   const [joinError, setJoinError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<JoinPreview | null>(null);
+  const [seatClaimPath, setSeatClaimPath] = useState<string | null>(null);
+  const joining = useRef(false);
   const localOnly = usingLocalStorage();
 
   useEffect(() => {
@@ -51,6 +54,19 @@ export default function JoinGamePage() {
   function handleCodeChange(value: string) {
     setJoinError(null);
     setPreview(null);
+    setSeatClaimPath(null);
+    try {
+      const claimPath = pastedSeatClaimPath(value, window.location.origin);
+      if (claimPath) {
+        setSeatClaimPath(claimPath);
+        setCode(normalizeRoomCode(claimPath));
+        return;
+      }
+    } catch (err) {
+      setCode("");
+      setJoinError(joinFailureMessage(err));
+      return;
+    }
     // A pasted URL (e.g. ".../game/ABC123") extracts to the room code;
     // otherwise keep a typing-friendly partial: uppercase, drop characters
     // that can never appear in a code, cap at 6 characters.
@@ -82,6 +98,15 @@ export default function JoinGamePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (joining.current) return;
+    if (seatClaimPath) {
+      router.push(seatClaimPath);
+      return;
+    }
+    if (preview) {
+      await confirmJoin(false);
+      return;
+    }
     const details = validateDetails();
     if (!details) return;
 
@@ -98,15 +123,17 @@ export default function JoinGamePage() {
     }
   }
 
-  async function confirmJoin() {
+  async function confirmJoin(requestOpeningBuyIn: boolean) {
+    if (joining.current) return;
     const details = validateDetails();
     if (!details || !preview || preview.code !== details.normalizedCode) return;
 
+    joining.current = true;
     setLoading(true);
     try {
       setPlayerName(details.trimmedName);
       const userId = await getCurrentUserId();
-      await joinGame(details.normalizedCode, details.trimmedName, userId);
+      await joinGame(details.normalizedCode, details.trimmedName, userId, { requestOpeningBuyIn });
       setActiveGame(details.normalizedCode);
       markPostGameEntry(details.normalizedCode);
       toast("Joined the game!", "success");
@@ -114,6 +141,7 @@ export default function JoinGamePage() {
     } catch (err) {
       setJoinError(joinFailureMessage(err));
       setLoading(false);
+      joining.current = false;
     }
   }
 
@@ -175,15 +203,21 @@ export default function JoinGamePage() {
                   </div>
                 </dl>
                 <p className="mt-3 text-sm leading-6 text-gray-700">
-                  Your opening buy-in will be pending host approval.
+                  If you request your opening buy-in now, it will be pending host approval. You can also request chips later.
                 </p>
-                <Button type="button" fullWidth loading={loading} onClick={confirmJoin} className="mt-4">
+                <p className="mt-2 text-sm leading-6 text-gray-700">
+                  Already on the host’s list? Ask them for your private seat link.
+                </p>
+                <Button type="submit" fullWidth loading={loading} className="mt-4">
+                  Join without a buy-in
+                </Button>
+                <Button variant="secondary" fullWidth disabled={loading} onClick={() => void confirmJoin(true)} className="mt-2">
                   Join and record {formatCurrency(preview.buy_in_amount)} buy-in
                 </Button>
               </section>
             ) : (
               <Button type="submit" fullWidth loading={loading} disabled={!ready}>
-                View table details
+                {seatClaimPath ? "Open private seat link" : "View table details"}
               </Button>
             )}
             {localOnly ? (

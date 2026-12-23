@@ -8,8 +8,9 @@ import Input from "@/components/ui/Input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select";
 import GameSetupShell from "@/components/GameSetupShell";
 import TemplateManager from "@/components/TemplateManager";
+import RegularRoster from "@/components/RegularRoster";
 import { useToast } from "@/components/ui/Toast";
-import { createGame, getGame, recordGameEvent, usingLocalStorage } from "@/lib/data";
+import { createGame, getGame, getRematchRoster, recordGameEvent, usingLocalStorage } from "@/lib/data";
 import { getGameTemplates, saveGameTemplate, type GameTemplate } from "@/lib/account-data";
 import { getCurrentUser, getCurrentUserId } from "@/lib/auth-client";
 import { getProfileById } from "@/lib/friends";
@@ -50,6 +51,10 @@ export default function CreateGamePage() {
   const [saveTemplate, setSaveTemplate] = useState(false);
   const [templateName, setTemplateName] = useState("");
   const [preferredRoster, setPreferredRoster] = useState("");
+  const [regularNames, setRegularNames] = useState<string[]>([]);
+  const [rematchRoster, setRematchRoster] = useState<string[]>([]);
+  const [rematchLoading, setRematchLoading] = useState(false);
+  const [rematchError, setRematchError] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
   const [creationError, setCreationError] = useState<string | null>(null);
@@ -85,9 +90,17 @@ export default function CreateGamePage() {
     const params = new URLSearchParams(window.location.search);
     const suggestedName = params.get("name")?.trim().slice(0, GAME_NAME_MAX_LENGTH);
     const suggestedBuyIn = Number(params.get("buyin"));
+    const rematchCode = params.get("rematch");
     if (suggestedName) setGameName(suggestedName);
     if (Number.isFinite(suggestedBuyIn) && suggestedBuyIn > 0) {
       setBuyIn(String(suggestedBuyIn));
+    }
+    if (rematchCode) {
+      setRematchLoading(true);
+      void withTimeout(getRematchRoster(rematchCode), "Could not load last game's players.")
+        .then(setRematchRoster)
+        .catch(() => setRematchError(true))
+        .finally(() => setRematchLoading(false));
     }
     void getCurrentUser().then((currentUser) => {
       if (currentUser && !currentUser.is_anonymous) {
@@ -132,7 +145,7 @@ export default function CreateGamePage() {
         parsedBuyIn,
         userId,
         undefined,
-        { hostIsPlaying },
+        { hostIsPlaying, regularNames },
       );
       if (saveTemplate && canSaveTemplate && userId) {
         try {
@@ -141,7 +154,7 @@ export default function CreateGamePage() {
             name: templateName.trim() || trimmedGameName,
             gameName: trimmedGameName,
             buyInAmount: parsedBuyIn,
-            preferredRoster: preferredRoster.split(","),
+            preferredRoster: preferredRoster.trim() ? preferredRoster.split(",") : regularNames,
           }), "The table was created, but its recurring template could not be confirmed.");
         } catch {
           toast("Game created, but the recurring template could not be saved.", "error");
@@ -220,7 +233,6 @@ export default function CreateGamePage() {
                 </Select>
               </label>
             ) : null}
-            {preferredRoster.trim() && !saveTemplate ? <aside className="rounded-lg border border-gray-200 bg-gray-50 p-3.5"><p className="text-sm font-semibold text-gray-800">Roster reminder</p><p className="mt-1 text-sm text-gray-600">{preferredRoster}</p><p className="mt-1 text-xs text-gray-500">For your setup only. These names do not create seats; invite or add each player at the table.</p></aside> : null}
             <Input
               disabled={!ready}
               id="create-name"
@@ -286,8 +298,18 @@ export default function CreateGamePage() {
                   <Input label="Preferred roster" value={preferredRoster} onChange={(event) => setPreferredRoster(event.target.value)} placeholder="Alex, Sam, Jordan" />
                 </div>
               ) : null}
-              {saveTemplate ? <p className="mt-2 text-xs leading-5 text-gray-500">Roster names are a reminder for the host; players still join with the private game link.</p> : null}
+              {saveTemplate ? <p className="mt-2 text-xs leading-5 text-gray-500">The preferred roster is suggested each time you use this template.</p> : null}
             </div> : null}
+            {rematchLoading ? <p role="status" className="text-sm text-gray-600">Loading last game’s players…</p> : null}
+            {rematchError ? <p role="status" className="text-sm text-gray-600">Could not load last game’s players. You can include them below.</p> : null}
+            <RegularRoster
+              hostName={name}
+              suggestions={[...preferredRoster.split(","), ...rematchRoster]}
+              selected={regularNames}
+              onChange={setRegularNames}
+              disabled={loading}
+              canShareSeats={!usingLocalStorage()}
+            />
             <Button type="submit" fullWidth loading={loading} disabled={!ready}>
               {resumeGames.length ? "Start another game" : "Create game"}
             </Button>

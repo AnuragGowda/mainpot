@@ -26,7 +26,7 @@ async function expectDuplicateJoin(page: Page, gameUrl: string, name: string, na
   const input = page.locator("#join-prompt-name");
   await expect(input).toBeVisible({ timeout: 15_000 });
   await input.fill(name);
-  await page.getByRole("button", { name: "Join", exact: true }).click();
+  await page.getByRole("button", { name: /^Join and request / }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText(/already used at this table/i);
   await expect(input).toBeVisible();
 }
@@ -104,8 +104,8 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     await firstGuest.locator("#join-prompt-name").fill("Casey");
     await secondGuest.locator("#join-prompt-name").fill("  cAsEy  ");
     await Promise.all([
-      firstGuest.getByRole("button", { name: "Join", exact: true }).click(),
-      secondGuest.getByRole("button", { name: "Join", exact: true }).click(),
+      firstGuest.getByRole("button", { name: /^Join and request / }).click(),
+      secondGuest.getByRole("button", { name: /^Join and request / }).click(),
     ]);
 
     await expect.poll(async () => {

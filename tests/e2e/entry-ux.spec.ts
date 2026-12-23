@@ -1,8 +1,137 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { createDeviceContext } from "./device-context";
+import type { BuyIn, Game, GameEvent, Player } from "../../lib/types";
 
 test.describe("entry and calculator safeguards", () => {
   test.use({ serviceWorkers: "block" });
+
+  test("shows the two funding results in the isolated settlement example", async ({ page }) => {
+    await page.setContent(readFileSync("docs/design/settlement-funding-example.html", "utf8"));
+    const payments = page.getByRole("listitem");
+    await expect(payments).toHaveText(["Jordan pays Alex $10.00"]);
+    await page.getByRole("button", { name: "Host collected buy-ins" }).click();
+    await expect(payments).toHaveText(["Host pays Alex $30.00", "Host pays Jordan $10.00"]);
+    await expect(page.getByRole("row", { name: "Alex $20.00 $30.00 $10.00" })).toBeVisible();
+    await expect(page.getByRole("row", { name: "Jordan $20.00 $10.00 -$10.00" })).toBeVisible();
+    await page.getByRole("button", { name: "Pay after play" }).click();
+    await expect(payments).toHaveText(["Jordan pays Alex $10.00"]);
+  });
+
+  test("pasting a private seat link keeps its claim on the game route", async ({ page }) => {
+    await page.goto("/join");
+    const origin = new URL(page.url()).origin;
+    const token = "A".repeat(43);
+    await page.getByLabel("Room code").fill(`${origin}/game/ABC234#seat=${token}`);
+    await page.getByRole("button", { name: "Open private seat link" }).click();
+    await expect(page).toHaveURL(`${origin}/game/ABC234#seat=${token}`);
+    await page.goto("/join");
+    await page.getByLabel("Room code").fill(`https://example.invalid/game/ABC234#seat=${token}`);
+    await expect(page.getByRole("alert").filter({ hasText: "This seat link is invalid here." })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open private seat link" })).toHaveCount(0);
+  });
+
+  test("creates a rematch with selected regulars and a newcomer, each with zero opening entries", async ({ page }) => {
+    await page.goto("/create");
+    await page.getByLabel("Your name").fill("Casey");
+    await page.locator("#create-game-name").fill("Friday night");
+    await page.locator("#create-buy-in").fill("20");
+    for (const name of ["Jordan", "Alex"]) {
+      await page.getByLabel("New player").fill(name);
+      await page.getByRole("button", { name: "Include player" }).click();
+    }
+    await page.getByRole("button", { name: "Create game" }).click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    const oldCode = page.url().split("/").at(-1)!;
+
+    // Use a finished local fixture with an old verified money entry. The
+    // rematch must carry names only from this game.
+    await page.evaluate((code) => {
+      const store = JSON.parse(localStorage.getItem("ante_store")!) as {
+        games: Game[]; players: Player[]; buyIns: BuyIn[];
+      };
+      const game = store.games.find((item) => item.code === code)!;
+      game.status = "ended";
+      game.ended_at = new Date().toISOString();
+      const player = store.players.find((item) => item.game_id === game.id && item.name === "Jordan")!;
+      store.buyIns.push({
+        id: crypto.randomUUID(), game_id: game.id, player_id: player.id, amount: 60,
+        type: "buy_in", fronted_by_player_id: null, verified: true, created_at: game.ended_at,
+      });
+      localStorage.setItem("ante_store", JSON.stringify(store));
+    }, oldCode);
+
+    await page.goto(`/create?name=Friday%20night&buyin=20&rematch=${oldCode}`);
+    await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).not.toBeChecked();
+    await page.getByRole("checkbox", { name: "Jordan", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Jordan", exact: true }).uncheck();
+    await page.getByRole("checkbox", { name: "Jordan", exact: true }).check();
+    await page.getByLabel("New player").fill("Ｊｏｒｄａｎ");
+    await page.getByRole("button", { name: "Include player" }).click();
+    await expect(page.getByText("This player is already included.")).toBeVisible();
+    await page.getByLabel("New player").fill("Taylor");
+    await page.getByLabel("New player").press("Enter");
+    await page.getByLabel("Add my opening buy-in").uncheck();
+    await page.getByRole("button", { name: "Create game" }).click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    const code = page.url().split("/").at(-1)!;
+    const ledger = await readLocalLedger(page, code);
+    expect(ledger.players.map((player) => player.name).sort()).toEqual(["Casey", "Jordan", "Taylor"]);
+    expect(ledger.players.filter((player) => !player.is_host)).toMatchObject([
+      { user_id: null, session_id: null },
+      { user_id: null, session_id: null },
+    ]);
+    expect(ledger.buyIns).toEqual([]);
+    expect(ledger.events.filter((event) => event.event_type === "buy_in_added")).toEqual([]);
+  });
+
+  test("allows direct and code guests to join before a buy-in, with only one later request", async ({ page }) => {
+    await page.goto("/create");
+    await page.locator("#create-name").fill("Casey");
+    await page.locator("#create-game-name").fill("Seat first");
+    await page.locator("#create-buy-in").fill("20");
+    await page.getByLabel("Add my opening buy-in").uncheck();
+    await page.getByLabel("New player").fill("Jordan Doe");
+    await page.getByRole("button", { name: "Include player" }).click();
+    await page.getByRole("button", { name: "Create game" }).click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    const code = page.url().split("/").at(-1)!;
+    await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
+    await page.goto(`/game/${code}`);
+    await expect(page.getByText(/ask them for your private seat link/i)).toBeVisible();
+    await page.getByLabel("Your name").fill("JORDAN  DOE");
+    await page.getByRole("button", { name: "Join without a buy-in" }).click();
+    await expect(page.getByText(/that name is already used/i)).toBeVisible();
+    await page.getByLabel("Your name").fill("Taylor");
+    await page.getByRole("button", { name: "Join without a buy-in" }).click();
+    await expect(page.getByRole("button", { name: "Buy in · $20.00" })).toBeVisible();
+    expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
+
+    await page.goto("/join");
+    await page.getByLabel("Room code").fill(code);
+    await page.getByRole("button", { name: "View table details" }).click();
+    await page.getByRole("button", { name: "Join and record $20.00 buy-in" }).click();
+    await expect(page.getByRole("button", { name: "Buy in · $20.00" })).toBeVisible();
+    expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
+
+    await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
+    await page.goto("/join");
+    await page.getByLabel("Your name").fill("Sam");
+    await page.getByLabel("Room code").fill(code);
+    await page.getByRole("button", { name: "View table details" }).click();
+    await page.getByRole("button", { name: "Join without a buy-in" }).click();
+    await expect(page.getByRole("button", { name: "Buy in · $20.00" })).toBeVisible();
+    expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
+    await page.getByRole("button", { name: "Buy in · $20.00" }).click();
+    await page.getByRole("button", { name: "Add buy-in", exact: true }).click();
+    await expect(page.getByText("$20.00 awaiting host confirmation")).toBeVisible();
+    const ledger = await readLocalLedger(page, code);
+    expect(ledger.players.map((player) => player.name).sort()).toEqual(["Casey", "Jordan Doe", "Sam", "Taylor"]);
+    expect(ledger.buyIns).toMatchObject([
+      { player_id: ledger.players.find((player) => player.name === "Sam")?.id, amount: 20, verified: false },
+    ]);
+    expect(ledger.events.filter((event) => event.event_type === "buy_in_added")).toHaveLength(1);
+  });
 
   test("keeps local-only failures actionable without discarding a typed join request", async ({ browser, baseURL }) => {
     const hostContext = await createDeviceContext(browser, { baseURL });
@@ -88,3 +217,17 @@ test.describe("entry and calculator safeguards", () => {
     await expect(results).toContainText("$20.00");
   });
 });
+
+async function readLocalLedger(page: import("@playwright/test").Page, code: string) {
+  return page.evaluate((gameCode) => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!) as {
+      games: Game[]; players: Player[]; buyIns: BuyIn[]; events: GameEvent[];
+    };
+    const gameId = store.games.find((game) => game.code === gameCode)?.id;
+    return {
+      players: store.players.filter((player) => player.game_id === gameId),
+      buyIns: store.buyIns.filter((buyIn) => buyIn.game_id === gameId),
+      events: store.events.filter((event) => event.game_id === gameId),
+    };
+  }, code);
+}

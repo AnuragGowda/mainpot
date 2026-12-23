@@ -59,7 +59,7 @@ async function joinGame(page: import("@playwright/test").Page, gameUrl: string, 
   await page.goto(gameUrl);
   await expect(page.getByRole("dialog", { name: "Realtime test game" })).toBeVisible({ timeout: 15_000 });
   await page.locator("#join-prompt-name").fill(name);
-  await page.getByRole("button", { name: "Join", exact: true }).click();
+  await page.getByRole("button", { name: /^Join and request / }).click();
   await expect(page.getByRole("dialog", { name: "Realtime test game" })).toHaveCount(0, { timeout: 15_000 });
   await expect(playerCard(page, name)).toBeVisible({ timeout: 15_000 });
 }
@@ -97,7 +97,7 @@ test("requires visitors to join before viewing an active game", async ({ browser
     await expect(dialog).toBeVisible();
 
     await guest.locator("#join-prompt-name").fill("Jordan");
-    await guest.getByRole("button", { name: "Join", exact: true }).click();
+    await guest.getByRole("button", { name: /^Join and request / }).click();
     await expect(
       guest.getByRole("heading", { name: "Realtime test game" }),
     ).toBeVisible({ timeout: 15_000 });
