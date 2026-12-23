@@ -14,7 +14,7 @@ import ActivityFeed from "@/components/GameRoom/ActivityFeed";
 import BuyInActions from "@/components/GameRoom/BuyInActions";
 import JoinPrompt from "@/components/GameRoom/JoinPrompt";
 import HostLeaveButton from "@/components/GameRoom/HostLeaveButton";
-import PendingApprovals from "@/components/GameRoom/PendingApprovals";
+import PendingApprovals, { type ApprovalProgress } from "@/components/GameRoom/PendingApprovals";
 import OutstandingAdvances from "@/components/GameRoom/OutstandingAdvances";
 import EarlyCashOutButton from "@/components/GameRoom/EarlyCashOutButton";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
@@ -47,7 +47,9 @@ import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { pendingPot, verifiedPot } from "@/lib/game";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { clearActiveGame, setActiveGame } from "@/lib/session";
-import type { GameSnapshot, GameStatus } from "@/lib/types";
+import { withTimeout } from "@/lib/request-timeout";
+import { getEarlyCashOutReview } from "@/lib/settlement";
+import type { EarlyCashOut, Game, GameSnapshot, GameStatus } from "@/lib/types";
 import { classifyProductOpsFailure, trackProductOpsEvent } from "@/lib/product-ops";
 
 function LoadingScreen() {
@@ -71,7 +73,7 @@ function NotFoundScreen() {
           Game not found
         </h1>
         <p className="mt-1.5 text-sm text-gray-500">
-          Check the code and try again.
+          Check the code or ask the host for the current link. This room may have expired.
         </p>
         <Link
           href="/join"
@@ -84,7 +86,30 @@ function NotFoundScreen() {
   );
 }
 
-function GameLoadErrorScreen({ message }: { message: string }) {
+function ClosedRoomScreen({ game, onRetry }: { game: Game; onRetry: () => void }) {
+  const localMode = usingLocalStorage();
+  return (
+    <main tabIndex={-1} id="main-content" className="flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
+      <Card padding="lg" className="w-full max-w-md text-center">
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">This table is closed</h1>
+        <p className="mt-2 break-words text-sm leading-6 text-gray-600">
+          {game.name} is {game.status === "ended" ? "finished" : "settling"}. Return in the browser you played in{localMode ? "." : " or sign in with the account you used at this table."}
+        </p>
+        <p className="mt-2 text-sm leading-6 text-gray-600">Ask {game.host_name} for the payment record if you still need the results.</p>
+        <div className="mt-6 grid gap-3">
+          {!localMode ? (
+            <Link href={`/signin?next=${encodeURIComponent(`/game/${game.code}`)}`} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-950 px-4 font-medium text-white">
+              Sign in to your seat
+            </Link>
+          ) : null}
+          <Button fullWidth variant="secondary" onClick={onRetry}>Retry this room</Button>
+        </div>
+      </Card>
+    </main>
+  );
+}
+
+function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <main tabIndex={-1} id="main-content" className="flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
       <Card padding="lg" className="w-full max-w-md text-center">
@@ -93,11 +118,11 @@ function GameLoadErrorScreen({ message }: { message: string }) {
         </h1>
         <p className="mt-2 text-sm leading-6 text-gray-600">{message}</p>
         <p className="mt-2 text-sm leading-6 text-gray-500">
-          Reload to try again, or return to setup to find your saved games.
+          Check your connection, then retry in this browser to keep your seat.
         </p>
         <div className="mt-6 grid gap-3">
-          <Button fullWidth onClick={() => window.location.reload()}>
-            Reload game
+          <Button fullWidth onClick={onRetry}>
+            Retry this room
           </Button>
           <Button fullWidth variant="secondary" onClick={() => navigateToFreshAppPage("/create")}>
             Back to game setup
@@ -163,6 +188,8 @@ function GameRoom({ code }: { code: string }) {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryRoom = () => setLoadAttempt((attempt) => attempt + 1);
   const [syncStatus, setSyncStatus] =
     useState<GameSyncStatus>("connecting");
   const { sessionId, userId } = usePlayerIdentity();
@@ -208,7 +235,7 @@ function GameRoom({ code }: { code: string }) {
     async function load() {
       let journeyId: string | undefined;
       try {
-        const game = await getGame(code);
+        const game = await withTimeout(getGame(code), "The room lookup took too long.");
         if (cancelled) {
           return;
         }
@@ -227,7 +254,7 @@ function GameRoom({ code }: { code: string }) {
           await claimHostManagedSeat(game.id, seatToken);
           if (cancelled) return;
         }
-        const gameSnapshot = await getGameSnapshot(game.id);
+        const gameSnapshot = await withTimeout(getGameSnapshot(game.id), "The table took too long to load.");
         if (seatToken && !cancelled) {
           clearSeatClaimFragment();
           toast("Your recorded seat is ready.", "success");
@@ -292,7 +319,6 @@ function GameRoom({ code }: { code: string }) {
             },
             journeyId,
           );
-          toast(message, "error");
         }
       }
     }
@@ -309,7 +335,7 @@ function GameRoom({ code }: { code: string }) {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [code, sessionId, toast]);
+  }, [code, sessionId, loadAttempt, toast]);
 
   const currentPlayer = snapshot
     ? resolveCurrentPlayer(snapshot.players, sessionId, userId)
@@ -488,19 +514,49 @@ function GameRoom({ code }: { code: string }) {
     }
   }
 
-  async function handleApproveEarlyCashOut(earlyCashOutId: string): Promise<void> {
+  async function readPendingEarlyCashOut(request: EarlyCashOut) {
+    const latest = await withTimeout(getGameSnapshot(request.game_id), "Could not refresh the cash-out request. Try again.");
+    setSnapshot(latest);
+    const current = latest.earlyCashOuts.find((item) => item.id === request.id);
+    if (latest.game.status !== "active" || current?.status !== "requested"
+      || current.updated_at !== request.updated_at || current.cash_out_amount !== request.cash_out_amount) {
+      throw new Error("This request changed. Review the current cash-out before continuing.");
+    }
+    return { latest, current };
+  }
+
+  async function handleApproveEarlyCashOut(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>): Promise<void> {
     try {
-      await approveEarlyCashOut(earlyCashOutId);
+      const { latest, current } = await readPendingEarlyCashOut(request);
+      const review = getEarlyCashOutReview(latest, current);
+      if (review.hostId !== reviewed.hostId || review.buyInAmount !== reviewed.buyInAmount
+        || review.fundingAdjustment !== reviewed.fundingAdjustment || review.priorCarry !== reviewed.priorCarry
+        || review.pendingCount > 0) {
+        throw new Error("The buy-ins or host changed. Review the updated payment before locking.");
+      }
+      await approveEarlyCashOut(request.id);
       toast("Early cash-out locked — payment is ready", "success");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not approve the early cash-out.", "error");
     }
   }
 
+  async function handleCorrectEarlyCashOut(request: EarlyCashOut, amount: number): Promise<boolean> {
+    try {
+      const { current } = await readPendingEarlyCashOut(request);
+      await requestEarlyCashOut(current.game_id, current.player_id, amount);
+      toast("Cash-out request updated for review", "success");
+      return true;
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not correct the early cash-out.", "error");
+      return false;
+    }
+  }
+
   async function handleCancelEarlyCashOut(earlyCashOutId: string): Promise<void> {
     try {
       await cancelEarlyCashOut(earlyCashOutId);
-      toast(isHost ? "Early cash-out declined" : "Early cash-out cancelled");
+      toast(isHost ? "Early cash-out returned for correction" : "Early cash-out cancelled");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not cancel the early cash-out.", "error");
     }
@@ -509,6 +565,7 @@ function GameRoom({ code }: { code: string }) {
   async function handleVerify(buyInId: string) {
     try {
       await verifyBuyIn(buyInId);
+      showVerifiedBuyIns(new Set([buyInId]));
       toast("Buy-in verified", "success");
     } catch (err) {
       toast(
@@ -518,18 +575,54 @@ function GameRoom({ code }: { code: string }) {
     }
   }
 
-  async function handleVerifyAll(buyInIds: string[]) {
-    try {
-      for (const buyInId of buyInIds) {
-        await verifyBuyIn(buyInId);
-      }
-      toast(`${buyInIds.length} entries verified`, "success");
-    } catch (err) {
-      toast(
-        err instanceof Error ? err.message : "Failed to verify every entry.",
-        "error",
-      );
+  function showVerifiedBuyIns(approved: Set<string>) {
+    setSnapshot((current) => current ? {
+      ...current,
+      buyIns: current.buyIns.map((entry) => approved.has(entry.id) ? { ...entry, verified: true } : entry),
+    } : current);
+  }
+
+  async function handleVerifyAll(buyInIds: string[]): Promise<ApprovalProgress> {
+    const approved = new Set<string>();
+    let remainingIds = buyInIds;
+    let failedId: string | null = null;
+    if (!snapshot) return { approvedIds: [], remainingIds, failedId };
+
+    async function reconcileApprovals(gameId: string) {
+      const latest = await withTimeout(getGameSnapshot(gameId), "Could not check the current approvals.");
+      setSnapshot(latest);
+      const entries = new Map(latest.buyIns.map((item) => [item.id, item]));
+      remainingIds = remainingIds.filter((id) => {
+        if (entries.get(id)?.verified) approved.add(id);
+        return entries.has(id) && !approved.has(id);
+      });
     }
+
+    try {
+      await reconcileApprovals(snapshot.game.id);
+      for (const buyInId of remainingIds) {
+        failedId = buyInId;
+        await verifyBuyIn(buyInId);
+        approved.add(buyInId);
+      }
+      remainingIds = [];
+    } catch {
+      // A failed response can follow a committed approval. Check the ledger
+      // before labeling the result or retrying any IDs from the interrupted batch.
+      remainingIds = remainingIds.filter((id) => !approved.has(id));
+      if (failedId) {
+        try {
+          await reconcileApprovals(snapshot.game.id);
+        } catch {
+          // The next attempt reads the ledger again before sending any writes.
+        }
+      }
+    }
+    showVerifiedBuyIns(approved);
+    if (!remainingIds.length && approved.size) {
+      toast(`${approved.size} ${approved.size === 1 ? "entry" : "entries"} verified`, "success");
+    }
+    return { approvedIds: [...approved], remainingIds, failedId: failedId && remainingIds.includes(failedId) ? failedId : null };
   }
 
   async function handleEdit(buyInId: string, amount: number, operationKey: string) {
@@ -643,7 +736,7 @@ function GameRoom({ code }: { code: string }) {
   }
 
   if (loadError) {
-    return <GameLoadErrorScreen message={loadError} />;
+    return <GameLoadErrorScreen message={loadError} onRetry={retryRoom} />;
   }
 
   if (!snapshot) {
@@ -651,6 +744,9 @@ function GameRoom({ code }: { code: string }) {
   }
 
   if (!currentPlayer) {
+    if (snapshot.game.status !== "active") {
+      return <ClosedRoomScreen game={snapshot.game} onRetry={retryRoom} />;
+    }
     return (
       <JoinPrompt
         game={snapshot.game}
@@ -706,6 +802,7 @@ function GameRoom({ code }: { code: string }) {
             isHost={isHost}
             onApprove={handleApproveEarlyCashOut}
             onCancel={handleCancelEarlyCashOut}
+            onCorrect={handleCorrectEarlyCashOut}
           />
         </RoomSectionBoundary>
         <OutstandingAdvances
@@ -732,7 +829,7 @@ function GameRoom({ code }: { code: string }) {
       </div>
 
       {currentPlayer && !leftGame && currentEarlyCashOut?.status !== "requested" ? (
-        <div className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-white/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
+        <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-white/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
           <div className="mx-auto flex w-full max-w-3xl gap-2">
             <BuyInActions
               game={snapshot.game}
@@ -769,13 +866,13 @@ function GameRoom({ code }: { code: string }) {
       ) : null}
 
       {currentPlayer && !leftGame && currentEarlyCashOut?.status === "requested" ? (
-        <div className="fixed inset-x-0 bottom-0 border-t border-amber-200 bg-amber-50/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm font-medium text-amber-950 backdrop-blur">
+        <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 border-t border-amber-200 bg-amber-50/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm font-medium text-amber-950 backdrop-blur">
           Waiting for {snapshot.game.host_name} to confirm your early cash-out.
         </div>
       ) : null}
 
       {currentPlayer && leftGame ? (
-        <div className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-gray-50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm text-gray-500">
+        <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-gray-50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm text-gray-500">
           {currentEarlyCashOut?.status === "locked"
             ? "You cashed out early. Your payment record is above."
             : `You left this game. Ask ${snapshot.game.host_name} to return your existing seat to the table.`}

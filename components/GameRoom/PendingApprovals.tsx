@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleCheck, Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
@@ -14,9 +14,15 @@ interface PendingApprovalsProps {
   snapshot: GameSnapshot;
   isHost: boolean;
   onVerify: (buyInId: string) => Promise<void>;
-  onVerifyAll: (buyInIds: string[]) => Promise<void>;
+  onVerifyAll: (buyInIds: string[]) => Promise<ApprovalProgress>;
   onEdit: (buyInId: string, amount: number, operationKey: string) => Promise<void>;
   onRemove: (buyInId: string) => void;
+}
+
+export interface ApprovalProgress {
+  approvedIds: string[];
+  remainingIds: string[];
+  failedId: string | null;
 }
 
 export default function PendingApprovals({
@@ -33,10 +39,28 @@ export default function PendingApprovals({
   const [editError, setEditError] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [approvingAll, setApprovingAll] = useState(false);
+  const batchInFlight = useRef(false);
+  const [progress, setProgress] = useState<ApprovalProgress | null>(null);
   if (!isHost) return null;
 
   const pending = snapshot.buyIns.filter((buyIn) => !buyIn.verified);
   if (!pending.length) return null;
+  const retryIds = progress?.remainingIds.filter((id) => pending.some((item) => item.id === id)) ?? [];
+  const actionsBusy = approvingAll || savingId !== null;
+
+  async function approveBatch(retry: boolean) {
+    if (batchInFlight.current) return;
+    batchInFlight.current = true;
+    setApprovingAll(true);
+    try {
+      const result = await onVerifyAll(retry ? retryIds : pending.map((entry) => entry.id));
+      const approvedIds = retry ? [...(progress?.approvedIds ?? []), ...result.approvedIds] : result.approvedIds;
+      setProgress({ ...result, approvedIds });
+    } finally {
+      batchInFlight.current = false;
+      setApprovingAll(false);
+    }
+  }
 
   return (
     <section aria-labelledby="approvals-heading">
@@ -59,24 +83,23 @@ export default function PendingApprovals({
                 Check each recorded amount before approving it.
               </p>
             </div>
-            {pending.length > 1 ? (
+            {retryIds.length > 0 || pending.length > 1 ? (
               <Button
                 size="sm"
                 className="w-full sm:w-auto sm:shrink-0"
                 loading={approvingAll}
-                onClick={async () => {
-                  setApprovingAll(true);
-                  try {
-                    await onVerifyAll(pending.map((buyIn) => buyIn.id));
-                  } finally {
-                    setApprovingAll(false);
-                  }
-                }}
+                disabled={actionsBusy}
+                onClick={() => void approveBatch(retryIds.length > 0)}
               >
-                Approve all
+                {retryIds.length > 0 ? "Retry remaining approvals" : "Approve all"}
               </Button>
             ) : null}
           </div>
+          {retryIds.length > 0 ? (
+            <p role="status" className="mt-3 text-sm font-medium text-amber-900">
+              {progress?.approvedIds.length ?? 0} approved · {retryIds.length} unresolved in this batch.
+            </p>
+          ) : null}
         </div>
         <ul className="divide-y divide-amber-100">
           {pending.map((buyIn) => {
@@ -97,6 +120,11 @@ export default function PendingApprovals({
                       <p className="mt-0.5 text-xs text-gray-500">
                         {buyIn.type === "rebuy" ? "Rebuy" : "Buy-in"}
                       </p>
+                      {retryIds.includes(buyIn.id) ? (
+                        <p className="mt-1 text-xs font-medium text-amber-800">
+                          {progress?.failedId === buyIn.id ? "Approval interrupted here" : "Still pending in this batch"}
+                        </p>
+                      ) : null}
                       {lender ? (
                         <p className="mt-1 text-xs font-medium text-amber-700">
                           Outstanding advance owed to {lender.name}
@@ -112,6 +140,7 @@ export default function PendingApprovals({
                       size="sm"
                       className="flex-1 sm:flex-none"
                       onClick={() => void onVerify(buyIn.id)}
+                      disabled={actionsBusy}
                       leftIcon={<CircleCheck aria-hidden size={16} />}
                     >
                       Approve
@@ -130,7 +159,7 @@ export default function PendingApprovals({
                         setEditOperationKey(editing ? null : randomUUID());
                         setEditError("");
                       }}
-                      disabled={savingId !== null}
+                      disabled={actionsBusy}
                     >
                       <Pencil aria-hidden size={15} />
                     </Button>
@@ -143,6 +172,7 @@ export default function PendingApprovals({
                       confirmLabel="Remove entry"
                       aria-label={`Remove ${player?.name ?? "player"} ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} of ${formatCurrency(buyIn.amount)}`}
                       title="Remove entry"
+                      disabled={actionsBusy}
                       onConfirm={() => onRemove(buyIn.id)}
                     >
                       <Trash2 aria-hidden size={15} />
@@ -184,11 +214,11 @@ export default function PendingApprovals({
                         if (next !== amount) setEditOperationKey(randomUUID());
                         setAmount(next);
                       }}
-                      disabled={savingId === buyIn.id}
+                      disabled={actionsBusy}
                     />
                     {editError ? <p role="alert" className="text-sm text-red-700 sm:mb-2">{editError}</p> : null}
-                    <Button type="submit" className="mb-px" loading={savingId === buyIn.id}>
-                      Save
+                    <Button type="submit" className="mb-px" loading={savingId === buyIn.id} disabled={actionsBusy}>
+                      Save and approve
                     </Button>
                     <Button
                       variant="ghost"
@@ -198,7 +228,7 @@ export default function PendingApprovals({
                         setEditOperationKey(null);
                         setEditError("");
                       }}
-                      disabled={savingId === buyIn.id}
+                      disabled={actionsBusy}
                     >
                       Cancel
                     </Button>

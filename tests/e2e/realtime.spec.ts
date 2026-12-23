@@ -215,7 +215,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     await expect(paymentLedger.locator(":scope > summary")).toContainText("0 of 1 payment marked sent · includes early cash-outs");
     const personal = host.locator('section[aria-labelledby="your-settlement-heading"]');
     await expect(personal.getByRole("heading")).toHaveText("You owe $10.00.");
-    await expect(personal).toContainText("Your net result: $0.00");
+    await expect(personal).toContainText("Your net result: -$10.00");
     await personal.getByTitle("Mark sent").click();
     await expect(personal.getByRole("heading")).toHaveText("All your payments are marked sent.");
     await expect(paymentLedger.locator(":scope > summary")).toContainText("1 of 1 payment marked sent · includes early cash-outs");

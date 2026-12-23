@@ -4,9 +4,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { validateCurrencyAmount } from "@/lib/currency-input";
 import { formatCurrency, formatSignedNet, round2 } from "@/lib/format";
 import { playerVerifiedInvested } from "@/lib/game";
-import { calculateEarlyCashOutNet } from "@/lib/settlement";
+import { calculateEarlyCashOutNet, getEarlyCashOutCarry } from "@/lib/settlement";
 import type { GameSnapshot } from "@/lib/types";
 
 interface EarlyCashOutButtonProps {
@@ -41,10 +42,12 @@ export default function EarlyCashOutButton({
     (buyIn) => !buyIn.verified
       && (buyIn.player_id === currentPlayerId || buyIn.fronted_by_player_id === currentPlayerId)
   );
-  const parsedAmount = round2(Number(amount));
-  const amountValid = amount.trim() !== "" && Number.isFinite(parsedAmount) && parsedAmount >= 0;
+  const amountError = validateCurrencyAmount(amount);
+  const amountValid = !amountError;
+  const parsedAmount = Number(amount);
+  const priorCarry = getEarlyCashOutCarry(snapshot.earlyCashOuts, currentPlayerId);
   const net = amountValid
-    ? calculateEarlyCashOutNet(snapshot.buyIns, currentPlayerId, parsedAmount)
+    ? round2(calculateEarlyCashOutNet(snapshot.buyIns, currentPlayerId, parsedAmount) + priorCarry)
     : null;
   const verifiedInvested = playerVerifiedInvested(snapshot, currentPlayerId);
 
@@ -161,6 +164,7 @@ export default function EarlyCashOutButton({
                         onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))}
                         placeholder="0.00"
                         aria-label="Final chips for early cash-out"
+                        error={amount ? amountError ?? undefined : undefined}
                         autoFocus
                         disabled={requesting}
                       />
@@ -170,9 +174,10 @@ export default function EarlyCashOutButton({
                         <span>Host-confirmed buy-ins</span>
                         <span className="font-medium tabular-nums text-gray-900">{formatCurrency(verifiedInvested)}</span>
                       </div>
+                      {priorCarry !== 0 && <p className="mt-2 text-xs text-gray-600">Prior early payments {formatSignedNet(priorCarry)}</p>}
                       {net != null ? (
                         <div className="mt-2 flex justify-between gap-4 border-t border-gray-200 pt-2">
-                          <span className="font-medium text-gray-900">Your locked result</span>
+                          <span className="font-medium text-gray-900">Estimated payment result</span>
                           <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(net)}</span>
                         </div>
                       ) : null}

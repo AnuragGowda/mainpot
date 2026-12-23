@@ -27,6 +27,7 @@ import {
   calculateBankSettlement,
   calculateMinTransfers,
   getEarlyCashOutTransfer,
+  getFullNightNets,
   rollForwardEarlyCashOuts,
 } from "@/lib/settlement";
 import type { DiscrepancyAllocationMethod } from "@/lib/settlement";
@@ -257,16 +258,11 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const allocatedNets = allocation
     ? applyDiscrepancyAllocation(nets, difference, allocation)
     : nets;
-  const recapNets = rawNets.map((player) => {
-    const before = nets.find((item) => item.playerId === player.playerId);
-    const after = allocatedNets.find((item) => item.playerId === player.playerId);
-    const discrepancyAdjustment = before && after ? after.net - before.net : 0;
-    return { ...player, net: round2(player.net + discrepancyAdjustment) };
-  });
-  const currentPlayerNetBeforeDiscrepancy = nets.find(
+  const fullNightNets = getFullNightNets(rawNets, nets, allocatedNets);
+  const currentPlayerNetBeforeDiscrepancy = rawNets.find(
     (player) => player.playerId === currentPlayerId
   )?.net;
-  const currentPlayerFinalNet = allocatedNets.find(
+  const currentPlayerFinalNet = fullNightNets.find(
     (player) => player.playerId === currentPlayerId
   )?.net;
   const selectedCapacity = allocationEligible
@@ -305,9 +301,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     const transfer = getEarlyCashOutTransfer(earlyCashOut, snapshot.players);
     return transfer ? [{ earlyCashOut, transfer }] : [];
   });
-  const recapTransfers = earlyCashOutPayments
-    .map(({ transfer }) => transfer)
-    .concat(activeTabTransfers);
+  const earlyCashOutTransfers = earlyCashOutPayments.map(({ transfer }) => transfer);
   const personalPayments: SettlementPaymentTransfer[] = [
     ...earlyCashOutPayments.map(({ earlyCashOut, transfer }) => ({
       mode: "early_exit" as const,
@@ -331,6 +325,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const canEditSettlementPlan = isHost && snapshot.game.status === "settling";
   const settlementPlanReadOnly = !canEditSettlementPlan;
   const status = statusMeta[snapshot.game.status];
+  const guestExpiry = snapshot.game.host_is_anonymous && snapshot.game.expires_at
+    ? new Date(snapshot.game.expires_at)
+    : null;
 
   useEffect(() => {
     if (snapshot.game.status !== "ended" || window.location.hash !== "#payment-ledger") return;
@@ -345,16 +342,15 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     playerId: string,
     amount: number,
     operationKey: string,
-  ): Promise<boolean> {
+  ) {
     try {
-      await addCashOut(snapshot.game.id, playerId, amount, operationKey);
-      return true;
+      return await addCashOut(snapshot.game.id, playerId, amount, operationKey);
     } catch (err) {
       toast(
         err instanceof Error ? err.message : "Failed to save cash-out.",
         "error"
       );
-      return false;
+      return null;
     }
   }
 
@@ -456,7 +452,14 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         </div>
 
         <div className="mt-5 flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm leading-6 text-gray-600">{snapshot.game.status === "ended" ? "This game is saved. Start a fresh table with the same buy-in." : "Play has ended. You can start another table while these cash-outs stay saved."}</p>
+          <p className="text-sm leading-6 text-gray-600">
+            {guestExpiry && Number.isFinite(guestExpiry.getTime()) ? (
+              <>Guest room access ends <time dateTime={guestExpiry.toISOString()}>{guestExpiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
+                {snapshot.game.status === "ended" ? isHost
+                  ? " Copy the payment record from the full settlement plan before then."
+                  : " Save your game card before then." : ""}</>
+            ) : snapshot.game.status === "ended" ? "This game is saved. Start a fresh table with the same buy-in." : "Play has ended. You can start another table while these cash-outs stay saved."}
+          </p>
           <Button className="shrink-0" onClick={() => navigateToFreshAppPage(`/create?name=${encodeURIComponent(snapshot.game.name)}&buyin=${snapshot.game.buy_in_amount}`)}>
             Start another table <ArrowRight aria-hidden size={16} />
           </Button>
@@ -493,7 +496,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
 
           <div>
             {isHost ? (
-              <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6">
+              <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6">
                 <div className="mx-auto flex max-w-5xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                   <p role="status" className="text-center text-sm text-gray-600 sm:text-left">
                     {allCashOutsEntered
@@ -607,8 +610,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 <DiscrepancyImpact
                   amount={Math.abs(difference)}
                   allocation={allocation}
-                  beforeNets={nets}
-                  finalNets={allocatedNets}
+                  beforeNets={rawNets}
+                  finalNets={fullNightNets}
                 />
               </div>
             ) : null}
@@ -683,8 +686,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   <DiscrepancyImpact
                     amount={Math.abs(difference)}
                     allocation={allocation}
-                    beforeNets={nets}
-                    finalNets={allocatedNets}
+                    beforeNets={rawNets}
+                    finalNets={fullNightNets}
                   />
                 ) : null}
               </div>
@@ -782,8 +785,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
             <SettlementSummary
               snapshot={snapshot}
               game={snapshot.game}
-              transfers={recapTransfers}
-              nets={recapNets}
+              transfers={activeTabTransfers}
+              earlyCashOutTransfers={earlyCashOutTransfers}
+              nets={fullNightNets}
               mode={displayedTab}
               bankName={bankPlayer?.name}
               totalBoughtIn={totalBoughtIn}
@@ -830,8 +834,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 <DiscrepancyImpact
                   amount={Math.abs(difference)}
                   allocation={allocation}
-                  beforeNets={nets}
-                  finalNets={allocatedNets}
+                  beforeNets={rawNets}
+                  finalNets={fullNightNets}
                 />
               ) : null}
               {snapshot.game.status === "settling" ? (
@@ -921,7 +925,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 >
                   Net results
                 </h2>
-                <NetList nets={allocatedNets} />
+                <NetList nets={fullNightNets} />
               </section>
             </div>
           ) : (
@@ -979,11 +983,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 >
                   Net results
                 </h2>
-                <NetList
-                  nets={allocatedNets}
-                  bankPlayerId={selectedBankPlayerId}
-                  bankResidual={0}
-                />
+                <NetList nets={fullNightNets} />
               </section>
             </div>
               )}
@@ -993,7 +993,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   snapshot={snapshot}
                   game={snapshot.game}
                   transfers={activeTabTransfers}
-                  nets={allocatedNets}
+                  earlyCashOutTransfers={earlyCashOutTransfers}
+                  nets={fullNightNets}
                   mode={displayedTab}
                   bankName={bankPlayer?.name}
                   totalBoughtIn={totalBoughtIn}
@@ -1002,21 +1003,22 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   presentation="record"
                   discrepancyAllocation={allocation}
                   discrepancyAmount={balanced ? 0 : Math.abs(difference)}
-                  beforeDiscrepancyNets={nets}
+                  beforeDiscrepancyNets={rawNets}
                 />
               ) : (
                 <SettlementSummary
                   snapshot={snapshot}
                   game={snapshot.game}
                   transfers={activeTabTransfers}
-                  nets={allocatedNets}
+                  earlyCashOutTransfers={earlyCashOutTransfers}
+                  nets={fullNightNets}
                   mode={displayedTab}
                   bankName={bankPlayer?.name}
                   totalBoughtIn={totalBoughtIn}
                   isHost={isHost}
                   discrepancyAllocation={allocation}
                   discrepancyAmount={balanced ? 0 : Math.abs(difference)}
-                  beforeDiscrepancyNets={nets}
+                  beforeDiscrepancyNets={rawNets}
                 />
               )}
             </div>

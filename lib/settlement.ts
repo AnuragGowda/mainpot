@@ -1,5 +1,6 @@
-import type { BuyIn, EarlyCashOut, Player } from "./types";
+import type { BuyIn, EarlyCashOut, GameSnapshot, Player } from "./types";
 import type { SettlementMode } from "./payments";
+import { playerVerifiedInvested } from "./game";
 
 export interface Transfer {
   from: string;
@@ -83,6 +84,28 @@ export function calculateEarlyCashOutNet(
   return round2(cashOutAmount - invested + getPlayerFundingAdjustment(buyIns, playerId));
 }
 
+/** Prior early payments roll forward when their former host also leaves. */
+export function getEarlyCashOutCarry(earlyCashOuts: EarlyCashOut[], playerId: string): number {
+  return round2(earlyCashOuts.reduce((carry, item) => item.status === "locked" && item.bank_player_id === playerId
+    ? carry + (item.net_amount ?? 0) : carry, 0));
+}
+
+export function getEarlyCashOutReview(snapshot: GameSnapshot, request: EarlyCashOut) {
+  const playerId = request.player_id;
+  const buyInAmount = playerVerifiedInvested(snapshot, playerId);
+  const fundingAdjustment = getPlayerFundingAdjustment(snapshot.buyIns, playerId);
+  const priorCarry = getEarlyCashOutCarry(snapshot.earlyCashOuts, playerId);
+  return {
+    hostId: snapshot.players.find((player) => player.is_host && !player.left_at)?.id,
+    buyInAmount,
+    fundingAdjustment,
+    priorCarry,
+    net: round2(request.cash_out_amount - buyInAmount + fundingAdjustment + priorCarry),
+    pendingCount: snapshot.buyIns.filter((buyIn) => !buyIn.verified
+      && (buyIn.player_id === playerId || buyIn.fronted_by_player_id === playerId)).length,
+  };
+}
+
 /** Returns the one fixed host/player payment for a locked early cash-out. */
 export function getEarlyCashOutTransfer(
   earlyCashOut: EarlyCashOut,
@@ -131,6 +154,18 @@ export function rollForwardEarlyCashOuts(
     remaining.delete(earlyCashOut.player_id);
   }
   return Array.from(remaining.values());
+}
+
+/** Apply the remaining plan's discrepancy adjustments to each player's full-night result. */
+export function getFullNightNets(
+  fullNightNets: PlayerNet[], remainingNets: PlayerNet[], adjustedRemainingNets: PlayerNet[],
+): PlayerNet[] {
+  const adjustments = new Map(getPlayerNetChanges(remainingNets, adjustedRemainingNets)
+    .map(({ playerId, adjustment }) => [playerId, adjustment]));
+  return fullNightNets.map((player) => ({
+    ...player,
+    net: round2(player.net + (adjustments.get(player.playerId) ?? 0)),
+  }));
 }
 
 export function discrepancyAllocationLabel(

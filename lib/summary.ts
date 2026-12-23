@@ -6,6 +6,7 @@ import type { Game } from "./types";
 export interface SummaryInput {
   game: Game;
   transfers: Transfer[];
+  earlyCashOutTransfers?: Transfer[];
   nets: PlayerNet[];
   mode: "min" | "bank";
   bankName?: string;
@@ -22,6 +23,7 @@ export interface SummaryInput {
 export function buildSummaryText({
   game,
   transfers,
+  earlyCashOutTransfers = [],
   nets,
   mode,
   bankName,
@@ -40,9 +42,16 @@ export function buildSummaryText({
 
   const settlementLabel =
     mode === "min" ? "direct payments" : `through ${bankName ?? "one player"}`;
+  if (earlyCashOutTransfers.length) {
+    lines.push("Early cash-out payments:");
+    for (const transfer of earlyCashOutTransfers) {
+      lines.push(`${transfer.from} pays ${transfer.to} ${formatCurrency(transfer.amount)}`);
+    }
+    lines.push("");
+  }
   lines.push(`Suggested payments (${settlementLabel}):`);
   if (transfers.length === 0) {
-    lines.push("No transfers needed.");
+    lines.push(earlyCashOutTransfers.length ? "No further transfers needed." : "No transfers needed.");
   } else {
     for (const transfer of transfers) {
       lines.push(

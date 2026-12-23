@@ -28,6 +28,7 @@ export interface SettlementSummaryProps {
   snapshot: GameSnapshot;
   game: Game;
   transfers: Transfer[];
+  earlyCashOutTransfers?: Transfer[];
   nets: PlayerNet[];
   mode: "min" | "bank";
   bankName?: string;
@@ -47,6 +48,7 @@ function SettlementSummaryContents({
   snapshot,
   game,
   transfers,
+  earlyCashOutTransfers = [],
   nets,
   mode,
   bankName,
@@ -65,6 +67,7 @@ function SettlementSummaryContents({
   const summaryText = buildSummaryText({
     game,
     transfers,
+    earlyCashOutTransfers,
     nets,
     mode,
     bankName,
@@ -73,7 +76,8 @@ function SettlementSummaryContents({
     discrepancyAmount,
     beforeDiscrepancyNets,
   });
-  const recapData = deriveRecapData(snapshot, nets, transfers);
+  const recapTransfers = [...earlyCashOutTransfers, ...transfers];
+  const recapData = deriveRecapData(snapshot, nets, recapTransfers);
   const featuredPlayer = recapData.players.find((player) => player.id === featuredPlayerId)
     ?? recapData.players[0]
     ?? null;
@@ -159,7 +163,7 @@ function SettlementSummaryContents({
             </span>
           </button>
         </section>
-        {showGameRecap ? <GameRecapDialog snapshot={snapshot} nets={nets} transfers={transfers} featuredPlayerId={featuredPlayer?.id} onClose={() => setShowGameRecap(false)} /> : null}
+        {showGameRecap ? <GameRecapDialog snapshot={snapshot} nets={nets} transfers={recapTransfers} featuredPlayerId={featuredPlayer?.id} onClose={() => setShowGameRecap(false)} /> : null}
       </>
     );
   }
@@ -240,7 +244,7 @@ function SettlementSummaryContents({
         <GameRecapDialog
           snapshot={snapshot}
           nets={nets}
-          transfers={transfers}
+          transfers={recapTransfers}
           featuredPlayerId={featuredPlayer?.id}
           onClose={() => setShowGameRecap(false)}
         />

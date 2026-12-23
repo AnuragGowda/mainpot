@@ -4,18 +4,19 @@ import { validateCurrencyAmount } from "@/lib/currency-input";
 
 import { useEffect, useRef, useState } from "react";
 import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import { getPlayerCashOut, playerInvested } from "@/lib/game";
 import { formatCurrency, round2 } from "@/lib/format";
 import { randomUUID } from "@/lib/session";
-import type { GameSnapshot, Player } from "@/lib/types";
+import type { CashOut, GameSnapshot, Player } from "@/lib/types";
 
 export interface CashOutEntryProps {
   snapshot: GameSnapshot;
   currentPlayerId: string | null;
   isHost: boolean;
-  onSaveCashOut: (playerId: string, amount: number, operationKey: string) => Promise<boolean>;
+  onSaveCashOut: (playerId: string, amount: number, operationKey: string) => Promise<CashOut | null>;
 }
 
 interface CashOutRowProps {
@@ -24,7 +25,7 @@ interface CashOutRowProps {
   editable: boolean;
   isCurrentUser: boolean;
   earlyCashOutLocked: boolean;
-  onSaveCashOut: (playerId: string, amount: number, operationKey: string) => Promise<boolean>;
+  onSaveCashOut: CashOutEntryProps["onSaveCashOut"];
 }
 
 interface ReadOnlyCashOutRowProps {
@@ -32,7 +33,7 @@ interface ReadOnlyCashOutRowProps {
   snapshot: GameSnapshot;
 }
 
-type SaveStatus = "idle" | "saving" | "saved" | "error";
+type SaveStatus = "idle" | "saving" | "saved" | "error" | "changed";
 
 const SAVE_DEBOUNCE_MS = 400;
 
@@ -55,6 +56,7 @@ function CashOutRow({
   const propValue = currentCashOut ? String(currentCashOut.amount) : "";
   const [value, setValue] = useState(propValue);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [changedAmount, setChangedAmount] = useState<number | null>(null);
   const [remoteUpdateNotice, setRemoteUpdateNotice] = useState(false);
   const focusedRef = useRef(false);
   const valueAtFocusRef = useRef("");
@@ -78,6 +80,7 @@ function CashOutRow({
     const receivedNewSnapshotValue = lastObservedPropValueRef.current !== propValue;
     lastObservedPropValueRef.current = propValue;
     if (!receivedNewSnapshotValue) return;
+    setChangedAmount(null);
 
     // React runs effects after paint. A fast fill + blur can flip focusedRef
     // before the effect scheduled by the local value change runs, so only a
@@ -93,6 +96,7 @@ function CashOutRow({
       if (valueRef.current === valueAtFocusRef.current && valueRef.current !== propValue) {
         setLocalValue(propValue);
         valueAtFocusRef.current = propValue;
+        lastRequestedAmountRef.current = currentAmount;
         setSaveStatus("idle");
         setRemoteUpdateNotice(true);
       }
@@ -143,29 +147,30 @@ function CashOutRow({
     saveQueueRef.current = saveQueueRef.current
       .catch(() => undefined)
       .then(async () => {
-        let saved = false;
+        let saved: CashOut | null = null;
         try {
           saved = await onSaveCashOut(player.id, parsed, operation.key);
         } catch {
-          saved = false;
+          saved = null;
         } finally {
           pendingSaveCountRef.current -= 1;
         }
         if (!mountedRef.current || requestId !== saveRequestRef.current) return;
+        const differentAmount = saved && saved.amount !== parsed ? saved.amount : null;
+        if (!saved || differentAmount !== null) lastRequestedAmountRef.current = null;
+        if (valueRef.current !== raw) return;
 
-        if (!saved) {
-          lastRequestedAmountRef.current = null;
-          failedDraftRef.current = true;
-        } else {
-          failedDraftRef.current = false;
-        }
-        setSaveStatus(saved ? "saved" : "error");
+        failedDraftRef.current = !saved || differentAmount !== null;
+        if (differentAmount !== null) saveOperationRef.current = null;
+        setChangedAmount(differentAmount);
+        setSaveStatus(differentAmount !== null ? "changed" : saved ? "saved" : "error");
       });
   }
 
   function handleChange(raw: string) {
     setLocalValue(raw);
     failedDraftRef.current = false;
+    setChangedAmount(null);
     setRemoteUpdateNotice(false);
     if (debounceRef.current !== null) {
       window.clearTimeout(debounceRef.current);
@@ -187,7 +192,7 @@ function CashOutRow({
       debounceRef.current = null;
     }
     const draft = valueRef.current;
-    if (draft !== valueAtFocusRef.current || failedDraftRef.current) {
+    if (draft !== valueAtFocusRef.current || saveStatus === "error") {
       void commit(draft);
     }
   }
@@ -198,6 +203,18 @@ function CashOutRow({
     : !editable && player.left_at
       ? "Host will enter"
       : null;
+  const invalid = value ? validateCurrencyAmount(value) : null;
+  const matchesRecorded = currentAmount !== null && value !== "" && Number(value) === currentAmount;
+  const recordedAmount = changedAmount ?? currentAmount;
+  const recorded = recordedAmount === null ? "none" : formatCurrency(recordedAmount);
+  const needsRetry = saveStatus === "error" || saveStatus === "changed";
+  let saveLabel = value || currentAmount !== null ? "Not saved" : "Not entered";
+  if (matchesRecorded || saveStatus === "saved") saveLabel = "Saved";
+  if (saveStatus === "saving") saveLabel = "Saving…";
+  if (saveStatus === "error") saveLabel = "Could not save";
+  if (saveStatus === "changed") saveLabel = "Recorded amount changed";
+  if (remoteUpdateNotice) saveLabel = "Updated by another player";
+  if (invalid) saveLabel = "Not saved";
 
   return (
       <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:px-5">
@@ -228,7 +245,7 @@ function CashOutRow({
             autoComplete="off"
             pattern="[0-9]*[.]?[0-9]*"
             prefix="$"
-            error={value ? validateCurrencyAmount(value) ?? undefined : undefined}
+            error={invalid ?? undefined}
             value={value}
             disabled={!editable}
             placeholder="0.00"
@@ -238,11 +255,21 @@ function CashOutRow({
             onBlur={handleBlur}
           />
           <p
-            className={`mt-1 min-h-4 text-xs ${saveStatus === "error" ? "text-red-600" : "text-gray-500"}`}
+            className={`mt-1 min-h-4 text-xs ${needsRetry ? "text-red-600" : "text-gray-500"}`}
             aria-live="polite"
           >
-            {hint ?? (value && validateCurrencyAmount(value) ? "Not saved" : remoteUpdateNotice ? "Updated by another player" : saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? "Saved" : saveStatus === "error" ? "Could not save" : !value ? "Not entered" : "Saved")}
+            {hint ?? saveLabel}
           </p>
+          {editable && (saveLabel === "Not saved" || needsRetry) ? (
+            <p className="mt-1 text-xs text-gray-600">Recorded amount: {recorded}</p>
+          ) : null}
+          {editable && needsRetry ? (
+            <Button size="sm" variant="secondary" className="mt-2 w-full px-1"
+              aria-label={saveStatus === "changed" ? `Save this amount for ${player.name}` : `Retry cash-out save for ${player.name}`}
+              onClick={() => commit(valueRef.current)}>
+              {saveStatus === "changed" ? "Save this amount" : "Retry save"}
+            </Button>
+          ) : null}
         </div>
       </div>
   );
