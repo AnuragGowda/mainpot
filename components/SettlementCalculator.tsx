@@ -18,6 +18,7 @@ import {
 } from "@/lib/settlement";
 
 import { MAX_CURRENCY_AMOUNT, validateCurrencyAmount } from "@/lib/currency-input";
+import { settlementExample } from "@/lib/settlement-example";
 
 type CalculatorPlayer = {
   id: number;
@@ -26,22 +27,21 @@ type CalculatorPlayer = {
   stacksOut: string;
 };
 
-const initialPlayers: CalculatorPlayer[] = [
-  { id: 1, name: "Alex", moneyIn: "80", stacksOut: "18.75" },
-  { id: 2, name: "Morgan", moneyIn: "40", stacksOut: "132.25" },
-  { id: 3, name: "Sam", moneyIn: "80", stacksOut: "58.50" },
-  { id: 4, name: "Jordan", moneyIn: "60", stacksOut: "100.50" },
-  { id: 5, name: "Casey", moneyIn: "50", stacksOut: "0" },
-];
+const initialPlayers: CalculatorPlayer[] = settlementExample.map(({ id, name, moneyIn, cashOut }) => ({
+  id,
+  name,
+  moneyIn: String(moneyIn),
+  stacksOut: cashOut.toFixed(2),
+}));
 
 const inputClass =
-  "h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-950 outline-none transition placeholder:text-gray-400 focus:border-gray-950 focus:ring-2 focus:ring-gray-950/10";
+  "h-11 w-full rounded-lg border border-[var(--ante-field-border)] bg-white px-3 text-sm text-gray-950 outline-none transition placeholder:text-[var(--ante-field-hint)] focus:border-gray-950 focus:ring-2 focus:ring-gray-950/10";
 
 export default function SettlementCalculator() {
   const [players, setPlayers] = useState(initialPlayers);
   const [usingExample, setUsingExample] = useState(true);
   const [allocationMethod, setAllocationMethod] =
-    useState<DiscrepancyAllocationMethod>("proportional");
+    useState<DiscrepancyAllocationMethod | null>(null);
   const [selectedPlayerIds, setSelectedPlayerIds] = useState<string[]>([]);
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
 
@@ -106,15 +106,11 @@ export default function SettlementCalculator() {
     const customAllocationValid = customPlayerAllocations.length > 0
       && !customHasInvalidAmount
       && Math.abs(customAllocatedTotal - Math.abs(difference)) < 0.005;
-    const allocationValid =
-      balanced ||
-      allocationMethod === "proportional" ||
-      (allocationMethod === "selected"
-        ? selectedCapacity + 0.005 >= Math.abs(difference)
-        : customAllocationValid);
-    const adjustedNets = balanced
-      ? baseNets
-      : allocationValid
+    const allocationValid = balanced
+      || allocationMethod === "proportional"
+      || (allocationMethod === "selected" && selectedCapacity + 0.005 >= Math.abs(difference))
+      || (allocationMethod === "custom" && customAllocationValid);
+    const adjustedNets = !balanced && allocationValid && allocationMethod
         ? applyDiscrepancyAllocation(baseNets, difference, {
             method: allocationMethod,
             playerIds: allocationMethod === "custom"
@@ -153,8 +149,14 @@ export default function SettlementCalculator() {
       : "Adjust all losing players proportionally";
   const presetDescription =
     result.difference < 0
-      ? "Larger wins absorb more of the difference. Losing results stay unchanged."
-      : "Larger losses receive more of the adjustment. Winning results stay unchanged.";
+      ? "Larger wins absorb more of the difference."
+      : "Larger losses receive more of the adjustment.";
+
+  function resetAdjustment() {
+    setAllocationMethod(null);
+    setSelectedPlayerIds([]);
+    setCustomAmounts({});
+  }
 
   function updatePlayer(
     id: number,
@@ -162,6 +164,7 @@ export default function SettlementCalculator() {
     value: string
   ) {
     setUsingExample(false);
+    if (field !== "name") resetAdjustment();
     setPlayers((current) =>
       current.map((player) =>
         player.id === id ? { ...player, [field]: value } : player
@@ -171,6 +174,7 @@ export default function SettlementCalculator() {
 
   function addPlayer() {
     setUsingExample(false);
+    resetAdjustment();
     setPlayers((current) => [
       ...current,
       {
@@ -184,19 +188,12 @@ export default function SettlementCalculator() {
 
   function removePlayer(id: number) {
     setUsingExample(false);
+    resetAdjustment();
     setPlayers((current) =>
       current.length > 2
         ? current.filter((player) => player.id !== id)
         : current
     );
-    setSelectedPlayerIds((current) =>
-      current.filter((playerId) => playerId !== String(id))
-    );
-    setCustomAmounts((current) => {
-      const next = { ...current };
-      delete next[String(id)];
-      return next;
-    });
   }
 
   function clearExample() {
@@ -205,9 +202,7 @@ export default function SettlementCalculator() {
       { id: 2, name: "", moneyIn: "", stacksOut: "" },
     ]);
     setUsingExample(false);
-    setAllocationMethod("proportional");
-    setSelectedPlayerIds([]);
-    setCustomAmounts({});
+    resetAdjustment();
     document.getElementById("player-1")?.focus();
   }
 
@@ -226,17 +221,15 @@ export default function SettlementCalculator() {
       className="scroll-mt-20 border-b border-gray-200 bg-white px-4 py-5 sm:px-6 sm:py-8"
     >
       <div className="mx-auto w-full max-w-6xl">
-        <h2 id="calculator-heading" className="sr-only">Who owes whom?</h2>
-
         <div className="overflow-hidden rounded-2xl border border-gray-300 bg-[#f4f5f2]">
           <header className="flex flex-col gap-3 border-b border-gray-300 bg-[#111512] px-5 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div>
               <div className="flex items-center gap-2">
                 <span aria-hidden className="h-2 w-2 rounded-full bg-emerald-400" />
-                <h3 className="font-semibold">Settlement worksheet</h3>
+                <h2 id="calculator-heading" className="font-semibold">Settlement worksheet</h2>
               </div>
               <p className="mt-1 text-xs text-gray-300">
-                {usingExample ? "Example game · change any value to try it." : "Updates as you type. Enter 0 when a player has no money in or no final chips. Nothing is saved."}
+                {usingExample ? "The corrected five-player example is loaded. Edit any value to try it." : "Enter 0 when a player has no buy-ins or chips to cash out. Nothing is saved."}
               </p>
             </div>
             <button
@@ -266,7 +259,7 @@ export default function SettlementCalculator() {
                 {players.map((player, index) => (
                   <div
                     key={player.id}
-                    className="grid grid-cols-[1fr_1fr_2.75rem] gap-3 rounded-xl border border-gray-200 bg-white p-3 sm:grid-cols-[minmax(10rem,1fr)_8.5rem_8.5rem_2.75rem] sm:items-center sm:border-0 sm:p-0"
+                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-3 rounded-xl border border-gray-200 bg-white p-3 sm:grid-cols-[minmax(10rem,1fr)_8.5rem_8.5rem_2.75rem] sm:items-center sm:border-0 sm:p-0"
                   >
                     <div className="col-span-3 sm:col-span-1">
                       <label
@@ -362,7 +355,7 @@ export default function SettlementCalculator() {
               <div className="grid grid-cols-2 gap-x-5 border-b border-gray-300 pb-5">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600">
-                    Money in
+                    Total buy-ins
                   </p>
                   <p className="mt-1 text-xl font-semibold tabular-nums text-gray-950">
                     {formatCurrency(result.totalIn)}
@@ -399,12 +392,10 @@ export default function SettlementCalculator() {
                     />
                     <div>
                       <p className="font-semibold text-gray-950">
-                        {formatCurrency(discrepancyAmount)} needs a decision
+                        {result.difference < 0 ? "Final stacks exceed total buy-ins" : "Total buy-ins exceed final stacks"} by {formatCurrency(discrepancyAmount)}
                       </p>
                       <p className="mt-1 text-sm leading-6 text-gray-600">
-                        The ledger is {formatSignedNet(result.difference)} out.
-                        Correct a mistake above, or record how the table wants to
-                        allocate it.
+                        Check for missing or incorrect amounts. If the table agrees to split the difference, choose how to preview the adjusted payments.
                       </p>
                     </div>
                   </div>
@@ -605,11 +596,11 @@ export default function SettlementCalculator() {
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600">
-                      {result.balanced ? "Payment list" : "Adjusted payment list"}
+                      {result.balanced ? "Payment list" : result.allocationValid ? "Adjusted payment preview" : "Payments on hold"}
                     </p>
                     {!result.balanced && result.allocationValid ? (
                       <p className="mt-1 text-xs text-gray-600">
-                        Includes the {formatCurrency(discrepancyAmount)} recorded adjustment.
+                        Includes the proposed {formatCurrency(discrepancyAmount)} adjustment. Nothing has been saved or sent.
                       </p>
                     ) : null}
                   </div>
@@ -653,8 +644,9 @@ export default function SettlementCalculator() {
                   )
                 ) : (
                   <p className="mt-3 text-sm leading-6 text-gray-600">
-                    Split the full difference using the option you selected
-                    to see the suggested payments.
+                    {allocationMethod
+                      ? "Allocate the full difference to preview the suggested payments."
+                      : "Correct the amounts or choose an adjustment to see suggested payments."}
                   </p>
                 )}
 

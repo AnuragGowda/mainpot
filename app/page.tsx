@@ -8,9 +8,14 @@ import SiteNav from "@/components/SiteNav";
 import SuitIcon from "@/components/SuitIcon";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { GITHUB_URL } from "@/lib/product";
-import { SITE_URL } from "@/lib/site";
+import { publicShareMetadata, SITE_URL } from "@/lib/site";
+
+const title = "Home Poker Buy-In Tracker | Mainpot";
+const description = "Free, open-source home poker buy-in tracker. Host as a guest, approve rebuys, correct the ledger and see who owes whom at cash-out.";
 
 export const metadata: Metadata = {
+  title,
+  description,
   alternates: { canonical: "/" },
   robots: {
     index: true,
@@ -23,15 +28,16 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
+  ...publicShareMetadata("/", title, description, "Mainpot home poker buy-in tracker showing host approval, corrections and settlement."),
 };
 
 const linkBaseClasses =
   "inline-flex h-12 items-center justify-center rounded-lg px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 sm:px-6";
 
 const steps = [
-  { number: "01", title: "Start a game", description: "Set the opening buy-in and share a code or QR link." },
-  { number: "02", title: "Record the buy-ins", description: "Log each buy-in and rebuy. Everyone can follow the totals." },
-  { number: "03", title: "Settle up", description: "Count the final stacks, resolve any difference, and see who owes whom." },
+  { title: "Share the table", description: "Set the opening buy-in and send players a code or QR link. They can join in their browser." },
+  { title: "Review the ledger", description: "Players submit buy-ins and rebuys. Approve requests and correct entries so everyone sees the same totals." },
+  { title: "Settle up", description: "Enter each final stack, reconcile any difference and see who owes whom. Players send their own payments." },
 ];
 
 export default function HomePage() {
@@ -43,23 +49,21 @@ export default function HomePage() {
         "@id": `${SITE_URL}/#website`,
         name: "Mainpot",
         url: SITE_URL,
-        description:
-          "A shared home poker ledger for buy-ins, final stacks, and suggested payments. Players send money separately.",
+        description,
       },
       {
         "@type": "WebApplication",
         "@id": `${SITE_URL}/#webapplication`,
         name: "Mainpot",
         url: SITE_URL,
-        applicationCategory: "GameApplication",
+        applicationCategory: "UtilitiesApplication",
         operatingSystem: "Any",
-        description:
-          "A shared home poker ledger for buy-ins, final stacks, and suggested payments. Players send money separately.",
+        description,
         isPartOf: { "@id": `${SITE_URL}/#website` },
         featureList: [
-          "Track poker buy-ins and rebuys",
-          "Compare buy-ins with final stacks",
-          "Suggest who pays whom after the game",
+          "Host a home poker cash game as a guest",
+          "Approve buy-ins and rebuys and correct the shared ledger",
+          "Reconcile final stacks and calculate suggested payments",
         ],
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       },
@@ -83,13 +87,13 @@ export default function HomePage() {
               <div>
                 <div className="ante-intro inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/75 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-gray-700 shadow-sm backdrop-blur-xl">
                   <SuitIcon className="h-3 w-3" suit="spade" />
-                  For home poker cash games
+                  Free and open source
                 </div>
                 <h1 className="ante-intro ante-intro-delay-1 mt-6 max-w-2xl text-5xl font-semibold tracking-[-0.055em] text-gray-950 sm:text-6xl lg:text-7xl">
-                  One clear record for poker night.
+                  Home poker buy-in tracker
                 </h1>
                 <p className="ante-intro ante-intro-delay-2 mt-6 max-w-xl text-lg leading-8 text-gray-600">
-                  Track buy-ins and rebuys, enter final stacks, and see who owes whom. Mainpot keeps the record; players send money separately.
+                  Host a cash game as a guest. Approve buy-ins and rebuys, correct the shared ledger, and see who owes whom at the end of the night.
                 </p>
                 <div className="ante-intro ante-intro-delay-3 mt-7 flex gap-3 sm:mt-9">
                   <Link href="/create" className={`${linkBaseClasses} flex-1 bg-gray-950 text-white shadow-lg shadow-gray-950/10 hover:bg-gray-800 sm:flex-none`}>
@@ -100,7 +104,7 @@ export default function HomePage() {
                   </Link>
                 </div>
                 <div className="ante-intro ante-intro-delay-3 mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-gray-600 sm:mt-5">
-                  <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-gray-900" />No download or account needed to join</span>
+                  <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-gray-900" />No account needed to host or join</span>
                   <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-gray-900" />{isSupabaseConfigured ? "Syncs across devices" : "Saved on this device"}</span>
                 </div>
                 <Link href="/poker-settlement-calculator" className="ante-intro ante-intro-delay-3 mt-2 inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-gray-700 underline decoration-gray-300 underline-offset-4 transition hover:text-gray-950 hover:decoration-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
@@ -124,15 +128,15 @@ export default function HomePage() {
             <div aria-hidden="true" className="ante-section-atmosphere ante-section-atmosphere-steps absolute inset-x-0 top-0" />
             <div className="relative z-10 mx-auto w-full max-w-6xl overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
               <div className="border-b border-gray-200 px-6 py-7 sm:px-8 sm:py-8">
-                <h2 className="text-2xl font-semibold tracking-tight text-gray-950 sm:text-3xl">How a game works.</h2>
+                <h2 className="text-2xl font-semibold tracking-tight text-gray-950 sm:text-3xl">How a game works</h2>
+                <p className="mt-2 text-sm leading-6 text-gray-600">
+                  Setting up your table? Use the <Link href="/poker-night-planner" className="font-semibold text-gray-800 underline decoration-gray-400 underline-offset-4 hover:text-gray-950">poker night planner</Link> to get your chips, stakes and supplies ready.
+                </p>
               </div>
               <div className="ante-steps grid divide-y divide-gray-200 md:grid-cols-3 md:divide-x md:divide-y-0">
                 {steps.map((step) => (
-                  <div key={step.number} className="ante-step relative p-6 sm:p-8">
-                    <div className="flex items-center justify-between">
-                      <span className="ante-step-marker font-mono text-xs font-semibold text-gray-500">{step.number}</span>
-                    </div>
-                    <h3 className="mt-3 text-lg font-semibold text-gray-950">{step.title}</h3>
+                  <div key={step.title} className="ante-step relative p-6 sm:p-8">
+                    <h3 className="text-lg font-semibold text-gray-950">{step.title}</h3>
                     <p className="mt-2 text-sm leading-6 text-gray-600">{step.description}</p>
                   </div>
                 ))}

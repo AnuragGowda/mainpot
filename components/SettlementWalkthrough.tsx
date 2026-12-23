@@ -10,6 +10,8 @@ import {
   ReceiptText,
   Scale,
 } from "lucide-react";
+import { formatCurrency } from "@/lib/format";
+import { examplePayments, settlementExample } from "@/lib/settlement-example";
 
 const stages = [
   {
@@ -18,18 +20,12 @@ const stages = [
     eyebrow: "Live ledger",
     title: "Every chip purchase creates an entry.",
     description:
-      "The opening buy-ins, rebuys, and add-ons stay attached to the players who received the chips. Before cash-out, the approved ledger shows $300.00 in the bank.",
-    metricLabel: "Recorded bank",
+      "Count opening buy-ins, rebuys, and add-ons for the players who received the chips. This ledger starts with $300.00 in recorded buy-ins.",
+    metricLabel: "Recorded buy-ins",
     metricValue: "$300.00",
-    metricNote: "Seven approved purchases",
+    metricNote: "Five opening buy-ins, two rebuys, one add-on",
     icon: ReceiptText,
-    rows: [
-      ["Alex", "$80.00 in"],
-      ["Morgan", "$40.00 in"],
-      ["Sam", "$80.00 in"],
-      ["Jordan", "$60.00 in"],
-      ["Casey", "$40.00 in"],
-    ],
+    rows: settlementExample.map(({ name, recordedBuyIns }) => [name, `${formatCurrency(recordedBuyIns)} in`]),
   },
   {
     id: "cash-outs",
@@ -37,18 +33,12 @@ const stages = [
     eyebrow: "Last hand",
     title: "The final stacks total $310.00.",
     description:
-      "At $0.25/$0.50 stakes, chip stacks rarely land on round dollars. The cents are expected; the unexplained $10.00 difference is not.",
+      "The final chips are worth $10.00 more than the recorded purchases. Check the entries before anyone pays.",
     metricLabel: "Reconciliation gap",
     metricValue: "$10.00 over",
     metricNote: "Cash-outs exceed recorded buy-ins",
     icon: CircleDollarSign,
-    rows: [
-      ["Alex", "$18.75 out"],
-      ["Morgan", "$132.25 out"],
-      ["Sam", "$58.50 out"],
-      ["Jordan", "$100.50 out"],
-      ["Casey", "$0.00 out"],
-    ],
+    rows: settlementExample.map(({ name, cashOut }) => [name, `${formatCurrency(cashOut)} out`]),
   },
   {
     id: "reconcile",
@@ -56,7 +46,7 @@ const stages = [
     eyebrow: "Ledger review",
     title: "One missing add-on explains the gap.",
     description:
-      "Casey remembers taking another $10.00 in chips. The host adds that purchase to the source ledger instead of hiding the difference in a payment.",
+      "Casey remembers taking another $10.00 in chips. The host records the add-on, bringing Casey’s total buy-ins to $50.00.",
     metricLabel: "Reconciliation",
     metricValue: "$310.00 = $310.00",
     metricNote: "Money in now matches chips out",
@@ -79,18 +69,13 @@ const stages = [
     metricValue: "0 open balances",
     metricNote: "$132.75 routed between players",
     icon: Check,
-    rows: [
-      ["Alex → Morgan", "$61.25"],
-      ["Sam → Morgan", "$21.50"],
-      ["Casey → Morgan", "$9.50"],
-      ["Casey → Jordan", "$40.50"],
-    ],
+    rows: examplePayments.map(({ from, to, amount }) => [`${from} → ${to}`, formatCurrency(amount)]),
   },
 ] as const;
 
 export default function SettlementWalkthrough() {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -119,9 +104,9 @@ export default function SettlementWalkthrough() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span aria-hidden className="h-2 w-2 rounded-full bg-emerald-400" />
-              <p className="truncate text-sm font-semibold">The Basement Game</p>
+              <p className="truncate text-sm font-semibold">Five-player example</p>
             </div>
-            <p className="mt-1 text-xs text-gray-400">Friday · settlement review</p>
+            <p className="mt-1 text-xs text-gray-400">Settlement walkthrough</p>
           </div>
           {!reducedMotion ? (
             <button
@@ -131,7 +116,7 @@ export default function SettlementWalkthrough() {
               aria-label={paused ? "Play settlement walkthrough" : "Pause settlement walkthrough"}
             >
               {paused ? <Play aria-hidden className="h-3.5 w-3.5" /> : <Pause aria-hidden className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{paused ? "Resume" : "Pause"}</span>
+              <span>{paused ? "Play" : "Pause"}</span>
             </button>
           ) : null}
         </div>
@@ -171,7 +156,7 @@ export default function SettlementWalkthrough() {
             role="tab"
             id={`walkthrough-tab-${stage.id}`}
             aria-selected={activeIndex === index}
-            aria-controls={`walkthrough-panel-${stage.id}`}
+              aria-controls="walkthrough-panel"
             tabIndex={activeIndex === index ? 0 : -1}
             onClick={() => {
               setActiveIndex(index);
@@ -181,7 +166,6 @@ export default function SettlementWalkthrough() {
               activeIndex === index ? "text-gray-950" : "text-gray-600 hover:text-gray-950"
             }`}
           >
-            <span className="mr-1 hidden font-mono text-[10px] text-gray-600 sm:inline">0{index + 1}</span>
             {stage.shortLabel}
             <span
               aria-hidden
@@ -195,7 +179,7 @@ export default function SettlementWalkthrough() {
 
       <div
         key={active.id}
-        id={`walkthrough-panel-${active.id}`}
+        id="walkthrough-panel"
         role="tabpanel"
         aria-labelledby={`walkthrough-tab-${active.id}`}
         className="ante-walkthrough-panel grid gap-6 bg-[#f3f5f2] p-4 sm:p-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-8 lg:p-8"

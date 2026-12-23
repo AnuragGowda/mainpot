@@ -85,7 +85,7 @@ export default function RecapLab() {
     finally { exportLock.current = false; setBusy(false); }
   }
 
-  return <main className="mx-auto max-w-[1160px] px-4 py-7 sm:px-8 sm:py-10">
+  return <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1160px] px-4 py-7 sm:px-8 sm:py-10">
     <header className="mb-7 border-b border-[#dedfdc] pb-7">
       <p className="text-[10px] font-semibold uppercase tracking-[.24em] text-gray-500">Mainpot / After the last hand</p>
       <h1 className="mt-3 text-4xl font-semibold tracking-[-.055em] sm:text-5xl">The Felt Society.</h1>

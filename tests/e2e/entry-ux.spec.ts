@@ -216,6 +216,42 @@ test.describe("entry and calculator safeguards", () => {
     await expect(results).toContainText("Player 2");
     await expect(results).toContainText("$20.00");
   });
+
+  test("shows the same example payments and holds results for an unresolved discrepancy", async ({ page }) => {
+    await page.goto("/poker-settlement-calculator");
+    const results = page.locator("#calculator-results");
+    const payments = results.locator("ol").getByRole("listitem");
+    const guide = page.locator("#payments");
+    await page.getByRole("tab", { name: "Settle" }).click();
+    const walkthrough = page.getByRole("tabpanel");
+
+    for (const [from, to, amount] of [
+      ["Alex", "Morgan", "61.25"],
+      ["Casey", "Morgan", "31.00"],
+      ["Sam", "Jordan", "21.50"],
+      ["Casey", "Jordan", "19.00"],
+    ]) {
+      const payment = new RegExp(`${from}[^$]*${to}[^$]*\\$${amount.replace(".", "\\.")}`);
+      await expect(payments.filter({ hasText: payment })).toHaveCount(1);
+      await expect(guide.getByRole("listitem").filter({ hasText: payment })).toHaveCount(1);
+      await expect(walkthrough).toContainText(payment);
+    }
+
+    const caseyBuyIns = page.getByRole("textbox", { name: "Money in for Casey" });
+    await caseyBuyIns.fill("40");
+    await expect(results).toContainText("Final stacks exceed total buy-ins by $10.00");
+    await expect(payments).toHaveCount(0);
+    await expect(results.locator("input[type=radio]:checked")).toHaveCount(0);
+
+    await results.getByRole("radio", { name: /adjust all winners proportionally/i }).check();
+    await expect(results).toContainText("Adjusted payment preview");
+    await expect(payments).toHaveCount(4);
+
+    await caseyBuyIns.fill("50");
+    await expect(results).toContainText("Totals match");
+    await caseyBuyIns.fill("40");
+    await expect(payments).toHaveCount(0);
+  });
 });
 
 async function readLocalLedger(page: import("@playwright/test").Page, code: string) {

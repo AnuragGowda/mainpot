@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
@@ -14,12 +15,18 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
 import SuitIcon from "@/components/SuitIcon";
 import { GITHUB_URL } from "@/lib/product";
+import { publicShareMetadata, SITE_URL } from "@/lib/site";
+
+const path = "/self-host";
+const heading = "Self-host Mainpot";
+const title = "Self-Host Mainpot – Open-Source Poker Ledger";
+const description = "Run Mainpot yourself with single-browser storage, a local Supabase stack, or a shared Next.js and Supabase deployment. Compare requirements and find the setup guide.";
+const author = "Mainpot contributors";
 
 export const metadata: Metadata = {
-  title: "Self-Host Mainpot",
-  description:
-    "Run Mainpot yourself with local browser storage, a local Supabase stack, or your own hosted Next.js and Supabase deployment.",
-  alternates: { canonical: "/self-host" },
+  title: { absolute: title },
+  description,
+  alternates: { canonical: path },
   robots: {
     index: true,
     follow: true,
@@ -31,17 +38,7 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
-  openGraph: {
-    title: "Self-Host Mainpot | Open-Source Poker Ledger",
-    description:
-      "Choose a private local setup or deploy your own shared Mainpot instance with the MIT-licensed source.",
-    url: "/self-host",
-  },
-  twitter: {
-    title: "Self-Host Mainpot | Open-Source Poker Ledger",
-    description:
-      "Choose a private local setup or deploy your own shared Mainpot instance with the MIT-licensed source.",
-  },
+  ...publicShareMetadata(path, title, description, "Mainpot self-hosting options with single-browser storage, a local Docker stack or shared Supabase."),
 };
 
 const setupGuideUrl = `${GITHUB_URL}/blob/main/SETUP.md`;
@@ -114,11 +111,11 @@ const structuredData = {
   "@graph": [
     {
       "@type": "TechArticle",
-      headline: "How to self-host Mainpot",
-      description:
-        "An overview of local and hosted deployment options for the open-source Mainpot poker ledger.",
-      mainEntityOfPage: "https://mainpot.app/self-host",
-      author: { "@type": "Organization", name: "Mainpot contributors" },
+      headline: heading,
+      description,
+      mainEntityOfPage: `${SITE_URL}${path}`,
+      image: `${SITE_URL}${path}/opengraph-image`,
+      author: { "@type": "Organization", name: author },
       publisher: { "@type": "Organization", name: "Mainpot" },
     },
     {
@@ -155,7 +152,7 @@ export default function SelfHostPage() {
                 Open source · MIT licensed
               </p>
               <h1 className="mt-6 max-w-4xl text-5xl font-semibold tracking-[-0.055em] text-gray-950 sm:text-6xl lg:text-7xl">
-                Your game. Your server. Your data.
+                {heading}
               </h1>
               <p className="mt-6 max-w-3xl text-xl leading-9 text-gray-700">
                 Mainpot can run privately in one browser, as a complete local stack, or as a shared deployment connected to infrastructure you control.
@@ -163,6 +160,7 @@ export default function SelfHostPage() {
               <p className="mt-4 max-w-3xl text-base leading-8 text-gray-600">
                 Self-hosting gives you control over where the application and game records live. It also makes you responsible for security, availability, backups, and upgrades when other people depend on the instance.
               </p>
+              <p className="mt-4 text-sm text-gray-600">By {author}</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <a
                   href={GITHUB_URL}
@@ -183,6 +181,9 @@ export default function SelfHostPage() {
                   <ExternalLink aria-hidden className="h-4 w-4" />
                 </a>
               </div>
+              <Link href="/create" className="mt-3 inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-gray-700 underline decoration-gray-400 underline-offset-4 hover:text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950">
+                Try the hosted app as a guest
+              </Link>
             </div>
 
             <aside className="overflow-hidden rounded-2xl border border-gray-300 bg-white shadow-[0_18px_50px_rgba(17,24,20,0.08)]">
