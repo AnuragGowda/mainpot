@@ -311,8 +311,8 @@ body {
 }
 
 .ante-suit-card-one {
-  right: 0;
-  top: 0;
+  right: -0.75rem;
+  top: -0.5rem;
   transform: translate(var(--ante-suit-one-x), var(--ante-suit-one-y));
   transition: transform 220ms ease-out;
   will-change: transform;
@@ -672,13 +672,8 @@ body {
     width: 1.15rem;
   }
 
-  .ante-cta-suit-card {
+  .ante-cta-suit-card,
+  .ante-suit-card-one {
     display: none;
   }
-
-  .ante-suit-card-one {
-    right: 2.55rem;
-    top: -1rem;
-  }
-
 }

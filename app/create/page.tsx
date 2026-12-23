@@ -201,7 +201,7 @@ export default function CreateGamePage() {
     ? Number.isFinite(buyInAmount) && buyInAmount > 0
       ? `Your opening buy-in of $${buyInAmount.toFixed(2)} will be recorded when you create the game.`
       : null
-    : "Leave this off if you’re just hosting. You can buy in later.";
+    : "Host without an opening buy-in. You can buy in later.";
 
   return (
     <GameSetupShell
@@ -283,6 +283,7 @@ export default function CreateGamePage() {
                 />
                 Add my opening buy-in
               </label>
+              {hostBuyInNote ? <p id="host-playing-help" className="pb-2 pl-6.5 text-sm leading-5 text-gray-600">{hostBuyInNote}</p> : null}
             </div>
             {canSaveTemplate ? <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
               <label className="app-touch-row flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
@@ -315,7 +316,6 @@ export default function CreateGamePage() {
                 {resumeGames.length ? "Start another game" : "Create game"}
               </Button>
             </div>
-            {hostBuyInNote ? <p id="host-playing-help" className="text-sm leading-5 text-gray-600">{hostBuyInNote}</p> : null}
         </form>
         <div className="border-t border-gray-200 pt-2 text-sm leading-5 text-gray-600">
           <p>Mainpot suggests who owes whom. If someone collected cash buy-ins, work out that payout separately.</p>

@@ -94,27 +94,72 @@ for (const viewport of sizes) {
   });
 }
 
-test("the landing example starts on request and holds its current phase when paused", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.clock.install();
-  await page.goto("/");
-  const play = page.getByRole("button", { name: "Play demo" });
-  const pause = page.getByRole("button", { name: "Pause demo" });
-  const demo = page.locator(".ante-demo-card");
-  await expect(play).toBeVisible();
-  await page.clock.fastForward(4400);
-  await expect(demo.getByText("Live", { exact: true })).toBeVisible();
-  await play.focus();
-  await page.keyboard.press("Enter");
-  await expect(pause).toBeFocused();
-  await page.clock.fastForward(3900);
-  await expect(demo.getByText("Settling", { exact: true })).toBeVisible();
-  await page.keyboard.press("Space");
-  await expect(play).toBeFocused();
-  await page.clock.fastForward(5000);
-  await expect(demo.getByText("Settling", { exact: true })).toBeVisible();
-  await expect(demo.getByRole("img", { name: /copy room code|show room qr code/i })).toHaveCount(0);
+for (const viewport of sizes) {
+  test(`the landing example keeps its status clear and pauses at ${viewport.width}px`, async ({ browser, baseURL }) => {
+    const mobile = viewport.width < 768;
+    const context = await createDeviceContext(browser, { baseURL, viewport, hasTouch: mobile, isMobile: mobile, reducedMotion: "no-preference" });
+    const page = await context.newPage();
+    try {
+      await page.clock.install();
+      await page.goto("/");
+      const play = page.getByRole("button", { name: "Play demo" });
+      const pause = page.getByRole("button", { name: "Pause demo" });
+      const demo = page.locator(".ante-demo-card");
+      const spade = page.locator(".ante-suit-card-one .ante-suit-card-surface");
+
+      async function expectPhase(panel: string, status: string) {
+        await expect(demo.locator(panel)).toHaveAttribute("aria-hidden", "false");
+        const badge = demo.getByText(status, { exact: true });
+        await expect(badge).toBeVisible();
+        if (mobile) {
+          await expect(spade).toBeHidden();
+        } else {
+          await expect(spade).toBeVisible();
+          const [symbol, label] = await Promise.all([spade.boundingBox(), badge.boundingBox()]);
+          expect(symbol!.x >= label!.x + label!.width || symbol!.y + symbol!.height <= label!.y).toBe(true);
+        }
+      }
+
+      await expect(play).toBeVisible();
+      await page.clock.fastForward(4400);
+      await expectPhase(".ante-demo-live", "Live");
+      await play.scrollIntoViewIfNeeded();
+      await play.focus();
+      await page.keyboard.press("Enter");
+      await expect(pause).toBeFocused();
+      await page.clock.fastForward(3900);
+      await expectPhase(".ante-demo-settling", "Settling");
+      await page.keyboard.press("Space");
+      await expect(play).toBeFocused();
+      await page.clock.fastForward(5000);
+      await expectPhase(".ante-demo-settling", "Settling");
+      await page.keyboard.press("Enter");
+      await page.clock.fastForward(2300);
+      await expectPhase(".ante-demo-balancing", "Settling");
+      await page.clock.fastForward(1200);
+      await expectPhase(".ante-demo-settlement", "Settled");
+      await expect(demo.getByRole("img", { name: /copy room code|show room qr code/i })).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test("the activity count uses the singular label for one event", async ({ page }) => {
+  await page.goto("/create");
+  await page.getByLabel("Your name", { exact: true }).fill("Casey");
+  await page.getByLabel("Game name", { exact: true }).fill("Activity example");
+  await page.getByLabel("Buy-in amount", { exact: true }).fill("20");
+  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  const activity = page.getByRole("region", { name: "Activity" });
+  await expect(activity.getByText("3 events", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    store.events = store.events.slice(0, 1);
+    localStorage.setItem("ante_store", JSON.stringify(store));
+  });
+  await page.reload();
+  await expect(activity.getByText("1 event", { exact: true })).toBeVisible();
 });
 
 test("keyboard focus clears the room and cash-out docks at 390px", async ({ browser, baseURL }) => {

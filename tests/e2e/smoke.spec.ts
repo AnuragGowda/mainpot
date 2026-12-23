@@ -120,6 +120,7 @@ test.describe("public local-mode experience", () => {
     await expect(buyIn).toHaveValue("20.50");
     await expect(page.getByText(/your opening buy-in of \$20\.50 will be recorded/i)).toBeVisible();
     const openingBuyIn = page.getByRole("checkbox", { name: "Add my opening buy-in" });
+    await expect(openingBuyIn).toHaveAccessibleDescription(/your opening buy-in of \$20\.50 will be recorded/i);
     const checkboxColor = await openingBuyIn.evaluate((checkbox) => {
       const canvas = document.createElement("canvas");
       canvas.width = 1;
@@ -132,7 +133,8 @@ test.describe("public local-mode experience", () => {
     });
     expect(checkboxColor).toEqual([3, 7, 18, 255]);
     await openingBuyIn.uncheck();
-    await expect(page.getByText("Leave this off if you’re just hosting. You can buy in later.")).toBeVisible();
+    await expect(openingBuyIn).toHaveAccessibleDescription("Host without an opening buy-in. You can buy in later.");
+    await expect(page.locator('label:has(input[aria-describedby="host-playing-help"]) + #host-playing-help')).toBeVisible();
   });
 
   test("lets a host resume an active game from setup without clearing site data", async ({ page }) => {

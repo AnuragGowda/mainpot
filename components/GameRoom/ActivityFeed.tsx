@@ -197,7 +197,7 @@ export default function ActivityFeed({
           <h2 id="activity-heading" className="text-base font-semibold text-gray-950">Activity</h2>
           <p className="text-sm text-gray-500">Newest first.</p>
         </div>
-        <span className="text-xs text-gray-600">{events.length} events</span>
+        <span className="text-xs text-gray-600">{events.length} {events.length === 1 ? "event" : "events"}</span>
       </div>
       <Card padding="none" className="overflow-hidden rounded-xl shadow-none">
         <ol className="divide-y divide-gray-100">
