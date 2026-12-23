@@ -249,7 +249,9 @@ function GameRoom({ code }: { code: string }) {
         else setActiveGame(code);
         journeyId = game.id;
 
-        const seatToken = seatClaimFromFragment();
+        // A closed room can still show an existing seat. Only active rooms
+        // can assign a new one through an invitation.
+        const seatToken = game.status === "active" ? seatClaimFromFragment() : null;
         if (seatToken) {
           await claimHostManagedSeat(game.id, seatToken);
           if (cancelled) return;
@@ -529,12 +531,18 @@ function GameRoom({ code }: { code: string }) {
     try {
       const { latest, current } = await readPendingEarlyCashOut(request);
       const review = getEarlyCashOutReview(latest, current);
-      if (review.hostId !== reviewed.hostId || review.buyInAmount !== reviewed.buyInAmount
+      if (!reviewed.hostId || review.hostId !== reviewed.hostId || review.buyInAmount !== reviewed.buyInAmount
         || review.fundingAdjustment !== reviewed.fundingAdjustment || review.priorCarry !== reviewed.priorCarry
         || review.pendingCount > 0) {
         throw new Error("The buy-ins or host changed. Review the updated payment before locking.");
       }
-      await approveEarlyCashOut(request.id);
+      await approveEarlyCashOut(request.id, {
+        updatedAt: request.updated_at,
+        cashOutAmount: request.cash_out_amount,
+        bankPlayerId: reviewed.hostId,
+        verifiedBuyInAmount: reviewed.buyInAmount,
+        net: reviewed.net,
+      });
       toast("Early cash-out locked — payment is ready", "success");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not approve the early cash-out.", "error");

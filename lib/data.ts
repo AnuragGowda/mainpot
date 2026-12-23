@@ -1039,7 +1039,15 @@ async function cancelEarlyCashOutLocal(earlyCashOutId: string): Promise<EarlyCas
   return request;
 }
 
-async function approveEarlyCashOutLocal(earlyCashOutId: string): Promise<EarlyCashOut> {
+interface EarlyCashOutApprovalReview {
+  updatedAt: string;
+  cashOutAmount: number;
+  bankPlayerId: string;
+  verifiedBuyInAmount: number;
+  net: number;
+}
+
+async function approveEarlyCashOutLocal(earlyCashOutId: string, review?: EarlyCashOutApprovalReview): Promise<EarlyCashOut> {
   const store = loadStore();
   const request = store.earlyCashOuts.find((item) => item.id === earlyCashOutId);
   if (!request) throw new Error("Early cash-out request not found.");
@@ -1054,6 +1062,9 @@ async function approveEarlyCashOutLocal(earlyCashOutId: string): Promise<EarlyCa
       && item.session_id === getSessionId()
   );
   if (!bank) throw new Error("Only the host can approve an early cash-out.");
+  if (review && (request.updated_at !== review.updatedAt || request.cash_out_amount !== review.cashOutAmount)) {
+    throw new Error("This request changed. Review the current cash-out before continuing.");
+  }
   const player = store.players.find(
     (item) => item.id === request.player_id && item.game_id === request.game_id
   );
@@ -1080,6 +1091,9 @@ async function approveEarlyCashOutLocal(earlyCashOutId: string): Promise<EarlyCa
     .reduce((total, item) => total + (item.net_amount ?? 0), 0);
   const funding = round2(getPlayerFundingAdjustment(verifiedBuyIns, player.id) + priorCarry);
   const net = round2(calculateEarlyCashOutNet(verifiedBuyIns, player.id, request.cash_out_amount) + priorCarry);
+  if (review && (bank.id !== review.bankPlayerId || round2(invested) !== review.verifiedBuyInAmount || net !== review.net)) {
+    throw new Error("The payment changed. Review the updated cash-out before locking.");
+  }
   const now = new Date().toISOString();
   Object.assign(request, {
     bank_player_id: bank.id,
@@ -1878,11 +1892,18 @@ async function cancelEarlyCashOutSupabase(earlyCashOutId: string): Promise<Early
   return toEarlyCashOut(data as EarlyCashOut);
 }
 
-async function approveEarlyCashOutSupabase(earlyCashOutId: string): Promise<EarlyCashOut> {
+async function approveEarlyCashOutSupabase(earlyCashOutId: string, review?: EarlyCashOutApprovalReview): Promise<EarlyCashOut> {
   const { client } = await ensureSupabaseReady();
-  const { data, error } = await client.rpc("approve_early_cash_out", {
-    input_early_cash_out_id: earlyCashOutId,
-  });
+  const { data, error } = review
+    ? await client.rpc("approve_reviewed_early_cash_out", {
+        input_early_cash_out_id: earlyCashOutId,
+        input_expected_updated_at: review.updatedAt,
+        input_expected_cash_out_amount: review.cashOutAmount,
+        input_expected_bank_player_id: review.bankPlayerId,
+        input_expected_verified_buy_in: review.verifiedBuyInAmount,
+        input_expected_net: review.net,
+      })
+    : await client.rpc("approve_early_cash_out", { input_early_cash_out_id: earlyCashOutId });
   if (error) throw earlyCashOutMigrationError(error);
   return toEarlyCashOut(data as EarlyCashOut);
 }
@@ -2347,10 +2368,10 @@ export async function cancelEarlyCashOut(earlyCashOutId: string): Promise<EarlyC
     : cancelEarlyCashOutSupabase(earlyCashOutId);
 }
 
-export async function approveEarlyCashOut(earlyCashOutId: string): Promise<EarlyCashOut> {
+export async function approveEarlyCashOut(earlyCashOutId: string, review?: EarlyCashOutApprovalReview): Promise<EarlyCashOut> {
   return usingLocalStorage()
-    ? approveEarlyCashOutLocal(earlyCashOutId)
-    : approveEarlyCashOutSupabase(earlyCashOutId);
+    ? approveEarlyCashOutLocal(earlyCashOutId, review)
+    : approveEarlyCashOutSupabase(earlyCashOutId, review);
 }
 
 export async function transferHost(gameId: string, targetPlayerId: string): Promise<void> {

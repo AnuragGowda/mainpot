@@ -92,7 +92,7 @@ export function getEarlyCashOutCarry(earlyCashOuts: EarlyCashOut[], playerId: st
 
 export function getEarlyCashOutReview(snapshot: GameSnapshot, request: EarlyCashOut) {
   const playerId = request.player_id;
-  const buyInAmount = playerVerifiedInvested(snapshot, playerId);
+  const buyInAmount = round2(playerVerifiedInvested(snapshot, playerId));
   const fundingAdjustment = getPlayerFundingAdjustment(snapshot.buyIns, playerId);
   const priorCarry = getEarlyCashOutCarry(snapshot.earlyCashOuts, playerId);
   return {

@@ -203,7 +203,7 @@ export default function CreateGamePage() {
       title="Start a game."
       description="Set the buy-in, then invite players."
     >
-      <div className="space-y-5">
+      <div className="space-y-5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0">
         {resumeGames.map((game) => <ResumeGameCard key={game.code} game={game} />)}
         {resumeGames.length ? (
           <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
@@ -307,9 +307,14 @@ export default function CreateGamePage() {
               disabled={loading}
               canShareSeats={!usingLocalStorage()}
             />
-            <Button type="submit" fullWidth loading={loading} disabled={!ready}>
-              {resumeGames.length ? "Start another game" : "Create game"}
-            </Button>
+            <div
+              data-focus-obstacle="bottom"
+              className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
+            >
+              <Button type="submit" fullWidth loading={loading} disabled={!ready}>
+                {resumeGames.length ? "Start another game" : "Create game"}
+              </Button>
+            </div>
             {hostBuyInNote ? <p id="host-playing-help" className="text-sm leading-5 text-gray-600">{hostBuyInNote}</p> : null}
         </form>
         <div className="border-t border-gray-200 pt-2 text-sm leading-5 text-gray-600">

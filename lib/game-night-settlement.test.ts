@@ -94,4 +94,16 @@ describe("a full night with an early cash-out", () => {
     expect(remaining).toContainEqual({ playerId: "taylor", name: "Taylor", net: 30 });
     expect(getFullNightNets(fullNight, remaining, remaining)).toEqual(fullNight);
   });
+
+  it("sends a cents-precision review for a player with multiple buy-ins", () => {
+    const request: EarlyCashOut = { ...jordanExit, cash_out_amount: 1, status: "requested", net_amount: null };
+    const snapshot: GameSnapshot = {
+      game, players, earlyCashOuts: [request], cashOuts: [], events: [],
+      buyIns: [0.1, 0.2].map((amount, index) => ({
+        id: `entry-${index}`, game_id: game.id, player_id: "jordan", amount,
+        type: "buy_in", verified: true, fronted_by_player_id: null, created_at: now,
+      })),
+    };
+    expect(getEarlyCashOutReview(snapshot, request)).toMatchObject({ buyInAmount: 0.3, net: 0.7 });
+  });
 });
