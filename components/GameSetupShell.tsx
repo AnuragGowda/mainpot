@@ -17,8 +17,8 @@ export default function GameSetupShell({
   return (
     <div className="min-h-screen bg-[#f7f8f6]">
       <SiteNav />
-      <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 focus:outline-none sm:gap-10 sm:px-6 sm:py-12 lg:grid-cols-[1fr_440px] lg:items-start lg:gap-16 lg:py-20">
-        <section className="pt-2 lg:sticky lg:top-36">
+      <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-5xl gap-4 px-4 py-5 focus:outline-none sm:gap-10 sm:px-6 sm:py-12 lg:grid-cols-[1fr_440px] lg:items-start lg:gap-16 lg:py-20">
+        <section className="sm:pt-2 lg:sticky lg:top-36">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-700">
             {eyebrow}
           </p>
@@ -30,7 +30,7 @@ export default function GameSetupShell({
           </p>
         </section>
 
-        <section className="rounded-2xl border border-gray-200/90 bg-white p-5 shadow-[0_18px_50px_rgba(17,24,20,0.07)] sm:p-8">
+        <section className="rounded-2xl border border-gray-200/90 bg-white p-4 shadow-[0_18px_50px_rgba(17,24,20,0.07)] sm:p-8">
           {children}
         </section>
       </main>

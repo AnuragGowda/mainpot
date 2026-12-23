@@ -16,8 +16,8 @@ export const SelectTrigger = forwardRef<
     <SelectPrimitive.Trigger
       ref={ref}
       className={[
-        "flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3 text-left text-sm text-gray-900 shadow-[0_1px_1px_rgba(16,24,16,0.02)] transition",
-        "data-[placeholder]:text-gray-400 focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10",
+        "flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-(--ante-field-border) bg-white px-3 text-left text-sm text-gray-900 shadow-[0_1px_1px_rgba(16,24,16,0.02)] transition",
+        "data-[placeholder]:text-(--ante-field-hint) focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10",
         "disabled:cursor-not-allowed disabled:opacity-50",
         className ?? "",
       ].join(" ")}
@@ -25,7 +25,7 @@ export const SelectTrigger = forwardRef<
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDown aria-hidden="true" size={17} className="shrink-0 text-gray-400" />
+        <ChevronDown aria-hidden="true" size={17} className="shrink-0 text-(--ante-field-hint)" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );

@@ -190,11 +190,18 @@ export default function CreateGamePage() {
     }
   }
 
+  const buyInAmount = Number(buyIn);
+  const hostBuyInNote = hostIsPlaying
+    ? Number.isFinite(buyInAmount) && buyInAmount > 0
+      ? `Your opening buy-in of $${buyInAmount.toFixed(2)} will be recorded when you create the game.`
+      : null
+    : "Leave this off if you’re just hosting. You can buy in later.";
+
   return (
     <GameSetupShell
       eyebrow="Host a table"
       title="Start a game."
-      description="Set the opening buy-in, then share a code or invite link with your players."
+      description="Set the buy-in, then invite players."
     >
       <div className="space-y-5">
         {resumeGames.map((game) => <ResumeGameCard key={game.code} game={game} />)}
@@ -206,12 +213,8 @@ export default function CreateGamePage() {
             </p>
           </div>
         ) : null}
-        <details className="text-sm leading-6 text-gray-600">
-          <summary className="cursor-pointer font-medium text-gray-700">Guest game limits</summary>
-          <p className="mt-2">Guests can keep two unfinished tables open. Resume or finish one before starting another, or sign in for more history.</p>
-        </details>
         {creationError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <form aria-label="Game details" onSubmit={handleSubmit} noValidate className="space-y-5">
+        <form aria-label="Game details" onSubmit={handleSubmit} noValidate className="space-y-3 sm:space-y-4">
             {templates.length ? (
               <label htmlFor="create-template" className="block text-sm font-medium text-gray-700">
                 Start from a recurring game <span className="font-normal text-gray-400">(optional)</span>
@@ -269,26 +272,20 @@ export default function CreateGamePage() {
               placeholder="20"
               error={errors.buyIn}
             />
-            <p className="text-xs leading-5 text-gray-600">Mainpot suggests payments for each player’s win or loss at the end. If someone already collected the buy-ins in cash, paying out that cash pot is a different calculation.</p>
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium text-gray-800">
+            <div className="rounded-lg border border-gray-200 bg-gray-50 px-3">
+              <label className="app-touch-row flex cursor-pointer items-center gap-2.5 py-2 text-sm font-medium text-gray-800">
                 <input
                   type="checkbox"
                   checked={hostIsPlaying}
                   onChange={(event) => setHostIsPlaying(event.target.checked)}
-                  aria-describedby="host-playing-help"
-                  className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-gray-950 focus:ring-gray-950"
+                  aria-describedby={hostBuyInNote ? "host-playing-help" : undefined}
+                  className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950 focus:ring-gray-950"
                 />
                 Add my opening buy-in
               </label>
-              <p id="host-playing-help" className="mt-2 text-sm leading-6 text-gray-600">
-                {hostIsPlaying
-                  ? `Your opening buy-in${buyIn && Number(buyIn) > 0 ? ` of $${Number(buyIn).toFixed(2)}` : ""} will be recorded when you create the game.`
-                  : "Leave this off if you’re just hosting. You can buy in later."}
-              </p>
             </div>
             {canSaveTemplate ? <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
+              <label className="app-touch-row flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
                 <input type="checkbox" checked={saveTemplate} onChange={(event) => setSaveTemplate(event.target.checked)} className="h-4 w-4 rounded border-gray-300 accent-gray-950 focus:ring-gray-950" />
                 Save as a game template
               </label>
@@ -313,7 +310,15 @@ export default function CreateGamePage() {
             <Button type="submit" fullWidth loading={loading} disabled={!ready}>
               {resumeGames.length ? "Start another game" : "Create game"}
             </Button>
+            {hostBuyInNote ? <p id="host-playing-help" className="text-sm leading-5 text-gray-600">{hostBuyInNote}</p> : null}
         </form>
+        <div className="border-t border-gray-200 pt-2 text-sm leading-5 text-gray-600">
+          <p>Mainpot suggests who owes whom. If someone collected cash buy-ins, work out that payout separately.</p>
+          <details className="mt-1">
+            <summary className="app-touch-row cursor-pointer font-medium text-gray-700">Guest game limits</summary>
+            <p>Guests can keep two unfinished tables open. Resume or finish one before starting another, or sign in for more history.</p>
+          </details>
+        </div>
         {canSaveTemplate ? <TemplateManager templates={templates} onChanged={setTemplates} /> : null}
       </div>
     </GameSetupShell>

@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowRight, Copy, QrCode } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Pause, Play } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import SuitIcon from "@/components/SuitIcon";
 
 type DemoState = "live" | "settling" | "balancing" | "settled";
@@ -15,20 +15,19 @@ const players = [
 
 export default function HeroGameDemo() {
   const [demoState, setDemoState] = useState<DemoState>("live");
+  const [playing, setPlaying] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [isInView, setIsInView] = useState(false);
   const demoRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const elapsedRef = useRef(0);
+  const stageId = useId();
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const updatePreference = () => {
       setPrefersReducedMotion(mediaQuery.matches);
-      if (mediaQuery.matches) {
-        elapsedRef.current = 0;
-        setDemoState("live");
-      }
+      if (mediaQuery.matches) setPlaying(false);
     };
 
     updatePreference();
@@ -50,7 +49,7 @@ export default function HeroGameDemo() {
   }, []);
 
   useEffect(() => {
-    if (prefersReducedMotion || !isInView) return;
+    if (!playing || !isInView) return;
 
     const cycleLength = 10400;
     const cycleStartedAt = performance.now() - elapsedRef.current;
@@ -70,10 +69,10 @@ export default function HeroGameDemo() {
       if (timer) window.clearTimeout(timer);
       elapsedRef.current = (performance.now() - cycleStartedAt) % cycleLength;
     };
-  }, [isInView, prefersReducedMotion]);
+  }, [isInView, playing]);
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if ((event.pointerType !== "mouse" && event.pointerType !== "touch") || !cardRef.current || !demoRef.current) return;
+    if (!playing || prefersReducedMotion || (event.pointerType !== "mouse" && event.pointerType !== "touch") || !cardRef.current || !demoRef.current) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - bounds.left) / bounds.width - 0.5;
     const y = (event.clientY - bounds.top) / bounds.height - 0.5;
@@ -100,7 +99,7 @@ export default function HeroGameDemo() {
   return (
     <div
       ref={demoRef}
-      className={`ante-demo-tilt relative mx-auto w-[calc(100%_-_1rem)] max-w-lg sm:w-full ${isInView ? "ante-demo-in-view" : "ante-demo-out-of-view"}`}
+      className={`ante-demo-tilt relative mx-auto w-[calc(100%_-_1rem)] max-w-lg sm:w-full ${playing && isInView && !prefersReducedMotion ? "" : "ante-demo-paused"}`}
       onPointerDown={handlePointerMove}
       onPointerMove={handlePointerMove}
       onPointerLeave={resetTilt}
@@ -128,7 +127,7 @@ export default function HeroGameDemo() {
           <div className="rounded-xl bg-white/10 p-3"><p className="text-[10px] uppercase tracking-wider text-gray-300">Players</p><p className="mt-1 text-lg font-semibold">4</p></div>
         </div>
 
-        <div className="ante-demo-stage relative mt-5 overflow-hidden rounded-xl text-gray-900">
+        <div id={stageId} className="ante-demo-stage relative mt-5 overflow-hidden rounded-xl text-gray-900">
           <div aria-hidden={demoState !== "live"} className={`ante-demo-live ${demoState === "live" ? "ante-demo-visible" : ""}`}>
             {players.map(([initials, name, amount], index) => (
               <div key={name} className={`ante-demo-player-row flex flex-1 items-center gap-2 px-4 sm:gap-3 ${index ? "border-t border-gray-200/70" : ""}`}>
@@ -179,12 +178,20 @@ export default function HeroGameDemo() {
           </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+        <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
           <div><p className="text-xs text-gray-300">Room code</p><p className="mt-0.5 font-mono text-lg font-semibold tracking-[0.2em]">RIVER7</p></div>
-          <div className="flex items-center gap-2" role="group" aria-label="Room code sharing options">
-            <span aria-label="Copy room code" className="ante-demo-icon-button" role="img"><Copy aria-hidden="true" className="h-4 w-4" /></span>
-            <span aria-label="Show room QR code" className="ante-demo-icon-button" role="img"><QrCode aria-hidden="true" className="h-4 w-4" /></span>
-          </div>
+          <button
+            type="button"
+            aria-controls={stageId}
+            className="app-touch-row inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/35 bg-white/10 px-2.5 py-1 text-sm font-medium text-white hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            onClick={() => {
+              resetTilt();
+              setPlaying(!playing);
+            }}
+          >
+            {playing ? <Pause aria-hidden size={14} /> : <Play aria-hidden size={14} />}
+            {playing ? "Pause demo" : "Play demo"}
+          </button>
         </div>
       </div>
     </div>

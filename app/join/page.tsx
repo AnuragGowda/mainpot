@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import GameSetupShell from "@/components/GameSetupShell";
+import RoomCodeField from "@/components/RoomCodeField";
 import { useToast } from "@/components/ui/Toast";
 import { getGame, joinGame, usingLocalStorage } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
@@ -163,10 +164,9 @@ export default function JoinGamePage() {
               maxLength={PLAYER_NAME_MAX_LENGTH}
               error={errors.name}
             />
-            <Input
+            <RoomCodeField
               disabled={!ready}
               id="join-code"
-              label="Room code"
               value={code}
               onChange={(event) => handleCodeChange(event.target.value)}
               onBlur={() => {
@@ -176,15 +176,11 @@ export default function JoinGamePage() {
                   setCode(extracted);
                 }
               }}
-              placeholder="ABC234"
-              spellCheck={false}
-              autoComplete="off"
-              autoCapitalize="characters"
-              className="h-14 text-center font-mono text-xl font-semibold uppercase tracking-[0.28em]"
               error={errors.code}
+              aria-describedby={joinError ? "join-attempt-error" : undefined}
             />
             {joinError ? (
-              <p role="alert" className="text-sm text-red-600">
+              <p id="join-attempt-error" role="alert" className="text-sm text-red-700">
                 {joinError}
               </p>
             ) : null}
@@ -226,9 +222,6 @@ export default function JoinGamePage() {
               </p>
             ) : null}
           </form>
-          <p className="mt-4 text-center text-xs leading-5 text-gray-600">
-            Codes never use 0, 1, I, or O.
-          </p>
     </GameSetupShell>
   );
 }
