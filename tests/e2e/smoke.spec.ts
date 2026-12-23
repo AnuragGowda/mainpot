@@ -89,7 +89,7 @@ test.describe("public local-mode experience", () => {
   test("shows the landing page and validates an incomplete game form", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { name: "One clear record for poker night." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home poker buy-in tracker" })).toBeVisible();
     const closingCta = page.getByRole("region", { name: "Ready for your next poker night?" });
     await closingCta.getByRole("link", { name: "Start a game" }).click();
 

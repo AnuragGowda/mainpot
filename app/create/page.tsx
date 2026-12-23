@@ -19,12 +19,14 @@ import { markPostGameEntry } from "@/lib/push-client";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import {
   GAME_NAME_MAX_LENGTH,
+  lobbyNameKey,
   PLAYER_NAME_MAX_LENGTH,
   validateGameName,
   validatePlayerName,
 } from "@/lib/name-validation";
 
 import { useResumableGames } from "@/lib/use-resumable-games";
+import { MAX_REGULAR_SEATS, uniqueRosterNames } from "@/lib/regular-roster";
 
 import { withTimeout } from "@/lib/request-timeout";
 import { validateCurrencyAmount } from "@/lib/currency-input";
@@ -107,8 +109,11 @@ export default function CreateGamePage() {
       if (currentUser && !currentUser.is_anonymous) {
         setCanSaveTemplate(true);
         void getProfileById(currentUser.id).then((profile) => {
-          if (profile?.display_name?.trim() && !nameEdited.current) {
-            setName(profile.display_name.trim());
+          const displayName = profile?.display_name?.trim();
+          if (displayName && !nameEdited.current) {
+            setName(displayName);
+            const hostKey = lobbyNameKey(displayName);
+            setRegularNames((names) => names.filter((player) => lobbyNameKey(player) !== hostKey));
           }
         }).catch(() => undefined);
         return getGameTemplates(currentUser.id).then(setTemplates);
@@ -221,9 +226,12 @@ export default function CreateGamePage() {
                 <GameTemplateSelect
                   templates={templates}
                   onSelect={(template) => {
+                    const roster = uniqueRosterNames(template.preferred_roster);
+                    const hostKey = lobbyNameKey(name);
                     setGameName(template.game_name);
                     setBuyIn(String(template.buy_in_amount));
-                    setPreferredRoster(template.preferred_roster.join(", "));
+                    setPreferredRoster(roster.join(", "));
+                    setRegularNames(roster.filter((player) => lobbyNameKey(player) !== hostKey).slice(0, MAX_REGULAR_SEATS));
                   }}
                 />
               </Suspense>
