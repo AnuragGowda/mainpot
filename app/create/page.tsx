@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ResumeGameCard } from "@/components/ResumeBanner";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select";
 import GameSetupShell from "@/components/GameSetupShell";
 import TemplateManager from "@/components/TemplateManager";
 import RegularRoster from "@/components/RegularRoster";
@@ -29,6 +28,8 @@ import { useResumableGames } from "@/lib/use-resumable-games";
 
 import { withTimeout } from "@/lib/request-timeout";
 import { validateCurrencyAmount } from "@/lib/currency-input";
+
+const GameTemplateSelect = lazy(() => import("@/components/GameTemplateSelect"));
 
 interface FormErrors {
   name?: string;
@@ -216,25 +217,16 @@ export default function CreateGamePage() {
         {creationError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
         <form aria-label="Game details" onSubmit={handleSubmit} noValidate className="space-y-3 sm:space-y-4">
             {templates.length ? (
-              <label htmlFor="create-template" className="block text-sm font-medium text-gray-700">
-                Start from a recurring game <span className="font-normal text-gray-400">(optional)</span>
-                <Select
-                  onValueChange={(value) => {
-                    const template = templates.find((item) => item.id === value);
-                    if (!template) return;
+              <Suspense fallback={null}>
+                <GameTemplateSelect
+                  templates={templates}
+                  onSelect={(template) => {
                     setGameName(template.game_name);
                     setBuyIn(String(template.buy_in_amount));
                     setPreferredRoster(template.preferred_roster.join(", "));
                   }}
-                >
-                  <SelectTrigger id="create-template" className="mt-2">
-                    <SelectValue placeholder="Choose a template" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {templates.map((template) => <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </label>
+                />
+              </Suspense>
             ) : null}
             <Input
               disabled={!ready}
