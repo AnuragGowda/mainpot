@@ -94,7 +94,7 @@ test("keyboard changes formats, recovers row focus, and preserves each draft", a
   await page.keyboard.type("12000");
   await expect(page.getByRole("status").filter({ hasText: /8 stacks/ })).toHaveText("8 stacks · 12,000 points each");
 
-  await page.getByRole("button", { name: "Add denomination" }).focus();
+  await page.getByRole("button", { name: "Add chip value" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Denomination 6", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Denomination 6", { exact: true })).toHaveAttribute("aria-invalid", "true");

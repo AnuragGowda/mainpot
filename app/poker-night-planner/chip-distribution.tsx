@@ -136,7 +136,7 @@ export function ChipInputs({ draft, format, plan, summary, onFormat, onChange }:
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
           <Button id={`${prefix}-add`} variant="ghost" className="h-auto min-h-11 max-w-full py-2 text-left aria-disabled:cursor-not-allowed aria-disabled:opacity-50" aria-disabled={draft.rows.length >= MAX_DENOMINATIONS} onClick={() => { if (draft.rows.length < MAX_DENOMINATIONS) addRow(); }}>
-            <Plus aria-hidden="true" className="size-4 shrink-0" /> <span className="min-w-0 wrap-anywhere">Add denomination</span>
+            <Plus aria-hidden="true" className="size-4 shrink-0" /> <span className="min-w-0 wrap-anywhere">Add chip value</span>
           </Button>
           <Button variant="ghost" className="h-auto min-h-11 py-2" onClick={() => onChange(chipExample(format))}>Reset example</Button>
         </div>
