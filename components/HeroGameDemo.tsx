@@ -122,9 +122,9 @@ export default function HeroGameDemo() {
         </div>
 
         <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-y border-white/15 py-3 sm:gap-x-7">
-          <div><dt className="text-sm text-gray-300">Total in</dt><dd className="text-lg font-semibold tabular-nums">$360</dd></div>
-          <div><dt className="text-sm text-gray-300">Opening buy-in</dt><dd className="text-lg font-semibold tabular-nums">$40</dd></div>
-          <div><dt className="text-sm text-gray-300">Players</dt><dd className="text-lg font-semibold tabular-nums">4</dd></div>
+          <div className="min-w-0"><dt className="text-sm text-gray-300">Total in</dt><dd className="text-lg font-semibold tabular-nums wrap-anywhere">$360</dd></div>
+          <div className="min-w-0"><dt className="text-sm text-gray-300">Opening buy-in</dt><dd className="text-lg font-semibold tabular-nums wrap-anywhere">$40</dd></div>
+          <div className="min-w-0"><dt className="text-sm text-gray-300">Players</dt><dd className="text-lg font-semibold tabular-nums wrap-anywhere">4</dd></div>
         </dl>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

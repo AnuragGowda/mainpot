@@ -21,6 +21,7 @@ import {
 
 import { MAX_CURRENCY_AMOUNT, validateCurrencyAmount } from "@/lib/currency-input";
 import { settlementExample } from "@/lib/settlement-example";
+import { lobbyNameKey } from "@/lib/name-validation";
 
 type CalculatorPlayer = {
   id: number;
@@ -86,6 +87,9 @@ export default function SettlementCalculator() {
       name: player.name,
       net: round2(player.stacksOut - player.moneyIn),
     }));
+    const duplicateNames = baseNets.some((player, index) =>
+      baseNets.slice(0, index).some((other) => lobbyNameKey(other.name) === lobbyNameKey(player.name)),
+    );
     const eligiblePlayers = baseNets.filter((player) =>
       difference > 0 ? player.net < -0.005 : player.net > 0.005
     );
@@ -133,7 +137,7 @@ export default function SettlementCalculator() {
               : undefined,
           })
         : baseNets;
-    const transfers = allocationValid
+    const transfers = allocationValid && !duplicateNames
       ? calculateMinTransfers(adjustedNets)
       : [];
 
@@ -150,6 +154,7 @@ export default function SettlementCalculator() {
       baseNets,
       adjustedNets,
       transfers,
+      duplicateNames,
     };
   }, [allocationMethod, customAmounts, players, selectedPlayerIds]);
 
@@ -593,7 +598,11 @@ export default function SettlementCalculator() {
                     Includes the proposed {formatCurrency(discrepancyAmount)} adjustment.
                   </p>
                 )}
-                {result.transfers.length ? (
+                {result.duplicateNames ? (
+                  <p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm leading-6 text-red-800">
+                    Choose a different name for each player before showing payment instructions. Names that differ only by spacing, case, or Unicode formatting are treated as the same person.
+                  </p>
+                ) : result.transfers.length ? (
                   <ol className="mt-2 divide-y divide-gray-200 border-y border-gray-300">
                     {result.transfers.map((transfer) => (
                       <li key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3 text-sm">
