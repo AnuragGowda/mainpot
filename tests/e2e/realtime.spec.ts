@@ -207,7 +207,8 @@ test("locks an early cash-out against the host and carries it out of final settl
     await fullPlan.locator(":scope > summary").click();
     await expect(fullPlan.getByRole("region", { name: "Early cash-outs" })).toBeVisible();
     await expect(fullPlan).toContainText("Casey → Jordan");
-    await expect(fullPlan.getByText("No transfers needed — everyone is square.").first()).toBeVisible();
+    const proposed = host.getByRole("region", { name: "Review who pays whom" });
+    await expect(proposed.getByText("No transfers needed — everyone is square.")).toBeVisible();
 
     await host.getByRole("button", { name: "Lock settlement", exact: true }).click();
     await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
@@ -724,7 +725,10 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(host.getByRole("heading", { name: "All payments to you are marked sent." })).toBeVisible();
     await expect(guestLedger.locator(":scope > summary")).toContainText("1 of 1 payment marked sent", { timeout: 15_000 });
     await expect(host.locator('[data-testid="payment-ledger"] > summary')).toContainText("1 of 1 payment marked sent", { timeout: 15_000 });
-    await expect(hostPlan).toContainText("1/1 marked sent", { timeout: 15_000 });
+    await expect(hostPlan).toHaveCount(0);
+    const hostLedger = host.getByTestId("payment-ledger");
+    await hostLedger.locator(":scope > summary").click();
+    await expect(hostLedger.getByRole("checkbox", { name: /^Mark sent:/ })).toBeChecked();
   } finally {
     await guestContext.close();
     await hostContext.close();
@@ -1001,6 +1005,7 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
     localStorage.setItem("ante_active_games", JSON.stringify([code, ...JSON.parse(localStorage.getItem("ante_active_games") || "[]")]));
   }, firstCode);
   await page.getByRole("button", { name: "Start another table", exact: true }).click();
+  await page.getByRole("button", { name: "Back to unfinished tables" }).click();
   await expect(page.getByRole("region", { name: "Finish game cash-outs" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Resume active game" })).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Resume active game" })).toContainText("Fresh restart table");

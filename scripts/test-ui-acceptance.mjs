@@ -97,7 +97,7 @@ for (const [profile, engine, options] of profiles) {
     // Check that this server is really local-storage mode before creating data.
     await page.goto("/signin", { waitUntil: "networkidle" });
     await expect(page.getByText("Accounts are off in local mode", { exact: true })).toBeVisible();
-    for (const path of ["/", "/create", "/join", "/signin", "/poker-settlement-calculator", "/feedback", "/self-host", "/privacy", "/terms", "/missing-branding-page", "/offline.html", "/recover.html"]) {
+    for (const path of ["/", "/create", "/join", "/signin", "/poker-settlement-calculator", "/poker-night-planner", "/feedback", "/self-host", "/privacy", "/terms", "/missing-branding-page", "/offline.html", "/recover.html"]) {
       await page.goto(path, { waitUntil: "networkidle" });
       const footer = page.getByRole("navigation", { name: "Footer navigation" });
       supportLinkCheck = "no-footer";
@@ -135,6 +135,8 @@ for (const [profile, engine, options] of profiles) {
     await page.keyboard.type("20");
     await page.keyboard.press("Tab");
     await expect(page.getByRole("checkbox", { name: "Add my opening buy-in" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByText("Add regulars (optional)", { exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Create game", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
