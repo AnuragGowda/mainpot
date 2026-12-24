@@ -45,13 +45,14 @@ test("keeps cents allocations and sent payments stable after locking and reload"
 
 async function createGame(host: import("@playwright/test").Page, name: string, existingTable?: string) {
   await host.goto("/create");
-  if (existingTable) await expect(host.getByRole("region", { name: "Resume active game" })).toContainText(existingTable);
+  if (existingTable) {
+    await expect(host.getByRole("region", { name: "Resume active game" })).toContainText(existingTable);
+    await host.getByRole("button", { name: "Start a new table" }).click();
+  }
   await host.locator("#create-name").fill("Casey");
   await host.locator("#create-game-name").fill(name);
   await host.locator("#create-buy-in").fill("20");
-  // Saved-table lookup can finish before the click in a second tab. Both
-  // labels submit this form; waiting for only the first makes setup race it.
-  await host.getByRole("button", { name: /^(?:Create game|Start another game)$/ }).click({ timeout: 15_000 });
+  await host.getByRole("button", { name: "Create game", exact: true }).click({ timeout: 15_000 });
   await expect(host).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/, { timeout: 15_000 });
 }
 
@@ -847,10 +848,11 @@ test("starts a second guest table and keeps both unfinished games recoverable", 
   const firstUrl = page.url();
   await page.goto("/create");
   await expect(page.getByRole("region", { name: "Resume active game" })).toContainText("First unfinished table");
+  await page.getByRole("button", { name: "Start a new table" }).click();
   await page.locator("#create-name").fill("Casey");
   await page.locator("#create-game-name").fill("Second unfinished table");
   await page.locator("#create-buy-in").fill("20");
-  await page.getByRole("button", { name: "Start another game", exact: true }).click();
+  await page.getByRole("button", { name: "Create game", exact: true }).click();
   await expect(page).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/, { timeout: 15_000 });
   const secondUrl = page.url();
   expect(secondUrl).not.toBe(firstUrl);
@@ -859,13 +861,15 @@ test("starts a second guest table and keeps both unfinished games recoverable", 
   await expect(recovery).toHaveCount(2);
   await expect(recovery.filter({ hasText: "First unfinished table" })).toBeVisible();
   await expect(recovery.filter({ hasText: "Second unfinished table" })).toBeVisible();
+  await page.getByRole("button", { name: "Start a new table" }).click();
   await page.locator("#create-name").fill("Casey");
   await page.locator("#create-game-name").fill("Third table");
   await page.locator("#create-buy-in").fill("20");
-  await page.getByRole("button", { name: "Start another game", exact: true }).click();
+  await page.getByRole("button", { name: "Create game", exact: true }).click();
   await expect(page.locator("main").getByRole("alert")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start another game", exact: true })).toBeEnabled();
-  await recovery.filter({ hasText: "First unfinished table" }).getByRole("button", { name: "Resume game" }).click();
+  await expect(page.getByRole("button", { name: "Create game", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Back to unfinished tables" }).click();
+  await recovery.getByRole("button", { name: "Resume First unfinished table", exact: true }).click();
   await expect(page).toHaveURL(firstUrl);
   await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
   await expect(page.getByText("Pot", { exact: true }).locator("..")).toContainText("$20.00");
@@ -959,11 +963,13 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   await expect(page).toHaveURL(/\/create\?/);
   await expect(page.locator("#create-game-name")).toHaveValue("First restart table");
   await expect(page.locator("#create-buy-in")).toHaveValue("20");
+  await page.getByRole("button", { name: "Back to unfinished tables" }).click();
   const settlingCard = page.getByRole("region", { name: "Finish game cash-outs" });
   await expect(settlingCard).toContainText("First restart table");
   await expect(settlingCard.getByRole("button", { name: "Resume game" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start a new table" }).click();
   await page.locator("#create-game-name").fill("Fresh restart table");
-  await page.getByRole("button", { name: "Start another game", exact: true }).click();
+  await page.getByRole("button", { name: "Create game", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Fresh restart table" })).toBeVisible();
   const secondUrl = page.url();
   expect(secondUrl).not.toBe(firstUrl);

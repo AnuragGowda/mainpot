@@ -6,19 +6,23 @@ export default function GameTemplateSelect({ templates, onSelect }: {
   onSelect: (template: GameTemplate) => void;
 }) {
   return (
-    <label htmlFor="create-template" className="block text-sm font-medium text-gray-700">
-      Start from a recurring game <span className="font-normal text-gray-400">(optional)</span>
+    <div className="min-w-0">
+      <label htmlFor="create-template" className="block text-sm font-medium text-gray-700">
+        Use a saved template <span className="font-normal text-gray-600">(optional)</span>
+      </label>
       <Select onValueChange={(id) => {
         const template = templates.find((item) => item.id === id);
         if (template) onSelect(template);
       }}>
-        <SelectTrigger id="create-template" className="mt-2">
+        <SelectTrigger id="create-template" className="mt-2 h-auto! min-h-11 py-2 [&>span]:min-w-0 [&>span]:[overflow-wrap:anywhere]">
           <SelectValue placeholder="Choose a template" />
         </SelectTrigger>
-        <SelectContent>
-          {templates.map((template) => <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>)}
+        <SelectContent className="w-[var(--radix-select-trigger-width)]">
+          {templates.map((template) => (
+            <SelectItem key={template.id} value={template.id}><bdi>{template.name}</bdi></SelectItem>
+          ))}
         </SelectContent>
       </Select>
-    </label>
+    </div>
   );
 }

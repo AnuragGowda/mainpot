@@ -47,39 +47,42 @@ export default function RegularRoster({
   }
 
   return (
-    <fieldset disabled={disabled} className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
-      <legend className="px-1 text-sm font-semibold text-gray-900">Players tonight</legend>
-      <p className="text-xs leading-5 text-gray-600">
-        Include the players who are coming. Their seats start at $0.
-        {canShareSeats ? " To join on their phones, each player needs their private link from the Manage menu." : ""}
-      </p>
-      {names.length ? (
-        <ul className="mt-2 divide-y divide-gray-200">
-          {names.map((name) => {
-            const key = lobbyNameKey(name);
-            const checked = selectedKeys.includes(key);
-            const isHost = key === lobbyNameKey(hostName);
-            return (
-              <li key={key}>
-                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-gray-900">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={(isHost || full) && !checked}
-                    onChange={() => onChange(checked
-                      ? selected.filter((regular) => lobbyNameKey(regular) !== key)
-                      : [...selected, name])}
-                    className="h-4 w-4 shrink-0 accent-gray-950"
-                  />
-                  <span className="min-w-0 break-words">{name}{isHost ? " (host)" : ""}</span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-      <div className="mt-3 flex flex-wrap items-start gap-2">
-        <div className="min-w-40 flex-1">
+    <details open={names.length > 0 || undefined} className="min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3">
+      <summary className="app-touch-row cursor-pointer rounded-sm py-2 text-sm font-medium text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2">
+        {names.length ? "Players tonight" : "Add regulars (optional)"}
+      </summary>
+      <fieldset disabled={disabled} className="min-w-0 pb-3">
+        <legend className="sr-only">Players tonight</legend>
+        <p className="text-xs leading-5 text-gray-600">
+          Include the players who are coming. Their seats start at $0.
+          {canShareSeats ? " To join on their phones, each player needs their private link from the Manage menu." : ""}
+        </p>
+        {names.length ? (
+          <ul className="mt-2 divide-y divide-gray-200">
+            {names.map((name) => {
+              const key = lobbyNameKey(name);
+              const checked = selectedKeys.includes(key);
+              const isHost = key === lobbyNameKey(hostName);
+              return (
+                <li key={key}>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-gray-900">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={(isHost || full) && !checked}
+                      onChange={() => onChange(checked
+                        ? selected.filter((regular) => lobbyNameKey(regular) !== key)
+                        : [...selected, name])}
+                      className="h-4 w-4 shrink-0 accent-gray-950"
+                    />
+                    <span className="min-w-0 [overflow-wrap:anywhere]"><bdi>{name}</bdi>{isHost ? " (host)" : ""}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        <div className="mt-3 grid items-start gap-2 min-[440px]:grid-cols-[minmax(0,1fr)_auto]">
           <Input
             label="New player"
             value={newName}
@@ -89,14 +92,14 @@ export default function RegularRoster({
             disabled={full}
             error={error ?? undefined}
           />
+          <Button variant="secondary" className="h-auto! min-h-11 justify-self-start py-2 min-[440px]:mt-6" onClick={addNewcomer} disabled={full}>
+            Include player
+          </Button>
         </div>
-        <Button variant="secondary" className="mt-6" onClick={addNewcomer} disabled={full}>
-          Include player
-        </Button>
-      </div>
-      <p aria-live="polite" className="mt-2 text-xs text-gray-600">
-        {selected.length} of {MAX_REGULAR_SEATS} additional seats selected
-      </p>
-    </fieldset>
+        <p aria-live="polite" className={selected.length ? "mt-2 text-xs text-gray-600" : "sr-only"}>
+          {selected.length} of {MAX_REGULAR_SEATS} additional seats selected
+        </p>
+      </fieldset>
+    </details>
   );
 }

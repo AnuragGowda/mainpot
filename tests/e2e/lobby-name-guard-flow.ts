@@ -14,10 +14,12 @@ function pot(page: Page) {
 async function createGame(host: Page, gameName: string, hostName: string, navigate: ReturnType<typeof failureDiagnostics>["navigate"]) {
   await navigate(host, "host create navigation", () => host.goto("/create"));
   await host.waitForLoadState("networkidle");
+  const newTable = host.getByRole("button", { name: "Start a new table" });
+  if (await newTable.isVisible()) await newTable.click();
   await host.locator("#create-name").fill(hostName);
   await host.locator("#create-game-name").fill(gameName);
   await host.locator("#create-buy-in").fill("20");
-  await host.getByRole("button", { name: /^(Create game|Start another game)$/ }).click();
+  await host.getByRole("button", { name: "Create game", exact: true }).click();
   await expect(host.getByRole("heading", { name: gameName })).toBeVisible({ timeout: 15_000 });
 }
 

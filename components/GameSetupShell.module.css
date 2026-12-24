@@ -1,0 +1,46 @@
+.shell :global(.app-site-nav) > div:first-child {
+  height: auto;
+  min-height: var(--app-nav-height);
+}
+
+.shell :global(.app-site-nav) nav {
+  min-width: 0;
+  flex-shrink: 1;
+  flex-wrap: wrap;
+  justify-content: end;
+}
+
+.shell :global(.app-site-nav) nav a:global(.bg-gray-950) {
+  background: transparent;
+  color: var(--color-gray-600);
+  white-space: normal;
+}
+
+.shell :global(.app-site-nav) nav a:global(.bg-gray-950):not(:focus-visible) {
+  box-shadow: none;
+}
+
+.shell :global(.app-site-nav) nav a:global(.bg-gray-950):hover {
+  background: var(--color-gray-100);
+  color: var(--color-gray-950);
+}
+
+@media (width < 640px) {
+  .shell :global(.app-site-nav) > div:first-child {
+    min-height: 64px;
+    padding-inline: 16px;
+  }
+
+  .shell :global(.app-site-nav) nav :is(a, button) {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 4px 8px;
+  }
+
+  .shell :global(.app-site-nav) nav :is(a, button):global(.grid) {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+}

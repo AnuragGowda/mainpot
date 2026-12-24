@@ -31,11 +31,61 @@ test.describe("entry and calculator safeguards", () => {
     await expect(page.getByRole("button", { name: "Open private seat link" })).toHaveCount(0);
   });
 
+  test("puts Resume first and opens a fresh table deliberately without losing its draft", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/create");
+    const create = page.getByRole("button", { name: "Create game", exact: true });
+    const openRoster = page.getByText("Add regulars (optional)", { exact: true });
+    await expect(page.getByLabel("New player")).toBeHidden();
+    await openRoster.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("New player")).toBeVisible();
+    await expect(page.getByText("0 of 11 additional seats selected")).toHaveClass("sr-only");
+
+    await page.locator("#create-name").fill("Casey");
+    await page.locator("#create-game-name").fill("Unfinished table");
+    await page.locator("#create-buy-in").fill("20");
+    await create.click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    const original = page.url();
+
+    await page.goto("/create");
+    const resume = page.getByRole("button", { name: "Resume game" });
+    const start = page.getByRole("button", { name: "Start a new table" });
+    await expect(resume).toBeVisible();
+    await expect(create).toBeHidden();
+    await expect(page.locator("[data-focus-obstacle=bottom]:visible")).toHaveCount(0);
+    await start.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#create-name")).toBeFocused();
+    await expect(resume).toBeHidden();
+    await expect(create).toBeInViewport();
+    await page.locator("#create-game-name").fill("Second table draft");
+    await page.getByRole("button", { name: "Back to unfinished tables" }).click();
+    await expect(start).toBeFocused();
+    await start.click();
+    await expect(page.locator("#create-game-name")).toHaveValue("Second table draft");
+    await page.getByRole("button", { name: "Back to unfinished tables" }).click();
+    await resume.click();
+    await expect(page).toHaveURL(original);
+
+    await page.goto("/create?name=Second%20table&buyin=20");
+    await expect(page.locator("#create-game-name")).toHaveValue("Second table");
+    await expect(page.locator("#create-buy-in")).toHaveValue("20");
+    await create.click();
+    await expect(page.getByRole("heading", { name: "Second table" })).toBeVisible();
+    await page.goto("/create");
+    await expect(page.getByRole("region", { name: "Resume active game" })).toHaveCount(2);
+    await page.getByRole("button", { name: "Resume Unfinished table", exact: true }).click();
+    await expect(page).toHaveURL(original);
+  });
+
   test("creates a rematch with selected regulars and a newcomer, each with zero opening entries", async ({ page }) => {
     await page.goto("/create");
     await page.getByLabel("Your name").fill("Casey");
     await page.locator("#create-game-name").fill("Friday night");
     await page.locator("#create-buy-in").fill("20");
+    await page.getByText("Add regulars (optional)", { exact: true }).click();
     for (const name of ["Jordan", "Alex"]) {
       await page.getByLabel("New player").fill(name);
       await page.getByRole("button", { name: "Include player" }).click();
@@ -85,12 +135,53 @@ test.describe("entry and calculator safeguards", () => {
     expect(ledger.events.filter((event) => event.event_type === "buy_in_added")).toEqual([]);
   });
 
+  test("keeps all eleven rematch suggestions within 320px and selects long names with the keyboard", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/create");
+    await page.locator("#create-name").fill("Casey");
+    await page.locator("#create-game-name").fill("Rematch setup");
+    await page.locator("#create-buy-in").fill("20");
+    await page.getByRole("button", { name: "Create game" }).click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    const code = page.url().split("/").at(-1)!;
+    const names = [
+      "KonstantinOberhauserWettstenWren", "KonstantinOberhauserWettstenWolf",
+      "نور الهدى عبد الرحمن", "Đặng Thị Ngọc Hân", "王秀英", "Jo", "👩🏽‍💻 Priya",
+      "Seán O'Brien-Ó Súilleabháin", "María José de la Cruz", "Ólafur Darri Ólafsson", "🦊 Fox",
+    ];
+    await page.evaluate(({ code, names }) => {
+      const store = JSON.parse(localStorage.getItem("ante_store")!) as { games: Game[]; players: Player[] };
+      const game = store.games.find((item) => item.code === code)!;
+      game.status = "ended";
+      game.ended_at = new Date().toISOString();
+      for (const name of names) {
+        store.players.push({
+          id: crypto.randomUUID(), game_id: game.id, name, is_host: false,
+          user_id: null, session_id: null, joined_at: game.created_at, left_at: null,
+        });
+      }
+      localStorage.setItem("ante_store", JSON.stringify(store));
+    }, { code, names });
+
+    await page.goto(`/create?name=Rematch%20setup&buyin=20&rematch=${code}`);
+    const roster = page.getByRole("group", { name: "Players tonight" });
+    await expect(roster.getByRole("checkbox")).toHaveCount(11);
+    const first = roster.getByRole("checkbox", { name: names[0], exact: true });
+    await first.focus();
+    await page.keyboard.press("Space");
+    await expect(first).toBeChecked();
+    await expect(roster.getByRole("checkbox", { name: names[1], exact: true })).not.toBeChecked();
+    await expect(roster.locator("[aria-live=polite]")).toContainText("1 of 11 additional seats selected");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+
   test("allows direct and code guests to join before a buy-in, with only one later request", async ({ page }) => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Seat first");
     await page.locator("#create-buy-in").fill("20");
     await page.getByLabel("Add my opening buy-in").uncheck();
+    await page.getByText("Add regulars (optional)", { exact: true }).click();
     await page.getByLabel("New player").fill("Jordan Doe");
     await page.getByRole("button", { name: "Include player" }).click();
     await page.getByRole("button", { name: "Create game" }).click();
@@ -110,7 +201,7 @@ test.describe("entry and calculator safeguards", () => {
     await page.goto("/join");
     await page.getByLabel("Room code").fill(code);
     await page.getByRole("button", { name: "View table details" }).click();
-    await page.getByRole("button", { name: "Join and record $20.00 buy-in" }).click();
+    await page.getByRole("button", { name: "Join and request $20.00 buy-in" }).click();
     await expect(page.getByRole("button", { name: "Buy in · $20.00" })).toBeVisible();
     expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
 
@@ -161,7 +252,7 @@ test.describe("entry and calculator safeguards", () => {
     }
   });
 
-  test("requires a table preview before recording a pending opening buy-in", async ({ page }) => {
+  test("requires a table preview before recording a pending opening buy-in", async ({ page }, testInfo) => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Preview required");
@@ -183,15 +274,24 @@ test.describe("entry and calculator safeguards", () => {
     await expect(preview).toContainText("$37.00");
     await expect(preview).toContainText("pending host approval");
     await expect(page).toHaveURL(/\/join$/);
-    await page.screenshot({ path: `docs/audits/2026-09-26/evidence/join-preview-${test.info().project.name}.png`, fullPage: true });
+    await expect(page.getByRole("heading", { name: "Preview required" })).toBeFocused();
+    await expect(page.getByLabel("Room code")).toHaveCount(0);
+    await page.getByLabel("Your name").press("Enter");
+    expect((await readLocalLedger(page, code)).players.map((player) => player.name)).toEqual(["Casey"]);
+    await page.screenshot({ path: testInfo.outputPath("join-preview.png"), fullPage: true });
 
+    await preview.getByRole("button", { name: "Change code" }).click();
+    await expect(page.locator("#join-code")).toBeFocused();
+    await expect(page.locator("#join-code")).toHaveValue(code);
+    await expect(page.locator("#join-name")).toHaveValue("Jordan");
+    await expect(page.locator("#join-code")).toHaveAccessibleDescription(/Six characters/);
     await page.locator("#join-code").fill("DEF234");
     await expect(preview).toHaveCount(0);
     await expect(page.getByRole("button", { name: "View table details" })).toBeVisible();
 
     await page.locator("#join-code").fill(code);
     await page.getByRole("button", { name: "View table details" }).click();
-    await page.getByRole("button", { name: "Join and record $37.00 buy-in" }).click();
+    await page.getByRole("button", { name: "Join and request $37.00 buy-in" }).click();
     await expect(page).toHaveURL(new RegExp(`/game/${code}$`));
     const pending = page.getByRole("region", { name: "At the table" }).getByRole("listitem").filter({ hasText: "Jordan" });
     await expect(pending).toContainText("Jordan");

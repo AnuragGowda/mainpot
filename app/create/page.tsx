@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ResumeGameCard } from "@/components/ResumeBanner";
 import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import GameSetupShell from "@/components/GameSetupShell";
 import TemplateManager from "@/components/TemplateManager";
@@ -61,7 +62,9 @@ export default function CreateGamePage() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
   const [creationError, setCreationError] = useState<string | null>(null);
+  const [showNewTable, setShowNewTable] = useState(false);
   const resumeGames = useResumableGames();
+  const showResume = resumeGames.length > 0 && !showNewTable && !loading;
 
   useEffect(() => {
     setName((current) => current || getPlayerName() || "");
@@ -94,6 +97,7 @@ export default function CreateGamePage() {
     const suggestedName = params.get("name")?.trim().slice(0, GAME_NAME_MAX_LENGTH);
     const suggestedBuyIn = Number(params.get("buyin"));
     const rematchCode = params.get("rematch");
+    if (suggestedName || suggestedBuyIn > 0 || rematchCode) setShowNewTable(true);
     if (suggestedName) setGameName(suggestedName);
     if (Number.isFinite(suggestedBuyIn) && suggestedBuyIn > 0) {
       setBuyIn(String(suggestedBuyIn));
@@ -205,22 +209,53 @@ export default function CreateGamePage() {
 
   return (
     <GameSetupShell
-      eyebrow="Host a table"
-      title="Start a game."
-      description="Set the buy-in, then invite players."
+      title={showResume ? `Unfinished ${resumeGames.length === 1 ? "table" : "tables"}` : "Start a game"}
+      description={showResume ? undefined : "Set the buy-in, then invite players."}
     >
-      <div className="space-y-5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0">
-        {resumeGames.map((game) => <ResumeGameCard key={game.code} game={game} />)}
+      {showResume ? (
+        <div className="space-y-3 [&>section]:max-w-none [&>section_button]:min-h-11">
+          <ResumeGameCard game={resumeGames[0]} />
+          {resumeGames.slice(1).map((game) => (
+            <section key={game.code} aria-label={game.status === "settling" ? "Finish game cash-outs" : "Resume active game"}>
+              <Button variant="secondary" fullWidth className="h-auto! min-h-11 py-2 [overflow-wrap:anywhere]" onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>
+                <span>{game.status === "settling" ? "Finish cash-outs for" : "Resume"} <bdi>{game.name}</bdi></span>
+              </Button>
+            </section>
+          ))}
+          <Button
+            id="start-new-table"
+            variant="ghost"
+            aria-expanded={false}
+            aria-controls="new-table-form"
+            onClick={() => {
+              setShowNewTable(true);
+              window.requestAnimationFrame(() => document.getElementById("create-name")?.focus());
+            }}
+          >
+            Start a new table
+          </Button>
+        </div>
+      ) : null}
+      <div id="new-table-form" hidden={showResume} className="space-y-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0">
         {resumeGames.length ? (
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
-            <p className="text-sm font-semibold text-gray-900">Start another table</p>
-            <p className="mt-1 text-sm leading-6 text-gray-600">
-              Your unfinished table stays available above. Starting another game does not close or change it.
-            </p>
+          <div className="space-y-1">
+            <p className="text-sm leading-5 text-gray-600">Starting a new table keeps your unfinished tables available.</p>
+            <Button
+              variant="ghost"
+              className="px-2"
+              disabled={loading}
+              onClick={() => {
+                setShowNewTable(false);
+                window.requestAnimationFrame(() => document.getElementById("start-new-table")?.focus());
+              }}
+            >
+              Back to unfinished tables
+            </Button>
           </div>
         ) : null}
         {creationError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <form aria-label="Game details" onSubmit={handleSubmit} noValidate className="space-y-3 sm:space-y-4">
+        <Card padding="none" className="px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
+          <form aria-label="Game details" onSubmit={handleSubmit} onChange={() => setShowNewTable(true)} noValidate className="min-w-0 space-y-3 sm:space-y-4">
             {templates.length ? (
               <Suspense fallback={null}>
                 <GameTemplateSelect
@@ -228,6 +263,7 @@ export default function CreateGamePage() {
                   onSelect={(template) => {
                     const roster = uniqueRosterNames(template.preferred_roster);
                     const hostKey = lobbyNameKey(name);
+                    setShowNewTable(true);
                     setGameName(template.game_name);
                     setBuyIn(String(template.buy_in_amount));
                     setPreferredRoster(roster.join(", "));
@@ -313,18 +349,23 @@ export default function CreateGamePage() {
               className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
             >
               <Button type="submit" fullWidth loading={loading} disabled={!ready}>
-                {resumeGames.length ? "Start another game" : "Create game"}
+                Create game
               </Button>
             </div>
-        </form>
-        <div className="border-t border-gray-200 pt-2 text-sm leading-5 text-gray-600">
+          </form>
+        </Card>
+        <div className="text-sm leading-5 text-gray-600">
           <p>Mainpot suggests who owes whom. If someone collected cash buy-ins, work out that payout separately.</p>
           <details className="mt-1">
             <summary className="app-touch-row cursor-pointer font-medium text-gray-700">Guest game limits</summary>
             <p>Guests can keep two unfinished tables open. Resume or finish one before starting another, or sign in for more history.</p>
           </details>
         </div>
-        {canSaveTemplate ? <TemplateManager templates={templates} onChanged={setTemplates} /> : null}
+        {canSaveTemplate ? (
+          <div className="[overflow-wrap:anywhere]">
+            <TemplateManager templates={templates} onChanged={setTemplates} />
+          </div>
+        ) : null}
       </div>
     </GameSetupShell>
   );

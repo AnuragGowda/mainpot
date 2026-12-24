@@ -4,13 +4,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import GameSetupShell from "@/components/GameSetupShell";
+import { JoinTableActions, JoinTableDetails } from "@/components/GameRoom/JoinPrompt";
 import RoomCodeField from "@/components/RoomCodeField";
 import { useToast } from "@/components/ui/Toast";
 import { getGame, joinGame, usingLocalStorage } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
-import { formatCurrency } from "@/lib/format";
 import { normalizeRoomCode } from "@/lib/roomcode";
 import { pastedSeatClaimPath } from "@/lib/seat-claim";
 import { getPlayerName, setActiveGame, setPlayerName } from "@/lib/session";
@@ -44,6 +45,8 @@ export default function JoinGamePage() {
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<JoinPreview | null>(null);
   const [seatClaimPath, setSeatClaimPath] = useState<string | null>(null);
+  const previewTitle = useRef<HTMLHeadingElement>(null);
+  const changingCode = useRef(false);
   const joining = useRef(false);
   const localOnly = usingLocalStorage();
 
@@ -51,6 +54,21 @@ export default function JoinGamePage() {
     setName((current) => current || getPlayerName() || "");
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    if (preview) {
+      previewTitle.current?.focus();
+    } else if (changingCode.current) {
+      changingCode.current = false;
+      document.getElementById("join-code")?.focus();
+    }
+  }, [preview]);
+
+  function changeCode() {
+    changingCode.current = true;
+    setJoinError(null);
+    setPreview(null);
+  }
 
   function handleCodeChange(value: string) {
     setJoinError(null);
@@ -99,13 +117,9 @@ export default function JoinGamePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (joining.current) return;
+    if (loading || joining.current || preview) return;
     if (seatClaimPath) {
       router.push(seatClaimPath);
-      return;
-    }
-    if (preview) {
-      await confirmJoin(false);
       return;
     }
     const details = validateDetails();
@@ -146,82 +160,67 @@ export default function JoinGamePage() {
     }
   }
 
+  const nameField = (
+    <Input
+      disabled={!ready || loading}
+      id="join-name"
+      label="Your name"
+      value={name}
+      onChange={(event) => setName(event.target.value)}
+      placeholder="Mike"
+      autoComplete="name"
+      maxLength={PLAYER_NAME_MAX_LENGTH}
+      error={errors.name}
+    />
+  );
+  const errorMessage = joinError ? (
+    <p id="join-attempt-error" role="alert" className="text-sm text-red-700">{joinError}</p>
+  ) : null;
+
   return (
     <GameSetupShell
-      eyebrow="Join the table"
-      title="Join a table."
-      description="Enter the host’s six-character code or paste an invite link. You’ll see the game and opening buy-in before you join."
+      title={preview ? "Confirm your table" : "Join a table"}
+      description={preview ? undefined : "Enter the host’s six-character code or paste an invite link."}
     >
-          <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="space-y-5">
-            <Input
-              disabled={!ready}
-              id="join-name"
-              label="Your name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Mike"
-              autoComplete="name"
-              maxLength={PLAYER_NAME_MAX_LENGTH}
-              error={errors.name}
-            />
+      <Card padding="none" className="space-y-4 px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
+        {preview ? (
+          <section aria-label="Confirm table details" className="space-y-3">
+            <h2 ref={previewTitle} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold tracking-tight text-gray-950 [overflow-wrap:anywhere] focus:outline-none">
+              <bdi>{preview.name}</bdi>
+            </h2>
+            <JoinTableDetails game={preview} id="join-preview-details" />
+            {nameField}
+            {errorMessage}
+            <JoinTableActions amount={preview.buy_in_amount} loading={loading} onJoin={(request) => void confirmJoin(request)} />
+            <div className="flex flex-wrap items-center gap-x-2 border-t border-gray-200 text-sm">
+              <span className="sr-only">Room code</span>
+              <span className="font-mono text-gray-600">{preview.code}</span>
+              <Button variant="ghost" className="px-2" disabled={loading} onClick={changeCode}>Change code</Button>
+            </div>
+          </section>
+        ) : (
+          <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="space-y-4">
+            {nameField}
             <RoomCodeField
-              disabled={!ready}
+              disabled={!ready || loading}
               id="join-code"
               value={code}
               onChange={(event) => handleCodeChange(event.target.value)}
-              onBlur={() => {
-                const extracted = normalizeRoomCode(code);
-                if (extracted && extracted !== code) {
-                  setPreview(null);
-                  setCode(extracted);
-                }
-              }}
               error={errors.code}
               aria-describedby={joinError ? "join-attempt-error" : undefined}
             />
-            {joinError ? (
-              <p id="join-attempt-error" role="alert" className="text-sm text-red-700">
-                {joinError}
-              </p>
-            ) : null}
-            {preview ? (
-              <section aria-label="Confirm table details" className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-600">Confirm your table</p>
-                <h2 className="mt-1 break-words text-lg font-semibold text-gray-950">{preview.name}</h2>
-                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <dt className="text-gray-600">Host</dt>
-                    <dd className="mt-0.5 font-medium text-gray-950">{preview.host_name}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-gray-600">Opening buy-in</dt>
-                    <dd className="mt-0.5 font-medium text-gray-950">{formatCurrency(preview.buy_in_amount)}</dd>
-                  </div>
-                </dl>
-                <p className="mt-3 text-sm leading-6 text-gray-700">
-                  If you request your opening buy-in now, it will be pending host approval. You can also request chips later.
-                </p>
-                <p className="mt-2 text-sm leading-6 text-gray-700">
-                  Already on the host’s list? Ask them for your private seat link.
-                </p>
-                <Button type="submit" fullWidth loading={loading} className="mt-4">
-                  Join without a buy-in
-                </Button>
-                <Button variant="secondary" fullWidth disabled={loading} onClick={() => void confirmJoin(true)} className="mt-2">
-                  Join and record {formatCurrency(preview.buy_in_amount)} buy-in
-                </Button>
-              </section>
-            ) : (
-              <Button type="submit" fullWidth loading={loading} disabled={!ready}>
-                {seatClaimPath ? "Open private seat link" : "View table details"}
-              </Button>
-            )}
-            {localOnly ? (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-5 text-amber-900">
-                This setup saves games in one browser. To join from another device, the host needs a setup with live sync.
-              </p>
-            ) : null}
+            {errorMessage}
+            <Button type="submit" fullWidth loading={loading} disabled={!ready}>
+              {seatClaimPath ? "Open private seat link" : "View table details"}
+            </Button>
           </form>
+        )}
+        {localOnly ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-5 text-amber-900">
+            This setup saves games in one browser. To join from another device, the host needs a setup with live sync.
+          </p>
+        ) : null}
+      </Card>
     </GameSetupShell>
   );
 }
