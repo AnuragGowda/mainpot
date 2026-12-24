@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Maximize2, Minimize2, Share2, X } from "lucide-react";
+import { ChevronRight, Share2, X } from "lucide-react";
 import { renderRecapPng } from "@/lib/recap-image";
 import { getRecapCharacter, getRecapSubject } from "@/lib/recap-characters";
-import SuitIcon from "@/components/SuitIcon";
 import Button from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -14,6 +13,7 @@ import {
 import type { PlayerNet, Transfer } from "@/lib/settlement";
 import type { GameSnapshot } from "@/lib/types";
 import RecapStoryCard from "./RecapStoryCard";
+import styles from "./Settlement.module.css";
 import { readRecapPrivacy, recapSessionKey, rememberRecapPrivacy } from "@/lib/recap-session";
 
 interface GameRecapDialogProps {
@@ -54,7 +54,6 @@ function GameRecapEditor({
   const [privacy, setPrivacy] = useState<RecapPrivacy>(() => readRecapPrivacy(sessionKey));
   const exportLock = useRef(false);
   const [exporting, setExporting] = useState(false);
-  const [previewExpanded, setPreviewExpanded] = useState(false);
   const character = getRecapCharacter(data, privacy, subjectId);
   const caption = { title: character.title.join(" "), line: character.line };
 
@@ -82,7 +81,7 @@ function GameRecapEditor({
       if (event.key !== "Tab") return;
 
       const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          'button:not([disabled]), summary, [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
       ) ?? []).filter(element => element.getClientRects().length > 0);
       if (!focusable.length) {
         event.preventDefault();
@@ -145,7 +144,6 @@ function GameRecapEditor({
     setPrivacy(next);
   }
 
-  const privacySummary = `Names hidden · ${privacy.showDollarAmounts ? "Amounts shown" : "Amounts hidden"} · ${privacy.showLosses && privacy.showDollarAmounts ? "Losses shown" : "Losses hidden"}`;
 
   const setBoolean = (key: "showResult" | "showPlayerCount" | "showDuration" | "showRebuys", value: boolean) => {
     updatePrivacy({ ...privacy, [key]: value });
@@ -171,83 +169,61 @@ function GameRecapEditor({
         aria-describedby="game-recap-description"
         className="mx-auto flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-[#f7f8f6] shadow-2xl focus:outline-none sm:h-[min(100dvh-2rem,820px)] sm:rounded-2xl"
       >
-        <header className="flex shrink-0 items-start justify-between border-b border-[#e3e7e3] bg-white px-4 py-3.5 sm:px-7 sm:py-5">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#111512] text-white sm:grid">
-              <SuitIcon suit="spade" className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 id="game-recap-title" className="mt-0.5 text-xl font-semibold tracking-[-0.03em] text-gray-950 sm:text-2xl">Your game card</h2>
-              <p id="game-recap-description" className="mt-1 text-sm text-gray-500">Meet your character. Choose the stats to share.</p>
-            </div>
-          </div>
-          <button ref={closeButtonRef} type="button" onClick={onClose} aria-label="Close game recap" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
+        <header className="flex shrink-0 items-center justify-between gap-[8px] border-b border-gray-200 bg-white px-[16px] py-[8px] pt-[max(8px,env(safe-area-inset-top))] sm:px-6">
+          <h2 id="game-recap-title" className="text-lg leading-tight font-semibold tracking-tight text-gray-950">Your game card</h2>
+          <button ref={closeButtonRef} type="button" onClick={onClose} aria-label="Close game recap" className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
             <X aria-hidden size={20} />
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:overflow-hidden">
-          <div className="relative min-h-0 min-w-0 overflow-hidden px-4 py-3 sm:px-6 sm:py-5 lg:overflow-y-auto lg:p-7">
-            <div aria-hidden className="absolute -left-24 top-10 h-64 w-64 rounded-full bg-[#dfe3fb]/80 blur-3xl" />
-            <div aria-hidden className="absolute -right-24 bottom-20 h-72 w-72 rounded-full bg-[#e4dfff]/65 blur-3xl" />
-            <div className="mx-auto w-full max-w-[560px]">
-              <div className={`relative mx-auto rounded-2xl border border-[#e3e7e3] bg-white/70 p-1.5 shadow-sm lg:w-[min(30vw,340px)] lg:rounded-[24px] lg:p-3 ${previewExpanded ? "w-[min(76vw,300px)]" : "w-[min(38vw,148px)]"}`}>
-              <RecapStoryCard
-                ref={svgRef}
-                data={data}
-                privacy={privacy}
-                mode="summary"
-                featuredPlayerId={subjectId}
-                decorative
-              />
-              </div>
-              <div className="relative mx-auto mt-3 flex max-w-sm justify-center gap-2">
-                <button type="button" onClick={() => setPreviewExpanded((value) => !value)} aria-expanded={previewExpanded} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 lg:hidden">
-                  {previewExpanded ? <Minimize2 aria-hidden size={15} /> : <Maximize2 aria-hidden size={15} />}
-                  {previewExpanded ? "Shrink" : "Enlarge"} preview
-                </button>
-              </div>
-            </div>
-          </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(18rem,40%)]">
+          <figure className="mx-auto w-full max-w-[346px] px-[16px] py-[12px] lg:max-w-[386px] lg:self-start">
+            <RecapStoryCard
+              ref={svgRef}
+              data={data}
+              privacy={privacy}
+              mode="summary"
+              featuredPlayerId={subjectId}
+              sharePreview
+            />
+          </figure>
 
-          <aside className="min-w-0 space-y-5 border-t border-[#e3e7e3] bg-white p-4 lg:overflow-y-auto lg:border-l lg:border-t-0 lg:p-6">
-            <fieldset disabled={exporting}>
-              <legend className="text-sm font-semibold text-gray-900">What can people see?</legend>
-              <p className="mt-1 text-sm leading-5 text-gray-500">Table and player names always stay private.</p>
-              <div className="mt-3 grid grid-cols-2 gap-x-4 lg:grid-cols-1">
-                <label className="col-span-2 flex min-h-11 cursor-pointer items-center justify-between gap-3 border-b border-gray-100 text-sm text-gray-700 lg:col-span-1">
-                  Dollar amounts &amp; losses
-                  <input aria-label="Show amounts and losses" type="checkbox" checked={privacy.showDollarAmounts && privacy.showLosses} onChange={(event) => setAmountsAndLosses(event.target.checked)} className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950" />
-                </label>
+          <div className="min-w-0 border-t border-gray-200 bg-white px-[16px] py-2 lg:border-l lg:border-t-0 lg:px-6 lg:py-4">
+            <details className="group">
+              <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
+                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+                Customize stats
+              </summary>
+              <fieldset disabled={exporting} className="min-w-0">
+                <legend className="sr-only">Card stats</legend>
                 {([
                   ["showResult", "Net result"],
                   ["showPlayerCount", "Player count"],
                   ["showDuration", "Game duration"],
                   ["showRebuys", "Rebuys"],
                 ] as const).map(([key, label]) => (
-                  <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-gray-700 has-[:disabled]:cursor-default has-[:disabled]:opacity-50">
-                    {label}
-                    <input type="checkbox" aria-label={`Show ${label.toLowerCase()}`} disabled={key === "showResult" && !privacy.showDollarAmounts} checked={key === "showResult" ? privacy.showDollarAmounts && privacy[key] !== false : privacy[key] !== false} onChange={(event) => setBoolean(key, event.target.checked)} className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950 focus:ring-gray-950" />
+                  <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 border-t border-gray-100 py-2 text-sm text-gray-700 has-[:disabled]:cursor-default has-[:disabled]:text-gray-500">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+                    <input type="checkbox" aria-label={`Show ${label.toLowerCase()}`} disabled={key === "showResult" && !privacy.showDollarAmounts} checked={key === "showResult" ? privacy.showDollarAmounts && privacy[key] !== false : privacy[key] !== false} onChange={(event) => setBoolean(key, event.target.checked)} className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950" />
                   </label>
                 ))}
-              </div>
-            </fieldset>
-
-            <div className="hidden border-t border-gray-200 pt-5 lg:block">
-              <p aria-live="polite" className="mb-3 text-xs leading-5 text-gray-600">{privacySummary}</p>
-              <Button fullWidth size="lg" loading={exporting} onClick={handleShare} leftIcon={<Share2 aria-hidden size={17} />}>Share game card</Button>
-            </div>
-          </aside>
+              </fieldset>
+            </details>
+          </div>
         </div>
 
-        <div className="shrink-0 border-t border-gray-200 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
-          <div className="mx-auto max-w-lg">
-            <p aria-live="polite" className="mb-2 text-center text-xs leading-5 text-gray-600">{privacySummary}</p>
-            <Button fullWidth size="lg" loading={exporting} onClick={handleShare} leftIcon={<Share2 aria-hidden size={17} />}>
+        <footer className={`${styles.recapShare} shrink-0 border-t border-gray-200 bg-white px-[16px] pt-1.5 sm:px-6`}>
+          <div className="ml-auto max-w-sm">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-[8px] py-[4px] text-sm leading-tight text-gray-800">
+              <input type="checkbox" checked={privacy.showDollarAmounts && privacy.showLosses} disabled={exporting} onChange={(event) => setAmountsAndLosses(event.target.checked)} className="h-[18px] w-[18px] shrink-0 rounded border-gray-300 accent-gray-950" />
+              Show amounts and losses
+            </label>
+            <p id="game-recap-description" className="mb-[8px] text-xs leading-tight text-gray-600">Names stay private.</p>
+            <Button fullWidth size="md" loading={exporting} onClick={handleShare} className="h-auto min-h-[44px] gap-[8px] px-[12px] py-[8px] leading-tight" leftIcon={<Share2 aria-hidden size={17} className="shrink-0" />}>
               Share game card
             </Button>
           </div>
-        </div>
+        </footer>
       </div>
     </div>
   );

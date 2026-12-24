@@ -4,9 +4,9 @@ import { formatDuration, type RecapData, type RecapPrivacy } from '@/lib/recap';
 import { getRecapCharacter, characterMoney, recordedDuration, type CharacterDirection } from '@/lib/recap-characters';
 import RecapCharacterArt, { CHARACTER_SPADE } from './RecapCharacterArt';
 
-interface Props { data:RecapData; privacy:RecapPrivacy; featuredPlayerId?:string; direction:CharacterDirection; decorative?:boolean }
+interface Props { data:RecapData; privacy:RecapPrivacy; featuredPlayerId?:string; direction:CharacterDirection; decorative?:boolean; sharePreview?:boolean }
 const C = {ink:'#202421', paper:'#f7f8f6', muted:'#6c716c', line:'#dedfdc', lilac:'#dce0f6'};
-const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterStoryCard({data, privacy, featuredPlayerId, direction, decorative = false}, ref) {
+const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterStoryCard({data, privacy, featuredPlayerId, direction, decorative = false, sharePreview = false}, ref) {
   const persona = getRecapCharacter(data, privacy, featuredPlayerId);
   const pocket = direction === 'pocket';
   const duration = recordedDuration(data.durationMinutes);
@@ -16,9 +16,15 @@ const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterSt
     {label:'PLAYERS', value:count(data.playerCount), show:privacy.showPlayerCount !== false},
     {label:'DURATION', value:duration ? formatDuration(duration) : '—', show:privacy.showDuration !== false},
     {label:'TABLE BUY-IN', value:characterMoney(data.totalBuyIn), show:privacy.showDollarAmounts && showTotals},
-    {label:'TABLE REBUYS', value:count(data.rebuyCount), show:privacy.showRebuys !== false && showTotals},
+    {label:'TABLE REBUYS', value:count(data.rebuyCount), show:privacy.showRebuys !== false && (sharePreview ? privacy.hiddenPlayerIds.length === 0 : showTotals)},
   ].filter(s=>s.show);
-  return <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role={decorative ? undefined : "img"} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : `Mainpot poker night: ${persona.title.join(' ')}`} fontFamily={`"${RECAP_FONT_FAMILY}", Arial, sans-serif`} className="h-auto w-full rounded-[20px]">
+  const title = `Mainpot poker night: ${persona.title.join(' ')}`;
+  const previewDescription = [
+    title, persona.line, persona.evidence,
+    ...(persona.result === undefined ? [] : [`My net result ${characterMoney(persona.result, true)}`]),
+    ...stats.map(({ label, value }) => `${label.toLowerCase()} ${value}`),
+  ].join('. ');
+  return <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role={decorative ? undefined : "img"} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : sharePreview ? previewDescription : title} fontFamily={`"${RECAP_FONT_FAMILY}", Arial, sans-serif`} className="h-auto w-full rounded-[20px]">
     <defs><style data-recap-font>{recapFontFace()}</style></defs>
     <rect width="1080" height="1920" fill={C.paper}/>
     {pocket && <rect x="48" y="168" width="984" height="1530" rx="46" fill="white" stroke={C.line} strokeWidth="2"/>}
@@ -46,7 +52,7 @@ const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterSt
     </g>
     <text x="540" y="1450" textAnchor="middle" fontSize="25" fill={C.muted}>{persona.evidence}</text>
     {stats.map((stat,i)=><g key={stat.label} transform={`translate(${80+(i%2)*476} ${1494+Math.floor(i/2)*96})`}>
-      <line x2="444" stroke={C.line} strokeWidth="2"/><text y="30" fontSize="18" letterSpacing="2" fill={C.muted}>{stat.label}</text><text y="77" fontSize="41" fontWeight="600" letterSpacing="-1" fill={C.ink}>{stat.value}</text>
+      <line x2="444" stroke={C.line} strokeWidth="2"/><text y="30" fontSize={sharePreview ? 28 : 18} letterSpacing="2" fill={C.muted}>{stat.label}</text><text y="77" fontSize="41" fontWeight="600" letterSpacing="-1" fill={C.ink}>{stat.value}</text>
     </g>)}
     <g transform="translate(80 1740)">
       <line x2="920" stroke={C.line} strokeWidth="2"/>

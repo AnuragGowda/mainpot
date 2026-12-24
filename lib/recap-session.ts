@@ -1,6 +1,12 @@
 import { defaultRecapPrivacy, type RecapPrivacy } from './recap';
 
-// Memory fallback keeps reopens stable even when browser storage is unavailable.
+export const privateRecapShare: RecapPrivacy = {
+  ...defaultRecapPrivacy,
+  showDollarAmounts: false,
+  showLosses: false,
+};
+
+// Remember customization, but require a fresh monetary opt-in in each editor.
 const seen = new Set<string>();
 const preferences = new Map<string, RecapPrivacy>();
 export const recapSessionKey = (gameId: string, playerId?: string) => JSON.stringify([gameId, playerId ?? null]);
@@ -21,19 +27,25 @@ export function readRecapPrivacy(key: string): RecapPrivacy {
     const raw = sessionStorage.getItem(`mainpot:recap-privacy:v1:${key}`);
     if (raw) {
       const saved = JSON.parse(raw);
-      const result = { ...defaultRecapPrivacy, hiddenPlayerIds: [] as string[] };
-      for (const field of ['showResult', 'showPlayerCount', 'showDuration', 'showRebuys', 'showDollarAmounts', 'showLosses'] as const) {
+      const result = { ...privateRecapShare, hiddenPlayerIds: [] as string[] };
+      for (const field of ['showResult', 'showPlayerCount', 'showDuration', 'showRebuys'] as const) {
         if (typeof saved?.[field] === 'boolean') result[field] = saved[field];
       }
       if (Array.isArray(saved?.hiddenPlayerIds)) result.hiddenPlayerIds = saved.hiddenPlayerIds.filter((id: unknown): id is string => typeof id === 'string');
       return result;
     }
   } catch { /* Defaults for unavailable or corrupt storage. */ }
-  return { ...defaultRecapPrivacy, hiddenPlayerIds: [] };
+  return { ...privateRecapShare, hiddenPlayerIds: [] };
 }
 
 export function rememberRecapPrivacy(key: string, privacy: RecapPrivacy) {
-  const safe = { ...privacy, showPlayerNames: false, hiddenPlayerIds: [...privacy.hiddenPlayerIds] };
+  const safe = {
+    ...privacy,
+    showPlayerNames: false,
+    showDollarAmounts: false,
+    showLosses: false,
+    hiddenPlayerIds: [...privacy.hiddenPlayerIds],
+  };
   preferences.set(key, safe);
   try { sessionStorage.setItem(`mainpot:recap-privacy:v1:${key}`, JSON.stringify(safe)); } catch { /* Memory fallback. */ }
 }

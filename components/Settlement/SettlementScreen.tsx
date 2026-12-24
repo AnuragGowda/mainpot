@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ArrowRight, X } from "lucide-react";
+import type { FormEvent } from "react";
+import { ChevronRight, X } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import type { BadgeVariant } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -42,6 +42,9 @@ import PlayerSettlementSummary from "./PlayerSettlementSummary";
 import ReconciliationBar from "./ReconciliationBar";
 import SettlementSummary from "./SettlementSummary";
 import TransferList from "./TransferList";
+import styles from "./Settlement.module.css";
+import { trackProductOpsEvent } from "@/lib/product-ops";
+import { clearActiveGame } from "@/lib/session";
 
 type SettlementMode = "entry" | "allocation" | "results";
 type ResultsTab = "min" | "bank";
@@ -70,17 +73,9 @@ function defaultBankId(players: GameSnapshot["players"]): string {
   return (host ?? eligiblePlayers[0])?.id ?? "";
 }
 
-function tabClass(selected: boolean): string {
-  return [
-    "inline-flex min-h-11 max-w-full items-center rounded-md px-4 py-2 text-sm font-medium transition-colors duration-150",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-1",
-    selected ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900",
-  ].join(" ");
-}
-
 /**
  * Settlement flow for non-active games: cash-out reconciliation (entry mode)
- * and transfer planning with min-transfers / bank tabs (results mode).
+ * and transfer planning and payment tracking (results mode).
  * Self-contained — the current player is derived from the account and browser session.
  */
 export default function SettlementScreen({ snapshot, onRefresh }: SettlementScreenProps) {
@@ -95,8 +90,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     defaultBankId(snapshot.players)
   );
   const [finalizing, setFinalizing] = useState(false);
-  const [fullPlanOpen, setFullPlanOpen] = useState(false);
-  const [paymentLedgerOpen, setPaymentLedgerOpen] = useState(false);
   const [allocationMethod, setAllocationMethod] = useState<DiscrepancyAllocationMethod>(
     snapshot.game.discrepancy_allocation?.method ?? "proportional"
   );
@@ -117,9 +110,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const [feedbackDismissed, setFeedbackDismissed] = useState(false);
   const [feedbackSaving, setFeedbackSaving] = useState(false);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
-  const fullPlanRef = useRef<HTMLDetailsElement>(null);
+  const entryFooterRef = useRef<HTMLDivElement>(null);
   const previousStageRef = useRef<{ mode: SettlementMode; status: GameStatus } | null>(null);
-  const previousPlanContextRef = useRef<string | null>(null);
 
   useEffect(() => {
     setFeedbackDismissed(window.sessionStorage.getItem(feedbackDismissalKey(snapshot.game.id)) === "true");
@@ -183,17 +175,20 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const currentPlayer = resolveCurrentPlayer(players, sessionId, userId);
   const currentPlayerId = currentPlayer?.id ?? null;
   const isHost = currentPlayer?.is_host === true;
+  const showEntryFooter = isHost && mode === "entry" && players.length > 0;
 
   useEffect(() => {
-    if (sessionId === null) return;
-    const context = `${mode}:${snapshot.game.status}:${isHost}`;
-    if (previousPlanContextRef.current === context) return;
-    previousPlanContextRef.current = context;
-    if (mode !== "results") return;
-    const shouldOpen = false;
-    if (fullPlanRef.current) fullPlanRef.current.open = shouldOpen;
-    setFullPlanOpen(shouldOpen);
-  }, [isHost, mode, sessionId, snapshot.game.status]);
+    const footer = entryFooterRef.current;
+    const entry = footer?.parentElement;
+    if (!showEntryFooter || !footer || !entry) return;
+    const reserveScrollSpace = () => {
+      entry.style.setProperty("--settlement-scroll-margin", `${footer.offsetHeight + 8}px`);
+    };
+    reserveScrollSpace();
+    const observer = new ResizeObserver(reserveScrollSpace);
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, [showEntryFooter]);
 
   const rawNets = applyFundingAdjustments(
     players.map((player) => ({
@@ -322,8 +317,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   ).length;
   const paymentCount = activeTabTransfers.length + earlyCashOutPayments.length;
   const settledPaymentCount = settledPlanPaymentCount + settledEarlyCashOutPaymentCount;
-  const canEditSettlementPlan = isHost && snapshot.game.status === "settling";
-  const settlementPlanReadOnly = !canEditSettlementPlan;
+  const isEnded = snapshot.game.status === "ended";
+  const reviewing = isHost && snapshot.game.status === "settling";
   const status = statusMeta[snapshot.game.status];
   const guestExpiry = snapshot.game.host_is_anonymous && snapshot.game.expires_at
     ? new Date(snapshot.game.expires_at)
@@ -332,10 +327,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   useEffect(() => {
     if (snapshot.game.status !== "ended" || window.location.hash !== "#payment-ledger") return;
     const ledger = document.getElementById("payment-ledger") as HTMLDetailsElement | null;
-    if (ledger) {
-      ledger.open = true;
-      setPaymentLedgerOpen(true);
-    }
+    if (ledger) ledger.open = true;
   }, [snapshot.game.status]);
 
   async function handleSaveCashOut(
@@ -422,20 +414,67 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     setFeedbackDismissed(true);
   }
 
-  function handleTabKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-      return;
+  function startAnotherTable() {
+    if (isEnded) {
+      if (isHost) trackProductOpsEvent("host.returned_to_create", {}, snapshot.game.id);
+      clearActiveGame(snapshot.game.code);
     }
-    event.preventDefault();
-    const tabs: ResultsTab[] = ["min", "bank"];
-    const currentIndex = tabs.indexOf(tab);
-    const direction = event.key === "ArrowRight" ? 1 : -1;
-    const nextTab = tabs[(currentIndex + direction + tabs.length) % tabs.length];
-    setTab(nextTab);
+    navigateToFreshAppPage(`/create?name=${encodeURIComponent(snapshot.game.name)}&buyin=${snapshot.game.buy_in_amount}`);
   }
 
+  const guestExpiryNotice = guestExpiry && Number.isFinite(guestExpiry.getTime()) ? (
+    <p className="px-1 text-sm text-gray-600">
+      Guest room access ends <time dateTime={guestExpiry.toISOString()}>{guestExpiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
+      {isEnded ? isHost
+        ? " Copy the payment record from the ledger before then."
+        : " Save your game card before then." : null}
+    </p>
+  ) : null;
+
+  const startAnotherTableAction = (
+    <Button variant="ghost" className="h-auto min-h-11 py-2 underline-offset-4 hover:underline" onClick={startAnotherTable}>
+      Start another table
+    </Button>
+  );
+
+  const earlyCashOutLedger = lockedEarlyCashOuts.length > 0 ? (
+    <RoomSectionBoundary key={`early-${snapshot.game.id}`} gameId={snapshot.game.id} name="Early cash-outs" onRetry={onRefresh}>
+      <EarlyCashOuts
+        snapshot={snapshot}
+        currentPlayerId={currentPlayerId ?? ""}
+        isHost={isHost}
+        paymentStatus={isEnded ? paymentStatus : undefined}
+      />
+    </RoomSectionBoundary>
+  ) : null;
+
+  const hostRecord = isHost ? (
+    <>
+      <FundingNotes snapshot={snapshot} />
+      <section aria-labelledby="settlement-net-results">
+        <h2 id="settlement-net-results" className="mb-2 text-sm font-semibold text-gray-950">Net results</h2>
+        <NetList nets={fullNightNets} />
+      </section>
+      <SettlementSummary
+        snapshot={snapshot}
+        game={snapshot.game}
+        transfers={activeTabTransfers}
+        earlyCashOutTransfers={earlyCashOutTransfers}
+        nets={fullNightNets}
+        mode={displayedTab}
+        bankName={bankPlayer?.name}
+        totalBoughtIn={totalBoughtIn}
+        finalized={isEnded}
+        presentation="record"
+        discrepancyAllocation={allocation}
+        discrepancyAmount={balanced ? 0 : Math.abs(difference)}
+        beforeDiscrepancyNets={rawNets}
+      />
+    </>
+  ) : null;
+
   return (
-    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-5xl px-4 pt-6 focus:outline-none sm:px-6 md:pt-10 ${isHost && mode === "entry" ? "pb-36" : "pb-16"}`}>
+    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-5xl px-[16px] pt-6 [overflow-wrap:anywhere] focus:outline-none sm:px-6 md:pt-10 ${isHost && mode === "entry" ? "" : "pb-16"}`}>
       <header>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -449,20 +488,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               Hosted by {snapshot.game.host_name}
             </p>
           </div>
-        </div>
-
-        <div className="mt-5 flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm leading-6 text-gray-600">
-            {guestExpiry && Number.isFinite(guestExpiry.getTime()) ? (
-              <>Guest room access ends <time dateTime={guestExpiry.toISOString()}>{guestExpiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
-                {snapshot.game.status === "ended" ? isHost
-                  ? " Copy the payment record from the full settlement plan before then."
-                  : " Save your game card before then." : ""}</>
-            ) : snapshot.game.status === "ended" ? "This game is saved. Start a fresh table with the same buy-in." : "Play has ended. You can start another table while these cash-outs stay saved."}
-          </p>
-          <Button className="shrink-0" onClick={() => navigateToFreshAppPage(`/create?name=${encodeURIComponent(snapshot.game.name)}&buyin=${snapshot.game.buy_in_amount}`)}>
-            Start another table <ArrowRight aria-hidden size={16} />
-          </Button>
         </div>
       </header>
 
@@ -494,40 +519,38 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
             onSaveCashOut={handleSaveCashOut}
           />
 
-          <div>
-            {isHost ? (
-              <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6">
-                <div className="mx-auto flex max-w-5xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-                  <p role="status" className="text-center text-sm text-gray-600 sm:text-left">
-                    {allCashOutsEntered
-                      ? balanced ? `${players.length} cash-outs · ${formatCurrency(totalCashedOut)} total` : `${formatCurrency(Math.abs(difference))} difference to review`
-                      : `${cashOutCount} of ${players.length} cash-outs entered`}
-                  </p>
-                  <Button
-                    size="lg"
-                    className="w-full sm:w-auto sm:min-w-60"
-                    disabled={!allCashOutsEntered}
-                    onClick={() => setMode(balanced ? "results" : "allocation")}
-                  >
-                    {allCashOutsEntered && !balanced ? `Resolve ${formatCurrency(Math.abs(difference))} difference` : "Review settlement"}
-                  </Button>
-                </div>
+          {guestExpiryNotice}
+          {startAnotherTableAction}
+          {isHost ? (
+            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} sticky bottom-0 z-20 -mx-[16px] border-t border-gray-200 bg-white/95 px-[16px] pt-2 backdrop-blur sm:-mx-6 sm:px-6`}>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5">
+                <p role="status" className="flex-1 basis-[12em] text-sm text-gray-600">
+                  {cashOutCount} of {players.length} cash-outs entered
+                </p>
+                <Button
+                  size="md"
+                  className="h-auto min-h-[44px] max-w-full flex-1 basis-[13em] px-[12px] py-1.5 sm:grow-0"
+                  disabled={!allCashOutsEntered}
+                  onClick={() => setMode(balanced ? "results" : "allocation")}
+                >
+                  {allCashOutsEntered && !balanced ? `Resolve ${formatCurrency(Math.abs(difference))} difference` : "Review settlement"}
+                </Button>
               </div>
-            ) : allCashOutsEntered && balanced ? (
+            </div>
+          ) : allCashOutsEntered ? (
+            balanced ? (
               <Card padding="md" className="border-gray-300 bg-gray-50/60 text-center">
                 <p className="text-sm font-semibold text-gray-950">Cash-outs are in.</p>
                 <p role="status" className="mt-1 text-sm leading-6 text-gray-600">
                   Waiting for {snapshot.game.host_name} to finalize the settlement. Payment instructions will appear once it&apos;s locked.
                 </p>
               </Card>
-            ) : null}
-
-            {allCashOutsEntered && !balanced && !isHost ? (
+            ) : (
               <p className="pt-1 text-center text-sm text-gray-500">
                 {snapshot.game.host_name} needs to resolve the {formatCurrency(Math.abs(difference))} difference before locking the payments.
               </p>
-            ) : null}
-          </div>
+            )
+          ) : null}
         </div>
       ) : mode === "allocation" ? (
         <div className="mt-6 space-y-6">
@@ -574,26 +597,29 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 </p>
                 <div className="space-y-3">
                   {allocationEligible.map((player) => (
-                    <div key={player.playerId} className="grid gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 sm:grid-cols-[minmax(0,1fr)_9rem] sm:items-center">
-                      <div>
+                    <div key={player.playerId} className={`${styles.cashOutRow} gap-3 rounded-lg border border-gray-200 bg-white px-[12px] py-3`}>
+                      <div className="min-w-0 flex-1 basis-[10em]">
                         <p className="text-sm font-medium text-gray-900">{player.name}</p>
                         <p className="mt-0.5 text-xs text-gray-500">Up to {formatCurrency(Math.abs(player.net))}</p>
                       </div>
-                      <Input
-                        aria-label={`Exact discrepancy adjustment for ${player.name}`}
-                        prefix="$"
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        max={Math.abs(player.net)}
-                        step="0.01"
-                        placeholder="0.00"
-                        value={customAmounts[player.playerId] ?? ""}
-                        onChange={(event) => setCustomAmounts((current) => ({
-                          ...current,
-                          [player.playerId]: event.target.value,
-                        }))}
-                      />
+                      <div className={`${styles.cashOutField} min-w-0`}>
+                        <Input
+                          aria-label={`Exact discrepancy adjustment for ${player.name}`}
+                          className={styles.moneyInput}
+                          prefix="$"
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          max={Math.abs(player.net)}
+                          step="0.01"
+                          placeholder="0.00"
+                          value={customAmounts[player.playerId] ?? ""}
+                          onChange={(event) => setCustomAmounts((current) => ({
+                            ...current,
+                            [player.playerId]: event.target.value,
+                          }))}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -624,42 +650,16 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         </div>
       ) : (
         <div className="mt-6 space-y-6">
-          <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 sr-only">
-            Settlement results and payment plan
-          </h2>
-          {isHost && snapshot.game.status === "settling" ? (
+          {reviewing ? (
             <section aria-labelledby="proposed-payments-heading" className="space-y-3">
               <div>
-                <h2 id="proposed-payments-heading" className="text-lg font-semibold text-gray-950">Review who pays whom</h2>
-                <p className="mt-1 text-sm leading-6 text-gray-600">Check who owes whom before locking. Mainpot records payment instructions; it does not hold or move money.</p>
+                <h2 id="proposed-payments-heading" ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
+                  Review who pays whom
+                </h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  {activeTabTransfers.length} {activeTabTransfers.length === 1 ? "payment" : "payments"} · {displayedTab === "bank" ? `Through ${bankPlayer?.name ?? "one player"}` : "Direct payments"}
+                </p>
               </div>
-              <fieldset className="min-w-0 rounded-xl border border-gray-200 bg-white p-4">
-                <legend className="px-1 text-sm font-semibold text-gray-900">Payment method</legend>
-                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 p-3 has-[:checked]:border-gray-950 has-[:checked]:bg-gray-50">
-                    <input type="radio" name="settlement-method" checked={tab === "min"} onChange={() => setTab("min")} className="mt-0.5 h-4 w-4 shrink-0 accent-gray-950" />
-                    <span className="min-w-0 flex-1 break-words"><span className="block text-sm font-semibold text-gray-900">Direct payments</span><span className="mt-1 block text-xs leading-5 text-gray-600">Match players who owe with players who are owed.</span></span>
-                  </label>
-                  <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 p-3 has-[:checked]:border-gray-950 has-[:checked]:bg-gray-50">
-                    <input type="radio" name="settlement-method" checked={tab === "bank"} onChange={() => setTab("bank")} className="mt-0.5 h-4 w-4 shrink-0 accent-gray-950" />
-                    <span className="min-w-0 flex-1 break-words"><span className="block text-sm font-semibold text-gray-900">Payments through one player</span><span className="mt-1 block text-xs leading-5 text-gray-600">One player collects what others owe and pays those who won. This settles end-of-game wins and losses; it does not pay out buy-ins already collected in cash.</span></span>
-                  </label>
-                </div>
-                {tab === "bank" ? (
-                  <div className="mt-4 max-w-sm">
-                    <label htmlFor="final-bank-player-select" className="mb-1 block text-sm font-medium text-gray-700">Who collects and pays?</label>
-                    <Select value={bankPlayerId} onValueChange={setBankPlayerId}>
-                      <SelectTrigger id="final-bank-player-select"><SelectValue placeholder="Choose a player" /></SelectTrigger>
-                      <SelectContent>
-                        {eligibleBankPlayers.map((player) => (
-                          <SelectItem key={player.id} value={player.id}>{player.name}{player.is_host ? " (Host)" : ""}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="mt-2 text-xs leading-5 text-gray-500">Use this when players settle their wins and losses at the end. The host can handle payments even if they did not play.</p>
-                  </div>
-                ) : null}
-              </fieldset>
               <TransferList
                 transfers={activeTabTransfers}
                 gameId={snapshot.game.id}
@@ -669,47 +669,91 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 actionsEnabled={false}
               />
             </section>
-          ) : null}
-          {isHost && snapshot.game.status === "settling" ? (
-            <section aria-labelledby="finalization-heading" className="rounded-xl border border-gray-300 bg-gray-50 p-4 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-5">
-              <div>
-                <h2 id="finalization-heading" className="text-lg font-semibold text-gray-950">Ready to settle?</h2>
-                <p role="status" className="mt-1 text-sm leading-6 text-gray-700">
-                  Locking makes cash-outs final and opens payment tracking. Players send the suggested payments separately.
-                </p>
-                <dl className="mt-4 flex flex-wrap gap-4 text-sm">
-                  <div className="min-w-0 flex-1 basis-[6rem]"><dt className="text-xs text-gray-500">Players</dt><dd className="mt-1 font-semibold tabular-nums text-gray-950">{players.length}</dd></div>
-                  <div className="min-w-0 flex-1 basis-[6rem]"><dt className="text-xs text-gray-500">Bought in</dt><dd className="mt-1 break-words font-semibold tabular-nums text-gray-950">{formatCurrency(totalBoughtIn)}</dd></div>
-                  <div className="min-w-0 flex-1 basis-[6rem]"><dt className="text-xs text-gray-500">Payments left</dt><dd className="mt-1 font-semibold tabular-nums text-gray-950">{activeTabTransfers.length}</dd></div>
-                </dl>
-                {allocation ? (
-                  <DiscrepancyImpact
-                    amount={Math.abs(difference)}
-                    allocation={allocation}
-                    beforeNets={rawNets}
-                    finalNets={fullNightNets}
-                  />
-                ) : null}
-              </div>
-              <div className="mt-4 flex w-full shrink-0 flex-col gap-3 sm:mt-0 sm:w-auto sm:min-w-52">
-                <ConfirmButton
-                  variant="primary"
-                  confirmVariant="primary"
-                  size="md"
-                  className="w-full"
-                  loading={finalizing}
-                  confirmationTitle="Lock the final settlement?"
-                  confirmationDescription="Cash-outs can no longer be edited. Everyone will see who to pay and can mark payments sent."
-                  confirmLabel="Lock settlement"
-                  onConfirm={handleFinalize}
-                >
-                  Lock settlement
-                </ConfirmButton>
-                <Button fullWidth variant="secondary" size="md" onClick={() => setMode("entry")}>
-                  Edit cash-outs
-                </Button>
-              </div>
-            </section>
+          ) : (
+            <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
+              Settlement locked
+            </h2>
+          )}
+          {reviewing ? (
+            <>
+              <section aria-labelledby="finalization-heading" className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
+                <div>
+                  <h2 id="finalization-heading" className="text-lg font-semibold text-gray-950">Ready to settle?</h2>
+                  <p role="status" className="mt-1 text-sm leading-6 text-gray-700">
+                    Locking makes cash-outs final and opens payment tracking. Players send payments separately.
+                  </p>
+                  {allocation ? (
+                    <DiscrepancyImpact
+                      amount={Math.abs(difference)}
+                      allocation={allocation}
+                      beforeNets={rawNets}
+                      finalNets={fullNightNets}
+                    />
+                  ) : null}
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <ConfirmButton
+                    variant="primary"
+                    confirmVariant="primary"
+                    size="md"
+                    className="h-auto min-h-11 flex-1 basis-[11em] py-2 max-[359px]:basis-full sm:grow-0"
+                    loading={finalizing}
+                    confirmationTitle="Lock the final settlement?"
+                    confirmationDescription="Cash-outs can no longer be edited. Everyone will see who to pay and can mark payments sent."
+                    confirmLabel="Lock settlement"
+                    onConfirm={handleFinalize}
+                  >
+                    Lock settlement
+                  </ConfirmButton>
+                  <Button variant="ghost" size="md" className="h-auto min-h-11 flex-1 basis-[10em] py-2 max-[359px]:basis-full sm:grow-0" onClick={() => setMode("entry")}>
+                    Edit cash-outs
+                  </Button>
+                </div>
+              </section>
+              <details className="group rounded-xl border border-gray-200 bg-white">
+                <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
+                  <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+                  Change payment method
+                </summary>
+                <fieldset className="min-w-0 border-t border-gray-200 p-4">
+                  <legend className="sr-only">Payment method</legend>
+                  <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 p-3 has-[:checked]:border-gray-950 has-[:checked]:bg-gray-50">
+                      <input type="radio" name="settlement-method" checked={tab === "min"} onChange={() => setTab("min")} className="mt-0.5 h-4 w-4 shrink-0 accent-gray-950" />
+                      <span className="min-w-0 flex-1 break-words"><span className="block text-sm font-semibold text-gray-900">Direct payments</span><span className="mt-1 block text-xs leading-5 text-gray-600">Match players who owe with players who are owed.</span></span>
+                    </label>
+                    <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 p-3 has-[:checked]:border-gray-950 has-[:checked]:bg-gray-50">
+                      <input type="radio" name="settlement-method" checked={tab === "bank"} onChange={() => setTab("bank")} className="mt-0.5 h-4 w-4 shrink-0 accent-gray-950" />
+                      <span className="min-w-0 flex-1 break-words"><span className="block text-sm font-semibold text-gray-900">Payments through one player</span><span className="mt-1 block text-xs leading-5 text-gray-600">One player collects what others owe and pays those who won. This settles end-of-game wins and losses; it does not pay out buy-ins already collected in cash.</span></span>
+                    </label>
+                  </div>
+                  {tab === "bank" ? (
+                    <div className="mt-4 max-w-sm">
+                      <label htmlFor="final-bank-player-select" className="mb-1 block text-sm font-medium text-gray-700">Who collects and pays?</label>
+                      <Select value={bankPlayerId} onValueChange={setBankPlayerId}>
+                        <SelectTrigger id="final-bank-player-select"><SelectValue placeholder="Choose a player" /></SelectTrigger>
+                        <SelectContent>
+                          {eligibleBankPlayers.map((player) => (
+                            <SelectItem key={player.id} value={player.id}>{player.name}{player.is_host ? " (Host)" : ""}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="mt-2 text-xs leading-5 text-gray-500">Use this when players settle their wins and losses at the end. The host can handle payments even if they did not play.</p>
+                    </div>
+                  ) : null}
+                </fieldset>
+              </details>
+              <details data-testid="full-settlement-plan" className="group rounded-xl border border-gray-200 bg-white">
+                <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
+                  <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+                  Settlement details
+                </summary>
+                <div className="space-y-4 border-t border-gray-200 p-3 sm:p-5">
+                  {earlyCashOutLedger}
+                  {hostRecord}
+                </div>
+              </details>
+            </>
           ) : null}
 
           {currentPlayerId && (!isHost || snapshot.game.status === "ended") ? (
@@ -727,56 +771,50 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
             <details
               id="payment-ledger"
               data-testid="payment-ledger"
-              onToggle={(event) => setPaymentLedgerOpen(event.currentTarget.open)}
-              className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,16,0.04)]"
+              className="group/ledger rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,16,0.04)]"
             >
-              <summary className="cursor-pointer list-none px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
-                <span className="flex items-center justify-between gap-4">
-                  <span>
-                    <span className="block text-sm font-semibold text-gray-950">Payment ledger</span>
-                    <span className="mt-0.5 block text-xs text-gray-500">
-                      {paymentStatus.phase === "known" || paymentStatus.phase === "stale"
-                        ? <>{settledPaymentCount} of {paymentCount} {paymentCount === 1 ? "payment" : "payments"} marked sent{paymentStatus.phase === "stale" ? " · status needs refresh" : null}{lockedEarlyCashOuts.length ? " · includes early cash-outs" : null}</>
-                        : paymentStatus.phase === "loading"
-                          ? "Checking payment status"
-                          : "Payment status unavailable"}
-                    </span>
+              <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
+                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open/ledger:rotate-90" />
+                <span>
+                  <span className="block text-sm font-semibold text-gray-950">Payment ledger</span>
+                  <span className="mt-0.5 block text-xs text-gray-500">
+                    {paymentStatus.phase === "known" || paymentStatus.phase === "stale"
+                      ? <>{settledPaymentCount} of {paymentCount} {paymentCount === 1 ? "payment" : "payments"} marked sent{paymentStatus.phase === "stale" ? " · status needs refresh" : null}{lockedEarlyCashOuts.length ? " · includes early cash-outs" : null}</>
+                      : paymentStatus.phase === "loading"
+                        ? "Checking payment status"
+                        : "Payment status unavailable"}
                   </span>
-                  <span aria-hidden className="text-lg text-gray-400">{paymentLedgerOpen ? "−" : "＋"}</span>
                 </span>
               </summary>
-              <div className="border-t border-gray-200 p-5">
-                {paymentStatus.phase === "known" ? <p className="mb-3 text-sm leading-6 text-gray-600">
-                  The payer, recipient, or host can mark a payment sent.
-                </p> : <div className="mb-3"><PaymentStatusNotice status={paymentStatus} /></div>}
-                {(paymentStatus.phase === "known" || paymentStatus.phase === "stale") ? <div className="space-y-6">
-                  {lockedEarlyCashOuts.length ? (
-                    <RoomSectionBoundary key={`early-${snapshot.game.id}`} gameId={snapshot.game.id} name="Early cash-outs" onRetry={onRefresh}>
-                      <EarlyCashOuts
-                        snapshot={snapshot}
-                        currentPlayerId={currentPlayerId ?? ""}
-                        isHost={isHost}
-                        paymentStatus={paymentStatus}
-                      />
-                    </RoomSectionBoundary>
-                  ) : null}
-                  <section aria-labelledby="final-settlement-payments-heading">
-                    {lockedEarlyCashOuts.length ? (
-                      <h2 id="final-settlement-payments-heading" className="mb-2 text-sm font-medium uppercase tracking-widest text-gray-500">
-                        Final settlement
-                      </h2>
-                    ) : null}
-                    <TransferList
-                      transfers={activeTabTransfers}
-                      gameId={snapshot.game.id}
-                      mode={displayedTab}
-                      currentPlayerId={currentPlayerId}
-                      isHost={isHost}
-                      actionsEnabled
-                      paymentStatus={paymentStatus}
-                    />
-                  </section>
-                </div> : null}
+              <div className="space-y-4 border-t border-gray-200 p-3 sm:p-5">
+                {paymentStatus.phase === "known" ? (
+                  <p className="text-sm text-gray-600">The payer, recipient, or host can mark a payment sent.</p>
+                ) : <PaymentStatusNotice status={paymentStatus} />}
+                {earlyCashOutLedger}
+                <section aria-labelledby="final-settlement-payments-heading">
+                  <h2 id="final-settlement-payments-heading" className="mb-2 text-sm font-semibold text-gray-950">
+                    Final settlement
+                  </h2>
+                  {displayedTab === "bank" ? <p className="mb-2 text-sm text-gray-600">{bankPlayer?.name ?? "The bank"} collects and pays.</p> : null}
+                  <TransferList
+                    transfers={activeTabTransfers}
+                    gameId={snapshot.game.id}
+                    mode={displayedTab}
+                    currentPlayerId={currentPlayerId}
+                    isHost={isHost}
+                    actionsEnabled
+                    paymentStatus={paymentStatus}
+                  />
+                </section>
+                {isHost && allocation ? (
+                  <DiscrepancyImpact
+                    amount={Math.abs(difference)}
+                    allocation={allocation}
+                    beforeNets={rawNets}
+                    finalNets={fullNightNets}
+                  />
+                ) : null}
+                {hostRecord}
               </div>
             </details>
           ) : null}
@@ -791,7 +829,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               mode={displayedTab}
               bankName={bankPlayer?.name}
               totalBoughtIn={totalBoughtIn}
-              isHost={isHost}
               finalized
               featuredPlayerId={currentPlayerId ?? undefined}
               discrepancyAllocation={allocation}
@@ -799,230 +836,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               beforeDiscrepancyNets={rawNets}
             />
           ) : null}
-
-          {isHost ? <details
-            ref={fullPlanRef}
-            data-testid="full-settlement-plan"
-            onToggle={(event) => setFullPlanOpen(event.currentTarget.open)}
-            className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,16,0.04)]"
-          >
-            <summary className="cursor-pointer list-none px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
-              <span className="flex items-center justify-between gap-4">
-                <span>
-                  <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-950">
-                    Full settlement plan
-                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-600">Host view</span>
-                  </span>
-                  <span className="mt-0.5 block text-xs text-gray-500">
-                    {snapshot.game.status === "ended"
-                      ? paymentStatus.phase === "known" || paymentStatus.phase === "stale"
-                        ? `Host controls and settlement record · ${settledPaymentCount}/${paymentCount} marked sent${paymentStatus.phase === "stale" ? " · status needs refresh" : ""}`
-                        : paymentStatus.phase === "loading"
-                          ? "Host controls and settlement record · checking payment status"
-                          : "Host controls and settlement record · payment status unavailable"
-                      : lockedEarlyCashOuts.length
-                        ? "Payments, early cash-outs, player results, and bank view"
-                        : "Payments, player results, and bank view"}
-                  </span>
-                </span>
-                <span aria-hidden className="text-lg text-gray-400">{fullPlanOpen ? "−" : "＋"}</span>
-              </span>
-            </summary>
-
-            <div className="space-y-6 border-t border-gray-200 p-3 sm:p-5">
-              {snapshot.game.status === "ended" && allocation ? (
-                <DiscrepancyImpact
-                  amount={Math.abs(difference)}
-                  allocation={allocation}
-                  beforeNets={rawNets}
-                  finalNets={fullNightNets}
-                />
-              ) : null}
-              {snapshot.game.status === "settling" ? (
-              <div>
-            <div
-              role="tablist"
-              aria-label="Settlement view"
-              onKeyDown={handleTabKeyDown}
-              className="inline-flex max-w-full flex-wrap items-center rounded-lg border border-gray-200 bg-gray-100 p-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                id="tab-min"
-                aria-selected={tab === "min"}
-                aria-controls="panel-min"
-                tabIndex={tab === "min" ? 0 : -1}
-                disabled={settlementPlanReadOnly}
-                onClick={() => setTab("min")}
-                className={tabClass(tab === "min")}
-              >
-                Direct payments
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-bank"
-                aria-selected={tab === "bank"}
-                aria-controls="panel-bank"
-                tabIndex={tab === "bank" ? 0 : -1}
-                disabled={settlementPlanReadOnly}
-                onClick={() => setTab("bank")}
-                className={tabClass(tab === "bank")}
-              >
-                Through one player
-              </button>
-            </div>
-              </div>
-              ) : null}
-
-              <FundingNotes snapshot={snapshot} />
-
-              {snapshot.game.status === "ended" && paymentStatus.phase !== "known" ? (
-                <PaymentStatusNotice status={paymentStatus} />
-              ) : null}
-
-              {lockedEarlyCashOuts.length ? (
-                <RoomSectionBoundary key={`early-${snapshot.game.id}`} gameId={snapshot.game.id} name="Early cash-outs" onRetry={onRefresh}>
-                  <EarlyCashOuts
-                    snapshot={snapshot}
-                    currentPlayerId={currentPlayerId ?? ""}
-                    isHost={isHost}
-                    paymentStatus={snapshot.game.status === "ended" ? paymentStatus : undefined}
-                  />
-                </RoomSectionBoundary>
-              ) : null}
-
-              {displayedTab === "min" ? (
-            <div
-              id="panel-min"
-              role="tabpanel"
-              aria-labelledby="tab-min"
-              className="space-y-6"
-            >
-              <section aria-labelledby="transfers-min-heading">
-                <h2
-                  id="transfers-min-heading"
-                  className="mb-2 text-sm font-medium uppercase tracking-widest text-gray-500"
-                >
-                  Direct payments
-                </h2>
-                <TransferList
-                  transfers={minTransfers}
-                  gameId={snapshot.game.id}
-                  mode="min"
-                  currentPlayerId={currentPlayerId}
-                  isHost={isHost}
-                  actionsEnabled={snapshot.game.status === "ended"}
-                  paymentStatus={snapshot.game.status === "ended" ? paymentStatus : undefined}
-                />
-              </section>
-
-              <section aria-labelledby="nets-min-heading">
-                <h2
-                  id="nets-min-heading"
-                  className="mb-2 text-sm font-medium uppercase tracking-widest text-gray-500"
-                >
-                  Net results
-                </h2>
-                <NetList nets={fullNightNets} />
-              </section>
-            </div>
-          ) : (
-            <div
-              id="panel-bank"
-              role="tabpanel"
-              aria-labelledby="tab-bank"
-              className="space-y-6"
-            >
-              <div>
-                <label
-                  htmlFor="bank-player-select"
-                  className="mb-1 block text-sm font-medium text-gray-700"
-                >
-                  Who collects and pays?
-                </label>
-                <Select
-                  value={selectedBankPlayerId}
-                  onValueChange={setBankPlayerId}
-                  disabled={settlementPlanReadOnly}
-                >
-                  <SelectTrigger id="bank-player-select"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {eligibleBankPlayers.map((player) => (
-                    <SelectItem key={player.id} value={player.id}>
-                      {player.name}
-                    </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <section aria-labelledby="transfers-bank-heading">
-                <h2
-                  id="transfers-bank-heading"
-                  className="mb-2 text-sm font-medium uppercase tracking-widest text-gray-500"
-                >
-                  Net payments through this player
-                </h2>
-                <TransferList
-                  transfers={bankTransfers}
-                  gameId={snapshot.game.id}
-                  mode="bank"
-                  currentPlayerId={currentPlayerId}
-                  isHost={isHost}
-                  actionsEnabled={snapshot.game.status === "ended"}
-                  paymentStatus={snapshot.game.status === "ended" ? paymentStatus : undefined}
-                />
-              </section>
-
-              <section aria-labelledby="nets-bank-heading">
-                <h2
-                  id="nets-bank-heading"
-                  className="mb-2 text-sm font-medium uppercase tracking-widest text-gray-500"
-                >
-                  Net results
-                </h2>
-                <NetList nets={fullNightNets} />
-              </section>
-            </div>
-              )}
-
-              {snapshot.game.status === "ended" ? (
-                <SettlementSummary
-                  snapshot={snapshot}
-                  game={snapshot.game}
-                  transfers={activeTabTransfers}
-                  earlyCashOutTransfers={earlyCashOutTransfers}
-                  nets={fullNightNets}
-                  mode={displayedTab}
-                  bankName={bankPlayer?.name}
-                  totalBoughtIn={totalBoughtIn}
-                  isHost={isHost}
-                  finalized
-                  presentation="record"
-                  discrepancyAllocation={allocation}
-                  discrepancyAmount={balanced ? 0 : Math.abs(difference)}
-                  beforeDiscrepancyNets={rawNets}
-                />
-              ) : (
-                <SettlementSummary
-                  snapshot={snapshot}
-                  game={snapshot.game}
-                  transfers={activeTabTransfers}
-                  earlyCashOutTransfers={earlyCashOutTransfers}
-                  nets={fullNightNets}
-                  mode={displayedTab}
-                  bankName={bankPlayer?.name}
-                  totalBoughtIn={totalBoughtIn}
-                  isHost={isHost}
-                  discrepancyAllocation={allocation}
-                  discrepancyAmount={balanced ? 0 : Math.abs(difference)}
-                  beforeDiscrepancyNets={rawNets}
-                />
-              )}
-            </div>
-          </details> : null}
 
         </div>
       )}
@@ -1063,6 +876,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           </div>
         </section>
       ) : null}
+      {isEnded ? <div className="mt-4">{startAnotherTableAction}</div> : null}
+      {(players.length === 0 || mode !== "entry") && guestExpiryNotice ? <div className="mt-2">{guestExpiryNotice}</div> : null}
     </main>
   );
 }

@@ -1,6 +1,7 @@
 import Card from "@/components/ui/Card";
 import { formatCurrency } from "@/lib/format";
 import { Check, TriangleAlert } from "lucide-react";
+import styles from "./Settlement.module.css";
 
 export interface ReconciliationBarProps {
   totalBoughtIn: number;
@@ -29,39 +30,22 @@ export default function ReconciliationBar({
 
   return (
     <Card padding="none" className="overflow-hidden">
-      <div className="grid grid-cols-3 divide-x divide-gray-100">
-        <div className="min-w-0 px-3 py-4 sm:px-5">
-          <p className="text-xs font-medium uppercase tracking-widest text-gray-500">
-            Bought in
-          </p>
-          <p className="mt-1 truncate text-base font-semibold text-gray-900 sm:text-lg">
-            {formatCurrency(totalBoughtIn)}
-          </p>
-        </div>
-        <div className="min-w-0 px-3 py-4 sm:px-5">
-          <p className="text-xs font-medium uppercase tracking-widest text-gray-500">
-            Cash-outs
-          </p>
-          <p className="mt-1 truncate text-base font-semibold text-gray-900 sm:text-lg">
-            {formatCurrency(totalCashedOut)}
-          </p>
-        </div>
-        <div className="min-w-0 px-3 py-4 sm:px-5">
-          <p className="text-xs font-medium uppercase tracking-widest text-gray-500">
-            Difference
-          </p>
-          <p
-            className={[
-              "mt-1 truncate text-base font-semibold sm:text-lg",
-              !complete || balanced ? "text-gray-900" : "text-red-600",
-            ].join(" ")}
-          >
-            {formatCurrency(balanced ? 0 : difference)}
-          </p>
-        </div>
-      </div>
+      <dl className={styles.reconciliation}>
+        {[
+          { label: "Bought in", amount: totalBoughtIn },
+          { label: "Cash-outs", amount: totalCashedOut },
+          { label: "Difference", amount: balanced ? 0 : difference, warning: complete && !balanced },
+        ].map(({ label, amount, warning }) => (
+          <div key={label} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-gray-100 px-[12px] py-3 sm:px-4">
+            <dt className="text-sm font-medium text-gray-600">{label}</dt>
+            <dd className={`ml-auto max-w-full text-right font-semibold tabular-nums [overflow-wrap:anywhere] max-[359px]:text-sm ${warning ? "text-red-700" : "text-gray-950"}`}>
+              {formatCurrency(amount)}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
-      {complete || showProgress ? <div className={`border-t px-4 py-3 sm:px-5 ${!complete || balanced ? "border-gray-100 bg-gray-50/80" : "border-amber-100 bg-amber-50/60"}`}>
+      {complete || showProgress ? <div className={`px-4 py-3 [overflow-wrap:anywhere] sm:px-5 ${!complete || balanced ? "bg-gray-50/80" : "bg-amber-50/60"}`}>
         {!complete ? (
           <div>
             <p className="text-sm font-medium text-gray-700">
@@ -71,15 +55,15 @@ export default function ReconciliationBar({
         ) : balanced ? (
           <div>
             <p className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-900">
-              <Check aria-hidden className="h-4 w-4" />
+              <Check aria-hidden className="h-4 w-4 shrink-0" />
               Totals match
             </p>
           </div>
         ) : (
           <div>
             <p className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-900">
-              <TriangleAlert aria-hidden className="h-4 w-4" />
-              {formatCurrency(Math.abs(difference))} {difference > 0 ? "short in cash-outs" : "extra in cash-outs"}
+              <TriangleAlert aria-hidden className="h-4 w-4 shrink-0" />
+              <span>{formatCurrency(Math.abs(difference))} {difference > 0 ? "short in cash-outs" : "extra in cash-outs"}</span>
             </p>
             <p className="mt-1 text-xs leading-5 text-amber-900">
               Recheck the entries, or agree how to split the difference.

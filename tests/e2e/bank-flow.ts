@@ -119,6 +119,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     }
     await expect(host.getByText("Totals match", { exact: true })).toBeVisible();
     await host.getByRole("button", { name: "Review settlement" }).click();
+    await host.getByText("Change payment method", { exact: true }).click();
     await host.getByRole("radio", { name: /Payments through one player/ }).check();
     await host.locator("#final-bank-player-select").click();
     await host.getByRole("option", { name: "Taylor", exact: true }).click();

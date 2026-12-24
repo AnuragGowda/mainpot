@@ -11,6 +11,7 @@ import { getPlayerCashOut, playerInvested } from "@/lib/game";
 import { formatCurrency, round2 } from "@/lib/format";
 import { randomUUID } from "@/lib/session";
 import type { CashOut, GameSnapshot, Player } from "@/lib/types";
+import styles from "./Settlement.module.css";
 
 export interface CashOutEntryProps {
   snapshot: GameSnapshot;
@@ -217,10 +218,10 @@ function CashOutRow({
   if (invalid) saveLabel = "Not saved";
 
   return (
-      <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:px-5">
-        <div className="min-w-0">
+      <div className={`${styles.cashOutRow} gap-3 px-[12px] py-3 sm:px-5`}>
+        <div className="min-w-0 flex-1 basis-[9em] [overflow-wrap:anywhere]">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="break-words text-sm font-semibold text-gray-900">{player.name}</h3>
+            <h3 className="min-w-0 max-w-full text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{player.name}</h3>
             {player.is_host ? <Badge variant="gray">Host</Badge> : null}
             {earlyCashOutLocked
               ? <Badge variant="gray">cashed out early</Badge>
@@ -234,11 +235,12 @@ function CashOutRow({
           </p>
         </div>
 
-        <div className="min-w-0">
+        <div className={`${styles.cashOutField} min-w-0 [overflow-wrap:anywhere]`}>
           <Input
             // A text field avoids native number-input steppers while preserving
             // a decimal keypad on mobile for a player's own entry.
             type={isCurrentUser && !player.is_host ? "text" : "number"}
+            className={styles.moneyInput}
             min={0}
             step={0.01}
             inputMode="decimal"
@@ -284,8 +286,8 @@ function ReadOnlyCashOutRow({ player, snapshot }: ReadOnlyCashOutRowProps) {
   );
 
   return (
-    <li className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
-      <div className="min-w-0">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-[12px] py-4 sm:px-5">
+      <div className="min-w-0 flex-1 basis-[9em] [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold text-gray-900">{player.name}</h3>
           {player.is_host ? <Badge variant="gray">Host</Badge> : null}
@@ -297,7 +299,7 @@ function ReadOnlyCashOutRow({ player, snapshot }: ReadOnlyCashOutRowProps) {
         </div>
         <p className="mt-0.5 text-sm text-gray-500">Bought in {formatCurrency(invested)}</p>
       </div>
-      <div className="shrink-0 text-right">
+      <div className="ml-auto max-w-full text-right [overflow-wrap:anywhere]">
         <p className="text-[11px] font-medium uppercase tracking-wide text-gray-600">Final stack</p>
         <p className="mt-0.5 font-semibold tabular-nums text-gray-900">
           {cashOut ? formatCurrency(cashOut.amount) : "Not entered"}

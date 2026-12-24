@@ -35,7 +35,7 @@ export default function FundingNotes({ snapshot }: { snapshot: GameSnapshot }) {
 
   return (
     <section aria-labelledby="funding-notes-heading">
-      <div className="mb-2 flex items-end justify-between gap-4">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="funding-notes-heading" className="text-sm font-medium uppercase tracking-widest text-gray-500">
           Outstanding advances included
         </h2>
@@ -43,8 +43,8 @@ export default function FundingNotes({ snapshot }: { snapshot: GameSnapshot }) {
       </div>
       <Card padding="none" className="divide-y divide-gray-100 overflow-hidden">
         {entries.map(({ borrower, lender, amount, entryCount }) => (
-          <div key={`${borrower.id}-${lender.id}`} className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-5">
-            <div className="min-w-0">
+          <div key={`${borrower.id}-${lender.id}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3.5 sm:px-5">
+            <div className="min-w-0 flex-1 basis-[10em]">
               <p className="text-sm text-gray-700">
                 <span className="font-medium text-gray-950">{lender.name}</span> advanced cash for <span className="font-medium text-gray-950">{borrower.name}</span>
               </p>
@@ -52,7 +52,7 @@ export default function FundingNotes({ snapshot }: { snapshot: GameSnapshot }) {
                 {borrower.name} repays {lender.name} in the final settlement{entryCount > 1 ? ` · ${entryCount} entries combined` : ""}
               </p>
             </div>
-            <p className="shrink-0 text-sm font-semibold tabular-nums text-gray-950">
+            <p className="ml-auto max-w-full text-sm font-semibold tabular-nums text-gray-950">
               {formatCurrency(amount)}
             </p>
           </div>

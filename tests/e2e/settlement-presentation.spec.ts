@@ -1,0 +1,335 @@
+import { writeFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import { MAX_CURRENCY_AMOUNT } from "../../lib/currency-input";
+import type { GameSnapshot } from "../../lib/types";
+
+const gameId = "settlement-fixture";
+const hostSession = "settlement-fixture-host";
+const tableName = "Private Settlement Table";
+const hostName = "Aleksandra Wiśniewska-Kowalczyk";
+const amount = MAX_CURRENCY_AMOUNT;
+const maxAmount = "$99,999,999.99";
+const total = "$599,999,999.94";
+
+type SharedCard = { dataUrl: string; caption: string };
+
+declare global {
+  interface Window {
+    __mainpotTestRecapCards?: SharedCard[];
+  }
+}
+
+function stressGame(): GameSnapshot {
+  const created = "2026-09-12T00:00:00Z";
+  const players = Array.from({ length: 12 }, (_, index) => ({
+    id: `seat-${index + 1}`,
+    game_id: gameId,
+    session_id: index === 0 ? hostSession : null,
+    user_id: null,
+    name: index === 0 ? hostName : `Player ${index + 1} OberhauserWettsten`,
+    is_host: index === 0,
+    joined_at: created,
+    left_at: null,
+  }));
+  return {
+    game: {
+      id: gameId, code: "SET234", name: tableName, host_user_id: null,
+      host_session_id: hostSession, host_name: hostName, buy_in_amount: amount,
+      status: "settling", host_is_anonymous: false, expires_at: null, created_at: created, ended_at: null,
+    },
+    players,
+    buyIns: players.slice(0, 6).map((player) => ({
+      id: `buy-in-${player.id}`, game_id: gameId, player_id: player.id, amount, type: "buy_in",
+      fronted_by_player_id: null, verified: true, created_at: created,
+    })),
+    cashOuts: players.map((player, index) => ({
+      id: `cash-out-${player.id}`, game_id: gameId, player_id: player.id,
+      amount: index < 6 ? 0 : amount, created_at: created,
+    })),
+    earlyCashOuts: [],
+    events: [],
+  };
+}
+
+async function seed(page: Page, fixture = stressGame()) {
+  await page.addInitScript(({ game, ...snapshot }) => {
+    if (localStorage.getItem("ante_store")) return;
+    localStorage.setItem("ante_session_id", game.host_session_id);
+    localStorage.setItem("ante_store", JSON.stringify({ ...snapshot, games: [game], feedback: [] }));
+    // Simulate legacy preferences capable of enabling amounts before explicit opt-in.
+    sessionStorage.setItem(`mainpot:recap-privacy:v1:${JSON.stringify([game.id, "seat-1"])}`,
+      JSON.stringify({ showDollarAmounts: true, showPlayerNames: true, showLosses: true }));
+  }, fixture);
+  await page.goto("/game/SET234");
+  await expect(page.getByRole("heading", { name: tableName })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function noHorizontalScroll(page: Page) {
+  expect(await page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )).toBeLessThanOrEqual(1);
+}
+
+async function changedPixelRatio(page: Page, first: Buffer, second: Buffer) {
+  return page.evaluate(async ([left, right]) => {
+    async function pixels(source: string) {
+      const image = new Image();
+      image.src = `data:image/png;base64,${source}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return context.getImageData(0, 0, canvas.width, canvas.height).data;
+    }
+    const [a, b] = await Promise.all([pixels(left), pixels(right)]);
+    let changed = 0;
+    for (let index = 0; index < a.length; index += 4) {
+      if (Math.abs(a[index] - b[index]) > 8 || Math.abs(a[index + 1] - b[index + 1]) > 8 ||
+        Math.abs(a[index + 2] - b[index + 2]) > 8) changed++;
+    }
+    return (changed * 4) / a.length;
+  }, [first.toString("base64"), second.toString("base64")]);
+}
+
+async function lockSettlement(page: Page) {
+  const lock = page.getByRole("button", { name: "Lock settlement", exact: true });
+  await lock.click();
+  const confirm = page.getByRole("alertdialog", { name: "Lock the final settlement?" });
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(lock).toBeFocused();
+  await lock.press("Enter");
+  await confirm.getByRole("button", { name: "Lock settlement", exact: true }).click();
+  await expect(page.getByText("Ended", { exact: true })).toBeVisible();
+}
+
+for (const width of [320, 390, 1440]) {
+  const height = width === 320 ? 568 : width === 390 ? 844 : 900;
+  test.describe(`settlement at ${width}px`, () => {
+    test.use({ viewport: { width, height }, reducedMotion: "reduce" });
+
+    test("fits and validates exact money, then leads with transfers and one ledger", async ({ page }, info) => {
+      await seed(page);
+      const cashOuts = page.getByRole("region", { name: "Cash-outs", exact: true });
+      const inputs = cashOuts.getByRole("spinbutton");
+      await expect(inputs).toHaveCount(12);
+      await expect(inputs.last()).toHaveValue("99999999.99");
+      await expect(page.locator("dl").getByText(total, { exact: true })).toHaveCount(2);
+      await page.screenshot({ path: info.outputPath("entry.png") });
+
+      const text = await page.addStyleTag({ content: "html { font-size: 200% !important; --settlement-safe-area-bottom: 34px; --safe-area-top: 47px; }" });
+      await expect(page.locator("dl").getByText(total, { exact: true })).toHaveCount(2);
+      for (const value of await page.locator("dl dd").all()) {
+        expect(await value.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return {
+            overflows: el.scrollWidth > el.clientWidth + 1,
+            ellipsis: getComputedStyle(el).textOverflow === "ellipsis",
+            lines: range.getClientRects().length,
+          };
+        })).toEqual({ overflows: false, ellipsis: false, lines: 1 });
+      }
+      await noHorizontalScroll(page);
+      await page.screenshot({ path: info.outputPath("reconciliation-200.png") });
+
+      await inputs.first().focus();
+      for (let index = 1; index < 12; index++) await page.keyboard.press("Tab");
+      await expect(inputs.last()).toBeFocused();
+      const footer = page.locator('[data-focus-obstacle="bottom"]');
+      await expect.poll(async () => {
+        const input = (await inputs.last().boundingBox())!;
+        const bar = (await footer.boundingBox())!;
+        return input.y >= 47 && input.y + input.height <= bar.y + 1;
+      }).toBe(true);
+      expect((await footer.boundingBox())!.height).toBeLessThan(height * 0.39);
+      await page.screenshot({ path: info.outputPath("last-field-200.png") });
+      const inputFit = await inputs.last().evaluate((element: HTMLInputElement) => {
+        const style = getComputedStyle(element);
+        const canvas = document.createElement("canvas").getContext("2d")!;
+        canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const width = element.getBoundingClientRect().width
+          - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd)
+          - parseFloat(style.borderInlineStartWidth) - parseFloat(style.borderInlineEndWidth);
+        return { available: width, text: canvas.measureText(element.value).width };
+      });
+      expect(inputFit.available).toBeGreaterThanOrEqual(inputFit.text);
+
+      await text.evaluate((element) => (element as HTMLElement).remove());
+      await inputs.last().fill("100000000");
+      await inputs.last().blur();
+      await expect(cashOuts.getByRole("alert")).toHaveText(`Enter an amount no greater than ${maxAmount}.`);
+      await inputs.last().fill("99999999.999");
+      await inputs.last().blur();
+      await expect(cashOuts.getByRole("alert")).toHaveText(`Enter an amount no greater than ${maxAmount}.`);
+      await inputs.last().fill("12.345");
+      await inputs.last().blur();
+      await expect(cashOuts.getByRole("alert")).toHaveText("Use a decimal amount with no more than two decimal places.");
+      await inputs.last().fill("99999999.99");
+      await inputs.last().blur();
+      await expect(cashOuts.getByRole("alert")).toHaveCount(0);
+      await page.getByRole("button", { name: "Review settlement" }).click();
+
+      const preview = page.getByRole("region", { name: "Review who pays whom" });
+      const methodDisclosure = page.locator("summary").filter({ hasText: "Change payment method" });
+      const bankMethod = page.getByRole("radio", { name: /Payments through one player/ });
+      await expect(preview).toContainText("6 payments · Direct payments");
+      await expect(preview.getByText(maxAmount, { exact: true })).toHaveCount(6);
+      await expect(bankMethod).toBeHidden();
+      await expect(page.getByRole("button", { name: "Start another table" })).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath("review.png"), fullPage: true });
+      await methodDisclosure.press("Enter");
+      await expect(page.getByText(/buy-ins already collected in cash/)).toBeVisible();
+      await bankMethod.check();
+      await expect(preview).toContainText(`Through ${hostName}`);
+      await page.getByRole("radio", { name: /Direct payments/ }).check();
+      await lockSettlement(page);
+
+      const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
+      const ledger = page.locator("#payment-ledger");
+      const mark = personal.getByRole("checkbox", { name: /^Mark sent:/ });
+      await expect(personal.getByText("Mark sent", { exact: true })).toBeVisible();
+      await expect(personal).toContainText(`Your net result: -${maxAmount}`);
+      await mark.press("Space");
+      await expect(personal.getByRole("heading")).toHaveText("All your payments are marked sent.");
+      await expect(ledger.locator("summary").first()).toContainText("1 of 6 payments marked sent");
+      await page.screenshot({ path: info.outputPath("ended.png"), fullPage: true });
+      await ledger.locator(":scope > summary").click();
+      await expect(ledger.getByRole("heading", { name: "Net results" })).toBeVisible();
+      await expect(ledger.getByRole("button", { name: "Copy payment record" })).toBeVisible();
+      await expect(ledger.getByRole("checkbox").first()).toBeChecked();
+      await expect(page.getByTestId("full-settlement-plan")).toHaveCount(0);
+      await noHorizontalScroll(page);
+    });
+
+    test("shares the actual private PNG and caption until explicitly opted in", async ({ page }, info) => {
+      await page.addInitScript(() => {
+        const captures: SharedCard[] = [];
+        window.__mainpotTestRecapCards = captures;
+        Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
+        Object.defineProperty(navigator, "share", {
+          configurable: true,
+          value: async ({ files, text }: ShareData) => {
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.onerror = reject;
+              reader.readAsDataURL(files![0]);
+            });
+            captures.push({ dataUrl, caption: text! });
+          },
+        });
+      });
+      await seed(page);
+      await page.getByRole("button", { name: "Review settlement" }).click();
+      await lockSettlement(page);
+
+      const open = page.getByRole("button", { name: "Customize and share your game card" });
+      await open.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Your game card" });
+      const close = dialog.getByRole("button", { name: "Close game recap" });
+      const amounts = dialog.getByRole("checkbox", { name: "Show amounts and losses" });
+      const share = dialog.getByRole("button", { name: "Share game card" });
+      const preview = dialog.getByRole("img");
+      const sensitive = /\$|MY NET RESULT|TABLE BUY-IN|Table Sponsor|funded event|left a little of my buy-in/i;
+      const names = /Private Settlement Table|Wiśniewska|OberhauserWettsten|SET234/;
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(share).toBeFocused();
+      await expect(amounts).not.toBeChecked();
+      await expect(preview).not.toContainText(sensitive);
+      await expect(preview).not.toHaveAccessibleName(sensitive);
+      await expect(preview).not.toContainText(names);
+      await expect(preview).toContainText("Mainpot");
+      expect((await preview.boundingBox())!.width).toBeGreaterThanOrEqual(270);
+      const privateVector = await preview.evaluate((svg) => svg.innerHTML);
+      await page.screenshot({ path: info.outputPath("recap-private.png") });
+
+      const shareAndRead = async (count: number, fileName: string) => {
+        await share.click();
+        await expect.poll(() => page.evaluate(() => window.__mainpotTestRecapCards?.length)).toBe(count);
+        const { dataUrl, caption } = await page.evaluate(
+          (index) => window.__mainpotTestRecapCards![index], count - 1,
+        );
+        expect(dataUrl).toMatch(/^data:image\/png;base64,/);
+        const png = Buffer.from(dataUrl.split(",")[1], "base64");
+        expect(png.subarray(1, 4).toString()).toBe("PNG");
+        expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2160, 3840]);
+        expect(caption).not.toMatch(names);
+        await writeFile(info.outputPath(fileName), png);
+        return { png, caption };
+      };
+      const initial = await shareAndRead(1, "export-private.png");
+      expect(initial.caption).not.toMatch(sensitive);
+
+      await amounts.check();
+      await expect(preview).toContainText(`−${maxAmount}`);
+      await expect(preview).toContainText(total);
+      await expect(preview).not.toContainText(names);
+      const optedIn = await shareAndRead(2, "export-opted-in.png");
+      expect(await changedPixelRatio(page, optedIn.png, initial.png)).toBeGreaterThan(0.005);
+      await amounts.uncheck();
+      await expect(preview).not.toContainText(sensitive);
+      expect(await preview.evaluate((svg) => svg.innerHTML)).toBe(privateVector);
+      const restored = await shareAndRead(3, "export-private-again.png");
+      expect(restored.caption).toBe(initial.caption);
+      // WebKit can redraw the private banner's glyphs on repeated export.
+      expect(await changedPixelRatio(page, restored.png, initial.png)).toBeLessThan(0.005);
+
+      await dialog.locator("summary").filter({ hasText: "Customize stats" }).click();
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      await dialog.getByRole("checkbox", { name: "Show game duration" }).uncheck();
+      await expect(preview).not.toContainText("DURATION");
+      await noHorizontalScroll(page);
+      await share.focus();
+      const shareBox = (await share.boundingBox())!;
+      expect(shareBox.y + shareBox.height).toBeLessThan(height);
+      const editor = dialog.locator("figure").locator("..");
+      expect((await editor.boundingBox())!.height).toBeGreaterThan(height * 0.45);
+      await page.screenshot({ path: info.outputPath("recap-options-200.png") });
+      await amounts.check();
+      await page.keyboard.press("Escape");
+      await expect(open).toBeFocused();
+      await open.press("Enter");
+      await expect(amounts).not.toBeChecked();
+      await expect(preview).not.toContainText("DURATION");
+      await expect(preview).not.toContainText(sensitive);
+    });
+  });
+}
+
+test.describe("exact discrepancy at 320px", () => {
+  test.use({ viewport: { width: 320, height: 568 }, reducedMotion: "reduce" });
+
+  test("keeps a full-cent difference and its exact adjustment fields readable", async ({ page }, info) => {
+    const fixture = stressGame();
+    fixture.cashOuts = fixture.cashOuts.slice(0, 6);
+    await seed(page, fixture);
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const reconciliation = page.locator("dl");
+    await expect(reconciliation.locator("dd")).toHaveText([total, "$0.00", total]);
+    await expect(page.getByRole("button", { name: "Review settlement" })).toBeDisabled();
+    await page.screenshot({ path: info.outputPath("partial-discrepancy-200.png") });
+
+    const cashOuts = page.getByRole("region", { name: "Cash-outs", exact: true });
+    for (const field of (await cashOuts.getByRole("spinbutton").all()).slice(6)) {
+      await field.fill("0");
+      await field.blur();
+    }
+    await page.getByRole("button", { name: `Resolve ${total} difference` }).click();
+    await page.getByRole("radio", { name: /Enter exact amounts/ }).check();
+    const fields = page.getByRole("spinbutton", { name: /^Exact discrepancy adjustment/ });
+    await expect(fields).toHaveCount(6);
+    await fields.first().fill("100000000");
+    await expect(page.getByRole("button", { name: "Review adjusted settlement" })).toBeDisabled();
+    for (const field of await fields.all()) await field.fill("99999999.99");
+    await expect(page.getByText(`Assigned ${total} of ${total}.`)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Review adjusted settlement" })).toBeEnabled();
+    await noHorizontalScroll(page);
+    await fields.last().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("exact-adjustments-200.png") });
+  });
+});

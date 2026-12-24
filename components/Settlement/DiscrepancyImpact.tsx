@@ -40,8 +40,11 @@ export default function DiscrepancyImpact({
               className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
             >
               <span className="font-medium text-gray-900">{player.name}</span>
-              <span aria-hidden className="whitespace-nowrap tabular-nums text-gray-600">
-                {before} <span className="font-semibold text-gray-950">{adjustment}</span> → <span className="font-semibold text-gray-950">{final}</span>
+              <span aria-hidden className="flex max-w-full flex-wrap items-baseline gap-x-1 tabular-nums text-gray-600">
+                <span>{before}</span>
+                <span className="font-semibold text-gray-950">{adjustment}</span>
+                <span>→</span>
+                <span className="font-semibold text-gray-950">{final}</span>
               </span>
             </li>
           );
