@@ -89,9 +89,15 @@ test.describe("public local-mode experience", () => {
   test("shows the landing page and validates an incomplete game form", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { level: 1, name: "Home poker buy-in tracker" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "See who pays whom after poker night" })).toBeVisible();
+    await expect(page).toHaveTitle(/Home Poker Buy-In Tracker/);
+    await expect(page.getByRole("link", { name: "Start a game", exact: true })).toHaveAttribute("href", "/create");
+    await expect(page.getByRole("link", { name: "Join a table", exact: true })).toHaveAttribute("href", "/join");
     const closingCta = page.getByRole("region", { name: "Ready for your next poker night?" });
-    await closingCta.getByRole("link", { name: "Start a game" }).click();
+    const hostLink = closingCta.getByRole("link", { name: "Host a game" });
+    await expect(hostLink).toHaveAttribute("href", "/create");
+    await hostLink.press("Enter");
+    await expect(page).toHaveURL(/\/create$/);
 
     await page.getByRole("button", { name: "Create game" }).click();
     await expect(page.getByText("Enter your name.")).toBeVisible();
@@ -565,7 +571,6 @@ test.describe("public local-mode experience", () => {
 
     const firstPlayer = page.locator("#player-1");
     await expect(firstPlayer).toBeVisible();
-    await firstPlayer.scrollIntoViewIfNeeded();
     await expect(firstPlayer).toBeInViewport();
     await expect(page.getByRole("link", { name: "How settlement works" })).toBeVisible();
     expect(
@@ -574,6 +579,7 @@ test.describe("public local-mode experience", () => {
   });
 
   test("lets a visitor clear the calculator example and use the keyboard skip link", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/poker-settlement-calculator");
     const skipLink = page.getByRole("link", { name: "Skip to content" });
     // WebKit follows the platform setting that may skip links during Tab navigation.

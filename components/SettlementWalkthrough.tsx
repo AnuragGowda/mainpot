@@ -98,21 +98,15 @@ export default function SettlementWalkthrough() {
   const Icon = active.icon;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-gray-300 bg-white shadow-[0_18px_45px_rgba(17,24,20,0.08)]">
+    <div className="overflow-hidden rounded-xl border border-gray-300 bg-white">
       <header className="bg-[#111512] px-4 py-4 text-white sm:px-6 sm:py-5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span aria-hidden className="h-2 w-2 rounded-full bg-emerald-400" />
-              <p className="truncate text-sm font-semibold">Five-player example</p>
-            </div>
-            <p className="mt-1 text-xs text-gray-400">Settlement walkthrough</p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-base font-semibold">Five-player example</p>
           {!reducedMotion ? (
             <button
               type="button"
               onClick={() => setPaused((current) => !current)}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-white/15 px-3 text-xs font-semibold text-gray-300 transition hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-white/15 px-3 text-sm font-medium text-gray-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               aria-label={paused ? "Play settlement walkthrough" : "Pause settlement walkthrough"}
             >
               {paused ? <Play aria-hidden className="h-3.5 w-3.5" /> : <Pause aria-hidden className="h-3.5 w-3.5" />}
@@ -121,15 +115,15 @@ export default function SettlementWalkthrough() {
           ) : null}
         </div>
 
-        <dl className="mt-4 grid grid-cols-3 divide-x divide-white/10 border-y border-white/10 py-3">
+        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/20 pt-3">
           {[
             ["Stakes", "$0.25 / $0.50"],
             ["Buy-in", "$40.00"],
             ["Players", "5"],
           ].map(([label, value]) => (
-            <div key={label} className="px-3 first:pl-0 last:pr-0 sm:px-5">
-              <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-300">{label}</dt>
-              <dd className="mt-1 text-xs font-semibold tabular-nums text-gray-100 sm:text-sm">{value}</dd>
+            <div key={label} className="min-w-0">
+              <dt className="text-sm text-gray-300">{label}</dt>
+              <dd className="text-sm font-semibold wrap-anywhere tabular-nums text-gray-100">{value}</dd>
             </div>
           ))}
         </dl>
@@ -138,7 +132,7 @@ export default function SettlementWalkthrough() {
       <div
         role="tablist"
         aria-label="Settlement walkthrough"
-        className="grid grid-cols-4 border-b border-gray-200 bg-white px-2 sm:px-4"
+        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,3.75rem),1fr))] border-b border-gray-200 bg-white px-2 sm:px-4"
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
@@ -162,7 +156,7 @@ export default function SettlementWalkthrough() {
               setActiveIndex(index);
               setPaused(true);
             }}
-            className={`relative min-h-14 px-1 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950 sm:min-h-16 sm:text-xs ${
+            className={`relative min-h-12 px-1 text-sm font-semibold wrap-anywhere transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950 ${
               activeIndex === index ? "text-gray-950" : "text-gray-600 hover:text-gray-950"
             }`}
           >
@@ -182,15 +176,15 @@ export default function SettlementWalkthrough() {
         id="walkthrough-panel"
         role="tabpanel"
         aria-labelledby={`walkthrough-tab-${active.id}`}
-        className="ante-walkthrough-panel grid gap-6 bg-[#f3f5f2] p-4 sm:p-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-8 lg:p-8"
+        className="grid gap-6 bg-[#f3f5f2] p-4 sm:p-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-8 lg:p-8"
       >
         <div className="flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 text-gray-600">
-              <Icon aria-hidden className="h-4 w-4" />
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em]">{active.eyebrow}</p>
+              <Icon aria-hidden className="size-4 shrink-0" />
+              <p className="text-sm font-medium">{active.eyebrow}</p>
             </div>
-            <h3 className="mt-4 text-2xl font-semibold tracking-[-0.025em] text-gray-950">{active.title}</h3>
+            <h3 className="mt-2 text-xl font-semibold tracking-tight text-gray-950">{active.title}</h3>
             <p className="mt-3 text-sm leading-7 text-gray-600">{active.description}</p>
           </div>
 
@@ -203,27 +197,27 @@ export default function SettlementWalkthrough() {
           </dl>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-600">
+        <div className="min-w-0 divide-y divide-gray-200">
+          <div className="flex flex-wrap justify-between gap-x-3 px-1 py-2 text-sm font-medium text-gray-700">
             <span>{active.id === "payments" ? "Payment route" : "Ledger entry"}</span>
             <span>{active.id === "payments" ? "Send" : "Amount"}</span>
           </div>
           <div className="divide-y divide-gray-100">
             {active.rows.map(([label, value]) => (
-              <div key={label} className="flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 text-sm">
-                <span className="font-medium text-gray-800">{label}</span>
-                <span className="shrink-0 font-semibold tabular-nums text-gray-950">{value}</span>
+              <div key={label} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 py-2 text-sm">
+                <span className="min-w-0 wrap-anywhere font-medium text-gray-800">{label}</span>
+                <span className="font-semibold wrap-anywhere tabular-nums text-gray-950">{value}</span>
               </div>
             ))}
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-3 text-sm">
             <span className="font-medium text-gray-600">Step {activeIndex + 1} of {stages.length}</span>
             <span className="inline-flex items-center gap-1.5 font-semibold text-gray-700">
               {activeIndex === stages.length - 1 ? "All balances closed" : stages[activeIndex + 1].shortLabel}
               {activeIndex === stages.length - 1 ? (
-                <Check aria-hidden className="h-3.5 w-3.5 text-emerald-600" />
+                <Check aria-hidden className="size-4 shrink-0 text-emerald-700" />
               ) : (
-                <ArrowRight aria-hidden className="h-3.5 w-3.5" />
+                <ArrowRight aria-hidden className="size-4 shrink-0" />
               )}
             </span>
           </div>

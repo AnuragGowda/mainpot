@@ -4,11 +4,13 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  ChevronDown,
   Plus,
   Users,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import Button from "@/components/ui/Button";
 import { formatCurrency, formatSignedNet, round2 } from "@/lib/format";
 import {
   applyDiscrepancyAllocation,
@@ -35,11 +37,21 @@ const initialPlayers: CalculatorPlayer[] = settlementExample.map(({ id, name, mo
 }));
 
 const inputClass =
-  "h-11 w-full rounded-lg border border-[var(--ante-field-border)] bg-white px-3 text-sm text-gray-950 outline-none transition placeholder:text-[var(--ante-field-hint)] focus:border-gray-950 focus:ring-2 focus:ring-gray-950/10";
+  "h-11 w-full rounded-lg border border-[var(--ante-field-border)] bg-white px-2 text-sm sm:px-3 text-gray-950 outline-none transition placeholder:text-[var(--ante-field-hint)] focus:border-gray-950 focus:ring-2 focus:ring-gray-950/10";
 
 export default function SettlementCalculator() {
   const [players, setPlayers] = useState(initialPlayers);
   const [usingExample, setUsingExample] = useState(true);
+  const nextPlayerId = useRef(Math.max(...initialPlayers.map(({ id }) => id)) + 1);
+  const pendingFocus = useRef<number | null>(null);
+  const adjustmentDisclosure = useRef<HTMLDetailsElement>(null);
+
+  useLayoutEffect(() => {
+    if (pendingFocus.current !== null) {
+      document.getElementById(`player-${pendingFocus.current}`)?.focus();
+      pendingFocus.current = null;
+    }
+  }, [players]);
   const [allocationMethod, setAllocationMethod] =
     useState<DiscrepancyAllocationMethod | null>(null);
   const [selectedPlayerIds, setSelectedPlayerIds] = useState<string[]>([]);
@@ -153,6 +165,7 @@ export default function SettlementCalculator() {
       : "Larger losses receive more of the adjustment.";
 
   function resetAdjustment() {
+    if (adjustmentDisclosure.current) adjustmentDisclosure.current.open = false;
     setAllocationMethod(null);
     setSelectedPlayerIds([]);
     setCustomAmounts({});
@@ -175,15 +188,9 @@ export default function SettlementCalculator() {
   function addPlayer() {
     setUsingExample(false);
     resetAdjustment();
-    setPlayers((current) => [
-      ...current,
-      {
-        id: Math.max(0, ...current.map((player) => player.id)) + 1,
-        name: "",
-        moneyIn: "",
-        stacksOut: "",
-      },
-    ]);
+    const id = nextPlayerId.current++;
+    pendingFocus.current = id;
+    setPlayers((current) => [...current, { id, name: "", moneyIn: "", stacksOut: "" }]);
   }
 
   function removePlayer(id: number) {
@@ -203,7 +210,7 @@ export default function SettlementCalculator() {
     ]);
     setUsingExample(false);
     resetAdjustment();
-    document.getElementById("player-1")?.focus();
+    pendingFocus.current = 1;
   }
 
   function toggleSelectedPlayer(playerId: string) {
@@ -217,70 +224,59 @@ export default function SettlementCalculator() {
   return (
     <section
       id="calculator"
+      tabIndex={-1}
       aria-labelledby="calculator-heading"
-      className="scroll-mt-20 border-b border-gray-200 bg-white px-4 py-5 sm:px-6 sm:py-8"
+      className="px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-950 sm:px-6 sm:py-6"
     >
-      <div className="mx-auto w-full max-w-6xl">
-        <div className="overflow-hidden rounded-2xl border border-gray-300 bg-[#f4f5f2]">
-          <header className="flex flex-col gap-3 border-b border-gray-300 bg-[#111512] px-5 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div>
-              <div className="flex items-center gap-2">
-                <span aria-hidden className="h-2 w-2 rounded-full bg-emerald-400" />
-                <h2 id="calculator-heading" className="font-semibold">Settlement worksheet</h2>
-              </div>
-              <p className="mt-1 text-xs text-gray-300">
-                {usingExample ? "The corrected five-player example is loaded. Edit any value to try it." : "Enter 0 when a player has no buy-ins or chips to cash out. Nothing is saved."}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={addPlayer}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/20 px-4 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <Plus aria-hidden className="h-4 w-4" />
-              Add player
-            </button>
-          </header>
-
-          <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-gray-300 px-4 py-2 text-sm sm:px-6">
-            {usingExample ? <button type="button" onClick={clearExample} className="min-h-11 font-semibold text-gray-800 underline underline-offset-4">Clear example</button> : <span className="text-gray-600">{players.length} players</span>}
-            <a href="#calculator-results" className="inline-flex min-h-11 items-center font-semibold text-gray-800 underline underline-offset-4">View payments ↓</a>
+      <div className="mx-auto w-full max-w-6xl overflow-hidden rounded-xl border border-gray-300 bg-white">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 border-b border-gray-300 px-4 py-3 sm:px-6">
+          <div className="min-w-0">
+            <h2 id="calculator-heading" className="text-lg font-semibold tracking-tight">Settlement worksheet</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              {usingExample ? "Example data · Edit any value to try it." : "Enter 0 for no buy-ins or no chips to cash out."} Nothing is saved.
+            </p>
           </div>
-          <div className="grid lg:grid-cols-[minmax(0,1.18fr)_minmax(21rem,0.82fr)]">
-            <div className="bg-white p-4 sm:p-6 lg:border-r lg:border-gray-300">
-              <div className="mb-3 hidden grid-cols-[minmax(10rem,1fr)_8.5rem_8.5rem_2.75rem] gap-3 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600 sm:grid">
-                <span>Player</span>
-                <span>Money in</span>
-                <span>Final stack</span>
-                <span className="sr-only">Remove player</span>
-              </div>
+          <div className="flex flex-wrap items-center gap-x-4 text-sm">
+            {usingExample && <Button variant="ghost" className="-ml-3 px-3 underline decoration-gray-400 underline-offset-4" onClick={clearExample}>Clear example</Button>}
+            <a href="#calculator-results" className="inline-flex min-h-11 items-center rounded-sm font-medium text-gray-700 underline decoration-gray-400 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950 lg:hidden">View payments ↓</a>
+          </div>
+        </header>
+        <div className="grid lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)]">
+          <div className="bg-white p-4 sm:p-6 lg:border-r lg:border-gray-300">
+            <div className="mb-3 hidden md:grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)_minmax(0,8.5rem)_2.75rem] gap-3 text-sm font-medium text-gray-700 md:grid">
+              <span>Player</span>
+              <span>Money in</span>
+              <span>Final stack</span>
+              <span className="sr-only">Remove player</span>
+            </div>
 
-              <div className="space-y-3">
-                {players.map((player, index) => (
-                  <div
-                    key={player.id}
-                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-3 rounded-xl border border-gray-200 bg-white p-3 sm:grid-cols-[minmax(10rem,1fr)_8.5rem_8.5rem_2.75rem] sm:items-center sm:border-0 sm:p-0"
-                  >
-                    <div className="col-span-3 sm:col-span-1">
+            <div className="space-y-3">
+              {players.map((player, index) => (
+                <div
+                  key={player.id}
+                  className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2 border-b border-gray-200 pb-3 md:grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)_minmax(0,8.5rem)_2.75rem] md:items-start md:gap-3 md:border-0 md:p-0"
+                >
+                  <div className="min-w-0">
+                    <label
+                      className="sr-only"
+                      htmlFor={`player-${player.id}`}
+                    >
+                      Player {index + 1}
+                    </label>
+                    <input
+                      id={`player-${player.id}`}
+                      value={player.name}
+                      onChange={(event) =>
+                        updatePlayer(player.id, "name", event.target.value)
+                      }
+                      placeholder={`Player ${index + 1}`}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="col-span-2 row-start-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] items-start gap-2 md:contents">
+                    <div className="min-w-0">
                       <label
-                        className="sr-only"
-                        htmlFor={`player-${player.id}`}
-                      >
-                        Player {index + 1}
-                      </label>
-                      <input
-                        id={`player-${player.id}`}
-                        value={player.name}
-                        onChange={(event) =>
-                          updatePlayer(player.id, "name", event.target.value)
-                        }
-                        placeholder={`Player ${index + 1}`}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-600 sm:sr-only"
+                        className="mb-1.5 block text-sm font-medium text-gray-700 md:sr-only"
                         htmlFor={`money-in-${player.id}`}
                       >
                         Money in
@@ -304,9 +300,9 @@ export default function SettlementCalculator() {
                       />
                       {inputErrors[index].moneyIn ? <p id={`money-in-error-${player.id}`} className="mt-1 text-xs text-red-700">{inputErrors[index].moneyIn}</p> : null}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label
-                        className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-600 sm:sr-only"
+                        className="mb-1.5 block text-sm font-medium text-gray-700 md:sr-only"
                         htmlFor={`stacks-out-${player.id}`}
                       >
                         Final stack
@@ -330,80 +326,71 @@ export default function SettlementCalculator() {
                       />
                       {inputErrors[index].stacksOut ? <p id={`stacks-out-error-${player.id}`} className="mt-1 text-xs text-red-700">{inputErrors[index].stacksOut}</p> : null}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removePlayer(player.id)}
-                      disabled={players.length <= 2}
-                      aria-label={`Remove ${player.name || `player ${index + 1}`}`}
-                      className="mt-[1.375rem] grid h-11 w-11 place-items-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 disabled:cursor-not-allowed disabled:opacity-30 sm:mt-0"
-                    >
-                      <X aria-hidden className="h-4 w-4" />
-                    </button>
                   </div>
-                ))}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => removePlayer(player.id)}
+                    disabled={players.length <= 2}
+                    aria-label={`Remove ${player.name || `player ${index + 1}`}`}
+                    className="grid h-11 w-11 place-items-center rounded-lg text-gray-600 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <X aria-hidden className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
             </div>
+            <Button variant="secondary" className="mt-4" leftIcon={<Plus aria-hidden="true" className="size-4" />} onClick={addPlayer}>
+              Add player
+            </Button>
+          </div>
 
-            <aside id="calculator-results" tabIndex={-1} aria-label="Settlement results" aria-live="polite" className="min-w-0 scroll-mt-20 p-4 focus:outline-none sm:p-6">
-              {invalidInputs || incompleteAmounts ? (
-                <p role="status" className="rounded-lg border border-gray-300 bg-white p-4 text-sm leading-6 text-gray-700">
-                  {invalidInputs
-                    ? "Correct the highlighted amounts to calculate payments."
-                    : "Enter money in and a final stack for every player. Enter 0 when either amount is zero."}
-                </p>
-              ) : <>
-              <div className="grid grid-cols-2 gap-x-5 border-b border-gray-300 pb-5">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600">
-                    Total buy-ins
-                  </p>
-                  <p className="mt-1 text-xl font-semibold tabular-nums text-gray-950">
-                    {formatCurrency(result.totalIn)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600">
-                    Final stacks
-                  </p>
-                  <p className="mt-1 text-xl font-semibold tabular-nums text-gray-950">
-                    {formatCurrency(result.totalOut)}
-                  </p>
-                </div>
+          <aside id="calculator-results" tabIndex={-1} aria-label="Settlement results" className="min-w-0 border-t border-gray-300 bg-(--ante-canvas) p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-950 sm:p-6 lg:border-t-0">
+            {invalidInputs || incompleteAmounts ? (
+              <p role="status" className="text-sm leading-6 text-gray-700">
+                {invalidInputs
+                  ? "Correct the highlighted amounts to calculate payments."
+                  : "Enter money in and a final stack for every player. Enter 0 when either amount is zero."}
+              </p>
+            ) : <>
+            <dl className="flex flex-wrap gap-x-4 gap-y-3 border-b border-gray-300 pb-4">
+              <div className="min-w-0 flex-auto">
+                <dt className="text-sm font-medium text-gray-700">Total buy-ins</dt>
+                <dd className="mt-1 text-xl font-semibold wrap-anywhere tabular-nums text-gray-950">{formatCurrency(result.totalIn)}</dd>
               </div>
+              <div className="min-w-0 flex-auto">
+                <dt className="text-sm font-medium text-gray-700">Final stacks</dt>
+                <dd className="mt-1 text-xl font-semibold wrap-anywhere tabular-nums text-gray-950">{formatCurrency(result.totalOut)}</dd>
+              </div>
+            </dl>
 
-              {result.balanced ? (
-                <div className="flex items-start gap-3 border-b border-gray-300 py-5">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-700 text-white">
-                    <Check aria-hidden className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="font-semibold text-gray-950">Totals match</p>
-                    <p className="mt-1 text-sm leading-6 text-gray-600">
-                      The payment list uses the recorded results as entered.
+            {result.balanced ? (
+              <p role="status" className="flex items-center gap-2 border-b border-gray-300 py-4 font-semibold text-emerald-800">
+                <Check aria-hidden="true" className="size-5 shrink-0" /> Totals match
+              </p>
+            ) : (
+              <div className="border-b border-gray-300 py-4">
+                <div role="status" className="flex items-start gap-2 text-gray-950">
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-amber-700" />
+                  <div className="min-w-0">
+                    {!result.allocationValid && <p className="font-semibold">Payments on hold</p>}
+                    <p className="wrap-anywhere">
+                      {result.difference < 0 ? "Final stacks exceed total buy-ins" : "Total buy-ins exceed final stacks"} by {formatCurrency(discrepancyAmount)}
                     </p>
                   </div>
                 </div>
-              ) : (
-                <div className="border-b border-gray-300 py-5">
-                  <div className="flex items-start gap-3">
-                    <AlertTriangle
-                      aria-hidden
-                      className="mt-0.5 h-5 w-5 shrink-0 text-amber-700"
-                    />
-                    <div>
-                      <p className="font-semibold text-gray-950">
-                        {result.difference < 0 ? "Final stacks exceed total buy-ins" : "Total buy-ins exceed final stacks"} by {formatCurrency(discrepancyAmount)}
-                      </p>
-                      <p className="mt-1 text-sm leading-6 text-gray-600">
-                        Check for missing or incorrect amounts. If the table agrees to split the difference, choose how to preview the adjusted payments.
-                      </p>
-                    </div>
-                  </div>
+                <p className="mt-2 text-sm leading-6 text-gray-700">Check for missing buy-ins or miscounted stacks first.</p>
+                <a href="#calculator" className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-gray-900 underline decoration-gray-400 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950">Back to worksheet</a>
 
-                  <fieldset className="mt-5 space-y-2">
+                <details ref={adjustmentDisclosure} className="group mt-1 border-t border-gray-300">
+                  <summary className="app-touch-row flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950 [&::-webkit-details-marker]:hidden">
+                    Agreed adjustment
+                    <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-gray-700 group-open:rotate-180" />
+                  </summary>
+                  <p className="mb-3 text-sm leading-6 text-gray-700">If the table agrees to split the difference, choose a method to preview payments.</p>
+                  <fieldset className="min-w-0 space-y-2">
                     <legend className="sr-only">Discrepancy allocation</legend>
                     <label
-                      className={`block cursor-pointer rounded-xl border p-4 transition ${
+                      className={`block cursor-pointer rounded-lg border p-3 transition ${
                         allocationMethod === "proportional"
                           ? "border-gray-950 bg-white"
                           : "border-gray-300 bg-transparent hover:bg-white/70"
@@ -415,20 +402,20 @@ export default function SettlementCalculator() {
                           name="calculator-allocation"
                           checked={allocationMethod === "proportional"}
                           onChange={() => setAllocationMethod("proportional")}
-                          className="mt-1 h-4 w-4"
+                          className="mt-1 size-4 shrink-0"
                         />
                         <span>
                           <span className="block text-sm font-semibold text-gray-950">
                             {presetTitle}
                           </span>
-                          <span className="mt-1 block text-xs leading-5 text-gray-600">
+                          <span className="mt-1 block text-sm leading-5 text-gray-600">
                             {presetDescription}
                           </span>
                         </span>
                       </span>
                     </label>
                     <label
-                      className={`block cursor-pointer rounded-xl border p-4 transition ${
+                      className={`block cursor-pointer rounded-lg border p-3 transition ${
                         allocationMethod === "selected"
                           ? "border-gray-950 bg-white"
                           : "border-gray-300 bg-transparent hover:bg-white/70"
@@ -440,20 +427,20 @@ export default function SettlementCalculator() {
                           name="calculator-allocation"
                           checked={allocationMethod === "selected"}
                           onChange={() => setAllocationMethod("selected")}
-                          className="mt-1 h-4 w-4"
+                          className="mt-1 size-4 shrink-0"
                         />
                         <span>
                           <span className="block text-sm font-semibold text-gray-950">
                             Choose specific players
                           </span>
-                          <span className="mt-1 block text-xs leading-5 text-gray-600">
+                          <span className="mt-1 block text-sm leading-5 text-gray-600">
                             Adjust only the selected {affectedSide}. Multiple selections are weighted by result.
                           </span>
                         </span>
                       </span>
                     </label>
                     <label
-                      className={`block cursor-pointer rounded-xl border p-4 transition ${
+                      className={`block cursor-pointer rounded-lg border p-3 transition ${
                         allocationMethod === "custom"
                           ? "border-gray-950 bg-white"
                           : "border-gray-300 bg-transparent hover:bg-white/70"
@@ -465,13 +452,13 @@ export default function SettlementCalculator() {
                           name="calculator-allocation"
                           checked={allocationMethod === "custom"}
                           onChange={() => setAllocationMethod("custom")}
-                          className="mt-1 h-4 w-4"
+                          className="mt-1 size-4 shrink-0"
                         />
                         <span>
                           <span className="block text-sm font-semibold text-gray-950">
                             Enter exact amounts
                           </span>
-                          <span className="mt-1 block text-xs leading-5 text-gray-600">
+                          <span className="mt-1 block text-sm leading-5 text-gray-600">
                             Advanced: specify each eligible player&apos;s exact adjustment.
                           </span>
                         </span>
@@ -481,7 +468,7 @@ export default function SettlementCalculator() {
 
                   {allocationMethod === "selected" ? (
                     <fieldset className="mt-4">
-                      <legend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-gray-600">
+                      <legend className="flex items-center gap-2 text-sm font-semibold text-gray-700">
                         <Users aria-hidden className="h-3.5 w-3.5" />
                         Select {affectedSide}
                       </legend>
@@ -489,9 +476,9 @@ export default function SettlementCalculator() {
                         {result.eligiblePlayers.map((player) => (
                           <label
                             key={player.playerId}
-                            className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-2 text-sm"
+                            className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 py-2 text-sm"
                           >
-                            <span className="font-medium text-gray-800">
+                            <span className="min-w-0 font-medium wrap-anywhere text-gray-800">
                               {player.name}
                             </span>
                             <span className="flex items-center gap-3">
@@ -513,7 +500,7 @@ export default function SettlementCalculator() {
                         ))}
                       </div>
                       {!result.allocationValid ? (
-                        <p className="mt-2 text-xs leading-5 text-red-700">
+                        <p className="mt-2 text-sm leading-5 text-red-700">
                           Select enough result value to cover {formatCurrency(discrepancyAmount)}.
                           {" "}Selected: {formatCurrency(result.selectedCapacity)}.
                         </p>
@@ -523,26 +510,26 @@ export default function SettlementCalculator() {
 
                   {allocationMethod === "custom" ? (
                     <fieldset className="mt-4">
-                      <legend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-gray-600">
+                      <legend className="flex items-center gap-2 text-sm font-semibold text-gray-700">
                         <Users aria-hidden className="h-3.5 w-3.5" />
                         Exact adjustments
                       </legend>
-                      <p className="mt-2 text-xs leading-5 text-gray-600">
+                      <p className="mt-2 text-sm leading-5 text-gray-600">
                         Assign {formatCurrency(discrepancyAmount)} without moving anyone past even.
                       </p>
                       <div className="mt-2 divide-y divide-gray-200 rounded-xl border border-gray-300 bg-white px-3">
                         {result.eligiblePlayers.map((player) => (
                           <label
                             key={player.playerId}
-                            className="flex min-h-14 items-center justify-between gap-3 py-2 text-sm"
+                            className="flex min-h-14 flex-wrap items-center justify-between gap-2 py-2 text-sm"
                           >
                             <span>
-                              <span className="block font-medium text-gray-800">{player.name}</span>
+                              <span className="block font-medium wrap-anywhere text-gray-800">{player.name}</span>
                               <span className="block text-xs tabular-nums text-gray-600">
                                 Up to {formatCurrency(Math.abs(player.net))}
                               </span>
                             </span>
-                            <span className="relative w-28">
+                            <span className="relative w-full max-w-36">
                               <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-600">$</span>
                               <input
                                 aria-label={`Exact discrepancy adjustment for ${player.name}`}
@@ -563,7 +550,7 @@ export default function SettlementCalculator() {
                           </label>
                         ))}
                       </div>
-                      <p className={`mt-2 text-xs leading-5 ${result.allocationValid ? "text-emerald-700" : "text-red-700"}`}>
+                      <p className={`mt-2 text-sm leading-5 ${result.allocationValid ? "text-emerald-700" : "text-red-700"}`}>
                         Assigned {formatCurrency(result.customAllocatedTotal)} of {formatCurrency(discrepancyAmount)}
                         {result.customHasInvalidAmount ? ". Each amount must stay within that player’s result." : "."}
                       </p>
@@ -571,17 +558,17 @@ export default function SettlementCalculator() {
                   ) : null}
 
                   {result.allocationValid ? (
-                    <div className="mt-4 rounded-xl border border-gray-300 bg-white p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600">
+                    <div className="mt-4 border-t border-gray-300 pt-3">
+                      <p className="text-sm font-medium text-gray-700">
                         Result preview
                       </p>
-                      <ul className="mt-2 space-y-1.5 text-xs">
+                      <ul className="mt-2 space-y-2 text-sm">
                         {getPlayerNetChanges(result.baseNets, result.adjustedNets)
                           .filter((player) => Math.abs(player.adjustment) >= 0.005)
                           .map((player) => (
-                            <li key={player.playerId} className="flex items-baseline justify-between gap-3">
-                              <span className="font-medium text-gray-800">{player.name}</span>
-                              <span className="whitespace-nowrap tabular-nums text-gray-600">
+                            <li key={player.playerId} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                              <span className="min-w-0 font-medium wrap-anywhere text-gray-800">{player.name}</span>
+                              <span className="wrap-anywhere tabular-nums text-gray-600">
                                 {formatSignedNet(player.before)} <strong className="text-gray-950">{formatSignedNet(player.adjustment)}</strong> → {formatSignedNet(player.final)}
                               </span>
                             </li>
@@ -589,77 +576,46 @@ export default function SettlementCalculator() {
                       </ul>
                     </div>
                   ) : null}
-                </div>
-              )}
+                </details>
+              </div>
+            )}
 
-              <div className="pt-5">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600">
-                      {result.balanced ? "Payment list" : result.allocationValid ? "Adjusted payment preview" : "Payments on hold"}
-                    </p>
-                    {!result.balanced && result.allocationValid ? (
-                      <p className="mt-1 text-xs text-gray-600">
-                        Includes the proposed {formatCurrency(discrepancyAmount)} adjustment. Nothing has been saved or sent.
-                      </p>
-                    ) : null}
-                  </div>
-                  <span className="text-xs font-medium text-gray-600">
-                    {result.allocationValid
-                      ? `${result.transfers.length} ${result.transfers.length === 1 ? "payment" : "payments"}`
-                      : "Waiting"}
+            {result.allocationValid && (
+              <div className="pt-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <h3 className="font-semibold text-gray-950">{result.balanced ? "Payment list" : "Adjusted payment preview"}</h3>
+                  <span className="text-sm font-medium text-gray-600">
+                    {`${result.transfers.length} ${result.transfers.length === 1 ? "payment" : "payments"}`}
                   </span>
                 </div>
-
-                {result.allocationValid ? (
-                  result.transfers.length ? (
-                    <ol className="mt-4 divide-y divide-gray-200 border-y border-gray-300">
-                      {result.transfers.map((transfer) => (
-                        <li
-                          key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`}
-                          className="flex items-center gap-3 py-3 text-sm"
-                        >
-                          <span className="min-w-0 flex-1">
-                            <strong className="font-semibold text-gray-950">
-                              {transfer.from}
-                            </strong>
-                            <ArrowRight
-                              aria-label="pays"
-                              className="mx-2 inline h-3.5 w-3.5 text-gray-400"
-                            />
-                            <strong className="font-semibold text-gray-950">
-                              {transfer.to}
-                            </strong>
-                          </span>
-                          <span className="shrink-0 font-semibold tabular-nums text-gray-950">
-                            {formatCurrency(transfer.amount)}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="mt-3 text-sm text-gray-600">
-                      No payments needed — everyone is square.
-                    </p>
-                  )
-                ) : (
-                  <p className="mt-3 text-sm leading-6 text-gray-600">
-                    {allocationMethod
-                      ? "Allocate the full difference to preview the suggested payments."
-                      : "Correct the amounts or choose an adjustment to see suggested payments."}
+                {!result.balanced && (
+                  <p className="mt-1 text-sm text-gray-700">
+                    Includes the proposed {formatCurrency(discrepancyAmount)} adjustment.
                   </p>
                 )}
-
-                <a
-                  href="/create"
-                  className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-950 px-4 text-sm font-semibold text-white transition hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
-                >
-                  Track the next game in Mainpot
-                </a>
+                {result.transfers.length ? (
+                  <ol className="mt-2 divide-y divide-gray-200 border-y border-gray-300">
+                    {result.transfers.map((transfer) => (
+                      <li key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3 text-sm">
+                        <span className="min-w-0 flex-1 basis-32 wrap-anywhere">
+                          <strong className="font-semibold text-gray-950">{transfer.from}</strong>
+                          <ArrowRight aria-hidden="true" className="mx-2 inline size-4 text-gray-600" />
+                          <span className="sr-only"> pays </span>
+                          <strong className="font-semibold text-gray-950">{transfer.to}</strong>
+                        </span>
+                        <span className="ml-auto max-w-full font-semibold wrap-anywhere tabular-nums text-gray-950">
+                          {formatCurrency(transfer.amount)}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="mt-3 text-sm text-gray-600">No payments needed. Everyone is square.</p>
+                )}
               </div>
-              </>}
-            </aside>
-          </div>
+            )}
+            </>}
+          </aside>
         </div>
       </div>
     </section>

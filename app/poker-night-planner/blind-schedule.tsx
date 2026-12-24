@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import Input from "@/components/ui/Input";
 import {
   blindFields, generateBlinds, MAX_BLIND, number, readWhole, type BlindSchedule, type BlindSettings,
@@ -7,6 +8,9 @@ import styles from "./planner.module.css";
 type BlindField = keyof BlindSettings;
 export type BlindDraft = Record<BlindField, string>;
 const fields = Object.keys(blindFields) as BlindField[];
+const basicFields: BlindField[] = ["openingSmall", "levelMinutes", "levels"];
+const advancedFields = fields.filter((field) => !basicFields.includes(field));
+const fieldGrid = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] items-start gap-x-3 gap-y-4";
 
 export function blindExample() {
   return Object.fromEntries(fields.map((field) => [field, blindFields[field].initial])) as BlindDraft;
@@ -45,17 +49,24 @@ export function BlindInputs({ draft, plan, onChange }: {
   plan: ReturnType<typeof planBlinds>;
   onChange: (draft: BlindDraft) => void;
 }) {
+  function renderField(field: BlindField) {
+    return <Input key={field} label={blindFields[field].label} value={draft[field]} inputMode="numeric" maxLength={12} hint={hints[field]} error={plan.errors[field]} onChange={(event) => onChange({ ...draft, [field]: event.target.value })} />;
+  }
+
   return (
     <fieldset className="min-w-0">
       <legend className="mb-3 font-semibold">Schedule settings</legend>
-      <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4">
-        {fields.map((field) => (
-          <Input key={field} label={blindFields[field].label} value={draft[field]} inputMode="numeric" maxLength={12} hint={hints[field]} error={plan.errors[field]} onChange={(event) => onChange({ ...draft, [field]: event.target.value })} />
-        ))}
-      </div>
-      <p className="mt-5 border-t border-(--ante-border) pt-4 text-sm leading-6 text-gray-600">
-        The big blind is twice the small blind. Increases round to your chip increment and rise by at least one increment each level. Early jumps can exceed the target. The plan assumes no antes and doesn’t predict a finish time.
-      </p>
+      <div className={fieldGrid}>{basicFields.map(renderField)}</div>
+      <details className="group/advanced mt-4 border-t border-(--ante-border)">
+        <summary className="app-touch-row flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950 [&::-webkit-details-marker]:hidden">
+          Advanced settings
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/advanced:rotate-180" />
+        </summary>
+        <div className={`mt-2 ${fieldGrid}`}>{advancedFields.map(renderField)}</div>
+        <p className="mt-4 text-sm leading-6 text-gray-600">
+          The big blind is twice the small blind. Increases round to your chip increment and rise by at least one increment each level. Early jumps can exceed the target. The plan assumes no antes and doesn’t predict a finish time.
+        </p>
+      </details>
     </fieldset>
   );
 }

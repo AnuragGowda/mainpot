@@ -3,13 +3,12 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 const path = "/poker-night-planner";
-const origin = "http://127.0.0.1:4322";
 const evidence = process.env.PLANNER_EVIDENCE_DIR;
 
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context, baseURL }) => {
   await context.route("**/*", (route) => {
     const request = route.request();
-    if (new URL(request.url()).origin === origin && request.method() === "GET") return route.continue();
+    if (new URL(request.url()).origin === new URL(baseURL!).origin && request.method() === "GET") return route.continue();
     return route.abort();
   });
   if (evidence) await mkdir(evidence, { recursive: true });
@@ -38,6 +37,8 @@ test.describe("prerendered planner", () => {
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("heading", { name: "Poker night planner" })).toBeVisible();
     await expect(stackResult(page)).toContainText("8 equal stacks · 18 chips each");
+    await expect(blindResult(page)).toBeHidden();
+    await page.locator("#tournament-blinds > summary").click();
     await expect(blindResult(page)).toContainText("12 levels · 3 hr of play · 3 hr 20 min total");
     await expect(page).toHaveTitle(/Poker Night Planner.*Mainpot/);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /equal starting stacks/);
@@ -61,9 +62,10 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(path);
     await expect(stackResult(page).getByRole("row", { name: "Total chips 18 144 181" })).toBeVisible();
-    await expect(blindResult(page).getByRole("row", { name: "Break 1:00 10 min" })).toBeVisible();
+    await expect(blindResult(page)).toBeHidden();
     await noHorizontalOverflow(page);
     await page.getByRole("link", { name: "Blind schedule", exact: true }).click();
+    await expect(blindResult(page).getByRole("row", { name: "Break 1:00 10 min" })).toBeVisible();
     await expect(page).toHaveURL(/#tournament-blinds$/);
     expect(await page.locator("#tournament-blinds").evaluate((node) => node.getBoundingClientRect().top)).toBeGreaterThan(60);
     if (evidence) {
@@ -83,14 +85,14 @@ test("keyboard changes formats, recovers row focus, and preserves each draft", a
   await page.keyboard.press("ArrowRight");
   await expect(tournament).toBeChecked();
   await expect(tournament).toBeFocused();
-  await expect(stackResult(page)).toContainText("10,000 points per player");
+  await expect(page.getByRole("status").filter({ hasText: /8 stacks/ })).toHaveText("8 stacks · 10,000 points each");
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Players", { exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Starting stack", { exact: true })).toBeFocused();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("12000");
-  await expect(stackResult(page)).toContainText("12,000 points per player");
+  await expect(page.getByRole("status").filter({ hasText: /8 stacks/ })).toHaveText("8 stacks · 12,000 points each");
 
   await page.getByRole("button", { name: "Add denomination" }).focus();
   await page.keyboard.press("Enter");
@@ -116,13 +118,13 @@ test("rejects impossible and invalid values and displays usable extreme plans at
   await page.goto(path);
   const buyIn = page.getByLabel("Buy-in per player");
   await buyIn.fill("40.01");
-  await expect(stackResult(page)).toContainText("can’t make that exact stack");
+  await expect(page.getByRole("status").filter({ hasText: "can’t make that exact stack" })).toBeVisible();
   await buyIn.fill("10000.00");
-  await expect(stackResult(page)).toContainText("total value of your chip set is too low");
+  await expect(page.getByRole("status").filter({ hasText: "total value of your chip set is too low" })).toBeVisible();
   await buyIn.fill("10000.01");
   await expect(buyIn).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("button", { name: "Print host sheet" })).toBeDisabled();
-  await page.getByRole("button", { name: "Reset example" }).click();
+  await page.getByRole("button", { name: "Reset example" }).press("Enter");
   await expect(buyIn).toHaveValue("40");
   await page.getByLabel("Denomination 2", { exact: true }).fill(".25");
   await expect(page.getByLabel("Denomination 2", { exact: true })).toHaveAttribute("aria-invalid", "true");
@@ -134,6 +136,8 @@ test("rejects impossible and invalid values and displays usable extreme plans at
   await expect(stackResult(page)).toContainText("30 equal stacks · 1 chip each");
   await expect(stackResult(page)).toContainText("$99,701,150.00");
 
+  await page.getByRole("link", { name: "Blind schedule", exact: true }).click();
+  await page.getByText("Advanced settings", { exact: true }).click();
   const increment = page.getByLabel("Chip increment", { exact: true });
   await increment.fill("10");
   await expect(increment).toHaveAttribute("aria-invalid", "true");

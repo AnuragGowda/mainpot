@@ -343,6 +343,7 @@ test.describe("entry and calculator safeguards", () => {
     await expect(payments).toHaveCount(0);
     await expect(results.locator("input[type=radio]:checked")).toHaveCount(0);
 
+    await results.getByText("Agreed adjustment", { exact: true }).click();
     await results.getByRole("radio", { name: /adjust all winners proportionally/i }).check();
     await expect(results).toContainText("Adjusted payment preview");
     await expect(payments).toHaveCount(4);

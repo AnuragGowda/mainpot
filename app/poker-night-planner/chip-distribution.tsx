@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import {
@@ -53,10 +53,11 @@ export function planChips(draft: ChipDraft, format: GameFormat) {
   return { errors, distribution: result.distribution, players, stack };
 }
 
-export function ChipInputs({ draft, format, plan, onFormat, onChange }: {
+export function ChipInputs({ draft, format, plan, summary, onFormat, onChange }: {
   draft: ChipDraft;
   format: GameFormat;
   plan: ReturnType<typeof planChips>;
+  summary: ReactNode;
   onFormat: (format: GameFormat) => void;
   onChange: (draft: ChipDraft) => void;
 }) {
@@ -94,41 +95,50 @@ export function ChipInputs({ draft, format, plan, onFormat, onChange }: {
     <div className="space-y-5">
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-gray-700">Game format</legend>
-        <div className="grid grid-cols-2 gap-2 text-sm">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2 text-sm">
           {(["cash", "tournament"] as const).map((option) => (
-            <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-(--ante-field-border) px-2.5 has-checked:border-gray-950 has-checked:bg-gray-100 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-gray-950 sm:px-3">
+            <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-(--ante-field-border) px-2 has-checked:border-gray-950 has-checked:bg-gray-100 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-gray-950 sm:px-3">
               <input className="size-4 shrink-0 accent-gray-950" type="radio" name={`${prefix}-format`} checked={format === option} onChange={() => onFormat(option)} />
               {option === "cash" ? "Cash game" : "Tournament"}
             </label>
           ))}
         </div>
       </fieldset>
-      <div className="grid grid-cols-2 items-start gap-2 sm:gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] items-start gap-2 sm:gap-3">
         <Input label="Players" inputMode="numeric" maxLength={12} value={draft.players} onChange={(event) => onChange({ ...draft, players: event.target.value })} error={errors.players} />
         <Input label={cash ? "Buy-in per player" : "Starting stack"} prefix={cash ? "$" : undefined} inputMode={inputMode} maxLength={12} value={draft.stack} onChange={(event) => onChange({ ...draft, stack: event.target.value })} error={errors.stack} />
       </div>
+      {summary}
       <fieldset className="min-w-0">
         <legend className="font-semibold">Chip inventory</legend>
         <p className="mt-1 text-sm leading-5 text-gray-600">{cash ? "Use the dollar value of each chip." : "Use points printed on the chips. Entry fees are separate."}</p>
-        <div aria-hidden="true" className="mt-3 mb-1.5 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-2 text-sm font-medium text-gray-700 sm:gap-3">
-          <span>Denomination</span><span>Available</span>
-        </div>
-        <div className="space-y-2">
-          {draft.rows.map((row, i) => (
-            <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-start gap-2 sm:gap-3">
-              <Input id={`${prefix}-value-${row.id}`} aria-label={`Denomination ${i + 1}`} inputMode={inputMode} prefix={cash ? "$" : undefined} maxLength={12} value={row.value} onChange={(event) => editRow(row.id, "value", event.target.value)} error={errors.rows[i].value} />
-              <Input aria-label={`Available chips ${i + 1}`} inputMode="numeric" maxLength={12} value={row.quantity} onChange={(event) => editRow(row.id, "quantity", event.target.value)} error={errors.rows[i].quantity} />
-              <Button id={`${prefix}-remove-${row.id}`} variant="ghost" className="w-11 !p-0" aria-label={`Remove denomination ${i + 1}`} disabled={draft.rows.length === 1} onClick={() => removeRow(i)}>
-                <X aria-hidden="true" className="size-4" />
-              </Button>
-            </div>
-          ))}
+        <div className={`mt-3 ${styles.inventory}`}>
+          <div aria-hidden="true" className={`${styles.inventoryHead} mb-1.5 text-sm font-medium text-gray-700`}>
+            <span>Chip value</span><span>Available</span>
+          </div>
+          <div className="space-y-2">
+            {draft.rows.map((row, i) => (
+              <div key={row.id} className={styles.inventoryRow}>
+                <div className="min-w-0">
+                  <span aria-hidden="true" className={styles.inventoryLabel}>Chip value</span>
+                  <Input id={`${prefix}-value-${row.id}`} className={cash ? styles.cashChipValue : "tabular-nums"} aria-label={`Denomination ${i + 1}`} inputMode={inputMode} prefix={cash ? "$" : undefined} maxLength={12} value={row.value} onChange={(event) => editRow(row.id, "value", event.target.value)} error={errors.rows[i].value} />
+                </div>
+                <div className="min-w-0">
+                  <span aria-hidden="true" className={styles.inventoryLabel}>Available</span>
+                  <Input className="tabular-nums" aria-label={`Available chips ${i + 1}`} inputMode="numeric" maxLength={12} value={row.quantity} onChange={(event) => editRow(row.id, "quantity", event.target.value)} error={errors.rows[i].quantity} />
+                </div>
+                <Button id={`${prefix}-remove-${row.id}`} variant="ghost" className="w-11 justify-self-end !p-0" aria-label={`Remove denomination ${i + 1}`} disabled={draft.rows.length === 1} onClick={() => removeRow(i)}>
+                  <X aria-hidden="true" className="size-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
-          <Button id={`${prefix}-add`} variant="ghost" className="-ml-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-50" aria-disabled={draft.rows.length >= MAX_DENOMINATIONS} onClick={() => { if (draft.rows.length < MAX_DENOMINATIONS) addRow(); }}>
-            <Plus aria-hidden="true" className="size-4" /> Add denomination
+          <Button id={`${prefix}-add`} variant="ghost" className="h-auto min-h-11 max-w-full py-2 text-left aria-disabled:cursor-not-allowed aria-disabled:opacity-50" aria-disabled={draft.rows.length >= MAX_DENOMINATIONS} onClick={() => { if (draft.rows.length < MAX_DENOMINATIONS) addRow(); }}>
+            <Plus aria-hidden="true" className="size-4 shrink-0" /> <span className="min-w-0 wrap-anywhere">Add denomination</span>
           </Button>
-          <Button variant="ghost" className="-mr-3" onClick={() => onChange(chipExample(format))}>Reset example</Button>
+          <Button variant="ghost" className="h-auto min-h-11 py-2" onClick={() => onChange(chipExample(format))}>Reset example</Button>
         </div>
         {draft.rows.length >= MAX_DENOMINATIONS && <p role="status" className="text-sm text-gray-600">Up to {MAX_DENOMINATIONS} denominations.</p>}
       </fieldset>

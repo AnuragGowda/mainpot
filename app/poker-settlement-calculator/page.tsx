@@ -34,7 +34,7 @@ export const metadata: Metadata = {
 };
 
 const navigation = [
-  ["Buy-ins and cash-outs", "overview"],
+  ["How settlement works", "overview"],
   ["Cash already collected", "cash-handling"],
   ["Walkthrough", "walkthrough"],
   ["Worked example", "example"],
@@ -112,18 +112,15 @@ export default function PokerSettlementCalculatorPage() {
       />
       <SiteNav />
       <main tabIndex={-1} id="main-content">
-        <section className="px-4 pb-2 pt-6 sm:px-6 sm:pt-10">
+        <section className="px-4 pb-1 pt-6 sm:px-6 sm:pt-10">
           <div className="mx-auto w-full max-w-6xl">
             <h1 className="text-3xl font-semibold tracking-tight text-gray-950 sm:text-5xl">{heading}</h1>
             <p className="mt-3 max-w-3xl text-base leading-7 text-gray-700">
-              Add each player’s buy-ins, rebuys and add-ons under Money in. Enter the cash value of their final chips to see who pays whom. Free to use without an account.
+              Enter each player’s buy-ins, rebuys, add-ons and final stack value to see who pays whom.
             </p>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-600">
-              Use the worksheet when the table settles all wins and losses at the end. For buy-ins collected up front, see <a href="#cash-handling" className={textLink}>how to pay out from the bank</a>.
+              If the host already collected the buy-ins, see <a href="#cash-handling" className={textLink}>how to pay out from the cash bank</a>.
             </p>
-            <a href="#overview" className={`mt-1 inline-flex min-h-11 items-center text-sm ${textLink}`}>
-              How settlement works <span aria-hidden="true" className="ml-1">↓</span>
-            </a>
           </div>
         </section>
 
@@ -132,7 +129,7 @@ export default function PokerSettlementCalculatorPage() {
         <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 sm:px-6 md:py-14 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-14">
           <nav aria-label="On this page" className="self-start lg:sticky lg:top-28">
             <p className="text-sm font-semibold text-gray-950">On this page</p>
-            <ul className="mt-2 grid grid-cols-2 gap-x-3 lg:grid-cols-1 lg:border-l lg:border-gray-300 lg:pl-4">
+            <ul className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-3 lg:grid-cols-1 lg:border-l lg:border-gray-300 lg:pl-4">
               {navigation.map(([label, id]) => (
                 <li key={id}>
                   <a href={`#${id}`} className="inline-flex min-h-11 items-center text-sm text-gray-700 hover:text-gray-950 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950">{label}</a>
@@ -230,7 +227,7 @@ export default function PokerSettlementCalculatorPage() {
               <p className={prose}>Alex, Casey and Sam pay the two winners a combined $132.75. Each balance reaches zero after the four transfers.</p>
               <ol className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white px-4">
                 {examplePayments.map(({ from, to, amount, fromPlayerId, toPlayerId }) => (
-                  <li key={`${fromPlayerId}-${toPlayerId}`} className="flex items-center justify-between gap-4 py-3.5 text-sm">
+                  <li key={`${fromPlayerId}-${toPlayerId}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3.5 text-sm">
                     <span className="flex items-center gap-2 font-semibold">
                       {from}<ArrowRight aria-hidden className="h-4 w-4 text-gray-500" /><span className="sr-only"> pays </span>{to}
                     </span>

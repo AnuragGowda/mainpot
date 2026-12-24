@@ -1,199 +1,188 @@
 "use client";
 
-import { ArrowRight, Pause, Play } from "lucide-react";
+import { ArrowRight, Check, Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import SuitIcon from "@/components/SuitIcon";
-
-type DemoState = "live" | "settling" | "balancing" | "settled";
 
 const players = [
-  ["AP", "Alex", "$80"],
-  ["MK", "Morgan", "$120"],
-  ["SR", "Sam", "$80"],
-  ["JT", "Jordan", "$80"],
+  { initials: "AP", name: "Alex", totalIn: "$80", cashOut: "$40" },
+  { initials: "MK", name: "Morgan", totalIn: "$120", cashOut: "$160" },
+  { initials: "SR", name: "Sam", totalIn: "$80", cashOut: "$120" },
+  { initials: "JT", name: "Jordan", totalIn: "$80", cashOut: "$40" },
 ] as const;
 
+type Phase = "live" | "settling" | "balancing" | "settled";
+
+const phaseInfo = {
+  live: { label: "Live", next: "settling", duration: 3600 },
+  settling: { label: "Settling", next: "balancing", duration: 2500 },
+  balancing: { label: "Balancing", next: "settled", duration: 1200 },
+  settled: { label: "Settled", next: null, duration: 0 },
+} as const satisfies Record<Phase, { label: string; next: Phase | null; duration: number }>;
+
+const statusStyles = {
+  live: "bg-white/10 text-gray-200",
+  settling: "bg-amber-400/15 text-amber-100",
+  balancing: "bg-amber-400/15 text-amber-100",
+  settled: "bg-emerald-400/15 text-emerald-200",
+};
+
 export default function HeroGameDemo() {
-  const [demoState, setDemoState] = useState<DemoState>("live");
+  const [phase, setPhase] = useState<Phase>("live");
   const [playing, setPlaying] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [isInView, setIsInView] = useState(false);
-  const demoRef = useRef<HTMLDivElement>(null);
+  const demoRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const elapsedRef = useRef(0);
+  const remaining = useRef<number>(phaseInfo.live.duration);
+  const titleId = useId();
   const stageId = useId();
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const updatePreference = () => {
-      setPrefersReducedMotion(mediaQuery.matches);
-      if (mediaQuery.matches) setPlaying(false);
-    };
-
-    updatePreference();
-    mediaQuery.addEventListener("change", updatePreference);
-    return () => mediaQuery.removeEventListener("change", updatePreference);
-  }, []);
+  const advancing = playing && isInView;
 
   useEffect(() => {
     const demo = demoRef.current;
     if (!demo) return;
-
+    function handleMotionChange(event: MediaQueryListEvent) {
+      if (event.matches) setPlaying(false);
+    }
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    motion.addEventListener("change", handleMotionChange);
     const observer = new IntersectionObserver(
-      ([entry]) => setIsInView(entry.isIntersecting),
+      ([entry]) => setIsInView(entry.intersectionRatio >= 0.15),
       { threshold: 0.15 },
     );
-
     observer.observe(demo);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", handleMotionChange);
+    };
   }, []);
 
   useEffect(() => {
-    if (!playing || !isInView) return;
+    const next = phaseInfo[phase].next;
+    if (!advancing || !next) return;
 
-    const cycleLength = 10400;
-    const cycleStartedAt = performance.now() - elapsedRef.current;
-    let timer: number | undefined;
-
-    const syncState = () => {
-      const elapsed = (performance.now() - cycleStartedAt) % cycleLength;
-      elapsedRef.current = elapsed;
-      setDemoState(elapsed < 3600 ? "live" : elapsed < 5900 ? "settling" : elapsed < 7100 ? "balancing" : "settled");
-
-      const nextChange = [3600, 5900, 7100, cycleLength].find((point) => point > elapsed) ?? cycleLength;
-      timer = window.setTimeout(syncState, nextChange - elapsed + 10);
-    };
-
-    syncState();
+    const started = performance.now();
+    let advanced = false;
+    const timer = window.setTimeout(() => {
+      advanced = true;
+      remaining.current = phaseInfo[next].duration;
+      setPhase(next);
+      if (next === "settled") setPlaying(false);
+    }, remaining.current);
     return () => {
-      if (timer) window.clearTimeout(timer);
-      elapsedRef.current = (performance.now() - cycleStartedAt) % cycleLength;
+      window.clearTimeout(timer);
+      if (!advanced) remaining.current = Math.max(0, remaining.current - (performance.now() - started));
     };
-  }, [isInView, playing]);
+  }, [advancing, phase]);
 
-  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (!playing || prefersReducedMotion || (event.pointerType !== "mouse" && event.pointerType !== "touch") || !cardRef.current || !demoRef.current) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
-    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
-    cardRef.current.style.setProperty("--ante-tilt-x", `${x * 4}deg`);
-    cardRef.current.style.setProperty("--ante-tilt-y", `${y * -4}deg`);
-    demoRef.current.style.setProperty("--ante-suit-one-x", `${x * 10}px`);
-    demoRef.current.style.setProperty("--ante-suit-one-y", `${y * 8}px`);
-    demoRef.current.style.setProperty("--ante-suit-two-x", `${x * -8}px`);
-    demoRef.current.style.setProperty("--ante-suit-two-y", `${y * -6}px`);
+  function togglePlayback() {
+    resetTilt();
+    if (phase === "settled") {
+      remaining.current = phaseInfo.live.duration;
+      setPhase("live");
+    }
+    setPlaying(!playing);
+  }
+
+  function tilt(event: React.PointerEvent<HTMLElement>) {
+    if (!advancing || event.pointerType !== "mouse" || !cardRef.current) return;
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    cardRef.current.style.setProperty("--ante-tilt-x", `${((event.clientX - left) / width - 0.5) * 3}deg`);
+    cardRef.current.style.setProperty("--ante-tilt-y", `${((event.clientY - top) / height - 0.5) * -3}deg`);
   }
 
   function resetTilt() {
-    cardRef.current?.style.setProperty("--ante-tilt-x", "0deg");
-    cardRef.current?.style.setProperty("--ante-tilt-y", "0deg");
-    demoRef.current?.style.setProperty("--ante-suit-one-x", "0px");
-    demoRef.current?.style.setProperty("--ante-suit-one-y", "0px");
-    demoRef.current?.style.setProperty("--ante-suit-two-x", "0px");
-    demoRef.current?.style.setProperty("--ante-suit-two-y", "0px");
+    cardRef.current?.style.removeProperty("--ante-tilt-x");
+    cardRef.current?.style.removeProperty("--ante-tilt-y");
   }
 
-  const isSettled = demoState === "settled";
-  const isSettling = demoState === "settling" || demoState === "balancing";
+  const control = playing ? "Pause" : phase === "settled" ? "Replay" : "Play";
+  const ControlIcon = playing ? Pause : phase === "settled" ? RotateCcw : Play;
 
   return (
-    <div
+    <section
       ref={demoRef}
-      className={`ante-demo-tilt relative mx-auto w-[calc(100%_-_1rem)] max-w-lg sm:w-full ${playing && isInView && !prefersReducedMotion ? "" : "ante-demo-paused"}`}
-      onPointerDown={handlePointerMove}
-      onPointerMove={handlePointerMove}
+      aria-labelledby={titleId}
+      className={`mx-auto w-full max-w-lg ${advancing ? "ante-demo-playing" : ""}`}
+      onPointerMove={tilt}
       onPointerLeave={resetTilt}
-      onPointerUp={resetTilt}
-      onPointerCancel={resetTilt}
     >
-      <div aria-hidden="true" className="ante-card-halo absolute -inset-8 rounded-[3rem]" />
-      <div aria-hidden="true" className="ante-suit-card ante-suit-card-one"><span className="ante-suit-card-surface"><SuitIcon suit="spade" /></span></div>
-      <div aria-hidden="true" className="ante-suit-card ante-suit-card-two"><span className="ante-suit-card-surface"><SuitIcon suit="club" /></span></div>
-      <div ref={cardRef} className="ante-demo-card relative z-[2] rounded-3xl border border-white/10 bg-[#0b0c0e] p-5 text-white shadow-2xl shadow-gray-950/25 sm:p-7">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-[0.18em] text-gray-300">Example game</p>
-            <h2 className="mt-1 text-xl font-semibold">The Basement Game</h2>
-          </div>
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${isSettled ? "bg-emerald-400/15 text-emerald-200" : isSettling ? "bg-amber-400/15 text-amber-100" : "bg-white/10 text-gray-200"}`}>
-            <span className={`ante-live-dot h-1.5 w-1.5 rounded-full ${isSettled ? "bg-emerald-300" : isSettling ? "bg-amber-400" : "bg-emerald-400"}`} />
-            {demoState === "live" ? "Live" : isSettling ? "Settling" : "Settled"}
-          </span>
-        </div>
-
-        <div className="mt-8 grid grid-cols-3 gap-3">
-          <div className="rounded-xl bg-white/10 p-3"><p className="text-[10px] uppercase tracking-wider text-gray-300">Buy-ins</p><p className="mt-1 text-lg font-semibold">$360</p></div>
-          <div className="rounded-xl bg-white/10 p-3"><p className="text-[10px] uppercase tracking-wider text-gray-300">Buy-in</p><p className="mt-1 text-lg font-semibold">$40</p></div>
-          <div className="rounded-xl bg-white/10 p-3"><p className="text-[10px] uppercase tracking-wider text-gray-300">Players</p><p className="mt-1 text-lg font-semibold">4</p></div>
-        </div>
-
-        <div id={stageId} className="ante-demo-stage relative mt-5 overflow-hidden rounded-xl text-gray-900">
-          <div aria-hidden={demoState !== "live"} className={`ante-demo-live ${demoState === "live" ? "ante-demo-visible" : ""}`}>
-            {players.map(([initials, name, amount], index) => (
-              <div key={name} className={`ante-demo-player-row flex flex-1 items-center gap-2 px-4 sm:gap-3 ${index ? "border-t border-gray-200/70" : ""}`}>
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700">{initials}</span>
-                <span className="flex-1 text-sm font-medium">{name}</span>
-                <span className="text-sm font-semibold tabular-nums">{amount}</span>
-                <span className="w-16 shrink-0 text-right text-[10px] font-medium leading-tight text-emerald-800 sm:w-20">Host-confirmed</span>
-              </div>
-            ))}
-          </div>
-          <div key={demoState} aria-hidden={demoState !== "settling"} className={`ante-demo-settling ${demoState === "settling" ? "ante-demo-visible" : ""}`}>
-              <div className="border-b border-gray-200 px-4 py-3">
-              <div className="flex items-center justify-between"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-600">Enter cash-outs</p><span className="text-[10px] font-semibold text-gray-600">4 of 4 entered</span></div>
-            </div>
-            {[["AP", "Alex", "$40"], ["MK", "Morgan", "$160"], ["SR", "Sam", "$120"], ["JT", "Jordan", "$40"]].map(([initials, name, amount]) => (
-              <div key={name} className="ante-demo-cashout-row flex flex-1 items-center gap-3 border-b border-gray-200/70 px-4 last:border-0">
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-gray-100 text-[10px] font-semibold text-gray-700">{initials}</span>
-                <span className="flex-1 text-sm font-medium">{name}</span>
-                <span className="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-gray-800 shadow-sm">{name === "Jordan" ? <span className="ante-cashout-typing">{amount}</span> : amount}</span>
-              </div>
-            ))}
-          </div>
-          <div aria-hidden={demoState !== "balancing"} className={`ante-demo-balancing ${demoState === "balancing" ? "ante-demo-visible" : ""}`}>
-            <span className="grid h-11 w-11 place-items-center rounded-full bg-emerald-100 text-lg text-emerald-700">✓</span>
-            <p className="mt-4 text-xs font-semibold uppercase tracking-[0.16em] text-gray-600">All stacks entered</p>
-            <p className="mt-1 text-lg font-semibold">Totals match. Preparing payment list.</p>
-            <div className="mt-5 h-1.5 w-40 overflow-hidden rounded-full bg-gray-100"><span className="ante-balance-progress block h-full rounded-full bg-emerald-500" /></div>
-          </div>
-          <div aria-hidden={demoState !== "settled"} className={`ante-demo-settlement ${demoState === "settled" ? "ante-demo-visible" : ""}`}>
-            <div className="ante-settlement-header">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-600">Final settlement</p>
-                <p className="mt-0.5 text-sm font-semibold">Two payments. All chips accounted for.</p>
-              </div>
-            </div>
-            <div className="flex flex-1 flex-col justify-center gap-2 p-3">
-            {[["A", "Alex", "M", "Morgan", "$40"], ["J", "Jordan", "S", "Sam", "$40"]].map(([fromInitial, from, toInitial, to, amount]) => (
-              <div key={from} className="ante-settlement-payment">
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-gray-200 text-[10px] font-semibold text-gray-700">{fromInitial}</span>
-                <span className="text-sm font-medium">{from}</span>
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-gray-100 text-gray-400"><ArrowRight aria-hidden="true" className="h-3 w-3" /></span>
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-violet-100 text-[10px] font-semibold text-violet-700">{toInitial}</span>
-                <span className="flex-1 text-sm font-medium">{to}</span>
-                <span className="rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold tabular-nums text-emerald-700">{amount}</span>
-              </div>
-            ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
-          <div><p className="text-xs text-gray-300">Room code</p><p className="mt-0.5 font-mono text-lg font-semibold tracking-[0.2em]">RIVER7</p></div>
+      <div ref={cardRef} className="ante-demo-card rounded-2xl bg-[#0b0c0e] p-4 text-white shadow-xl shadow-gray-950/15 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h2 id={titleId} className="text-lg font-semibold tracking-tight">Example game</h2>
           <button
             type="button"
+            aria-label={`${control} demo`}
             aria-controls={stageId}
-            className="app-touch-row inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/35 bg-white/10 px-2.5 py-1 text-sm font-medium text-white hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            onClick={() => {
-              resetTilt();
-              setPlaying(!playing);
-            }}
+            className="app-touch-row inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/35 bg-white/10 px-3 text-sm font-medium hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            onClick={togglePlayback}
           >
-            {playing ? <Pause aria-hidden size={14} /> : <Play aria-hidden size={14} />}
-            {playing ? "Pause demo" : "Play demo"}
+            <ControlIcon aria-hidden="true" className="size-4 shrink-0" />
+            {control}
           </button>
         </div>
+
+        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-y border-white/15 py-3 sm:gap-x-7">
+          <div><dt className="text-sm text-gray-300">Total in</dt><dd className="text-lg font-semibold tabular-nums">$360</dd></div>
+          <div><dt className="text-sm text-gray-300">Opening buy-in</dt><dd className="text-lg font-semibold tabular-nums">$40</dd></div>
+          <div><dt className="text-sm text-gray-300">Players</dt><dd className="text-lg font-semibold tabular-nums">4</dd></div>
+        </dl>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="text-sm font-medium text-gray-300">The Basement Game</p>
+          <p role="status" className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[phase]}`}>
+            {phaseInfo[phase].label}
+          </p>
+        </div>
+
+        <div id={stageId} className="ante-demo-stage mt-2 flex flex-col rounded-xl text-gray-900">
+          {phase === "live" || phase === "settling" ? (
+            <>
+              <p className="border-b border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 sm:px-4">
+                {phase === "live" ? "Host-confirmed buy-ins" : "Cash-outs · 4 of 4 entered"}
+              </p>
+              <ul className="flex flex-1 flex-col divide-y divide-gray-200">
+                {players.map(({ initials, name, totalIn, cashOut }) => (
+                  <li key={name} className="flex min-h-10 flex-1 items-center gap-2 px-3 py-1.5 text-sm sm:px-4">
+                    <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-gray-700">{initials}</span>
+                    <span className="flex-1 font-medium">{name}</span>
+                    <span className="font-semibold tabular-nums">{phase === "live" ? totalIn : cashOut}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : phase === "balancing" ? (
+            <div className="flex flex-1 flex-col items-center justify-center p-4 text-center">
+              <span className="grid size-9 place-items-center rounded-full bg-emerald-100 text-emerald-800"><Check aria-hidden="true" className="size-5" /></span>
+              <p className="mt-2 text-lg font-semibold">Totals match</p>
+              <p className="mt-1 text-sm text-gray-700">Preparing the payment list</p>
+              <div aria-hidden="true" className="mt-4 h-1.5 w-full max-w-40 overflow-hidden rounded-full bg-gray-200">
+                <span className="ante-balance-progress block h-full rounded-full bg-emerald-700" />
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="rounded-t-xl border-b border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 sm:px-4">Two payments settle the table</p>
+              <ul className="flex flex-1 flex-col justify-center gap-2 p-2 sm:p-3">
+                {[["A", "Alex", "M", "Morgan"], ["J", "Jordan", "S", "Sam"]].map(([fromInitial, from, toInitial, to]) => (
+                  <li key={from} className="ante-settlement-payment text-sm font-medium">
+                    <span className="inline-flex min-w-0 items-center gap-1 sm:gap-1.5">
+                      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-gray-200 text-xs text-gray-800">{fromInitial}</span>
+                      <span className="wrap-anywhere">{from}</span>
+                    </span>
+                    <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-gray-600" />
+                    <span className="sr-only">pays</span>
+                    <span className="inline-flex min-w-0 items-center gap-1 sm:gap-1.5">
+                      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-violet-100 text-xs text-violet-800">{toInitial}</span>
+                      <span className="wrap-anywhere">{to}</span>
+                    </span>
+                    <span className="ml-auto shrink-0 rounded-md bg-emerald-100 px-1.5 py-1 font-semibold tabular-nums text-emerald-800">$40</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

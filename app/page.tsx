@@ -6,7 +6,6 @@ import LandingFaq from "@/components/LandingFaq";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
 import SuitIcon from "@/components/SuitIcon";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import { GITHUB_URL } from "@/lib/product";
 import { publicShareMetadata, SITE_URL } from "@/lib/site";
 
@@ -32,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 const linkBaseClasses =
-  "inline-flex h-12 items-center justify-center rounded-lg px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 sm:px-6";
+  "inline-flex min-h-12 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 sm:px-6";
 
 const steps = [
   { title: "Share the table", description: "Set the opening buy-in and send players a code or QR link. They can join in their browser." },
@@ -77,47 +76,30 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
       <div aria-hidden="true" className="ante-page-washes absolute inset-0" />
-      <div aria-hidden="true" className="ante-page-glow absolute inset-x-0 top-16" />
-      <div aria-hidden="true" className="ante-page-dot-arch absolute inset-x-0 top-16" />
       <SiteNav />
       <main tabIndex={-1} id="main-content" className="relative isolate pb-20 sm:pb-0">
         <div className="mx-auto w-full max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16">
-          <section className="ante-hero relative -mx-4 px-4 pb-10 pt-10 sm:-mx-6 sm:px-10 sm:py-24 lg:px-14 lg:py-28">
-            <div className="relative grid items-center gap-10 sm:gap-14 xl:grid-cols-[1.05fr_0.95fr]">
+          <section className="ante-hero relative py-8 sm:py-14 lg:py-20">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14">
               <div>
-                <div className="ante-intro inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/75 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-gray-700 shadow-sm backdrop-blur-xl">
-                  <SuitIcon className="h-3 w-3" suit="spade" />
-                  Free and open source
-                </div>
-                <h1 className="ante-intro ante-intro-delay-1 mt-6 max-w-2xl text-5xl font-semibold tracking-[-0.055em] text-gray-950 sm:text-6xl lg:text-7xl">
-                  Home poker buy-in tracker
+                <h1 className="max-w-xl text-balance text-4xl leading-[1.05] font-semibold tracking-tight text-gray-950 sm:text-5xl xl:text-6xl">
+                  See who pays whom after poker night
                 </h1>
-                <p className="ante-intro ante-intro-delay-2 mt-6 max-w-xl text-lg leading-8 text-gray-600">
-                  Host a cash game as a guest. Approve buy-ins and rebuys, correct the shared ledger, and see who owes whom at the end of the night.
+                <p className="mt-4 max-w-lg text-base leading-7 text-gray-700 sm:text-lg">
+                  Track home poker buy-ins and rebuys in one shared ledger, then turn final stacks into a payment list.
                 </p>
-                <div className="ante-intro ante-intro-delay-3 mt-7 flex gap-3 sm:mt-9">
-                  <Link href="/create" className={`${linkBaseClasses} flex-1 bg-gray-950 text-white shadow-lg shadow-gray-950/10 hover:bg-gray-800 sm:flex-none`}>
+                <div className="mt-5 flex flex-wrap gap-3 sm:mt-7">
+                  <Link href="/create" className={`${linkBaseClasses} flex-1 bg-gray-950 text-white hover:bg-gray-800 sm:flex-none`}>
                     Start a game
                   </Link>
-                  <Link href="/join" className={`${linkBaseClasses} flex-1 border border-gray-300 bg-white text-gray-900 shadow-sm hover:border-gray-400 hover:bg-gray-50 sm:flex-none`}>
+                  <Link href="/join" className={`${linkBaseClasses} flex-1 border border-gray-300 bg-white text-gray-900 hover:border-gray-400 hover:bg-gray-50 sm:flex-none`}>
                     Join a table
                   </Link>
                 </div>
-                <div className="ante-intro ante-intro-delay-3 mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-gray-600 sm:mt-5">
-                  <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-gray-900" />No account needed to host or join</span>
-                  <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-gray-900" />{isSupabaseConfigured ? "Syncs across devices" : "Saved on this device"}</span>
-                </div>
-                <Link href="/poker-settlement-calculator" className="ante-intro ante-intro-delay-3 mt-2 inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-gray-700 underline decoration-gray-300 underline-offset-4 transition hover:text-gray-950 hover:decoration-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
-                  Try the settlement calculator →
-                </Link>
-                <div className="ante-intro ante-intro-delay-3 mt-3 sm:mt-5 sm:min-h-5">
-                  <DeferredResumeBanner />
-                </div>
+                <p className="mt-3 text-sm text-gray-600">No account needed to host or join.</p>
+                <DeferredResumeBanner />
               </div>
-
-              <div className="ante-intro ante-intro-delay-2">
-                <HeroGameDemo />
-              </div>
+              <HeroGameDemo />
             </div>
           </section>
           <div id="hero-end" aria-hidden="true" />
@@ -130,7 +112,7 @@ export default function HomePage() {
               <div className="border-b border-gray-200 px-6 py-7 sm:px-8 sm:py-8">
                 <h2 className="text-2xl font-semibold tracking-tight text-gray-950 sm:text-3xl">How a game works</h2>
                 <p className="mt-2 text-sm leading-6 text-gray-600">
-                  Setting up your table? Use the <Link href="/poker-night-planner" className="font-semibold text-gray-800 underline decoration-gray-400 underline-offset-4 hover:text-gray-950">poker night planner</Link> to get your chips, stakes and supplies ready.
+                  Set up your chips with the <Link href="/poker-night-planner" className="font-semibold text-gray-800 underline decoration-gray-400 underline-offset-4 hover:text-gray-950">poker night planner</Link>, or use the <Link href="/poker-settlement-calculator" className="font-semibold text-gray-800 underline decoration-gray-400 underline-offset-4 hover:text-gray-950">settlement calculator</Link> if you already have the numbers.
                 </p>
               </div>
               <div className="ante-steps grid divide-y divide-gray-200 md:grid-cols-3 md:divide-x md:divide-y-0">
@@ -155,7 +137,7 @@ export default function HomePage() {
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href="/self-host" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-900 shadow-sm transition hover:border-gray-400 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">Explore self-hosting</Link>
-              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold text-gray-700 underline decoration-gray-300 underline-offset-4 transition hover:text-gray-950 hover:decoration-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">View source</a>
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-gray-700 underline decoration-gray-300 underline-offset-4 transition hover:text-gray-950 hover:decoration-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">View source</a>
             </div>
           </div>
         </section>
@@ -167,7 +149,7 @@ export default function HomePage() {
             <div aria-hidden="true" className="ante-suit-card ante-cta-suit-card ante-cta-card-heart"><span className="ante-suit-card-surface"><SuitIcon suit="heart" /></span></div>
             <div className="ante-cta relative flex w-full flex-col items-start gap-6 overflow-hidden rounded-3xl bg-gray-950 px-6 py-10 text-white sm:px-10 md:flex-row md:items-center md:justify-between md:gap-10 lg:px-14 lg:py-14">
               <h2 id="sendoff-heading" className="max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">Ready for your next poker night?</h2>
-              <Link href="/create" className={`${linkBaseClasses} ante-cta-button w-full shrink-0 bg-white text-gray-950 hover:bg-gray-100 focus-visible:ring-white focus-visible:ring-offset-gray-950 sm:w-auto`}>Start a game <span aria-hidden="true" className="ante-cta-button-arrow">→</span></Link>
+              <Link href="/create" className={`${linkBaseClasses} ante-cta-button w-full shrink-0 bg-white text-gray-950 hover:bg-gray-100 focus-visible:ring-white focus-visible:ring-offset-gray-950 sm:w-auto`}>Host a game <span aria-hidden="true" className="ante-cta-button-arrow">→</span></Link>
             </div>
           </div>
         </section>

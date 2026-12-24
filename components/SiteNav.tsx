@@ -76,13 +76,15 @@ export default function SiteNav() {
   }
 
   const hasAccount = Boolean(user && !user.is_anonymous);
+  const home = pathname === "/";
+  const entry = pathname === "/create" || pathname === "/join" || pathname === "/signin";
   const publicAction = pathname === "/create"
     ? { href: "/join", desktop: "Join a game", mobile: "Join" }
     : { href: "/create", desktop: "Start a game", mobile: "Start game" };
 
   return (
-    <header data-focus-obstacle="top" className="app-site-nav sticky z-30 border-b border-gray-200/80 bg-white/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+    <header data-focus-obstacle="top" className={`app-site-nav sticky z-30 border-b border-gray-200/80 bg-white/85 backdrop-blur-xl ${entry || hasAccount ? "" : "app-public-nav"}`}>
+      <div className="@container mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
         <Link href="/" aria-label="Mainpot home" className="group inline-flex min-h-11 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
           <BrandMark className="h-7 w-7 shadow-sm transition group-hover:bg-gray-800" />
           <span className="hidden text-lg font-semibold tracking-tight text-gray-950 min-[360px]:inline">
@@ -111,9 +113,7 @@ export default function SiteNav() {
               >
                 Friends
               </Link>
-              <Link href="/create" className={`${navLink} hidden sm:inline-flex`}>
-                New game
-              </Link>
+              {!home && <Link href="/create" className={`${navLink} hidden sm:inline-flex`}>New game</Link>}
               <button type="button" onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} className={`${navLink} hidden disabled:cursor-wait disabled:opacity-60 sm:inline-flex`}>
                 {signingOut ? "Signing out…" : "Sign out"}
               </button>
@@ -131,7 +131,7 @@ export default function SiteNav() {
             </>
           ) : ready ? (
             <>
-              {!isSupabaseConfigured ? (
+              {!isSupabaseConfigured && entry ? (
                 <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 sm:inline">
                   Local mode
                 </span>
@@ -147,13 +147,17 @@ export default function SiteNav() {
               >
                 <LogIn aria-hidden className="h-4 w-4" />
               </Link>
-              <Link
-                href={publicAction.href}
-                className="ml-1 inline-flex min-h-11 items-center rounded-lg bg-gray-950 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
-              >
-                <span className="hidden sm:inline">{publicAction.desktop}</span>
-                <span className="sm:hidden">{publicAction.mobile}</span>
-              </Link>
+              {!home && (
+                <Link
+                  href={publicAction.href}
+                  className={entry
+                    ? "ml-1 inline-flex min-h-11 items-center rounded-lg bg-gray-950 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
+                    : `${navLink} hidden @min-[17rem]:inline-flex`}
+                >
+                  <span className="hidden sm:inline">{publicAction.desktop}</span>
+                  <span className="sm:hidden">{publicAction.mobile}</span>
+                </Link>
+              )}
             </>
           ) : (
             <span className="h-11 w-28 animate-pulse rounded-md bg-gray-100" />

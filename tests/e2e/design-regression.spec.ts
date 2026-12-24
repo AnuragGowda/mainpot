@@ -94,56 +94,165 @@ for (const viewport of sizes) {
   });
 }
 
-for (const viewport of sizes) {
-  test(`the landing example keeps its status clear and pauses at ${viewport.width}px`, async ({ browser, baseURL }) => {
-    const mobile = viewport.width < 768;
+for (const viewport of [...sizes, { width: 767, height: 844 }, { width: 768, height: 844 }]) {
+  test(`the landing example has one stage, pauses and holds its final payments at ${viewport.width}px`, async ({ browser, baseURL }) => {
+    const mobile = viewport.width < 600;
     const context = await createDeviceContext(browser, { baseURL, viewport, hasTouch: mobile, isMobile: mobile, reducedMotion: "no-preference" });
     const page = await context.newPage();
     try {
       await page.clock.install();
       await page.goto("/");
-      const play = page.getByRole("button", { name: "Play demo" });
-      const pause = page.getByRole("button", { name: "Pause demo" });
-      const demo = page.locator(".ante-demo-card");
-      const spade = page.locator(".ante-suit-card-one .ante-suit-card-surface");
+      const demo = page.getByRole("region", { name: "Example game" });
+      const play = demo.getByRole("button", { name: "Play demo" });
+      const pause = demo.getByRole("button", { name: "Pause demo" });
+      const replay = demo.getByRole("button", { name: "Replay demo" });
+      const stage = demo.locator(".ante-demo-stage");
+      const stageLabels = ["Host-confirmed buy-ins", "Cash-outs · 4 of 4 entered", "Totals match", "Two payments settle the table"];
 
-      async function expectPhase(panel: string, status: string) {
-        await expect(demo.locator(panel)).toHaveAttribute("aria-hidden", "false");
-        const badge = demo.getByText(status, { exact: true });
-        await expect(badge).toBeVisible();
-        if (mobile) {
-          await expect(spade).toBeHidden();
-        } else {
-          await expect(spade).toBeVisible();
-          const [symbol, label] = await Promise.all([spade.boundingBox(), badge.boundingBox()]);
-          expect(symbol!.x >= label!.x + label!.width || symbol!.y + symbol!.height <= label!.y).toBe(true);
+      async function expectPhase(index: number, status: string) {
+        await expect(demo.getByRole("status")).toHaveText(status);
+        await expect(stage.getByText(stageLabels[index], { exact: true })).toBeVisible();
+        for (const label of stageLabels.filter((_, i) => i !== index)) {
+          await expect(stage.getByText(label, { exact: true })).toHaveCount(0);
         }
       }
 
-      await expect(play).toBeVisible();
+      await expect(play).toHaveAttribute("aria-controls", (await stage.getAttribute("id"))!);
+      await expect(play).toBeInViewport();
       await page.clock.fastForward(4400);
-      await expectPhase(".ante-demo-live", "Live");
-      await play.scrollIntoViewIfNeeded();
+      await expectPhase(0, "Live");
       await play.focus();
       await page.keyboard.press("Enter");
       await expect(pause).toBeFocused();
       await page.clock.fastForward(3900);
-      await expectPhase(".ante-demo-settling", "Settling");
+      await expectPhase(1, "Settling");
       await page.keyboard.press("Space");
       await expect(play).toBeFocused();
       await page.clock.fastForward(5000);
-      await expectPhase(".ante-demo-settling", "Settling");
+      await expectPhase(1, "Settling");
       await page.keyboard.press("Enter");
-      await page.clock.fastForward(2300);
-      await expectPhase(".ante-demo-balancing", "Settling");
-      await page.clock.fastForward(1200);
-      await expectPhase(".ante-demo-settlement", "Settled");
-      await expect(demo.getByRole("img", { name: /copy room code|show room qr code/i })).toHaveCount(0);
+      await expect(pause).toBeFocused();
+      await page.clock.fastForward(2600);
+      await expectPhase(2, "Balancing");
+      const progress = stage.locator(".ante-balance-progress");
+      await expect(progress).toHaveCSS("animation-play-state", "running");
+      await page.keyboard.press("Space");
+      await expect(progress).toHaveCSS("animation-play-state", "paused");
+      await page.clock.fastForward(1600);
+      await expectPhase(2, "Balancing");
+      await page.keyboard.press("Enter");
+      await expect(progress).toHaveCSS("animation-play-state", "running");
+      await page.clock.fastForward(1300);
+      await expectPhase(3, "Settled");
+      await expect(replay).toBeFocused();
+
+      const rows = stage.getByRole("listitem");
+      await expect(rows).toHaveCount(2);
+      for (const row of await rows.all()) {
+        const dimensions = await row.locator("span[aria-hidden], svg").evaluateAll((icons) =>
+          icons.map((icon) => [icon.getBoundingClientRect().width, icon.getBoundingClientRect().height].map(Math.round)),
+        );
+        expect(dimensions).toEqual([[28, 28], [20, 20], [28, 28]]);
+        await expect(row.getByText("$40")).toBeVisible();
+      }
+      await page.clock.fastForward(12_000);
+      await expectPhase(3, "Settled");
+      await page.keyboard.press("Enter");
+      await expect(pause).toBeFocused();
+      await expectPhase(0, "Live");
     } finally {
       await context.close();
     }
   });
 }
+
+test("public home keeps its hero controls within the screen at 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
+  const demo = page.getByRole("region", { name: "Example game" });
+  const play = demo.getByRole("button", { name: "Play demo" });
+  await play.scrollIntoViewIfNeeded();
+  for (const control of [demo, play]) {
+    const bounds = (await control.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  }
+  await expect(play).toBeInViewport();
+});
+
+test("public planner shows stack results before inventory and prints the selected plan", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => { window.print = () => { document.documentElement.dataset.printRequested = "true"; }; });
+  await page.goto("/poker-night-planner");
+  const print = page.getByRole("button", { name: "Print host sheet" });
+  const summary = page.getByRole("status").filter({ hasText: /8 stacks/ });
+  await expect(summary).toHaveText("8 stacks · $40.00 each");
+  const inventory = page.getByRole("group", { name: "Chip inventory" });
+  expect((await summary.boundingBox())!.y).toBeLessThan((await inventory.boundingBox())!.y);
+  await expect(print).toBeInViewport();
+  await expect(print).toHaveAccessibleDescription("Stacks and host checklist.");
+
+  const blinds = page.locator("#tournament-blinds");
+  await expect(blinds).not.toHaveAttribute("open", "");
+  await page.getByRole("link", { name: "Blind schedule", exact: true }).click();
+  await expect(page).toHaveURL(/#tournament-blinds$/);
+  await expect(blinds).toHaveAttribute("open", "");
+  await expect(blinds.getByLabel("Opening small blind")).toBeVisible();
+  await expect(blinds.getByLabel("Chip increment", { exact: true })).toBeHidden();
+  await blinds.getByText("Advanced settings", { exact: true }).press("Enter");
+  await expect(blinds.getByLabel("Chip increment", { exact: true })).toBeVisible();
+
+  await page.getByRole("radio", { name: "Tournament", exact: true }).check();
+  await expect(blinds).toHaveAttribute("open", "");
+  await expect(print).toHaveAccessibleDescription("Stacks, blinds and host checklist.");
+  await page.getByLabel("Minutes per level").fill("");
+  await expect(print).toBeDisabled();
+  await page.getByLabel("Minutes per level").fill("12");
+  await expect(print).toBeEnabled();
+  await print.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-print-requested", "true");
+  await page.emulateMedia({ media: "print" });
+  const sheet = page.getByRole("article", { name: "Poker night host sheet" });
+  await expect(sheet).toContainText("10,000 points each");
+  await expect(sheet).toContainText("12 min per level");
+  await expect(print).toBeHidden();
+});
+
+test("public worksheet holds payments beside the mismatch until correction or an agreed adjustment", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/poker-settlement-calculator");
+  const worksheet = page.getByRole("region", { name: "Settlement worksheet" });
+  const results = page.getByRole("complementary", { name: "Settlement results" });
+  const casey = page.getByLabel("Money in for Casey");
+  await expect(results.getByRole("listitem")).toHaveCount(4);
+  await casey.fill("40");
+  await expect(results.getByRole("status")).toContainText("Payments on hold");
+  await expect(results.getByRole("status")).toContainText("Final stacks exceed total buy-ins by $10.00");
+  await expect(results.getByRole("listitem")).toHaveCount(0);
+  await expect(results.getByRole("radio")).toHaveCount(0);
+
+  const correction = results.getByRole("link", { name: "Back to worksheet" });
+  await correction.press("Enter");
+  await expect(worksheet).toBeFocused();
+  const adjustment = results.getByText("Agreed adjustment", { exact: true });
+  await adjustment.press("Space");
+  await results.getByRole("radio", { name: /Enter exact amounts/ }).check();
+  await results.getByRole("textbox", { name: "Exact discrepancy adjustment for Morgan" }).fill("10");
+  await expect(results.getByRole("heading", { name: "Adjusted payment preview" })).toBeVisible();
+  await expect(results.getByRole("listitem").filter({ hasText: /Morgan.*\$61\.25/ })).toHaveCount(1);
+  await casey.fill("50");
+  await expect(results.getByRole("heading", { name: "Payment list" })).toBeVisible();
+  await casey.fill("40");
+  await expect(results.getByRole("radio")).toHaveCount(0);
+
+  const add = worksheet.getByRole("button", { name: "Add player" });
+  expect((await add.boundingBox())!.y).toBeGreaterThan((await worksheet.getByRole("textbox", { name: /^Final stack for/ }).last().boundingBox())!.y);
+  await add.press("Enter");
+  await expect(worksheet.getByRole("textbox", { name: "Player 6", exact: true })).toBeFocused();
+});
 
 test("the activity count uses the singular label for one event", async ({ page }) => {
   await page.goto("/create");
