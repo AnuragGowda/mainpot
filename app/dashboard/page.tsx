@@ -314,11 +314,11 @@ export default function DashboardPage() {
       <SiteNav />
       <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         <section className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-4">
             <Avatar profile={profile} email={user.email} size="lg" />
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-medium text-gray-600">Your poker ledger</p>
-              <h1 className="text-3xl font-semibold tracking-tight text-gray-950">
+              <h1 className="break-words text-3xl font-semibold tracking-tight text-gray-950">
                 {profile?.display_name || user.email?.split("@")[0] || "Player"}
               </h1>
               <p className="mt-0.5 text-sm text-gray-500">
@@ -326,7 +326,7 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          {!editing ? <div className="flex gap-2">
+          {!editing ? <div className="flex flex-wrap gap-2">
             <Button variant="secondary" disabled={refreshing || Boolean(sectionErrors.Profile)} onClick={startEditing}>
               Edit profile
             </Button>
@@ -416,9 +416,9 @@ export default function DashboardPage() {
 
         {!isFirstUse && !sectionErrors.Statistics ? <section aria-label="Poker statistics" className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {statCards.map((item) => (
-            <Card key={item.label} padding="sm" className="rounded-xl">
+            <Card key={item.label} padding="sm" className="min-w-0 rounded-xl">
               <p className="text-xs font-medium uppercase tracking-wider text-gray-500">{item.label}</p>
-              <p className={`mt-3 text-2xl font-semibold tracking-tight ${item.tone}`}>{item.value}</p>
+              <p className={`mt-3 min-w-0 break-words text-2xl font-semibold tracking-tight tabular-nums ${item.tone}`}>{item.value}</p>
             </Card>
           ))}
         </section> : null}
@@ -446,7 +446,7 @@ export default function DashboardPage() {
             {sectionErrors["Recent games"] ? <p className="px-5 py-8 text-sm text-gray-600">Game history is unavailable. Use Retry dashboard to load your results.</p> : games.length ? (
               <ul className="divide-y divide-gray-100">
                 {games.map((game) => (
-                  <li key={game.gameId} className="flex items-center justify-between gap-4 px-5 py-4">
+                  <li key={game.gameId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                     <div className="min-w-0">
                       <Link
                         href={`/game/${game.gameCode}`}
@@ -461,8 +461,8 @@ export default function DashboardPage() {
                         {game.paymentProgress == null ? "Payment progress unavailable · open game" : game.paymentProgress.total === 0 ? "No transfers required" : `${game.paymentProgress.markedSent}/${game.paymentProgress.total} payments marked sent${game.paymentProgress.markedSent < game.paymentProgress.total ? " · review payments" : ""}`}
                       </Link>
                     </div>
-                    <div className="flex shrink-0 items-center gap-3">
-                      <p className={`font-semibold tabular-nums ${resultClass(game.netResult)}`}>
+                    <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+                      <p className={`break-words font-semibold tabular-nums ${resultClass(game.netResult)}`}>
                         {formatSignedNet(game.netResult)}
                       </p>
                       <Link

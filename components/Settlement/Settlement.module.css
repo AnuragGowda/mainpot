@@ -50,3 +50,8 @@ div:has(> .moneyInput) > span {
 .recapShare {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
+
+@media (max-height: 600px) {
+  .recapSheet { height: auto; max-height: 100dvh; overflow-y: auto; }
+  .recapBody { flex: none; overflow: visible; }
+}

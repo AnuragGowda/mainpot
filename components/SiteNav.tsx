@@ -84,15 +84,15 @@ export default function SiteNav() {
 
   return (
     <header data-focus-obstacle="top" className={`app-site-nav sticky z-30 border-b border-gray-200/80 bg-white/85 backdrop-blur-xl ${entry || hasAccount ? "" : "app-public-nav"}`}>
-      <div className="@container mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-        <Link href="/" aria-label="Mainpot home" className="group inline-flex min-h-11 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
+      <div className="@container mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
+        <Link href="/" aria-label="Mainpot home" className="group inline-flex min-h-11 min-w-0 shrink items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
           <BrandMark className="h-7 w-7 shadow-sm transition group-hover:bg-gray-800" />
           <span className="hidden text-lg font-semibold tracking-tight text-gray-950 min-[360px]:inline">
             Mainpot
           </span>
         </Link>
 
-        <nav aria-label="Main navigation" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+        <nav aria-label="Main navigation" className="flex min-w-0 shrink flex-wrap items-center justify-end gap-0.5 sm:gap-1">
           {hasAccount ? (
             <>
               <Link
