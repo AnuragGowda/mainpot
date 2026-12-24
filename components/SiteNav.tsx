@@ -150,9 +150,7 @@ export default function SiteNav() {
               {!home && (
                 <Link
                   href={publicAction.href}
-                  className={entry
-                    ? "ml-1 inline-flex min-h-11 items-center rounded-lg bg-gray-950 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
-                    : `${navLink} hidden @min-[17rem]:inline-flex`}
+                  className={`${navLink} ${entry ? "ml-1 inline-flex" : "hidden @min-[17rem]:inline-flex"}`}
                 >
                   <span className="hidden sm:inline">{publicAction.desktop}</span>
                   <span className="sm:hidden">{publicAction.mobile}</span>

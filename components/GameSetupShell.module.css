@@ -10,21 +10,6 @@
   justify-content: end;
 }
 
-.shell :global(.app-site-nav) nav a:global(.bg-gray-950) {
-  background: transparent;
-  color: var(--color-gray-600);
-  white-space: normal;
-}
-
-.shell :global(.app-site-nav) nav a:global(.bg-gray-950):not(:focus-visible) {
-  box-shadow: none;
-}
-
-.shell :global(.app-site-nav) nav a:global(.bg-gray-950):hover {
-  background: var(--color-gray-100);
-  color: var(--color-gray-950);
-}
-
 @media (width < 640px) {
   .shell :global(.app-site-nav) > div:first-child {
     min-height: 64px;
