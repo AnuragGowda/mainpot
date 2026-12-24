@@ -178,3 +178,20 @@ test("prints an edited cash or tournament reference without the interactive cont
   await expect(page.getByRole("button", { name: "Print host sheet" })).toBeHidden();
   if (evidence) await page.pdf({ path: join(evidence, "tournament-host-sheet.pdf"), format: "Letter", margin: { top: "0.45in", right: "0.5in", bottom: "0.45in", left: "0.5in" } });
 });
+
+test("keeps tournament printing aligned with available blind chips", async ({ page }) => {
+  await page.goto(path);
+  await page.getByRole("radio", { name: "Tournament" }).check();
+  await page.getByLabel("Players", { exact: true }).fill("2");
+  await page.getByLabel("Starting stack", { exact: true }).fill("25");
+  await page.getByLabel("Denomination 1", { exact: true }).fill("25");
+  await page.getByLabel("Available chips 1", { exact: true }).fill("200");
+  for (const label of ["Available chips 2", "Available chips 3", "Available chips 4", "Available chips 5"]) {
+    await page.getByLabel(label, { exact: true }).fill("0");
+  }
+  await expect(page.getByRole("button", { name: "Print host sheet" })).toBeEnabled();
+  await page.getByLabel("Available chips 1", { exact: true }).fill("2");
+  await expect(page.getByRole("button", { name: "Print host sheet" })).toBeDisabled();
+  await expect(page.getByText(/Level 2 needs 50\/100 blinds/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Correct the blind schedule" })).toHaveAttribute("href", "#tournament-blinds");
+});

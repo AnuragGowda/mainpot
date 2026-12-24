@@ -32,10 +32,7 @@ export default function Planner() {
   }, []);
   const draft = drafts[format];
   const chips = useMemo(() => planChips(draft, format), [draft, format]);
-  const blindInventory = useMemo(() => draft.rows.flatMap((row) => {
-    const value = Number(row.value), quantity = Number(row.quantity);
-    return Number.isInteger(value) && Number.isInteger(quantity) && value > 0 && quantity >= 0 ? [{ value, quantity }] : [];
-  }), [draft.rows]);
+  const blindInventory = useMemo(() => chips.distribution?.rows.map(({ value, quantity }) => ({ value, quantity })) ?? [], [chips.distribution]);
   const blinds = useMemo(() => planBlinds(blindDraft, format === "tournament" ? blindInventory : undefined), [blindDraft, blindInventory, format]);
   const cash = format === "cash";
   const canPrint = !!chips.distribution && (cash || !!blinds.schedule);
@@ -72,9 +69,10 @@ export default function Planner() {
                           : chips.message}
                       </p>
                       <p id="planner-print-note" className="mt-1 text-sm leading-5 text-gray-600">
-                        {canPrint
-                          ? cash ? "Stacks and host checklist." : "Stacks, blinds and host checklist."
-                          : "Complete the selected plan to print."}
+                        {canPrint ? cash ? "Stacks and host checklist." : "Stacks, blinds and host checklist."
+                          : !cash && chips.distribution && blinds.message
+                            ? <>{blinds.message} <a className="font-medium underline" href="#tournament-blinds">Correct the blind schedule.</a></>
+                            : "Complete the selected plan to print."}
                       </p>
                     </div>
                     <Button variant="secondary" className="h-auto min-h-11 max-w-full py-2 text-left" leftIcon={<Printer aria-hidden="true" className="size-4 shrink-0" />} disabled={!canPrint} aria-describedby="planner-print-note" onClick={() => window.print()}>
