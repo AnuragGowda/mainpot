@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import Input from "@/components/ui/Input";
 import {
-  blindFields, generateBlinds, MAX_BLIND, number, readWhole, type BlindSchedule, type BlindSettings,
+  blindFields, canMakeChipValue, generateBlinds, MAX_BLIND, number, readWhole, type BlindSchedule, type BlindSettings, type Chip,
 } from "@/lib/poker-night-planner";
 import styles from "./planner.module.css";
 
@@ -16,7 +16,7 @@ export function blindExample() {
   return Object.fromEntries(fields.map((field) => [field, blindFields[field].initial])) as BlindDraft;
 }
 
-export function planBlinds(draft: BlindDraft) {
+export function planBlinds(draft: BlindDraft, inventory?: readonly Chip[]) {
   const readings = fields.map((field) => {
     const { min, max } = blindFields[field];
     return [field, readWhole(draft[field], min, max)] as const;
@@ -36,6 +36,10 @@ export function planBlinds(draft: BlindDraft) {
   }
   const schedule = generateBlinds(settings);
   if (!schedule) return { errors, message: `Big blinds exceed ${number.format(MAX_BLIND)} points. Lower the opening blind or target percentage, or use fewer levels.` };
+  if (inventory) {
+    const impossible = schedule.rows.find((row) => row.kind === "level" && (!canMakeChipValue(row.small, inventory) || !canMakeChipValue(row.big, inventory)));
+    if (impossible && impossible.kind === "level") return { errors, message: `Level ${impossible.level} needs ${number.format(impossible.small)}/${number.format(impossible.big)} blinds that your available chips cannot make. Add chips or shorten the schedule.` };
+  }
   return { errors, schedule, settings };
 }
 

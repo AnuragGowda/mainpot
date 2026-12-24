@@ -32,7 +32,11 @@ export default function Planner() {
   }, []);
   const draft = drafts[format];
   const chips = useMemo(() => planChips(draft, format), [draft, format]);
-  const blinds = useMemo(() => planBlinds(blindDraft), [blindDraft]);
+  const blindInventory = useMemo(() => draft.rows.flatMap((row) => {
+    const value = Number(row.value), quantity = Number(row.quantity);
+    return Number.isInteger(value) && Number.isInteger(quantity) && value > 0 && quantity >= 0 ? [{ value, quantity }] : [];
+  }), [draft.rows]);
+  const blinds = useMemo(() => planBlinds(blindDraft, format === "tournament" ? blindInventory : undefined), [blindDraft, blindInventory, format]);
   const cash = format === "cash";
   const canPrint = !!chips.distribution && (cash || !!blinds.schedule);
 

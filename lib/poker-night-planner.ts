@@ -179,6 +179,19 @@ type BlindRow = { start: number; minutes: number } & (
 );
 export type BlindSchedule = { rows: BlindRow[]; playingMinutes: number; totalMinutes: number };
 
+export function canMakeChipValue(value: number, inventory: readonly Chip[]) {
+  const reachable = new Uint8Array(value + 1);
+  reachable[0] = 1;
+  for (const chip of inventory) {
+    const next = new Uint8Array(value + 1);
+    for (let amount = 0; amount <= value; amount++) if (reachable[amount]) {
+      for (let count = 0; count <= chip.quantity && amount + count * chip.value <= value; count++) next[amount + count * chip.value] = 1;
+    }
+    reachable.set(next);
+  }
+  return reachable[value] === 1;
+}
+
 export const blindFields = {
   openingSmall: { label: "Opening small blind", initial: "25", min: 1, max: MAX_STACK },
   chipStep: { label: "Chip increment", initial: "25", min: 1, max: MAX_STACK },

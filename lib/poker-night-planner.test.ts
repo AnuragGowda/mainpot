@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distributeChips, generateBlinds, MAX_CHIPS, MAX_STACK, readValue, readWhole } from "./poker-night-planner";
+import { canMakeChipValue, distributeChips, generateBlinds, MAX_CHIPS, MAX_STACK, readValue, readWhole } from "./poker-night-planner";
 
 describe("poker chip distribution", () => {
   it("parses exact cents and whole tournament points", () => {
@@ -86,6 +86,10 @@ describe("poker chip distribution", () => {
 const defaultBlinds = { openingSmall: 25, chipStep: 25, levels: 12, levelMinutes: 15, risePercent: 40, breakEvery: 4, breakMinutes: 10 };
 
 describe("tournament blind schedules", () => {
+  it("checks blind combinations against the actual chip quantities", () => {
+    expect(canMakeChipValue(50, [{ value: 25, quantity: 200 }])).toBe(true);
+    expect(canMakeChipValue(75, [{ value: 25, quantity: 2 }])).toBe(false);
+  });
   it("rounds upward when necessary, doubles small blinds, and counts only breaks before another level", () => {
     const schedule = generateBlinds(defaultBlinds)!;
     expect(schedule.playingMinutes).toBe(180);
