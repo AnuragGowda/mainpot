@@ -16,7 +16,7 @@ export default function SiteFooter() {
             <p className="mt-1 max-w-prose wrap-anywhere text-xs">© {new Date().getFullYear()} Mainpot contributors · Open source under the MIT License · Hosted or self-hosted.</p>
           </div>
         </div>
-        <nav aria-label="Footer navigation" className="grid grid-cols-2 gap-x-4 text-left sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
+        <nav aria-label="Footer navigation" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-4 text-left wrap-anywhere sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
           <Link href="/poker-settlement-calculator" className={footerLink}>Settlement calculator</Link>
           <Link href="/poker-night-planner" className={footerLink}>Poker night planner</Link>
           <Link href="/self-host" className={footerLink}>Self-host</Link>

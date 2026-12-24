@@ -220,7 +220,7 @@ export default function SignInPage() {
   return (
     <div className="min-h-screen bg-[#f7f8f6]">
       <SiteNav />
-      <main tabIndex={-1} id="main-content" className="mx-auto grid w-full max-w-5xl items-center gap-12 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1fr_440px] lg:py-20">
+      <main tabIndex={-1} id="main-content" className="mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-12 px-[16px] py-10 wrap-anywhere sm:px-6 sm:py-14 lg:grid-cols-[1fr_440px] lg:py-20">
         <section className="hidden lg:block">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gray-700">
             Keep your history
@@ -233,7 +233,7 @@ export default function SignInPage() {
           </p>
         </section>
 
-        <Card padding="lg" className="border-gray-200/80 shadow-xl shadow-gray-900/5">
+        <Card padding="none" className="min-w-0 border-gray-200/80 p-[20px] shadow-xl shadow-gray-900/5 sm:p-8">
           {!isSupabaseConfigured ? (
             <div className="text-center">
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-amber-100 text-xl" aria-hidden="true">

@@ -22,7 +22,7 @@ const checklist = {
 
 export function HostGuide() {
   return (
-    <section id="host-guide" aria-labelledby="host-guide-title" className="border-t border-(--ante-border) pt-8 sm:pt-10">
+    <section id="host-guide" aria-labelledby="host-guide-title" className="border-t border-(--ante-border) pt-8 wrap-anywhere sm:pt-10">
       <h2 id="host-guide-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">Home game setup guide</h2>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">The host sheet prints your current stack split and checklist. Select Tournament in chip distribution to include the blind schedule.</p>
       <ol className="mt-5 grid gap-4 sm:grid-cols-3 sm:gap-6">

@@ -66,20 +66,11 @@ export default function SettlementCalculator() {
   const incompleteAmounts = players.some(
     (player) => !player.moneyIn.trim() || !player.stacksOut.trim()
   );
-  const nameCounts = players.reduce((counts, player) => {
-    const key = lobbyNameKey(player.name);
-    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-    return counts;
-  }, new Map<string, number>());
-  const duplicateNameIds = new Set(players.filter((player) => {
-    const key = lobbyNameKey(player.name);
-    return Boolean(key) && (nameCounts.get(key) ?? 0) > 1;
-  }).map((player) => player.id));
 
   const result = useMemo(() => {
     const rows = players.map((player, index) => ({
       ...player,
-      name: player.name.trim() || `Player ${index + 1}`,
+      name: lobbyNameKey(player.name) ? player.name.trim() : `Player ${index + 1}`,
       moneyIn: validateCurrencyAmount(player.moneyIn, { allowBlank: true }) ? 0 : Number(player.moneyIn),
       stacksOut: validateCurrencyAmount(player.stacksOut, { allowBlank: true }) ? 0 : Number(player.stacksOut),
     }));
@@ -96,9 +87,14 @@ export default function SettlementCalculator() {
       name: player.name,
       net: round2(player.stacksOut - player.moneyIn),
     }));
-    const duplicateNames = baseNets.some((player, index) =>
-      baseNets.slice(0, index).some((other) => lobbyNameKey(other.name) === lobbyNameKey(player.name)),
-    );
+    const firstSeat = new Map<string, number>();
+    const duplicateNameIds = new Set<number>();
+    for (const row of rows) {
+      const key = lobbyNameKey(row.name);
+      const first = firstSeat.get(key);
+      if (first === undefined) firstSeat.set(key, row.id);
+      else duplicateNameIds.add(first).add(row.id);
+    }
     const eligiblePlayers = baseNets.filter((player) =>
       difference > 0 ? player.net < -0.005 : player.net > 0.005
     );
@@ -146,7 +142,7 @@ export default function SettlementCalculator() {
               : undefined,
           })
         : baseNets;
-    const transfers = allocationValid && !duplicateNames
+    const transfers = allocationValid && duplicateNameIds.size === 0
       ? calculateMinTransfers(adjustedNets)
       : [];
 
@@ -163,10 +159,11 @@ export default function SettlementCalculator() {
       baseNets,
       adjustedNets,
       transfers,
-      duplicateNames,
+      duplicateNameIds,
     };
   }, [allocationMethod, customAmounts, players, selectedPlayerIds]);
 
+  const { duplicateNameIds } = result;
   const discrepancyAmount = Math.abs(result.difference);
   const affectedSide = result.difference < 0 ? "winners" : "losing players";
   const presetTitle =
@@ -288,7 +285,7 @@ export default function SettlementCalculator() {
                       placeholder={`Player ${index + 1}`}
                       className={inputClass}
                     />
-                    {duplicateNameIds.has(player.id) ? <p id={`player-name-error-${player.id}`} className="mt-1 text-xs text-red-700">Choose a different name; payment instructions need unique names.</p> : null}
+                    {duplicateNameIds.has(player.id) && <p id={`player-name-error-${player.id}`} className="mt-1 text-xs text-red-700">Name already in use. Try adding an initial.</p>}
                   </div>
                   <div className="col-span-2 row-start-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] items-start gap-2 md:contents">
                     <div className="min-w-0">
@@ -380,7 +377,16 @@ export default function SettlementCalculator() {
               </div>
             </dl>
 
-            {result.balanced ? (
+            {duplicateNameIds.size > 0 ? (
+              <div role="alert" className="pt-4 text-sm leading-6 text-gray-800">
+                <p className="font-semibold">Payments on hold</p>
+                <p>Give each highlighted player a different name so everyone knows who to pay.</p>
+                <button type="button" className="min-h-11 font-medium underline underline-offset-4"
+                  onClick={() => document.getElementById(`player-${players.find((player) => duplicateNameIds.has(player.id))?.id}`)?.focus()}>
+                  Review names
+                </button>
+              </div>
+            ) : result.balanced ? (
               <p role="status" className="flex items-center gap-2 border-b border-gray-300 py-4 font-semibold text-emerald-800">
                 <Check aria-hidden="true" className="size-5 shrink-0" /> Totals match
               </p>
@@ -597,12 +603,12 @@ export default function SettlementCalculator() {
               </div>
             )}
 
-            {result.allocationValid && (
+            {result.allocationValid && duplicateNameIds.size === 0 && (
               <div className="pt-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <h3 className="font-semibold text-gray-950">{result.balanced ? "Payment list" : "Adjusted payment preview"}</h3>
                   <span className="text-sm font-medium text-gray-600">
-                    {result.duplicateNames ? "Payments on hold" : `${result.transfers.length} ${result.transfers.length === 1 ? "payment" : "payments"}`}
+                    {`${result.transfers.length} ${result.transfers.length === 1 ? "payment" : "payments"}`}
                   </span>
                 </div>
                 {!result.balanced && (
@@ -610,11 +616,7 @@ export default function SettlementCalculator() {
                     Includes the proposed {formatCurrency(discrepancyAmount)} adjustment.
                   </p>
                 )}
-                {result.duplicateNames ? (
-                  <p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm leading-6 text-red-800">
-                    Choose a different name for each player before showing payment instructions. Names that differ only by spacing, case, or Unicode formatting are treated as the same person.
-                  </p>
-                ) : result.transfers.length ? (
+                {result.transfers.length ? (
                   <ol className="mt-2 divide-y divide-gray-200 border-y border-gray-300">
                     {result.transfers.map((transfer) => (
                       <li key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3 text-sm">

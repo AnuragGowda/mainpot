@@ -32,18 +32,19 @@ export default function FeedbackPage() {
   return (
     <div className="min-h-screen bg-[#f7f8f6]">
       <SiteNav />
-      <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-16">
+      <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-4xl px-[16px] py-8 wrap-anywhere sm:px-6 sm:py-16">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Feedback</p>
           <h1 className="mt-4 text-3xl font-semibold tracking-[-0.04em] text-gray-950 wrap-anywhere sm:text-5xl">Send us feedback.</h1>
           <p className="mt-5 text-lg leading-8 text-gray-600">Something broken, confusing, or missing? We’d like to hear about it.</p>
         </div>
 
-        <div className="mt-8 rounded-xl border border-gray-200 bg-white p-5 sm:p-6">
+        <div className="@container mt-8 rounded-xl border border-gray-200 bg-white p-[16px] sm:p-6">
           <h2 className="text-lg font-semibold text-gray-950">Email us</h2>
           <p className="mt-2 text-sm leading-6 text-gray-600">For ideas, bugs, or private account and game-access help. No GitHub account needed.</p>
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-4 inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-lg bg-gray-950 px-4 text-sm font-semibold text-white hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
-            <Mail aria-hidden size={17} className="shrink-0" /> <span className="wrap-anywhere">{SUPPORT_EMAIL}</span>
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-4 inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg bg-gray-950 px-[12px] py-2 text-sm font-semibold text-white hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
+            <Mail aria-hidden size={17} className="hidden shrink-0 @min-[14rem]:block" />
+            <span>{SUPPORT_EMAIL.split("@")[0]}@<wbr />{SUPPORT_EMAIL.split("@")[1]}</span>
           </a>
         </div>
 

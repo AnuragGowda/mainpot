@@ -142,10 +142,10 @@ export default function HeroGameDemo() {
               </p>
               <ul className="flex flex-1 flex-col divide-y divide-gray-200">
                 {players.map(({ initials, name, totalIn, cashOut }) => (
-                  <li key={name} className="flex min-h-10 flex-1 items-center gap-2 px-3 py-1.5 text-sm sm:px-4">
-                    <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-gray-700">{initials}</span>
-                    <span className="flex-1 font-medium">{name}</span>
-                    <span className="font-semibold tabular-nums">{phase === "live" ? totalIn : cashOut}</span>
+                  <li key={name} className="flex min-h-10 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 px-[12px] py-1.5 text-sm sm:px-4">
+                    <span aria-hidden="true" className="grid size-[28px] shrink-0 place-items-center rounded-full bg-white text-[12px] font-semibold text-gray-700">{initials}</span>
+                    <span className="font-medium wrap-anywhere">{name}</span>
+                    <span className="ml-auto font-semibold tabular-nums">{phase === "live" ? totalIn : cashOut}</span>
                   </li>
                 ))}
               </ul>

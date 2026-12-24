@@ -108,8 +108,8 @@ export function getEarlyCashOutReview(snapshot: GameSnapshot, request: EarlyCash
 
 /** Returns the one fixed host/player payment for a locked early cash-out. */
 export function getEarlyCashOutTransfer(
-  earlyCashOut: EarlyCashOut,
-  players: Player[]
+  earlyCashOut: Pick<EarlyCashOut, "player_id" | "bank_player_id" | "status" | "net_amount">,
+  players: Pick<Player, "id" | "name">[]
 ): Transfer | null {
   const net = earlyCashOut.net_amount;
   const bank = players.find((player) => player.id === earlyCashOut.bank_player_id);
@@ -141,7 +141,7 @@ export function getEarlyCashOutTransfer(
  */
 export function rollForwardEarlyCashOuts(
   nets: PlayerNet[],
-  earlyCashOuts: EarlyCashOut[]
+  earlyCashOuts: Pick<EarlyCashOut, "player_id" | "bank_player_id" | "status" | "net_amount" | "locked_at">[]
 ): PlayerNet[] {
   const remaining = new Map(nets.map((player) => [player.playerId, { ...player }]));
   const locked = earlyCashOuts
@@ -225,7 +225,7 @@ export function isPlayerInTransfer(
  */
 export function applyFundingAdjustments(
   players: PlayerNet[],
-  buyIns: BuyIn[]
+  buyIns: Pick<BuyIn, "player_id" | "fronted_by_player_id" | "amount">[]
 ): PlayerNet[] {
   const adjustments = new Map<string, number>();
 

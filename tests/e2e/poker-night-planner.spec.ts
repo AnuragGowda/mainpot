@@ -182,6 +182,18 @@ test("prints an edited cash or tournament reference without the interactive cont
 test("keeps tournament printing aligned with available blind chips", async ({ page }) => {
   await page.goto(path);
   await page.getByRole("radio", { name: "Tournament" }).check();
+  const print = page.getByRole("button", { name: "Print host sheet" });
+  const firstChip = page.getByLabel("Denomination 1", { exact: true });
+  await firstChip.fill("200");
+  await expect(print).toBeDisabled();
+  await expect(blindResult(page)).toContainText("Level 1 needs 25/50 blinds");
+  await page.emulateMedia({ media: "print" });
+  const sheet = page.getByRole("article", { name: "Poker night host sheet" });
+  await expect(sheet).toContainText("Your chips can’t cover both");
+  await expect(sheet.getByText("Small blind", { exact: true })).toHaveCount(0);
+  await page.emulateMedia({ media: "screen" });
+  await firstChip.fill("25");
+  await expect(print).toBeEnabled();
   await page.getByLabel("Players", { exact: true }).fill("2");
   await page.getByLabel("Starting stack", { exact: true }).fill("25");
   await page.getByLabel("Denomination 1", { exact: true }).fill("25");
@@ -190,8 +202,8 @@ test("keeps tournament printing aligned with available blind chips", async ({ pa
     await page.getByLabel(label, { exact: true }).fill("0");
   }
   await expect(page.getByRole("button", { name: "Print host sheet" })).toBeEnabled();
-  await page.getByLabel("Available chips 1", { exact: true }).fill("2");
+  await page.getByLabel("Available chips 1", { exact: true }).fill("4");
   await expect(page.getByRole("button", { name: "Print host sheet" })).toBeDisabled();
-  await expect(page.getByText(/Level 2 needs 50\/100 blinds/)).toBeVisible();
+  await expect(blindResult(page)).toContainText("Level 2 needs 50/100 blinds");
   await expect(page.getByRole("link", { name: "Correct the blind schedule" })).toHaveAttribute("href", "#tournament-blinds");
 });

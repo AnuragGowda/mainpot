@@ -1,41 +1,77 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-test.describe("public calculator safety and narrow readability", () => {
-  test("does not publish ambiguous payments and recovers after a rename", async ({ page }) => {
-    await page.goto("/poker-settlement-calculator");
-    await page.getByRole("button", { name: "Clear example" }).click();
-    const names = page.locator('input[placeholder^="Player"]');
-    await names.nth(0).fill(" Alex ");
-    await names.nth(1).fill("alex");
-    await page.getByLabel("Money in for  Alex ").fill("40");
-    await page.getByLabel("Final stack for  Alex ").fill("0");
-    await page.getByLabel("Money in for alex").fill("0");
-    await page.getByLabel("Final stack for alex").fill("40");
-    await expect(page.getByRole("alert")).toContainText("Choose a different name");
-    await expect(page.getByText("Alex", { exact: true }).last()).toBeVisible();
-    await names.nth(1).fill("Jordan");
-    await expect(page.getByRole("alert")).toHaveCount(0);
-    await expect(page.getByText("Alex", { exact: true }).last()).toBeVisible();
-  });
+async function openWorksheet(page: Page) {
+  await page.goto("/poker-settlement-calculator");
+  await page.getByRole("button", { name: "Clear example" }).click();
+  await page.locator("#money-in-1").fill("20");
+  await page.locator("#money-in-2").fill("20");
+  await page.locator("#stacks-out-1").fill("30");
+  await page.locator("#stacks-out-2").fill("10");
+}
 
-  test("holds mismatch adjustments when names collide, and has no 320px overflow at 200% root text", async ({ page }) => {
-    await page.goto("/poker-settlement-calculator");
-    await page.getByRole("button", { name: "Clear example" }).click();
-    const names = page.locator('input[placeholder^="Player"]');
-    await names.nth(0).fill("Sam");
-    await names.nth(1).fill("ＳＡＭ");
-    await page.getByLabel("Money in for Sam").fill("40");
-    await page.getByLabel("Final stack for Sam").fill("0");
-    await page.getByLabel("Money in for ＳＡＭ").fill("0");
-    await page.getByLabel("Final stack for ＳＡＭ").fill("30");
-    await expect(page.getByRole("alert")).toContainText("Choose a different name");
-    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-    for (const path of ["/", "/feedback", "/poker-settlement-calculator"]) {
-      await page.goto(path);
-      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+test("matches the room's name rules, including labels generated for blank seats", async ({ page }) => {
+  await openWorksheet(page);
+  const results = page.locator("#calculator-results");
+  const first = page.locator("#player-1");
+  const second = page.locator("#player-2");
+  await expect(results.getByRole("listitem")).toHaveText(/Player 2 pays Player 1/);
+  for (const [a, b] of [["Sam", "Sam"], [" Sam ", "ＳＡＭ"], ["Player 2", ""], ["Sam Lee", "sam   lee"]]) {
+    await first.fill(a);
+    await second.fill(b);
+    await expect(results.getByRole("alert")).toContainText("Payments on hold");
+    await expect(results.getByRole("listitem")).toHaveCount(0);
+    for (const input of [first, second]) {
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await expect(input).toHaveAccessibleDescription(/Name already in use/);
     }
-    await expect(page.getByRole("heading", { name: "Poker settlement calculator" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Settlement worksheet" })).toBeVisible();
-  });
+  }
+  await results.getByRole("button", { name: "Review names" }).click();
+  await expect(first).toBeFocused();
+  await first.fill("Sam");
+  await second.fill("Jordan");
+  await expect(results.getByRole("alert")).toHaveCount(0);
+  await expect(results.getByRole("listitem")).toContainText("Jordan pays Sam");
+  await expect(results.getByRole("listitem")).toContainText("$10.00");
+});
+
+test("defers discrepancy choices until the players are distinguishable", async ({ page }) => {
+  await openWorksheet(page);
+  await page.locator("#stacks-out-2").fill("5");
+  const results = page.locator("#calculator-results");
+  await page.locator("#player-1").fill("Sam");
+  await page.locator("#player-2").fill("ＳＡＭ");
+  await expect(results.getByRole("alert")).toContainText("Payments on hold");
+  await expect(results.getByText("Agreed adjustment")).toHaveCount(0);
+  await page.locator("#player-2").fill("Sam B");
+  await expect(results.getByText("Agreed adjustment")).toBeVisible();
+  await expect(results.getByText(/exceed final stacks by/)).toContainText("$5.00");
+});
+
+async function expectContentFits(group: Locator) {
+  await expect(group.first()).toBeVisible();
+  const overflows = await group.evaluateAll((nodes) => nodes.filter((node) => {
+    const box = node.getBoundingClientRect();
+    return node.scrollWidth > node.clientWidth + 1 || box.left < -1 || box.right > window.innerWidth + 1;
+  }).map((node) => node.textContent));
+  expect(overflows).toEqual([]);
+}
+
+test("keeps the demo's dollar amounts and the feedback address readable at 320px and 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const path of ["/", "/feedback", "/poker-settlement-calculator", "/signin", "/privacy", "/terms"]) {
+    await page.goto(path);
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await page.evaluate(() => document.fonts.ready);
+    await expectContentFits(page.locator("main h1"));
+    if (path === "/") {
+      const rows = page.locator(".ante-demo-stage li");
+      await expect(rows).toHaveCount(4);
+      await expectContentFits(rows);
+      await expectContentFits(rows.getByText("$120", { exact: true }));
+    } else if (path === "/feedback") {
+      await expectContentFits(page.locator('main a[href^="mailto:"]'));
+    }
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+  }
 });

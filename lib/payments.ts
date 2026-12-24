@@ -40,6 +40,21 @@ function localKey(gameId: string): string {
   return `ante_settlement_payments_${gameId}`;
 }
 
+export interface PaymentStatusRow {
+  from_player_id: string;
+  to_player_id: string;
+  amount: number | string;
+  mode: SettlementMode;
+  settled: boolean;
+}
+
+export function paymentStatusFromRow(row: PaymentStatusRow): SettlementPaymentStatus {
+  return {
+    key: [row.mode, row.from_player_id, row.to_player_id, Number(row.amount).toFixed(2)].join(":"),
+    settled: Boolean(row.settled),
+  };
+}
+
 export async function getSettlementPaymentStatuses(gameId: string): Promise<SettlementPaymentStatus[]> {
   const supabase = getBrowserSupabase();
   if (!supabase) {
@@ -59,10 +74,7 @@ export async function getSettlementPaymentStatuses(gameId: string): Promise<Sett
     .select("from_player_id,to_player_id,amount,mode,settled")
     .eq("game_id", gameId);
   if (error) throw new Error(`Could not load payment status: ${error.message}`);
-  return (data ?? []).map((row) => ({
-    key: [row.mode, row.from_player_id, row.to_player_id, Number(row.amount).toFixed(2)].join(":"),
-    settled: Boolean(row.settled),
-  }));
+  return (data ?? []).map(paymentStatusFromRow);
 }
 
 export async function setSettlementPaymentStatus(

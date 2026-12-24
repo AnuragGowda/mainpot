@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMakeChipValue, distributeChips, generateBlinds, MAX_CHIPS, MAX_STACK, readValue, readWhole } from "./poker-night-planner";
+import { checkBlindPair, distributeChips, generateBlinds, MAX_CHIPS, MAX_STACK, readValue, readWhole } from "./poker-night-planner";
 
 describe("poker chip distribution", () => {
   it("parses exact cents and whole tournament points", () => {
@@ -87,8 +87,15 @@ const defaultBlinds = { openingSmall: 25, chipStep: 25, levels: 12, levelMinutes
 
 describe("tournament blind schedules", () => {
   it("checks blind combinations against the actual chip quantities", () => {
-    expect(canMakeChipValue(50, [{ value: 25, quantity: 200 }])).toBe(true);
-    expect(canMakeChipValue(75, [{ value: 25, quantity: 2 }])).toBe(false);
+    expect(checkBlindPair(25, 50, [{ value: 25, quantity: 3 }])).toBe("possible");
+    expect(checkBlindPair(25, 50, [{ value: 25, quantity: 2 }, { value: 100, quantity: 100 }])).toBe("impossible");
+    expect(checkBlindPair(25, 50, [{ value: 25, quantity: 0 }])).toBe("impossible");
+    expect(checkBlindPair(50_000_000, 100_000_000, [{ value: 1_000_000, quantity: 150 }])).toBe("possible");
+  });
+  it("finds non-greedy splits without spending a chip twice", () => {
+    const inventory = [{ value: 4, quantity: 3 }, { value: 3, quantity: 2 }];
+    expect(checkBlindPair(6, 12, inventory)).toBe("possible");
+    expect(checkBlindPair(5, 10, inventory)).toBe("impossible");
   });
   it("rounds upward when necessary, doubles small blinds, and counts only breaks before another level", () => {
     const schedule = generateBlinds(defaultBlinds)!;

@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import Input from "@/components/ui/Input";
 import {
-  blindFields, canMakeChipValue, generateBlinds, MAX_BLIND, number, readWhole, type BlindSchedule, type BlindSettings, type Chip,
+  blindFields, checkBlindPair, generateBlinds, MAX_BLIND, number, readWhole, type BlindSchedule, type BlindSettings, type Chip,
 } from "@/lib/poker-night-planner";
 import styles from "./planner.module.css";
 
@@ -37,8 +37,17 @@ export function planBlinds(draft: BlindDraft, inventory?: readonly Chip[]) {
   const schedule = generateBlinds(settings);
   if (!schedule) return { errors, message: `Big blinds exceed ${number.format(MAX_BLIND)} points. Lower the opening blind or target percentage, or use fewer levels.` };
   if (inventory) {
-    const impossible = schedule.rows.find((row) => row.kind === "level" && (!canMakeChipValue(row.small, inventory) || !canMakeChipValue(row.big, inventory)));
-    if (impossible && impossible.kind === "level") return { errors, message: `Level ${impossible.level} needs ${number.format(impossible.small)}/${number.format(impossible.big)} blinds that your available chips cannot make. Add chips or shorten the schedule.` };
+    if (!inventory.length) return { errors, message: "Finish the chip split to check the blinds." };
+    for (const row of schedule.rows) {
+      if (row.kind !== "level") continue;
+      const result = checkBlindPair(row.small, row.big, inventory);
+      if (result === "possible") continue;
+      const pair = `${number.format(row.small)}/${number.format(row.big)}`;
+      const message = result === "unverified"
+        ? `Couldn’t verify ${pair} at level ${row.level}. Try fewer chip values or levels.`
+        : `Level ${row.level} needs ${pair} blinds. Your chips can’t cover both. Add chips or change the opening blind and increment.`;
+      return { errors, message };
+    }
   }
   return { errors, schedule, settings };
 }

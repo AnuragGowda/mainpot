@@ -19,12 +19,23 @@ Mainpot should feel like a clear table ledger. Lead with the task for the curren
 - Show proposed transfers before locking. Keep corrections reachable, explain any mismatch next to the payment hold, and keep finalized payment controls in one ledger.
 - Keep names out of recap images and captions. Show amounts and losses only after an explicit choice each time the editor opens. The private payment record remains separate.
 - At 320 CSS px and with larger type, let rows wrap before reducing icon sizes or cutting off digits. Keep QR placement independent of the title length. Keep the last demo frame visible until replay.
+- Use the same player-name matching in the calculator and the room. Include generated seat labels when checking for collisions. Identify both seats beside their inputs and wait for distinct names before showing transfers or adjustment choices.
+- In Recent games, keep the game name and net result together. Give payment status and Rematch a separate line. Use labeled icons when account navigation cannot fit. Let the history load while checking the visible games in one batch. Missing progress means the check failed, and the affected games can be retried.
+- On a short landscape screen, scroll the whole recap so the preview has room. Keep the privacy choice beside Share. In portrait, keep Share within reach while the card scrolls.
+
+## How to review a change
+
+Start with a normal four-player game, then repeat the same task with long names, missing or duplicate values, large amounts and enlarged text. Inspect the rendered text and controls, including anything inside a clipped container. A page can be the correct width while a number or a link is invisible.
+
+Impeccable helps review hierarchy, contrast, spacing and interaction states. Break UI helps choose difficult inputs for those checks. The skills guide review when invoked. Encode repeatable failures in tests so other contributors get the same protection without installing either skill.
 
 ## What CI checks
 
 The existing browser job discovers `tests/e2e/design-regression.spec.ts` through the standard Playwright config. It asserts entry field contrast, phone target size and action placement, unobscured validation focus, useful join correction, and page-width reflow at 320, 390, and 1440 CSS px. It also checks keyboard traversal of a seven-seat room and cash-out form at 390 px, notice placement, and keyboard playback and pause on the landing example. Lint and TypeScript check code conventions. Palette, hierarchy, spacing at other screen sizes, and native-device behavior still need review.
 
 The default browser suite also covers the room, settlement presentation and planner. It checks the early payout confirmation, maximum amounts, exported recap files, keyboard navigation and print layout. Font scaling checks wait for the computed root size before measuring. For a local pass across the five configured browser profiles, set `PLAYWRIGHT_ALL_DEVICES=1` when running `npm run test:e2e`.
+
+`public-readability.spec.ts` checks duplicate-name recovery and 320 px layouts with 200% text. The planner tests also check that changing the chip set invalidates an impossible printed schedule. The payment tests in `lib/dashboard-payments.test.ts` count actual requests from the query builder against a synthetic response. The account flow in the Realtime suite checks failed reads, retry and the signed-in dashboard at 200% text against a local Supabase stack.
 
 Run the focused suite in a local checkout with browser-local fixtures.
 

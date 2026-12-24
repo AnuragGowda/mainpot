@@ -50,10 +50,25 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
     await expect(page.locator('[data-testid="payment-ledger"]')).toBeVisible({ timeout: 15_000 });
 
+    const paymentBatch = (url: URL) => url.pathname.endsWith("/rest/v1/games")
+      && !!url.searchParams.get("select")?.includes("payments:settlement_payments");
+    await page.route(paymentBatch, (route) => route.fulfill({ status: 400, json: { message: "Temporary error" } }), { times: 1 });
     await page.goto("/dashboard");
-    await expect(page.getByRole("link", { name: "Account polish game", exact: true })).toBeVisible();
+    const gameTitle = page.getByRole("link", { name: "Account polish game", exact: true });
+    await expect(gameTitle).toBeVisible();
+    await expect(page.getByText("Payment progress unavailable · open game")).toBeVisible();
+    await page.getByRole("button", { name: "Retry payment check" }).click();
     const noTransfers = page.getByRole("link", { name: /No transfers required/ });
     await expect(noTransfers).toBeVisible();
+    const originalViewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const textSize = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+    expect(await gameTitle.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeInViewport();
+    await textSize.evaluate((node) => node.parentNode?.removeChild(node));
+    if (originalViewport) await page.setViewportSize(originalViewport);
     await captureCopyAudit(page, "dashboard-history");
     await page.screenshot({ path: `docs/audits/2026-09-26/evidence/account-payments-${test.info().project.name}.png`, fullPage: true });
     await noTransfers.click();

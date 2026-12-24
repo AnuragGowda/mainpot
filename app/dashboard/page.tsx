@@ -20,7 +20,7 @@ import { cancelAccountDeletion, exportMyAccountData, getAccountDeletionRequest, 
 import { getCurrentUser } from "@/lib/auth-client";
 import { formatCurrency, formatSignedNet } from "@/lib/format";
 import { getProfileById, isUsernameTaken, updateProfile } from "@/lib/friends";
-import { getFriendsStats, getUnfinishedGames, getUserGames, getUserStats } from "@/lib/stats";
+import { getFriendsStats, getRecentPaymentProgress, getUnfinishedGames, getUserGames, getUserStats } from "@/lib/stats";
 import { friendLabel, getIncomingGameInvites, respondToGameInvite, type IncomingGameInviteMetadata } from "@/lib/invites";
 import { SUPPORT_EMAIL } from "@/lib/product";
 import type { AccountDeletionRequest } from "@/lib/account-data";
@@ -60,6 +60,13 @@ function resultClass(value: number) {
   if (value > 0) return "text-emerald-700";
   if (value < 0) return "text-red-600";
   return "text-gray-700";
+}
+
+function paymentLabel(progress: GameHistory["paymentProgress"]) {
+  if (progress === undefined) return "Checking payments…";
+  if (progress === null) return "Payment progress unavailable · open game";
+  if (progress.total === 0) return "No transfers required";
+  return `${progress.markedSent}/${progress.total} payments marked sent${progress.markedSent < progress.total ? " · review payments" : ""}`;
 }
 
 export default function DashboardPage() {
@@ -154,6 +161,24 @@ export default function DashboardPage() {
     void load();
     return () => { loadGeneration.current += 1; };
   }, [load]);
+
+  // Let the account and history render before checking any payment plans.
+  useEffect(() => {
+    const pending = games.filter((game) => game.paymentProgress === undefined);
+    if (!pending.length) return;
+    const controller = new AbortController();
+    void withTimeout(getRecentPaymentProgress(pending, controller.signal), "Payment check timed out.", 6_000)
+      .catch(() => null)
+      .then((progress) => {
+        if (controller.signal.aborted) return;
+        setGames((current) => current !== games ? current : current.map((game) =>
+          game.paymentProgress === undefined
+            ? { ...game, paymentProgress: progress?.get(game.gameId) ?? null }
+            : game
+        ));
+      });
+    return () => controller.abort();
+  }, [games]);
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -314,9 +339,9 @@ export default function DashboardPage() {
       <SiteNav />
       <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         <section className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-4">
             <Avatar profile={profile} email={user.email} size="lg" />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-auto basis-32 wrap-anywhere">
               <p className="text-sm font-medium text-gray-600">Your poker ledger</p>
               <h1 className="break-words text-3xl font-semibold tracking-tight text-gray-950">
                 {profile?.display_name || user.email?.split("@")[0] || "Player"}
@@ -414,7 +439,7 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
-        {!isFirstUse && !sectionErrors.Statistics ? <section aria-label="Poker statistics" className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {!isFirstUse && !sectionErrors.Statistics ? <section aria-label="Poker statistics" className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 sm:gap-4 lg:grid-cols-4">
           {statCards.map((item) => (
             <Card key={item.label} padding="sm" className="min-w-0 rounded-xl">
               <p className="text-xs font-medium uppercase tracking-wider text-gray-500">{item.label}</p>
@@ -429,14 +454,14 @@ export default function DashboardPage() {
               <h2 className="font-semibold text-gray-950">Start your first table</h2>
               <p className="mt-1 text-sm text-gray-600">Create a game, then add your regulars when they join.</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Link href="/create" className="inline-flex h-10 items-center justify-center rounded-lg bg-gray-950 px-3 text-sm font-medium text-white hover:bg-gray-800">New game</Link>
               <Link href="/friends" className="inline-flex h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 hover:bg-gray-50">Find friends</Link>
             </div>
           </Card>
         ) : <div className="mt-6 grid gap-6 lg:grid-cols-[1.55fr_1fr]">
           <Card padding="none" className="overflow-hidden rounded-xl">
-            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4">
               <div>
                 <h2 className="font-semibold text-gray-950">Recent games</h2>
                 <p className="text-sm text-gray-500">Final game results. Payments may still be outstanding.</p>
@@ -446,29 +471,29 @@ export default function DashboardPage() {
             {sectionErrors["Recent games"] ? <p className="px-5 py-8 text-sm text-gray-600">Game history is unavailable. Use Retry dashboard to load your results.</p> : games.length ? (
               <ul className="divide-y divide-gray-100">
                 {games.map((game) => (
-                  <li key={game.gameId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                    <div className="min-w-0">
+                  <li key={game.gameId} className="px-4 pt-4 pb-2 wrap-anywhere sm:px-5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                       <Link
                         href={`/game/${game.gameCode}`}
-                        className="block truncate font-medium text-gray-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
+                        className="block wrap-anywhere font-medium text-gray-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
                       >
                         {game.gameName}
                       </Link>
-                      <p className="mt-0.5 text-xs text-gray-500">
-                        {game.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · {game.playerCount} {game.playerCount === 1 ? "player" : "players"} · {formatCurrency(game.buyInAmount)} buy-in
-                      </p>
-                      <Link href={`/game/${game.gameCode}#payment-ledger`} className="mt-1 inline-block text-xs font-medium text-gray-700 underline underline-offset-2">
-                        {game.paymentProgress == null ? "Payment progress unavailable · open game" : game.paymentProgress.total === 0 ? "No transfers required" : `${game.paymentProgress.markedSent}/${game.paymentProgress.total} payments marked sent${game.paymentProgress.markedSent < game.paymentProgress.total ? " · review payments" : ""}`}
-                      </Link>
-                    </div>
-                    <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-                      <p className={`break-words font-semibold tabular-nums ${resultClass(game.netResult)}`}>
+                      <p className={`font-semibold tabular-nums ${resultClass(game.netResult)}`}>
                         {formatSignedNet(game.netResult)}
                       </p>
+                    </div>
+                    <p className="mt-0.5 text-xs text-gray-600">
+                      {game.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · {game.playerCount} {game.playerCount === 1 ? "player" : "players"} · {formatCurrency(game.buyInAmount)} buy-in
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-x-2">
+                      <Link href={`/game/${game.gameCode}#payment-ledger`} className="inline-flex min-h-[44px] flex-auto basis-32 items-center py-1 text-xs font-medium text-gray-700 underline underline-offset-2">
+                        {paymentLabel(game.paymentProgress)}
+                      </Link>
                       <Link
                         href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}&rematch=${encodeURIComponent(game.gameCode)}`}
                         aria-label={`Play ${game.gameName} again`}
-                        className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-gray-600 transition hover:bg-gray-100 hover:text-gray-950"
+                        className="inline-flex min-h-[44px] items-center rounded-md text-xs font-semibold text-gray-600 transition hover:text-gray-950 hover:underline"
                       >
                         Rematch
                       </Link>
@@ -483,10 +508,17 @@ export default function DashboardPage() {
                 <Link href="/create" className="mt-5 inline-block text-sm font-semibold text-gray-900">Create a game →</Link>
               </div>
             )}
+            {games.some((game) => game.paymentProgress === null) && (
+              <div className="border-t border-gray-100 px-5 py-3">
+                <Button variant="secondary" size="sm" onClick={() => setGames((current) =>
+                  current.map((game) => game.paymentProgress === null ? { ...game, paymentProgress: undefined } : game)
+                )}>Retry payment check</Button>
+              </div>
+            )}
           </Card>
 
           <Card padding="none" className="overflow-hidden rounded-xl">
-            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4">
               <div>
                 <h2 className="font-semibold text-gray-950">Friends</h2>
                 <p className="text-sm text-gray-500">Ranked by total game result</p>

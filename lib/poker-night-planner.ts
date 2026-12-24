@@ -179,17 +179,41 @@ type BlindRow = { start: number; minutes: number } & (
 );
 export type BlindSchedule = { rows: BlindRow[]; playingMinutes: number; totalMinutes: number };
 
-export function canMakeChipValue(value: number, inventory: readonly Chip[]) {
-  const reachable = new Uint8Array(value + 1);
-  reachable[0] = 1;
-  for (const chip of inventory) {
-    const next = new Uint8Array(value + 1);
-    for (let amount = 0; amount <= value; amount++) if (reachable[amount]) {
-      for (let count = 0; count <= chip.quantity && amount + count * chip.value <= value; count++) next[amount + count * chip.value] = 1;
-    }
-    reachable.set(next);
+/** Both blinds must be on the table together. The same chips can be reused next hand.
+ * Search by denomination, never by face value (a blind can reach 100 million). */
+export function checkBlindPair(small: number, big: number, inventory: readonly Chip[]) {
+  const chips = inventory.filter((chip) => chip.quantity > 0 && chip.value <= big)
+    .sort((a, b) => b.value - a.value);
+  const capacity = Array<number>(chips.length + 1).fill(0);
+  const divisor = Array<number>(chips.length + 1).fill(0);
+  for (let i = chips.length - 1; i >= 0; i--) {
+    capacity[i] = capacity[i + 1] + chips[i].value * chips[i].quantity;
+    divisor[i] = gcd(divisor[i + 1], chips[i].value);
   }
-  return reachable[value] === 1;
+
+  // Bound work per keystroke for unusual chip sets. Never label a timed-out
+  // combination impossible or allow it onto a verified host sheet.
+  let attempts = 50_000;
+  function canPost(i: number, left: number, right: number): boolean {
+    if (left + right === 0) return true;
+    if (left + right > capacity[i] || left % divisor[i] || right % divisor[i]) return false;
+    if (i === chips.length - 1) return true;
+    const { value, quantity } = chips[i];
+    const minUsed = Math.max(0, Math.ceil((left + right - capacity[i + 1]) / value));
+    for (let a = Math.min(quantity, Math.floor(left / value)); a >= 0; a--) {
+      if (--attempts < 0) return false;
+      const rest = left - a * value;
+      if (rest % divisor[i + 1]) continue;
+      const maxRight = Math.min(quantity - a, Math.floor(right / value));
+      for (let b = maxRight; b >= Math.max(0, minUsed - a); b--) {
+        if (--attempts < 0) return false;
+        if (canPost(i + 1, rest, right - b * value)) return true;
+      }
+    }
+    return false;
+  }
+  if (canPost(0, small, big)) return "possible";
+  return attempts < 0 ? "unverified" : "impossible";
 }
 
 export const blindFields = {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { LogIn, LogOut } from "lucide-react";
+import { LayoutDashboard, LogIn, LogOut, UsersRound } from "lucide-react";
 import { getCurrentUser, signOutUser } from "@/lib/auth-client";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { isSupabaseConfigured } from "@/lib/supabase";
@@ -84,10 +84,10 @@ export default function SiteNav() {
 
   return (
     <header data-focus-obstacle="top" className={`app-site-nav sticky z-30 border-b border-gray-200/80 bg-white/85 backdrop-blur-xl ${entry || hasAccount ? "" : "app-public-nav"}`}>
-      <div className="@container mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
-        <Link href="/" aria-label="Mainpot home" className="group inline-flex min-h-11 min-w-0 shrink items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
-          <BrandMark className="h-7 w-7 shadow-sm transition group-hover:bg-gray-800" />
-          <span className="hidden text-lg font-semibold tracking-tight text-gray-950 min-[360px]:inline">
+      <div className="@container mx-auto flex min-h-[64px] w-full max-w-6xl flex-wrap items-center justify-between gap-[8px] px-[16px] py-[8px] sm:px-[24px]">
+        <Link href="/" aria-label="Mainpot home" className="group inline-flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
+          <BrandMark className="size-[28px] shadow-sm transition group-hover:bg-gray-800" />
+          <span className="hidden text-lg font-semibold tracking-tight text-gray-950 @min-[20.5rem]:inline">
             Mainpot
           </span>
         </Link>
@@ -97,24 +97,28 @@ export default function SiteNav() {
             <>
               <Link
                 href="/dashboard"
+                title="Dashboard"
                 aria-current={pathname === "/dashboard" ? "page" : undefined}
-                className={`${navLink} inline-flex px-2 text-xs sm:px-3 sm:text-sm ${
+                className={`${navLink} inline-flex justify-center px-2 text-xs @max-[16rem]:min-h-[44px] @max-[16rem]:w-[44px] @max-[16rem]:p-0 sm:px-3 sm:text-sm ${
                   pathname === "/dashboard" ? "bg-gray-100 text-gray-950" : ""
                 }`}
               >
-                Dashboard
+                <LayoutDashboard aria-hidden size={20} className="@min-[16rem]:hidden" />
+                <span className="@max-[16rem]:sr-only">Dashboard</span>
               </Link>
               <Link
                 href="/friends"
+                title="Friends"
                 aria-current={pathname === "/friends" ? "page" : undefined}
-                className={`${navLink} inline-flex px-2 text-xs sm:px-3 sm:text-sm ${
+                className={`${navLink} inline-flex justify-center px-2 text-xs @max-[16rem]:min-h-[44px] @max-[16rem]:w-[44px] @max-[16rem]:p-0 sm:px-3 sm:text-sm ${
                   pathname === "/friends" ? "bg-gray-100 text-gray-950" : ""
                 }`}
               >
-                Friends
+                <UsersRound aria-hidden size={20} className="@min-[16rem]:hidden" />
+                <span className="@max-[16rem]:sr-only">Friends</span>
               </Link>
-              {!home && <Link href="/create" className={`${navLink} hidden sm:inline-flex`}>New game</Link>}
-              <button type="button" onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} className={`${navLink} hidden disabled:cursor-wait disabled:opacity-60 sm:inline-flex`}>
+              {!home && <Link href="/create" className={`${navLink} hidden @min-[36rem]:inline-flex`}>New game</Link>}
+              <button type="button" onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} className={`${navLink} hidden disabled:cursor-wait disabled:opacity-60 @min-[36rem]:inline-flex`}>
                 {signingOut ? "Signing out…" : "Sign out"}
               </button>
               <button
@@ -124,36 +128,36 @@ export default function SiteNav() {
                 aria-busy={signingOut}
                 aria-label={signingOut ? "Signing out" : "Sign out"}
                 title="Sign out"
-                className={`${navLink} grid h-11 w-11 place-items-center px-0 sm:hidden`}
+                className={`${navLink} grid min-h-[44px] w-[44px] place-items-center p-0 @min-[36rem]:hidden`}
               >
-                <LogOut aria-hidden className="h-4 w-4" />
+                <LogOut aria-hidden size={18} />
               </button>
             </>
           ) : ready ? (
             <>
               {!isSupabaseConfigured && entry ? (
-                <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 sm:inline">
+                <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 @min-[36rem]:inline">
                   Local mode
                 </span>
               ) : null}
-              <Link href="/signin" className={`${navLink} hidden sm:inline-flex`}>
+              <Link href="/signin" className={`${navLink} hidden @min-[36rem]:inline-flex`}>
                 Sign in
               </Link>
               <Link
                 href="/signin"
                 aria-label="Sign in"
                 title="Sign in"
-                className={`${navLink} grid h-11 w-11 place-items-center px-0 sm:hidden`}
+                className={`${navLink} grid min-h-[44px] w-[44px] place-items-center p-0 @min-[36rem]:hidden`}
               >
-                <LogIn aria-hidden className="h-4 w-4" />
+                <LogIn aria-hidden size={18} />
               </Link>
               {!home && (
                 <Link
                   href={publicAction.href}
-                  className={`${navLink} ${entry ? "ml-1 inline-flex" : "hidden @min-[17rem]:inline-flex"}`}
+                  className={`${navLink} @max-[17rem]:min-h-[44px] @max-[17rem]:px-1 @max-[17rem]:py-0 ${entry ? "ml-1 inline-flex" : "hidden @min-[17rem]:inline-flex"}`}
                 >
-                  <span className="hidden sm:inline">{publicAction.desktop}</span>
-                  <span className="sm:hidden">{publicAction.mobile}</span>
+                  <span className="hidden @min-[36rem]:inline">{publicAction.desktop}</span>
+                  <span className="@min-[36rem]:hidden">{publicAction.mobile}</span>
                 </Link>
               )}
             </>

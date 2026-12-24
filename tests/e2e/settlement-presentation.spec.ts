@@ -355,7 +355,6 @@ test.describe("recap landscape reflow", () => {
     await page.getByRole("button", { name: "Customize and share your game card" }).click();
 
     const dialog = page.getByRole("dialog", { name: "Your game card" });
-    const sheet = dialog;
     const preview = dialog.getByRole("img");
     const amounts = dialog.getByRole("checkbox", { name: "Show amounts and losses" });
     const share = dialog.getByRole("button", { name: "Share game card" });
@@ -364,12 +363,15 @@ test.describe("recap landscape reflow", () => {
     await expect(amounts).toBeVisible();
     await expect(share).toBeVisible();
     await expect(close).toBeFocused();
-    expect(await sheet.evaluate((node) => node.scrollHeight)).toBeGreaterThan(await sheet.evaluate((node) => node.clientHeight));
-    const privacyBox = await amounts.boundingBox();
-    const shareBox = await share.boundingBox();
-    expect(privacyBox && shareBox && privacyBox.y).toBeLessThan(shareBox?.y ?? 0);
+    expect(await dialog.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    await expect(preview).toBeInViewport();
+    const editor = dialog.locator("figure").locator("..");
+    expect(await editor.evaluate((el) => el.clientHeight >= el.scrollHeight)).toBe(true);
+    await expect(amounts).not.toBeChecked();
     await page.keyboard.press("Shift+Tab");
     await expect(share).toBeFocused();
+    await expect(share).toBeInViewport();
+    await expect(amounts).toBeInViewport();
     await page.screenshot({ path: info.outputPath("recap-landscape-200.png"), fullPage: true });
     await close.click();
     await expect(dialog).toBeHidden();

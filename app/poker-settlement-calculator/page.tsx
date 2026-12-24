@@ -114,7 +114,7 @@ export default function PokerSettlementCalculatorPage() {
       <main tabIndex={-1} id="main-content">
         <section className="px-4 pb-1 pt-6 sm:px-6 sm:pt-10">
           <div className="mx-auto w-full max-w-6xl">
-            <h1 className="text-3xl font-semibold tracking-tight text-gray-950 sm:text-5xl">{heading}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight wrap-anywhere text-gray-950 sm:text-5xl">{heading}</h1>
             <p className="mt-3 max-w-3xl text-base leading-7 text-gray-700">
               Enter each player’s buy-ins, rebuys, add-ons and final stack value to see who pays whom.
             </p>

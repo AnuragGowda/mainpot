@@ -22,6 +22,7 @@ export default defineConfig({
         "**/room.spec.ts",
         "**/settlement-presentation.spec.ts",
         "**/poker-night-planner.spec.ts",
+        "**/public-readability.spec.ts",
       ],
   fullyParallel: true,
   timeout: isMobileSmokeSuite || isExtendedSuite || isAllDeviceSuite ? 60_000 : 30_000,

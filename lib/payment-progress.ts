@@ -2,12 +2,21 @@ import { getPlayerCashOut, playerInvested, totalPot } from "./game";
 import { round2 } from "./format";
 import { settlementPaymentKey, type SettlementPaymentStatus } from "./payments";
 import { applyDiscrepancyAllocation, applyFundingAdjustments, calculateBankSettlement, calculateMinTransfers, getEarlyCashOutTransfer, rollForwardEarlyCashOuts } from "./settlement";
-import type { GameSnapshot } from "./types";
+import type { BuyIn, CashOut, EarlyCashOut, Game, Player } from "./types";
 
 export interface PaymentProgress { total: number; markedSent: number }
 
+/** The dashboard only needs these fields, never session identifiers or activity logs. */
+export interface PaymentLedger {
+  game: Pick<Game, "settlement_mode" | "settlement_bank_player_id" | "discrepancy_allocation">;
+  players: Pick<Player, "id" | "name">[];
+  buyIns: Pick<BuyIn, "player_id" | "amount" | "verified" | "fronted_by_player_id">[];
+  cashOuts: Pick<CashOut, "player_id" | "amount">[];
+  earlyCashOuts: Pick<EarlyCashOut, "player_id" | "bank_player_id" | "status" | "net_amount" | "locked_at">[];
+}
+
 /** Count the immutable plan, not just status rows (unsent transfers may have no row). */
-export function getPaymentProgress(snapshot: GameSnapshot, statuses: SettlementPaymentStatus[]): PaymentProgress {
+export function getPaymentProgress(snapshot: PaymentLedger, statuses: SettlementPaymentStatus[]): PaymentProgress {
   const raw = applyFundingAdjustments(snapshot.players.map((player) => ({
     playerId: player.id, name: player.name,
     net: round2((getPlayerCashOut(snapshot, player.id)?.amount ?? 0) - playerInvested(snapshot, player.id)),

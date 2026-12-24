@@ -1,9 +1,7 @@
 import { getBrowserSupabase } from "./supabase-browser";
 import { round2 } from "./format";
-import { getGameSnapshot } from "./data";
-import { getSettlementPaymentStatuses } from "./payments";
-import { getPaymentProgress } from "./payment-progress";
-import { withTimeout } from "./request-timeout";
+import { paymentStatusFromRow, type PaymentStatusRow } from "./payments";
+import { getPaymentProgress, type PaymentLedger, type PaymentProgress } from "./payment-progress";
 import type { FriendStats, GameHistory, Game, UserStats } from "./types";
 
 /** Account-wide recovery works even when this browser has no saved room code. */
@@ -132,7 +130,10 @@ export async function getUserGames(
 
   // PostgREST returns `games` as a single to-one object at runtime, though
   // supabase-js statically types embedded resources as arrays.
-  const rows = (participants ?? []) as unknown as ParticipantWithGameRow[];
+  const rows = ((participants ?? []) as unknown as ParticipantWithGameRow[])
+    .filter((row): row is ParticipantWithGameRow & { games: NonNullable<ParticipantWithGameRow["games"]> } => !!row.games)
+    .sort((a, b) => Date.parse(b.games.ended_at ?? b.games.created_at) - Date.parse(a.games.ended_at ?? a.games.created_at))
+    .slice(offset, offset + limit);
   if (rows.length === 0) {
     return [];
   }
@@ -155,34 +156,69 @@ export async function getUserGames(
     playerCounts.set(row.game_id, (playerCounts.get(row.game_id) ?? 0) + 1);
   }
 
-  const history: GameHistory[] = [];
-  for (const row of rows) {
-    const game = row.games;
-    if (!game) {
+  return rows.map(({ game_id, games: game, net_result }) => ({
+    gameId: game_id,
+    gameCode: game.code,
+    gameName: game.name,
+    date: new Date(game.ended_at ?? game.created_at),
+    netResult: Number(net_result ?? 0),
+    buyInAmount: Number(game.buy_in_amount),
+    playerCount: playerCounts.get(game_id) ?? 0,
+  }));
+}
+
+type ProgressRow = PaymentLedger["game"] & Omit<PaymentLedger, "game"> & {
+  id: string;
+  payments: PaymentStatusRow[];
+};
+
+/** One RLS-scoped read for the visible page. Use the room's rounding and ordering,
+ * including early exits and transfers which have no payment status yet. */
+export async function getRecentPaymentProgress(
+  games: Pick<GameHistory, "gameId" | "playerCount">[],
+  signal: AbortSignal,
+): Promise<Map<string, PaymentProgress>> {
+  const progress = new Map<string, PaymentProgress>();
+  const supabase = getBrowserSupabase();
+  if (!supabase || !games.length) return progress;
+  const counts = new Map(games.map(({ gameId, playerCount }) => [gameId, playerCount]));
+  const { data, error } = await supabase
+    .from("games")
+    .select(`
+      id, settlement_mode, settlement_bank_player_id, discrepancy_allocation,
+      players!players_game_id_fkey(id,name),
+      buyIns:buy_ins(player_id,amount,verified,fronted_by_player_id),
+      cashOuts:cash_outs(player_id,amount),
+      earlyCashOuts:early_cash_outs(player_id,bank_player_id,status,net_amount,locked_at),
+      payments:settlement_payments(from_player_id,to_player_id,amount,mode,settled)
+    `)
+    .in("id", [...counts.keys()])
+    .eq("status", "ended")
+    .order("joined_at", { referencedTable: "players" })
+    .order("id", { referencedTable: "players" })
+    .order("requested_at", { referencedTable: "earlyCashOuts" })
+    .abortSignal(signal);
+  if (error) throw new Error("Payment progress could not load.");
+  for (const row of (data ?? []) as unknown as ProgressRow[]) {
+    try {
+      if (!row.players.length || row.players.length !== counts.get(row.id)) continue;
+      const paidOut = new Set(row.cashOuts.map((entry) => entry.player_id));
+      if (row.players.some((player) => !paidOut.has(player.id))) continue;
+      progress.set(row.id, getPaymentProgress({
+        game: row,
+        players: row.players,
+        buyIns: row.buyIns.map((entry) => ({ ...entry, amount: Number(entry.amount) })),
+        cashOuts: row.cashOuts.map((entry) => ({ ...entry, amount: Number(entry.amount) })),
+        earlyCashOuts: row.earlyCashOuts.map((entry) => ({
+          ...entry, net_amount: entry.net_amount == null ? null : Number(entry.net_amount),
+        })),
+      }, row.payments.map(paymentStatusFromRow)));
+    } catch {
+      // One unreadable plan must not turn into "no transfers" or hide other games.
       continue;
     }
-    history.push({
-      gameId: row.game_id,
-      gameCode: game.code,
-      gameName: game.name,
-      date: new Date(game.ended_at ?? game.created_at),
-      netResult: Number(row.net_result ?? 0),
-      buyInAmount: Number(game.buy_in_amount),
-      playerCount: playerCounts.get(row.game_id) ?? 0,
-    });
   }
-
-  history.sort((a, b) => b.date.getTime() - a.date.getTime());
-  return Promise.all(history.slice(offset, offset + limit).map(async (game) => {
-    try {
-      const [snapshot, statuses] = await withTimeout(Promise.all([
-        getGameSnapshot(game.gameId), getSettlementPaymentStatuses(game.gameId),
-      ]), "Payment progress could not load.", 6_000);
-      return { ...game, paymentProgress: getPaymentProgress(snapshot, statuses) };
-    } catch {
-      return { ...game, paymentProgress: null };
-    }
-  }));
+  return progress;
 }
 
 /**
