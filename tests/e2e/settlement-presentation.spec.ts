@@ -342,3 +342,36 @@ test.describe("exact discrepancy at 320px", () => {
     await page.screenshot({ path: info.outputPath("exact-adjustments-200.png") });
   });
 });
+
+test.describe("recap landscape reflow", () => {
+  test.use({ viewport: { width: 667, height: 375 }, reducedMotion: "reduce" });
+
+  test("keeps preview, privacy, share, and close reachable at 200% text", async ({ page }, info) => {
+    await seed(page);
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await page.getByRole("button", { name: "Review settlement" }).click();
+    await lockSettlement(page);
+    await page.getByRole("button", { name: "Customize and share your game card" }).click();
+
+    const dialog = page.getByRole("dialog", { name: "Your game card" });
+    const sheet = dialog;
+    const preview = dialog.getByRole("img");
+    const amounts = dialog.getByRole("checkbox", { name: "Show amounts and losses" });
+    const share = dialog.getByRole("button", { name: "Share game card" });
+    const close = dialog.getByRole("button", { name: "Close game recap" });
+    await expect(preview).toBeVisible();
+    await expect(amounts).toBeVisible();
+    await expect(share).toBeVisible();
+    await expect(close).toBeFocused();
+    expect(await sheet.evaluate((node) => node.scrollHeight)).toBeGreaterThan(await sheet.evaluate((node) => node.clientHeight));
+    const privacyBox = await amounts.boundingBox();
+    const shareBox = await share.boundingBox();
+    expect(privacyBox && shareBox && privacyBox.y).toBeLessThan(shareBox?.y ?? 0);
+    await page.keyboard.press("Shift+Tab");
+    await expect(share).toBeFocused();
+    await page.screenshot({ path: info.outputPath("recap-landscape-200.png"), fullPage: true });
+    await close.click();
+    await expect(dialog).toBeHidden();
+  });
+});
