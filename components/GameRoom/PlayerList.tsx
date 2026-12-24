@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { GameSnapshot, Player } from "@/lib/types";
 import Badge from "@/components/ui/Badge";
+import Avatar from "@/components/ui/Avatar";
 import Card from "@/components/ui/Card";
 import { AddHostPlayerButton, HostPlayerActions } from "./HostPlayerControls";
 import { formatCurrency } from "@/lib/format";
@@ -73,12 +74,10 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
             }, []);
             return (
               <li key={player.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
-                <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700">
-                  {player.name.trim().slice(0, 2).toUpperCase()}
-                </span>
-                <div className="min-w-[min(100%,6rem)] flex-1 break-words">
+                <Avatar profile={{ display_name: player.name, username: null, avatar_url: null }} size="sm" />
+                <div className="min-w-0 flex-[1_1_8rem] wrap-anywhere">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="min-w-0 break-words text-sm font-medium text-gray-900">{player.name}</p>
+                    <p className="min-w-0 text-sm font-medium text-gray-900"><bdi>{player.name}</bdi></p>
                     {player.is_host ? <Badge variant="gray" className="px-1.5 py-0.5 text-[10px] leading-none">Host</Badge> : null}
                     {player.id === currentPlayerId ? <Badge variant="green" className="px-1.5 py-0.5 text-[10px] leading-none">You</Badge> : null}
                     {earlyCashOutLocked
@@ -89,17 +88,17 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
                   </div>
                   <p className="mt-0.5 text-xs text-gray-500">
                     {buyIns.length} {buyIns.length === 1 ? "entry" : "entries"}
-                    {pending > 0 ? ` · ${formatCurrency(pending)} awaiting host confirmation` : ""}
+                    {pending > 0 ? <> · <span className="whitespace-nowrap tabular-nums">{formatCurrency(pending)}</span> awaiting host confirmation</> : null}
                     {player.session_id === null ? " · Host-managed" : ""}
                   </p>
                   {advances.map((advance) => (
                     <p key={advance.name} className="mt-1 text-xs font-medium text-amber-700">
-                      Still owes {advance.name} {formatCurrency(advance.amount)} · included at settlement
+                      Still owes <bdi>{advance.name}</bdi> <span className="whitespace-nowrap tabular-nums">{formatCurrency(advance.amount)}</span> · included at settlement
                     </p>
                   ))}
                 </div>
                 <div className="flex min-w-0 max-w-full shrink-0 flex-col items-end">
-                <p className="max-w-full break-words font-semibold tabular-nums text-gray-950">{formatCurrency(verified)}</p>
+                <p className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(verified)}</p>
                 {canManage && onHostPlayerSaved && player.id !== currentPlayerId && !earlyCashOutLocked ? (
                   <HostPlayerActions snapshot={snapshot} player={player} onSaved={onHostPlayerSaved} />
                 ) : null}

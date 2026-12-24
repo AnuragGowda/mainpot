@@ -13,6 +13,7 @@ import { PLAYER_NAME_MAX_LENGTH } from "@/lib/name-validation";
 import { randomUUID } from "@/lib/session";
 import { calculateEarlyCashOutNet } from "@/lib/settlement";
 import HostManagedSeatClaimLink from "./HostManagedSeatClaimLink";
+import RoomAmountInput from "./RoomAmountInput";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { restorePlayerToTable } from "@/lib/seat-recovery";
 import type { GameSnapshot, Player } from "@/lib/types";
@@ -33,6 +34,7 @@ function PlayerSheet({ title, description, busy, error, submitLabel, onSubmit, o
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const descriptionId = useId();
   useEffect(() => {
@@ -41,7 +43,12 @@ function PlayerSheet({ title, description, busy, error, submitLabel, onSubmit, o
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     element?.showModal();
-    element?.querySelector("input")?.focus();
+    if (element && element.scrollHeight > element.clientHeight) {
+      heading.current?.focus({ preventScroll: true });
+      element.scrollTop = 0;
+    } else {
+      element?.querySelector("input")?.focus();
+    }
     return () => {
       element?.close();
       document.body.style.overflow = previousOverflow;
@@ -51,9 +58,9 @@ function PlayerSheet({ title, description, busy, error, submitLabel, onSubmit, o
   return createPortal(
     <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId}
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-gray-950 shadow-2xl backdrop:bg-gray-950/45 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:max-w-sm sm:rounded-2xl sm:p-6">
-      <h2 id={titleId} className="text-xl font-semibold tracking-tight">{title}</h2>
-      <p id={descriptionId} className="mt-2 text-sm leading-6 text-gray-600">{description}</p>
+      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-[clamp(16px,4vw,24px)] pb-[calc(clamp(16px,4vw,24px)+env(safe-area-inset-bottom))] text-gray-950 shadow-2xl backdrop:bg-gray-950/45 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:max-w-sm sm:rounded-2xl">
+      <h2 id={titleId} ref={heading} tabIndex={-1} className="wrap-anywhere text-xl font-semibold tracking-tight">{title}</h2>
+      <p id={descriptionId} className="mt-2 wrap-anywhere text-sm leading-6 text-gray-600">{description}</p>
       <form onSubmit={onSubmit} className="mt-5 space-y-4" noValidate>
         {children}
         {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
@@ -104,7 +111,7 @@ function AddPlayerForm({ snapshot, onSaved, onClose }: { snapshot: GameSnapshot;
   return <PlayerSheet title="Add a player" description="You’ll manage their entries. They don’t need a phone or account."
     busy={busy} error={error} submitLabel="Add player" onSubmit={submit} onClose={onClose}>
     <Input label="Player name" value={name} onChange={(event) => setName(event.target.value)} maxLength={PLAYER_NAME_MAX_LENGTH} autoComplete="off" disabled={busy} />
-    <Input label="Opening buy-in" prefix="$" inputMode="decimal" value={amount} onChange={(event) => setAmount(numericAmount(event.target.value))} disabled={busy} />
+    <RoomAmountInput label="Opening buy-in" inputMode="decimal" value={amount} onChange={(event) => setAmount(numericAmount(event.target.value))} disabled={busy} />
     <p className="text-xs leading-5 text-gray-500">Recorded as host-confirmed. Enter 0 if they haven’t bought in yet.</p>
   </PlayerSheet>;
 }
@@ -218,14 +225,14 @@ function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: Ga
         {value === "buy-in" ? "Buy-in" : "Cash-out"}
       </button>)}
     </div>
-    <Input ref={amountInput} label={mode === "buy-in" ? "Buy-in amount" : "Final stack"} prefix="$" inputMode="decimal" value={amount} onChange={(event) => setAmount(numericAmount(event.target.value))} disabled={busy} />
+    <RoomAmountInput ref={amountInput} label={mode === "buy-in" ? "Buy-in amount" : "Final stack"} inputMode="decimal" value={amount} onChange={(event) => setAmount(numericAmount(event.target.value))} disabled={busy} />
     {mode === "buy-in" ? <p className="text-xs text-gray-500">Table buy-in: {formatCurrency(snapshot.game.buy_in_amount)}</p> : null}
     {mode === "cash-out" ? (
-      <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
-        <div className="flex justify-between gap-4 text-gray-600"><span>Host-confirmed invested</span><span className="font-medium tabular-nums text-gray-900">{formatCurrency(verifiedInvested)}</span></div>
-        <div className="mt-2 flex justify-between gap-4"><span className="text-gray-600">Final chips</span><span className="font-medium tabular-nums text-gray-900">{hasCashOutPreview ? formatCurrency(round2(previewFinalStack)) : "Enter final chips"}</span></div>
-        {previewNet != null ? <div className="mt-2 flex justify-between gap-4 border-t border-gray-200 pt-2"><span className="font-medium text-gray-900">Expected net</span><span className="font-semibold tabular-nums text-gray-950">{previewNet > 0 ? "+" : previewNet < 0 ? "−" : ""}{formatCurrency(Math.abs(previewNet))}</span></div> : null}
-        <p className="mt-2 text-xs leading-5 text-gray-500">This sends a review request. The separate Confirm &amp; lock step records the final obligation.</p>
+      <div className="rounded-lg border border-gray-200 bg-gray-50 p-[12px] text-sm">
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-gray-600"><span>Host-confirmed invested</span><span className="whitespace-nowrap font-medium tabular-nums text-gray-900">{formatCurrency(verifiedInvested)}</span></div>
+        <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1"><span className="text-gray-600">Final chips</span><span className="font-medium tabular-nums text-gray-900">{hasCashOutPreview ? formatCurrency(round2(previewFinalStack)) : "Enter final chips"}</span></div>
+        {previewNet != null ? <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-gray-200 pt-2"><span className="font-medium text-gray-900">Expected net</span><span className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{previewNet > 0 ? "+" : previewNet < 0 ? "−" : ""}{formatCurrency(Math.abs(previewNet))}</span></div> : null}
+        <p className="mt-2 text-xs leading-5 text-gray-600">Review and lock the payment in Early cash-outs after saving this request.</p>
       </div>
     ) : null}
     {isSupabaseConfigured && !pendingCashOut && !locked ? <HostManagedSeatClaimLink gameId={snapshot.game.id} gameCode={snapshot.game.code} player={player} /> : null}

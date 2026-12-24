@@ -57,7 +57,10 @@ export async function runHostPlayerFlow(page: Page) {
   await expect(taylorForm).toHaveCount(0);
   const early = page.getByRole("region", { name: "Early cash-outs" });
   await expect(early).toContainText("Taylor");
-  await early.getByRole("button", { name: "Confirm & lock" }).click();
+  await early.getByRole("button", { name: "Review payment" }).click();
+  const lock = page.getByRole("alertdialog", { name: "Lock this early cash-out?" });
+  await expect(lock).toContainText("Taylor pays Casey $5.00.");
+  await lock.getByRole("button", { name: "Confirm & lock" }).click();
   await expect(taylor).toContainText("Cashed out");
   await expect(taylor.getByRole("button", { name: "Manage Taylor" })).toHaveCount(0);
 

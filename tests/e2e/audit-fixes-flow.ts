@@ -198,14 +198,14 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await host.getByRole("button", { name: "Invite players", exact: true }).click();
     const inviteDialog = host.getByRole("dialog");
     try {
-      await expect(inviteDialog.getByRole("status")).toContainText("Loading saved friends");
+      await expect(inviteDialog.getByRole("status").filter({ hasText: "Loading saved friends" })).toBeVisible();
       await expect(inviteDialog.getByText("Add friends", { exact: true })).toHaveCount(0);
     } finally { releaseFriends(); }
     await expect(inviteDialog.getByRole("alert")).toContainText("Saved friends could not load.");
     await host.unroute("**/rest/v1/friendships**");
     await inviteDialog.getByRole("button", { name: "Retry friends", exact: true }).click();
-    await inviteDialog.getByRole("button", { name: "Invite", exact: true }).click();
-    await expect(host.getByRole("dialog").getByRole("button", { name: "Invited", exact: true })).toBeVisible();
+    await inviteDialog.getByRole("button", { name: /^Invite / }).click();
+    await expect(inviteDialog.getByRole("button", { name: /^Invited / })).toBeVisible();
     await friend.goto("/dashboard");
     const invitation = friend.getByRole("region", { name: "Game invitations" });
     await expect(invitation).toContainText("Invited game regression");

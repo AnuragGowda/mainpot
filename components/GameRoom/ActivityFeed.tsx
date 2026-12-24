@@ -6,8 +6,8 @@ import { formatCurrency } from "@/lib/format";
 import { randomUUID } from "@/lib/session";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
-import Input from "@/components/ui/Input";
 import ConfirmButton from "./ConfirmButton";
+import RoomAmountInput from "./RoomAmountInput";
 
 export interface ActivityFeedProps {
   snapshot: GameSnapshot;
@@ -223,7 +223,7 @@ export default function ActivityFeed({
                 <div className="flex items-start gap-3">
                   <EventMark type={event.event_type} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm leading-6 text-gray-800">
+                    <p className="wrap-anywhere text-sm leading-6 text-gray-800">
                       {eventText(event, actor?.name ?? null)}
                     </p>
                     <time dateTime={event.created_at} className="mt-0.5 block text-xs text-gray-600">
@@ -244,10 +244,10 @@ export default function ActivityFeed({
                 </div>
 
                 {openEventId === event.id && showMenu ? (
-                  <div className="ml-11 mt-3 rounded-lg bg-gray-50 p-3">
+                  <div className="mt-3 rounded-lg bg-gray-50 p-[12px] sm:ml-11">
                     {editing && buyIn ? (
-                      <div className="flex items-end gap-2">
-                        <Input aria-label={`Edit ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} amount for ${subject?.name ?? "player"}`} type="number" min={0.01} step={0.01} inputMode="decimal" prefix="$" value={editValue} onChange={(event) => {
+                      <div className="flex flex-wrap items-end gap-2">
+                        <RoomAmountInput aria-label={`Edit ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} amount for ${subject?.name ?? "player"}`} type="number" min={0.01} step={0.01} inputMode="decimal" value={editValue} onChange={(event) => {
                           const next = event.target.value;
                           if (next !== editValue) setEditOperationKey(randomUUID());
                           setEditValue(next);

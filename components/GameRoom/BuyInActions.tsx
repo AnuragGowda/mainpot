@@ -5,11 +5,11 @@ import { validateCurrencyAmount } from "@/lib/currency-input";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Game, Player } from "@/lib/types";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select";
 import { formatCurrency } from "@/lib/format";
 import { randomUUID } from "@/lib/session";
 import ConfirmButton from "./ConfirmButton";
+import RoomAmountInput from "./RoomAmountInput";
 
 export interface BuyInActionsProps {
   game: Game;
@@ -23,6 +23,7 @@ export interface BuyInActionsProps {
   leaving: boolean;
   left: boolean;
   leaveAction?: ReactNode;
+  quiet?: boolean;
 }
 
 interface AdvanceFieldsProps {
@@ -80,12 +81,12 @@ function AdvanceFields({
                 onValueChange={onFrontedByPlayerIdChange}
                 disabled={disabled}
               >
-                <SelectTrigger className="mt-1.5" aria-label={`Who advanced your ${entryLabel}?`}>
+                <SelectTrigger className="mt-1.5 h-auto min-h-11 min-w-0 py-2 [&>span]:min-w-0 [&>span]:wrap-anywhere" aria-label={`Who advanced your ${entryLabel}?`}>
                   <SelectValue placeholder="Choose a player" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="max-w-[var(--radix-select-content-available-width)]">
                   {eligiblePlayers.map((player) => (
-                    <SelectItem key={player.id} value={player.id}>
+                    <SelectItem key={player.id} value={player.id} className="wrap-anywhere [&>span]:min-w-0">
                       {player.name}
                     </SelectItem>
                   ))}
@@ -114,6 +115,7 @@ export default function BuyInActions({
   leaving,
   left,
   leaveAction,
+  quiet = false,
 }: BuyInActionsProps) {
   const [rebuyOpen, setRebuyOpen] = useState(false);
   const [rebuyAmount, setRebuyAmount] = useState(String(game.buy_in_amount));
@@ -203,9 +205,9 @@ export default function BuyInActions({
           id="rebuy-panel"
           role="dialog"
           aria-label="Add a rebuy"
-          className="fixed inset-x-0 bottom-0 z-40 grid max-h-[min(80dvh,32rem)] gap-2 overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl shadow-gray-950/20 sm:static sm:mb-3 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:p-3 sm:shadow-lg sm:shadow-gray-950/5 sm:[grid-template-columns:1fr_1.15fr_auto_auto] sm:items-end"
+          className="fixed inset-x-0 bottom-0 z-40 grid max-h-[min(80dvh,32rem)] grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl shadow-gray-950/20 sm:static sm:mb-3 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:p-3 sm:shadow-lg sm:shadow-gray-950/5"
         >
-          <div className="sm:col-span-4">
+          <div>
             <p className="text-base font-semibold text-gray-950">Add a rebuy</p>
             <p className="mt-1 text-sm leading-5 text-gray-500">
               Record new chips received from the table&apos;s bank.
@@ -213,12 +215,11 @@ export default function BuyInActions({
           </div>
           <label className="min-w-0 flex-1">
             <span className="mb-1.5 block text-sm font-medium text-gray-700">Rebuy amount</span>
-            <Input
+            <RoomAmountInput
               type="number"
               min={0.01}
               step={0.01}
               inputMode="decimal"
-              prefix="$"
               error={rebuyAmount ? validateCurrencyAmount(rebuyAmount, { allowZero: false }) ?? undefined : undefined}
               value={rebuyAmount}
               onChange={(event) => setRebuyAmount(event.target.value)}
@@ -239,26 +240,20 @@ export default function BuyInActions({
               disabled={submitting}
             />
           </div>
-          <Button size="md" onClick={submitRebuy} aria-label="Add rebuy" loading={ledgerAction === "rebuy"} disabled={submitting || (rebuyAdvance && !rebuyFrontedByPlayerId)}>
-            {ledgerAction === "rebuy" ? "Adding…" : "Add rebuy"}
-          </Button>
-          <Button
-            variant="ghost"
-            size="md"
-            onClick={closeRebuy}
-            aria-label="Cancel rebuy"
-            disabled={submitting}
-            className="w-full sm:w-auto"
-          >
-            Cancel
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="md" onClick={submitRebuy} aria-label="Add rebuy" loading={ledgerAction === "rebuy"} disabled={submitting || (rebuyAdvance && !rebuyFrontedByPlayerId)}>
+              {ledgerAction === "rebuy" ? "Adding…" : "Add rebuy"}
+            </Button>
+            <Button variant="ghost" onClick={closeRebuy} aria-label="Cancel rebuy" disabled={submitting}>Cancel</Button>
+          </div>
         </div>
       ) : null}
 
       <div ref={actionsRef} className="flex flex-wrap gap-2">
         {hasBuyIn ? (
           <Button
-            className="flex-1"
+            variant={quiet ? "secondary" : "primary"}
+            className={quiet ? "" : "flex-1"}
             onClick={() => (rebuyOpen ? closeRebuy() : openRebuy())}
             aria-expanded={rebuyOpen}
             aria-controls="rebuy-panel"
@@ -268,9 +263,9 @@ export default function BuyInActions({
           </Button>
         ) : (
           <ConfirmButton
-            variant="primary"
+            variant={quiet ? "secondary" : "primary"}
             confirmVariant="primary"
-            className="flex-1"
+            className={`h-auto min-h-11 min-w-0 flex-wrap py-2 ${quiet ? "" : "flex-1"}`}
             confirmationTitle={`Add your ${formatCurrency(game.buy_in_amount)} buy-in?`}
             confirmationDescription={(
               <div className="space-y-3">
@@ -293,7 +288,7 @@ export default function BuyInActions({
             loading={ledgerAction === "buy-in"}
             disabled={submitting}
           >
-            {ledgerAction === "buy-in" ? "Adding buy-in…" : `Buy in · ${formatCurrency(game.buy_in_amount)}`}
+            {ledgerAction === "buy-in" ? "Adding buy-in…" : <>Buy in <span className="whitespace-nowrap tabular-nums">· {formatCurrency(game.buy_in_amount)}</span></>}
           </ConfirmButton>
         )}
         {leaveAction ?? <ConfirmButton

@@ -4,7 +4,6 @@ import { useId, useRef, useState } from "react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
-import Input from "@/components/ui/Input";
 import { formatCurrency, formatSignedNet } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { getEarlyCashOutReview, getEarlyCashOutTransfer } from "@/lib/settlement";
@@ -12,6 +11,7 @@ import type { EarlyCashOut, GameSnapshot } from "@/lib/types";
 import { useSettlementPaymentStatus, type SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import TransferList from "@/components/Settlement/TransferList";
 import ConfirmButton from "./ConfirmButton";
+import RoomAmountInput from "./RoomAmountInput";
 
 interface EarlyCashOutsProps {
   snapshot: GameSnapshot;
@@ -21,6 +21,20 @@ interface EarlyCashOutsProps {
   onCancel?: (earlyCashOutId: string) => Promise<void>;
   onCorrect?: (request: EarlyCashOut, amount: number) => Promise<boolean>;
   paymentStatus?: SettlementPaymentStatusState;
+  sectionHeadingId?: string;
+  paymentReviewSecondary?: boolean;
+}
+
+type Review = ReturnType<typeof getEarlyCashOutReview>;
+
+function PaymentDirection({ host, player, net }: { host: string; player: string; net: number }) {
+  if (net === 0) return "No payment is due.";
+  return (
+    <>
+      <bdi>{net > 0 ? host : player}</bdi> pays <bdi>{net > 0 ? player : host}</bdi>{" "}
+      <span className="whitespace-nowrap tabular-nums">{formatCurrency(Math.abs(net))}.</span>
+    </>
+  );
 }
 
 /** Shared request queue and payment record for players leaving before game end. */
@@ -32,15 +46,24 @@ export default function EarlyCashOuts({
   onCancel,
   onCorrect,
   paymentStatus,
+  sectionHeadingId,
+  paymentReviewSecondary,
 }: EarlyCashOutsProps) {
-  const headingId = useId();
+  const generatedHeadingId = useId();
+  const headingId = sectionHeadingId ?? generatedHeadingId;
   const [busyId, setBusyId] = useState<string | null>(null);
   const inFlight = useRef(false);
+  const [reviewedPayment, setReviewedPayment] = useState<{
+    request: EarlyCashOut;
+    review: Review;
+    host: string;
+    player: string;
+  } | null>(null);
   const [correction, setCorrection] = useState<{ request: EarlyCashOut; amount: string } | null>(null);
   const visible = snapshot.earlyCashOuts.filter(
     (item) => item.status === "locked"
       || (item.status === "requested" && onApprove && onCancel && (isHost || item.player_id === currentPlayerId))
-  );
+  ).sort((a, b) => Number(a.status === "locked") - Number(b.status === "locked"));
   // All early-exit payment cards share one read and realtime subscription.
   const ownPaymentStatus = useSettlementPaymentStatus(snapshot.game.id, !paymentStatus && visible.some((item) => item.status === "locked"));
   const activePaymentStatus = paymentStatus ?? ownPaymentStatus;
@@ -61,8 +84,10 @@ export default function EarlyCashOuts({
   return (
     <section aria-labelledby={headingId}>
       <div className="mb-3">
-        <h2 id={headingId} className="text-base font-semibold text-gray-950">Early cash-outs</h2>
-        <p className="text-sm text-gray-500">Locked results settle with the host separately from the final settlement.</p>
+        <h2 id={headingId} tabIndex={-1} className="rounded-sm text-base font-semibold text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2">Early cash-outs</h2>
+        {visible.some((item) => item.status === "locked") ? (
+          <p className="text-sm text-gray-500">Locked results settle with the host separately from the final settlement.</p>
+        ) : null}
       </div>
       <div className="space-y-3">
         {visible.map((earlyCashOut) => {
@@ -75,110 +100,137 @@ export default function EarlyCashOuts({
           const amountError = editing ? validateCurrencyAmount(editing.amount) : null;
           const transfer = getEarlyCashOutTransfer(earlyCashOut, snapshot.players);
           const ownRequest = player.id === currentPlayerId;
+          const confirmedPayment = reviewedPayment?.request.id === earlyCashOut.id ? reviewedPayment : null;
 
           return (
-            <Card key={earlyCashOut.id} role="article" aria-labelledby={`${headingId}-${earlyCashOut.id}`} padding="md" className={earlyCashOut.status === "requested" ? "border-amber-200 bg-amber-50/40" : "border-gray-300"}>
+            <Card key={earlyCashOut.id} role="article" aria-labelledby={`${headingId}-${earlyCashOut.id}`} padding="none" className={`wrap-anywhere p-[clamp(16px,4vw,24px)] ${earlyCashOut.status === "requested" ? "border-amber-200 bg-amber-50/40 shadow-none" : "border-gray-300"}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 id={`${headingId}-${earlyCashOut.id}`} className="font-semibold text-gray-950">{player.name}</h3>
+                    <h3 id={`${headingId}-${earlyCashOut.id}`} className="min-w-0 text-base font-semibold text-gray-950"><bdi>{player.name}</bdi></h3>
                     {ownRequest ? <Badge variant="green">You</Badge> : null}
-                    <Badge variant={earlyCashOut.status === "locked" ? "gray" : "amber"}>
-                      {earlyCashOut.status === "locked" ? "cashed out" : "host review"}
-                    </Badge>
+                    {earlyCashOut.status === "locked" ? <Badge variant="gray">Cashed out</Badge> : null}
                   </div>
                   <p className="mt-1 text-sm text-gray-600">
-                    Final chips <strong className="font-semibold text-gray-950">{formatCurrency(earlyCashOut.cash_out_amount)}</strong>
+                    Final chips <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(earlyCashOut.cash_out_amount)}</strong>
                   </p>
                 </div>
-                <p className="text-right">
-                  <span className="block text-[11px] font-medium uppercase tracking-wide text-gray-400">
-                    {earlyCashOut.status === "locked" ? "Locked result" : "Preview"}
-                  </span>
-                  <span className="font-semibold tabular-nums text-gray-950">
-                    {formatSignedNet(earlyCashOut.net_amount ?? review.net)}
-                  </span>
-                </p>
+                {earlyCashOut.status === "locked" ? (
+                  <p className="text-sm text-gray-600">
+                    Locked result <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatSignedNet(earlyCashOut.net_amount ?? review.net)}</strong>
+                  </p>
+                ) : null}
               </div>
 
               {earlyCashOut.status === "requested" ? (
                 <div className="mt-4 border-t border-amber-200 pt-4">
-                  {isHost ? (
-                    <div className="space-y-1 text-sm leading-6 text-gray-700" aria-label={`Review ${player.name}’s early cash-out`} role="group">
-                      <p>Verified buy-ins <strong className="font-semibold">{formatCurrency(review.buyInAmount)}</strong></p>
-                      {review.fundingAdjustment !== 0 && <p>Funding adjustment {formatSignedNet(review.fundingAdjustment)}</p>}
-                      {review.priorCarry !== 0 && <p>Prior early payments {formatSignedNet(review.priorCarry)}</p>}
-                      {reviewedHost ? <p className="font-semibold">{review.net > 0
-                        ? `${reviewedHost.name} pays ${player.name} ${formatCurrency(review.net)}.`
-                        : review.net < 0
-                          ? `${player.name} pays ${reviewedHost.name} ${formatCurrency(-review.net)}.`
-                          : "No payment is due."}</p> : null}
-                      <p>Locking makes these amounts final and marks {player.name} as cashed out.</p>
-                    </div>
-                  ) : (
-                    <p className="text-sm leading-6 text-gray-700">
-                      Waiting for {snapshot.game.host_name} to confirm your chips. You stay active until it is locked.
+                  {isHost && reviewedHost && !review.pendingCount ? (
+                    <p className="font-semibold text-gray-950">
+                      <PaymentDirection host={reviewedHost.name} player={player.name} net={review.net} />
                     </p>
-                  )}
+                  ) : null}
+                  {!isHost ? (
+                    <p id="early-cash-out-waiting" role="status" tabIndex={-1} className="rounded-sm text-sm leading-6 text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2">
+                      Waiting for <bdi>{snapshot.game.host_name}</bdi> to confirm your early cash-out. Your seat stays active until then.
+                    </p>
+                  ) : null}
+                  {isHost ? (
+                    <details className="text-sm text-gray-600">
+                      <summary className="app-touch-row w-fit cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2">Payment calculation</summary>
+                      <div className="space-y-1 pb-2">
+                        <p>Verified buy-ins <strong className="whitespace-nowrap tabular-nums">{formatCurrency(review.buyInAmount)}</strong></p>
+                        {review.fundingAdjustment !== 0 && <p>Funding adjustment <span className="whitespace-nowrap tabular-nums">{formatSignedNet(review.fundingAdjustment)}</span></p>}
+                        {review.priorCarry !== 0 && <p>Prior early payments <span className="whitespace-nowrap tabular-nums">{formatSignedNet(review.priorCarry)}</span></p>}
+                      </div>
+                    </details>
+                  ) : null}
                   {review.pendingCount ? (
                     <p role="alert" className="mt-2 text-sm font-medium text-amber-900">
                       Resolve {review.pendingCount} pending {review.pendingCount === 1 ? "buy-in" : "buy-ins"} involving {player.name} first.
                     </p>
                   ) : null}
-                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                    {isHost && onApprove ? (
-                      <Button
-                        loading={busyId === earlyCashOut.id}
-                        disabled={busyId !== null || Boolean(editing) || review.pendingCount > 0 || !reviewedHost}
-                        onClick={() => void run(earlyCashOut.id, () => onApprove(earlyCashOut, review))}
-                        className="sm:flex-1"
-                      >
-                        Confirm &amp; lock
-                      </Button>
-                    ) : null}
-                    {onCorrect && !editing ? (
-                      <Button variant="secondary" disabled={busyId !== null}
-                        onClick={() => setCorrection({ request: earlyCashOut, amount: String(earlyCashOut.cash_out_amount) })}>
-                        Correct amount
-                      </Button>
-                    ) : null}
-                    {(isHost || ownRequest) && onCancel ? (
+                  {isHost && onApprove && reviewedHost && !review.pendingCount ? (
+                    <div className="mt-2">
                       <ConfirmButton
-                        variant="secondary"
-                        confirmVariant="danger"
+                        variant={paymentReviewSecondary ? "secondary" : "primary"}
+                        confirmVariant="primary"
+                        confirmationTitle="Lock this early cash-out?"
+                        confirmationDescription={confirmedPayment ? (
+                          <div className="space-y-2">
+                            <p className="text-gray-700">This finalizes the result and marks <bdi>{confirmedPayment.player}</bdi> as cashed out.</p>
+                            <p className="text-base font-semibold text-gray-950">
+                              <PaymentDirection host={confirmedPayment.host} player={confirmedPayment.player} net={confirmedPayment.review.net} />
+                            </p>
+                          </div>
+                        ) : null}
+                        confirmLabel="Confirm & lock"
+                        cancelLabel="Keep reviewing"
                         loading={busyId === earlyCashOut.id}
                         disabled={busyId !== null || Boolean(editing)}
-                        confirmationTitle={isHost ? `Return ${player.name}’s request?` : "Cancel your early cash-out?"}
-                        confirmationDescription="The player stays active and can submit a new amount. No payment will be created."
-                        confirmLabel={isHost ? "Return request" : "Cancel request"}
-                        onConfirm={() => void run(earlyCashOut.id, () => onCancel(earlyCashOut.id))}
-                        className="sm:flex-1"
+                        onOpen={() => setReviewedPayment({ request: earlyCashOut, review, host: reviewedHost.name, player: player.name })}
+                        onConfirm={() => {
+                          if (confirmedPayment) void run(earlyCashOut.id, () => onApprove(confirmedPayment.request, confirmedPayment.review));
+                        }}
+                        className="h-auto min-h-11 max-w-full py-2"
                       >
-                        {isHost ? "Return for correction" : "Cancel request"}
+                        Review payment
                       </ConfirmButton>
-                    ) : null}
-                  </div>
-                  {editing && onCorrect ? (
-                    <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(event) => {
-                      event.preventDefault();
-                      if (amountError) return;
-                      void run(earlyCashOut.id, async () => {
-                        if (await onCorrect(editing.request, Number(editing.amount))) setCorrection(null);
-                      });
-                    }}>
-                      <Input label="Corrected final chips" type="text" inputMode="decimal" prefix="$" value={editing.amount}
-                        error={editing.amount ? amountError ?? undefined : undefined} disabled={busyId !== null}
-                        onChange={(event) => setCorrection({ ...editing, amount: event.target.value })} />
-                      <Button type="submit" loading={busyId === earlyCashOut.id}
-                        disabled={busyId !== null || Boolean(amountError) || editing.request.updated_at !== earlyCashOut.updated_at}>
-                        Save request
-                      </Button>
-                      <Button variant="ghost" disabled={busyId !== null} onClick={() => setCorrection(null)}>Cancel edit</Button>
-                      {editing.request.updated_at !== earlyCashOut.updated_at ? (
-                        <p role="status" className="w-full text-sm text-gray-600">The request changed. Cancel this edit and review the new amount.</p>
-                      ) : null}
-                    </form>
+                    </div>
                   ) : null}
+                  <details className="mt-2">
+                    <summary className="app-touch-row w-fit cursor-pointer rounded-sm text-sm font-medium text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2">
+                      {isHost ? "Correction options" : "Change or cancel request"}
+                    </summary>
+                    <div className="flex flex-wrap items-start gap-2">
+                      {onCorrect && !editing ? (
+                        <Button variant="secondary" size="sm" disabled={busyId !== null}
+                          className="h-auto min-h-11 max-w-full py-2"
+                          onClick={() => setCorrection({ request: earlyCashOut, amount: String(earlyCashOut.cash_out_amount) })}>
+                          Correct amount
+                        </Button>
+                      ) : null}
+                      {(isHost || ownRequest) && onCancel ? (
+                        <ConfirmButton
+                          variant="ghost"
+                          size="sm"
+                          confirmVariant="danger"
+                          loading={busyId === earlyCashOut.id}
+                          disabled={busyId !== null || Boolean(editing)}
+                          confirmationTitle={isHost ? `Return ${player.name}’s request?` : "Cancel your early cash-out?"}
+                          confirmationDescription="The player stays active and can submit a new amount. No payment will be created."
+                          confirmLabel={isHost ? "Return request" : "Cancel request"}
+                          cancelLabel="Keep request"
+                          onConfirm={() => void run(earlyCashOut.id, () => onCancel(earlyCashOut.id))}
+                          className="h-auto min-h-11 max-w-full py-2"
+                        >
+                          {isHost ? "Return for correction" : "Cancel request"}
+                        </ConfirmButton>
+                      ) : null}
+                    </div>
+                    {editing && onCorrect ? (
+                      <form className="mt-3 space-y-2" onSubmit={(event) => {
+                        event.preventDefault();
+                        if (amountError) return;
+                        void run(earlyCashOut.id, async () => {
+                          if (await onCorrect(editing.request, Number(editing.amount))) setCorrection(null);
+                        });
+                      }}>
+                        <RoomAmountInput label="Corrected final chips" type="text" inputMode="decimal" value={editing.amount}
+                          error={editing.amount ? amountError ?? undefined : undefined} disabled={busyId !== null}
+                          onChange={(event) => setCorrection({ ...editing, amount: event.target.value })} />
+                        <div className="flex flex-wrap gap-2">
+                          <Button type="submit" variant="secondary" loading={busyId === earlyCashOut.id}
+                            disabled={busyId !== null || Boolean(amountError) || editing.request.updated_at !== earlyCashOut.updated_at}>
+                            Save request
+                          </Button>
+                          <Button variant="ghost" disabled={busyId !== null} onClick={() => setCorrection(null)}>Cancel edit</Button>
+                        </div>
+                        {editing.request.updated_at !== earlyCashOut.updated_at ? (
+                          <p role="status" className="w-full text-sm text-gray-600">The request changed. Cancel this edit and review the new amount.</p>
+                        ) : null}
+                      </form>
+                    ) : null}
+                  </details>
                 </div>
               ) : (
                 <div className="mt-4 border-t border-gray-200 pt-4">

@@ -43,13 +43,13 @@ export default function OutstandingAdvances({
           <div key={buyIn.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-medium text-gray-950">
-                  {borrower.name} still owes {lender.name}
+                <p className="min-w-0 wrap-anywhere text-sm font-medium text-gray-950">
+                  <bdi>{borrower.name}</bdi> still owes <bdi>{lender.name}</bdi>
                 </p>
                 <Badge variant="amber">Outstanding</Badge>
               </div>
               <p className="mt-0.5 text-xs text-gray-500">
-                {buyIn.type === "rebuy" ? "Rebuy" : "Opening buy-in"} · {formatCurrency(buyIn.amount)} advanced
+                {buyIn.type === "rebuy" ? "Rebuy" : "Opening buy-in"} · <span className="whitespace-nowrap tabular-nums">{formatCurrency(buyIn.amount)}</span> advanced
               </p>
             </div>
             {isHost ? (

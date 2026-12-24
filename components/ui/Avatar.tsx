@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { Profile } from "@/lib/types";
 
 export interface AvatarProps {
@@ -12,23 +15,30 @@ const sizes = {
   lg: "h-16 w-16 text-xl",
 };
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
 function initials(profile: AvatarProps["profile"], email?: string | null) {
-  const source = profile?.display_name || profile?.username || email || "A";
-  const parts = source.trim().split(/\s+/).filter(Boolean);
-  return parts.length > 1
-    ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-    : source.slice(0, 2).toUpperCase();
+  const source = profile?.display_name?.trim() || profile?.username?.trim() || email?.trim() || "A";
+  const [first, second] = source.split(/\s+/);
+  const start = [...graphemes.segment(first)];
+  return (second
+    ? start[0].segment + [...graphemes.segment(second)][0].segment
+    : start.slice(0, 2).map(({ segment }) => segment).join("")).toUpperCase();
 }
 
 export default function Avatar({ profile, email, size = "md" }: AvatarProps) {
   const classes = `${sizes[size]} shrink-0 rounded-full`;
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const url = profile?.avatar_url;
 
-  if (profile?.avatar_url) {
+  if (url && url !== failedUrl) {
     return (
       // A user-controlled remote avatar does not need Next image optimization.
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={profile.avatar_url}
+        key={url}
+        src={url}
+        onError={() => setFailedUrl(url)}
         alt=""
         className={`${classes} object-cover ring-1 ring-black/5`}
       />

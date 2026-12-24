@@ -11,6 +11,8 @@ export interface ConfirmButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> {
   /** Called after the user confirms the action in the dialog. */
   onConfirm: () => void;
+  /** Capture the values the user will review when the dialog opens. */
+  onOpen?: () => void;
   /** Dialog heading that names the decision. */
   confirmationTitle: string;
   /** Short explanation of what will happen after confirmation. */
@@ -35,6 +37,7 @@ export interface ConfirmButtonProps
  */
 export default function ConfirmButton({
   onConfirm,
+  onOpen,
   confirmationTitle,
   confirmationDescription,
   confirmLabel = "Confirm",
@@ -51,6 +54,7 @@ export default function ConfirmButton({
   const [confirming, setConfirming] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -65,9 +69,14 @@ export default function ConfirmButton({
         ? document.activeElement
         : null;
     const triggerElement = triggerRef.current;
-    const focusFrame = window.requestAnimationFrame(() =>
-      cancelButtonRef.current?.focus(),
-    );
+    const focusFrame = window.requestAnimationFrame(() => {
+      const panel = dialogRef.current;
+      if (panel && panel.scrollHeight > panel.clientHeight) {
+        headingRef.current?.focus({ preventScroll: true });
+      } else {
+        cancelButtonRef.current?.focus();
+      }
+    });
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !loading) {
@@ -87,7 +96,10 @@ export default function ConfirmButton({
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (document.activeElement === headingRef.current) {
+        event.preventDefault();
+        cancelButtonRef.current?.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -139,42 +151,39 @@ export default function ConfirmButton({
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
-            className={`${styles.panel} w-full rounded-t-2xl border border-gray-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-w-sm sm:rounded-2xl sm:p-6`}
+            className={`${styles.panel} max-h-dvh w-full min-w-0 overflow-y-auto overscroll-contain rounded-t-2xl border border-gray-200 bg-white p-[clamp(16px,4vw,24px)] pb-[calc(clamp(16px,4vw,24px)+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl`}
           >
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">
-              Confirm action
-            </p>
             <h2
               id={titleId}
-              className="mt-1 text-xl font-semibold tracking-tight text-gray-950"
+              ref={headingRef}
+              tabIndex={-1}
+              className="wrap-anywhere text-xl font-semibold tracking-tight text-gray-950"
             >
               {confirmationTitle}
             </h2>
             <div
               id={descriptionId}
-              className="mt-2 text-sm leading-6 text-gray-600"
+              className="mt-2 wrap-anywhere text-sm leading-6 text-gray-600"
             >
               {confirmationDescription}
             </div>
-            <div className="mt-6 grid gap-2 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
               <Button
-                fullWidth
                 variant={confirmVariant}
                 size="md"
                 disabled={loading || confirmDisabled}
                 onClick={handleConfirm}
-                className="sm:order-2"
+                className="h-auto min-h-[44px] min-w-0 wrap-anywhere py-2 sm:order-2"
               >
                 {confirmLabel}
               </Button>
               <Button
                 ref={cancelButtonRef}
-                fullWidth
                 variant="secondary"
                 size="md"
                 disabled={loading}
                 onClick={cancel}
-                className="sm:order-1"
+                className="h-auto min-h-[44px] min-w-0 wrap-anywhere py-2 sm:order-1"
               >
                 {cancelLabel}
               </Button>
@@ -192,7 +201,10 @@ export default function ConfirmButton({
         variant={variant}
         size={size}
         loading={loading}
-        onClick={() => setConfirming(true)}
+        onClick={() => {
+          onOpen?.();
+          setConfirming(true);
+        }}
         className={className}
         aria-haspopup="dialog"
         aria-expanded={confirming}

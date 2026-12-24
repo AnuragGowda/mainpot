@@ -1,0 +1,217 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { BuyIn, EarlyCashOut, Game, Player } from "../../lib/types";
+
+const code = "CHK234";
+const gameId = "room-test";
+const host = "Aleksandra Wiśniewska-Kowalczyk";
+const player = "KonstantinOberhauserWettstenWren";
+const lender = "KonstantinOberhauserWettstenWolf";
+const timestamp = "2026-12-23T12:00:00.000Z";
+const earlyId = "early-request";
+
+async function openRoom(page: Page, { pending = false, guest = false, early = true } = {}) {
+  const game: Game = {
+    id: gameId, code, name: "MidsummerChampionshipInvitationalXXVIII", host_name: host,
+    host_session_id: "host-session", host_user_id: null, host_is_anonymous: false,
+    buy_in_amount: 99_999_999.99, status: "active", created_at: timestamp,
+    expires_at: null, ended_at: null, settlement_mode: "min",
+  };
+  const players: Player[] = [host, player, lender].map((name, index) => ({
+    id: String(index), game_id: gameId, name, joined_at: timestamp,
+    is_host: index === 0, left_at: null, session_id: index === 0 ? "host-session" : `guest-${index}`, user_id: null,
+  }));
+  const buyIns: BuyIn[] = players.map((seat, index) => ({
+    id: `entry-${index}`, game_id: gameId, player_id: seat.id, amount: pending ? game.buy_in_amount : 20,
+    type: "buy_in", verified: !pending || index === 0, fronted_by_player_id: pending && index === 1 ? "2" : null,
+    created_at: timestamp,
+  }));
+  const earlyCashOuts: EarlyCashOut[] = early ? [{
+    id: earlyId, game_id: gameId, player_id: "1", bank_player_id: null, cash_out_amount: 30.25,
+    status: "requested", net_amount: null, funding_adjustment: null, verified_buy_in_amount: null,
+    requested_at: timestamp, locked_at: null, cancelled_at: null, updated_at: timestamp,
+  }] : [];
+  await page.addInitScript(({ store, sessionId }) => {
+    if (location.pathname === "/game/CHK234" && !localStorage.getItem("ante_store")) {
+      localStorage.setItem("ante_store", JSON.stringify(store));
+      localStorage.setItem("ante_session_id", sessionId);
+    }
+  }, {
+    store: { games: [game], players, buyIns, earlyCashOuts, cashOuts: [], events: [], feedback: [] },
+    sessionId: guest ? "guest-1" : "host-session",
+  });
+  await page.goto(`/game/${code}`);
+}
+
+test("host can reach the approval queue and see complete names and currency at large text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openRoom(page, { pending: true });
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const approvals = page.getByRole("region", { name: "Needs approval" });
+  const heading = approvals.getByRole("heading");
+  await page.getByRole("button", { name: "Review 2 pending entries" }).click();
+  await expect(heading).toBeFocused();
+  await page.getByRole("button", { name: "End game", exact: true }).press("Enter");
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.locator("[data-focus-obstacle=bottom]")).toHaveCount(0);
+  const row = approvals.getByRole("listitem").filter({ hasText: player });
+  await expect(row.getByRole("button", { name: "Approve", exact: true })).toHaveAccessibleDescription(`${player} Buy-in $99,999,999.99`);
+  await expect(row.getByText(lender, { exact: true })).toBeVisible();
+  const amount = page.getByText("+$199,999,999.98", { exact: true });
+  await expect(amount).toBeVisible();
+  expect(await amount.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = [...range.getClientRects()].filter(rect => rect.width > 0);
+    const tile = el.parentElement!.parentElement!.getBoundingClientRect();
+    return rects.length > 0 && rects.every(rect =>
+      rect.left >= tile.left && rect.right <= tile.right && Math.abs(rect.top - rects[0].top) < 1,
+    );
+  })).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const remove = row.getByRole("button", { name: /^Remove / });
+  await remove.press("Enter");
+  const removal = page.getByRole("alertdialog", { name: "Remove this pending entry?" });
+  await expect(removal).toContainText(player);
+  await expect(removal).toContainText("$99,999,999.99");
+  expect(await removal.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+
+  await page.getByRole("button", { name: `Manage ${player}`, exact: true }).click();
+  const manage = page.getByRole("dialog", { name: `Manage ${player}` });
+  await expect(manage.getByRole("heading")).toBeInViewport();
+  const input = manage.getByRole("textbox", { name: "Buy-in amount" });
+  await expect(input).toHaveValue("99999999.99");
+  expect(await input.evaluate((field: HTMLInputElement) => {
+    const style = getComputedStyle(field);
+    const text = document.createElement("span");
+    text.textContent = field.value;
+    Object.assign(text.style, {
+      font: style.font,
+      fontVariantNumeric: style.fontVariantNumeric,
+      position: "absolute",
+      visibility: "hidden",
+    });
+    field.after(text);
+    const width = text.getBoundingClientRect().width;
+    text.remove();
+    const innerWidth = field.getBoundingClientRect().width - parseFloat(style.borderLeftWidth)
+      - parseFloat(style.borderRightWidth) - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return width <= innerWidth;
+  })).toBe(true);
+});
+
+test("retrying an interrupted approval batch only writes its remaining entries", async ({ page }) => {
+  await openRoom(page, { pending: true });
+  const queue = page.getByRole("region", { name: "Needs approval" });
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    let interrupted = false;
+    Storage.prototype.setItem = function (key, value) {
+      if (!interrupted && key === "ante_store" && JSON.parse(value).buyIns[2].verified) {
+        interrupted = true;
+        throw new DOMException("Fixture storage error", "QuotaExceededError");
+      }
+      return write.call(this, key, value);
+    };
+  });
+  await queue.getByRole("button", { name: "Approve all", exact: true }).click();
+  await expect(queue.getByRole("status")).toHaveText("1 approved · 1 unresolved in this batch.");
+  await queue.getByRole("button", { name: "Retry remaining approvals" }).click();
+  await expect(queue).toHaveCount(0);
+  expect(await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    return store.events.filter((event: { event_type: string }) => event.event_type === "buy_in_verified")
+      .map((event: { subject_player_id: string }) => event.subject_player_id);
+  })).toEqual(["1", "2"]);
+});
+
+test("early payment stays pending through preview and stale confirmation, then locks once", async ({ page }) => {
+  await openRoom(page);
+  const region = page.getByRole("region", { name: "Early cash-outs" });
+  const review = region.getByRole("button", { name: "Review payment" });
+  const dialog = page.getByRole("alertdialog", { name: "Lock this early cash-out?" });
+  const confirm = dialog.getByRole("button", { name: "Confirm & lock" });
+  await review.click();
+  await expect(dialog).toContainText(`${host} pays ${player} $10.25.`);
+  await expect(dialog.getByRole("button", { name: "Keep reviewing" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(review).toBeFocused();
+  await expect(region.getByText("Cashed out", { exact: true })).toHaveCount(0);
+
+  await review.click();
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    store.earlyCashOuts[0].cash_out_amount = 12.45;
+    store.earlyCashOuts[0].updated_at = "2026-12-23T12:01:00.000Z";
+    localStorage.setItem("ante_store", JSON.stringify(store));
+  });
+  await confirm.click();
+  await expect(page.getByText("This request changed. Review the current cash-out before continuing.", { exact: true })).toBeVisible();
+  await expect(region.getByText("Cashed out", { exact: true })).toHaveCount(0);
+  await review.click();
+  await expect(dialog).toContainText(`${player} pays ${host} $7.55.`);
+  await confirm.click({ clickCount: 2 });
+  await expect(region.getByText("Cashed out", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    const locks = store.events.filter((event: { event_type: string }) => event.event_type === "early_cash_out_locked");
+    return { rows: store.earlyCashOuts.length, locks: locks.length, net: store.earlyCashOuts[0].net_amount };
+  })).toEqual({ rows: 1, locks: 1, net: -7.55 });
+});
+
+test("player gets one waiting state with correction and cancellation in the request", async ({ page }) => {
+  await openRoom(page, { guest: true, early: false });
+  await page.getByRole("button", { name: "Cash out", exact: true }).click();
+  const draft = page.getByRole("alertdialog", { name: "Cash out & leave" });
+  await draft.getByRole("textbox", { name: "Final chips for early cash-out" }).fill("28.50");
+  await expect(draft.getByText(`${host} will pay you $8.50.`, { exact: true })).toBeVisible();
+  await draft.getByRole("button", { name: "Send to host" }).click();
+  const waiting = page.getByText(/Waiting for .* to confirm your early cash-out/);
+  await expect(waiting).toHaveCount(1);
+  await expect(waiting).toBeFocused();
+  await expect(waiting).toHaveAttribute("role", "status");
+  await expect(page.getByText("Cash-out sent to the host")).toHaveCount(0);
+
+  const region = page.getByRole("region", { name: "Early cash-outs" });
+  await region.getByText("Change or cancel request", { exact: true }).press("Enter");
+  await region.getByRole("button", { name: "Correct amount" }).click();
+  await region.getByLabel("Corrected final chips").fill("30.25");
+  await region.getByRole("button", { name: "Save request" }).click();
+  await expect(region.getByText("$30.25", { exact: true })).toBeVisible();
+  await region.getByRole("button", { name: "Cancel request" }).click();
+  await page.getByRole("alertdialog", { name: "Cancel your early cash-out?" }).getByRole("button", { name: "Cancel request" }).click();
+  await expect(waiting).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cash out", exact: true })).toBeEnabled();
+});
+
+test("host cannot save a stale edit and can still return the request", async ({ page }) => {
+  await openRoom(page);
+  const request = page.getByRole("article", { name: player, exact: true });
+  await request.getByText("Correction options", { exact: true }).press("Enter");
+  await request.getByRole("button", { name: "Correct amount" }).click();
+  await request.getByLabel("Corrected final chips").fill("35.25");
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    store.earlyCashOuts[0].cash_out_amount = 42.25;
+    store.earlyCashOuts[0].updated_at = "2026-12-23T12:01:00.000Z";
+    localStorage.setItem("ante_store", JSON.stringify(store));
+  });
+  await request.getByRole("button", { name: "Save request" }).click();
+  await expect(request.getByRole("status")).toHaveText("The request changed. Cancel this edit and review the new amount.");
+  await expect(request.getByRole("button", { name: "Save request" })).toBeDisabled();
+  await expect(request.getByText("$42.25", { exact: true })).toBeVisible();
+  await request.getByRole("button", { name: "Cancel edit" }).click();
+
+  await request.getByRole("button", { name: "Return for correction" }).click();
+  const confirm = page.getByRole("alertdialog", { name: `Return ${player}’s request?` });
+  await confirm.getByRole("button", { name: "Return request" }).click();
+  await expect(request).toHaveCount(0);
+  expect(await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    const [request] = store.earlyCashOuts;
+    const player = store.players.find((row: { id: string }) => row.id === request.player_id);
+    return { status: request.status, net: request.net_amount, leftAt: player.left_at };
+  })).toEqual({ status: "cancelled", net: null, leftAt: null });
+});

@@ -15,7 +15,14 @@ export default defineConfig({
   testDir: "./tests/e2e",
   testMatch: process.env.PLAYWRIGHT_AUTH_EMAIL === "1" ? "**/auth-email.spec.ts" : isRealtimeSuite
     ? "**/realtime.spec.ts"
-    : ["**/smoke.spec.ts", "**/entry-ux.spec.ts", "**/design-regression.spec.ts", "**/settlement-presentation.spec.ts"],
+    : [
+        "**/smoke.spec.ts",
+        "**/entry-ux.spec.ts",
+        "**/design-regression.spec.ts",
+        "**/room.spec.ts",
+        "**/settlement-presentation.spec.ts",
+        "**/poker-night-planner.spec.ts",
+      ],
   fullyParallel: true,
   timeout: isMobileSmokeSuite || isExtendedSuite || isAllDeviceSuite ? 60_000 : 30_000,
   workers: process.env.CI && isMobileSmokeSuite ? 2 : undefined,

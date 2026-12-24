@@ -172,14 +172,18 @@ test("locks an early cash-out against the host and carries it out of final settl
     await expect(requestDialog.getByRole("textbox", { name: "Final chips for early cash-out" })).toBeFocused();
     await requestDialog.getByRole("textbox", { name: "Final chips for early cash-out" }).fill("30");
     await expect(requestDialog.getByRole("textbox", { name: "Final chips for early cash-out" })).toHaveValue("30");
-    await expect(requestDialog).toContainText("+$10.00");
     await expect(requestDialog).toContainText("Casey will pay you $10.00.");
+    await requestDialog.getByText("Payment calculation", { exact: true }).click();
+    await expect(requestDialog.getByText("Estimated net +$10.00", { exact: true })).toBeVisible();
     await requestDialog.getByRole("button", { name: "Send to host" }).click();
 
     const hostEarlyCashOuts = host.getByRole("region", { name: "Early cash-outs" });
     await expect(hostEarlyCashOuts).toContainText("Jordan", { timeout: 15_000 });
-    await expect(hostEarlyCashOuts).toContainText("host review");
-    await hostEarlyCashOuts.getByRole("button", { name: "Confirm & lock" }).click();
+    await hostEarlyCashOuts.getByRole("button", { name: "Review payment" }).click();
+    const lock = host.getByRole("alertdialog", { name: "Lock this early cash-out?" });
+    await expect(lock).toContainText("Casey pays Jordan $10.00.");
+    await expect(guest.getByRole("status").filter({ hasText: /Waiting for Casey to confirm/ })).toBeVisible();
+    await lock.getByRole("button", { name: "Confirm & lock" }).click();
 
     await expect(guest.getByText("You cashed out early. Your payment record is above.", { exact: true })).toBeVisible({ timeout: 15_000 });
     const guestEarlyCashOuts = guest.getByRole("region", { name: "Early cash-outs" });
@@ -272,9 +276,10 @@ for (const failRealtime of [false, true]) {
         const dialog = guest.getByRole("alertdialog", { name: "Cash out & leave" });
         await dialog.getByRole("textbox", { name: "Final chips for early cash-out" }).fill(amount);
         await dialog.getByRole("button", { name: "Send to host" }).click();
-        await hostEarly.getByRole("article", { name, exact: true }).getByRole("button", { name: "Confirm & lock" }).click();
+        await hostEarly.getByRole("article", { name, exact: true }).getByRole("button", { name: "Review payment" }).click();
+        await host.getByRole("alertdialog", { name: "Lock this early cash-out?" }).getByRole("button", { name: "Confirm & lock" }).click();
         await expect(guest.getByText("You cashed out early. Your payment record is above.", { exact: true })).toBeVisible();
-        await expect(hostEarly.getByRole("button", { name: "Confirm & lock" })).toHaveCount(0);
+        await expect(hostEarly.getByRole("button", { name: "Review payment" })).toHaveCount(0);
       }
       await expect(hostEarly.getByTitle("Mark sent")).toHaveCount(2);
       await expect(host.getByRole("heading", { name: "The game could not load" })).toHaveCount(0);

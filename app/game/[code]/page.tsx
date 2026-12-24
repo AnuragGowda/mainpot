@@ -210,6 +210,7 @@ function GameRoom({ code }: { code: string }) {
   } | null>(null);
   const currentPlayerRef = useRef(false);
   const isHostRef = useRef(false);
+  const focusRequestedCashOut = useRef(false);
 
   useEffect(() => {
     // Local tables have no remote connection to lose or reconnect.
@@ -349,6 +350,17 @@ function GameRoom({ code }: { code: string }) {
         (item) => item.player_id === currentPlayer.id && item.status !== "cancelled"
       ) ?? null
     : null;
+  const hasRequestedCashOut = currentEarlyCashOut?.status === "requested";
+  const pendingApprovalCount = isHost ? snapshot?.buyIns.filter((entry) => !entry.verified).length ?? 0 : 0;
+  const earlyRequestCount = isHost ? snapshot?.earlyCashOuts.filter((entry) => entry.status === "requested").length ?? 0 : 0;
+  const reviewing = pendingApprovalCount > 0 || earlyRequestCount > 0;
+
+  useEffect(() => {
+    if (focusRequestedCashOut.current && hasRequestedCashOut) {
+      focusRequestedCashOut.current = false;
+      document.getElementById("early-cash-out-waiting")?.focus();
+    }
+  }, [hasRequestedCashOut]);
 
   useEffect(() => {
     currentPlayerRef.current = Boolean(currentPlayer);
@@ -506,11 +518,12 @@ function GameRoom({ code }: { code: string }) {
 
   async function handleRequestEarlyCashOut(amount: number): Promise<boolean> {
     if (!snapshot || !currentPlayer) return false;
+    focusRequestedCashOut.current = true;
     try {
       await requestEarlyCashOut(snapshot.game.id, currentPlayer.id, amount);
-      toast("Cash-out sent to the host", "success");
       return true;
     } catch (err) {
+      focusRequestedCashOut.current = false;
       toast(err instanceof Error ? err.message : "Could not request the early cash-out.", "error");
       return false;
     }
@@ -721,6 +734,10 @@ function GameRoom({ code }: { code: string }) {
     if (!snapshot) {
       return;
     }
+    if (pendingApprovalCount > 0) {
+      focusReviewQueue();
+      return;
+    }
     setEnding(true);
     try {
       await endGame(snapshot.game.id);
@@ -733,6 +750,12 @@ function GameRoom({ code }: { code: string }) {
     } finally {
       setEnding(false);
     }
+  }
+
+  function focusReviewQueue() {
+    const heading = document.getElementById(pendingApprovalCount ? "approvals-heading" : "early-review-heading");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
   }
 
   if (loading) {
@@ -773,7 +796,7 @@ function GameRoom({ code }: { code: string }) {
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl px-4 pb-32 focus:outline-none md:pb-24">
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl px-[16px] pb-32 focus:outline-none md:pb-24">
       <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
       <GameHeader
         game={snapshot.game}
@@ -784,15 +807,10 @@ function GameRoom({ code }: { code: string }) {
         isHost={isHost}
         onEndGame={handleEndGame}
         ending={ending}
+        pendingApprovalCount={pendingApprovalCount}
+        earlyRequestCount={earlyRequestCount}
+        onReview={focusReviewQueue}
       />
-
-      <PwaInstallCard gameCode={snapshot.game.code} />
-
-      {currentPlayer && !leftGame ? (
-        <GameNotifications
-          isHost={isHost}
-        />
-      ) : null}
 
       <div className="mt-7 space-y-8">
         <PendingApprovals
@@ -811,34 +829,20 @@ function GameRoom({ code }: { code: string }) {
             onApprove={handleApproveEarlyCashOut}
             onCancel={handleCancelEarlyCashOut}
             onCorrect={handleCorrectEarlyCashOut}
+            sectionHeadingId="early-review-heading"
+            paymentReviewSecondary={pendingApprovalCount > 0}
           />
         </RoomSectionBoundary>
-        <OutstandingAdvances
-          snapshot={snapshot}
-          isHost={isHost}
-          onMarkRepaid={handleMarkAdvanceRepaid}
-        />
-        <PlayerList
-          players={snapshot.players}
-          snapshot={snapshot}
-          currentPlayerId={currentPlayer?.id ?? null}
-          onHostPlayerSaved={handleHostPlayerSaved}
-        />
-        <RoomSectionBoundary key={`activity-${snapshot.game.id}`} gameId={snapshot.game.id} name="Activity" onRetry={refreshGameSnapshot}>
-          <ActivityFeed
-            snapshot={snapshot}
-            isHost={isHost}
-            onEdit={handleEdit}
-            onRemoveBuyIn={handleRemoveBuyIn}
-            onRemovePlayer={handleRemovePlayer}
-          />
-        </RoomSectionBoundary>
-        {isHost ? <AcquisitionPrompt game={snapshot.game} /> : null}
       </div>
 
-      {currentPlayer && !leftGame && currentEarlyCashOut?.status !== "requested" ? (
-        <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-white/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
-          <div className="mx-auto flex w-full max-w-3xl gap-2">
+      {!leftGame && !hasRequestedCashOut ? (
+        <div
+          data-focus-obstacle={reviewing ? undefined : "bottom"}
+          className={reviewing
+            ? "mt-5 rounded-xl border border-gray-200 bg-white p-3"
+            : "fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-white/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"}
+        >
+          <div className="mx-auto flex w-full max-w-3xl gap-2" role="group" aria-label="Your seat">
             <BuyInActions
               game={snapshot.game}
               players={snapshot.players}
@@ -852,6 +856,7 @@ function GameRoom({ code }: { code: string }) {
               onLeave={handleLeave}
               leaving={leaving}
               left={false}
+              quiet={reviewing}
               leaveAction={isHost ? (
                 <HostLeaveButton
                   players={snapshot.players}
@@ -873,14 +878,34 @@ function GameRoom({ code }: { code: string }) {
         </div>
       ) : null}
 
-      {currentPlayer && !leftGame && currentEarlyCashOut?.status === "requested" ? (
-        <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 border-t border-amber-200 bg-amber-50/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm font-medium text-amber-950 backdrop-blur">
-          Waiting for {snapshot.game.host_name} to confirm your early cash-out.
-        </div>
-      ) : null}
+      <div className="mt-7 space-y-8">
+        <OutstandingAdvances
+          snapshot={snapshot}
+          isHost={isHost}
+          onMarkRepaid={handleMarkAdvanceRepaid}
+        />
+        <PlayerList
+          players={snapshot.players}
+          snapshot={snapshot}
+          currentPlayerId={currentPlayer.id}
+          onHostPlayerSaved={handleHostPlayerSaved}
+        />
+        <RoomSectionBoundary key={`activity-${snapshot.game.id}`} gameId={snapshot.game.id} name="Activity" onRetry={refreshGameSnapshot}>
+          <ActivityFeed
+            snapshot={snapshot}
+            isHost={isHost}
+            onEdit={handleEdit}
+            onRemoveBuyIn={handleRemoveBuyIn}
+            onRemovePlayer={handleRemovePlayer}
+          />
+        </RoomSectionBoundary>
+        <PwaInstallCard gameCode={snapshot.game.code} />
+        {!leftGame ? <GameNotifications isHost={isHost} /> : null}
+        {isHost ? <AcquisitionPrompt game={snapshot.game} /> : null}
+      </div>
 
       {currentPlayer && leftGame ? (
-        <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-gray-50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm text-gray-500">
+        <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 wrap-anywhere border-t border-gray-200 bg-gray-50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm text-gray-500">
           {currentEarlyCashOut?.status === "locked"
             ? "You cashed out early. Your payment record is above."
             : `You left this game. Ask ${snapshot.game.host_name} to return your existing seat to the table.`}

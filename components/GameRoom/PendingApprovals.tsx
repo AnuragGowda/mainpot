@@ -1,10 +1,11 @@
 "use client";
 
-import { CircleCheck, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
+import { validateCurrencyAmount } from "@/lib/currency-input";
 import { formatCurrency } from "@/lib/format";
 import { randomUUID } from "@/lib/session";
 import type { GameSnapshot } from "@/lib/types";
@@ -39,39 +40,54 @@ export default function PendingApprovals({
   const [editError, setEditError] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [approvingAll, setApprovingAll] = useState(false);
-  const batchInFlight = useRef(false);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const approvalInFlight = useRef(false);
   const [progress, setProgress] = useState<ApprovalProgress | null>(null);
   if (!isHost) return null;
 
   const pending = snapshot.buyIns.filter((buyIn) => !buyIn.verified);
   if (!pending.length) return null;
   const retryIds = progress?.remainingIds.filter((id) => pending.some((item) => item.id === id)) ?? [];
-  const actionsBusy = approvingAll || savingId !== null;
+  const actionsBusy = approvingAll || approvingId !== null || savingId !== null;
+  const showBatchAction = retryIds.length > 0 || pending.length > 1;
 
   async function approveBatch(retry: boolean) {
-    if (batchInFlight.current) return;
-    batchInFlight.current = true;
+    if (approvalInFlight.current) return;
+    approvalInFlight.current = true;
     setApprovingAll(true);
     try {
       const result = await onVerifyAll(retry ? retryIds : pending.map((entry) => entry.id));
       const approvedIds = retry ? [...(progress?.approvedIds ?? []), ...result.approvedIds] : result.approvedIds;
       setProgress({ ...result, approvedIds });
     } finally {
-      batchInFlight.current = false;
+      approvalInFlight.current = false;
       setApprovingAll(false);
+    }
+  }
+
+  async function approveOne(id: string) {
+    if (approvalInFlight.current) return;
+    approvalInFlight.current = true;
+    setApprovingId(id);
+    try {
+      await onVerify(id);
+    } finally {
+      approvalInFlight.current = false;
+      setApprovingId(null);
     }
   }
 
   return (
     <section aria-labelledby="approvals-heading">
       <Card padding="none" className="overflow-hidden border-amber-200 shadow-none">
-        <div className="border-b border-amber-100 bg-amber-50/50 px-4 py-4 sm:px-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
+        <div className="border-b border-amber-100 bg-amber-50/50 px-[clamp(16px,4vw,20px)] py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-[1_1_13rem]">
               <div className="flex flex-wrap items-center gap-2">
                 <h2
                   id="approvals-heading"
-                  className="text-base font-semibold text-gray-950"
+                  tabIndex={-1}
+                  className="rounded-sm text-base font-semibold text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   Needs approval
                 </h2>
@@ -80,13 +96,13 @@ export default function PendingApprovals({
                 </span>
               </div>
               <p className="mt-0.5 text-sm text-gray-600">
-                Check each recorded amount before approving it.
+                Check each amount before approving it. Clear this queue to end the game.
               </p>
             </div>
-            {retryIds.length > 0 || pending.length > 1 ? (
+            {showBatchAction ? (
               <Button
                 size="sm"
-                className="w-full sm:w-auto sm:shrink-0"
+                className="h-auto min-h-11 max-w-full py-2"
                 loading={approvingAll}
                 disabled={actionsBusy}
                 onClick={() => void approveBatch(retryIds.length > 0)}
@@ -110,44 +126,44 @@ export default function PendingApprovals({
             const editing = editingId === buyIn.id;
             const editFormId = `pending-edit-${buyIn.id}`;
             return (
-              <li key={buyIn.id} className="px-4 py-4 sm:px-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 flex-1 items-start justify-between gap-4 sm:items-center">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-gray-950">
-                        {player?.name ?? "Player"}
-                      </p>
-                      <p className="mt-0.5 text-xs text-gray-500">
-                        {buyIn.type === "rebuy" ? "Rebuy" : "Buy-in"}
-                      </p>
-                      {retryIds.includes(buyIn.id) ? (
-                        <p className="mt-1 text-xs font-medium text-amber-800">
-                          {progress?.failedId === buyIn.id ? "Approval interrupted here" : "Still pending in this batch"}
-                        </p>
-                      ) : null}
-                      {lender ? (
-                        <p className="mt-1 text-xs font-medium text-amber-700">
-                          Outstanding advance owed to {lender.name}
-                        </p>
-                      ) : null}
-                    </div>
-                    <p className="shrink-0 font-semibold tabular-nums text-gray-950">
-                      {formatCurrency(buyIn.amount)}
+              <li key={buyIn.id} className="px-[clamp(16px,4vw,20px)] py-4">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="min-w-0 flex-[1_1_12rem]">
+                    <p id={`approval-player-${buyIn.id}`} className="wrap-anywhere text-sm font-medium text-gray-950">
+                      <bdi>{player?.name ?? "Player"}</bdi>
                     </p>
+                    <p id={`approval-type-${buyIn.id}`} className="mt-0.5 text-xs text-gray-500">
+                      {buyIn.type === "rebuy" ? "Rebuy" : "Buy-in"}
+                    </p>
+                    {retryIds.includes(buyIn.id) ? (
+                      <p className="mt-1 text-xs font-medium text-amber-800">
+                        {progress?.failedId === buyIn.id ? "Approval interrupted here" : "Still pending in this batch"}
+                      </p>
+                    ) : null}
+                    {lender ? (
+                      <p className="mt-1 wrap-anywhere text-xs font-medium text-amber-800">
+                        Advance owed to <bdi>{lender.name}</bdi>
+                      </p>
+                    ) : null}
                   </div>
-                  <div className="flex items-center gap-1.5 sm:shrink-0">
+                  <p id={`approval-amount-${buyIn.id}`} className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-gray-950">
+                    {formatCurrency(buyIn.amount)}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Button
                       size="sm"
-                      className="flex-1 sm:flex-none"
-                      onClick={() => void onVerify(buyIn.id)}
+                      variant={showBatchAction ? "secondary" : "primary"}
+                      className="h-auto min-h-11 py-1"
+                      onClick={() => void approveOne(buyIn.id)}
                       disabled={actionsBusy}
-                      leftIcon={<CircleCheck aria-hidden size={16} />}
+                      loading={approvingId === buyIn.id}
+                      aria-describedby={`approval-player-${buyIn.id} approval-type-${buyIn.id} approval-amount-${buyIn.id}`}
                     >
                       Approve
                     </Button>
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant="ghost"
                       className="w-11 px-0 sm:w-9 sm:px-0"
                       aria-label={`Edit ${player?.name ?? "player"} ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} of ${formatCurrency(buyIn.amount)}`}
                       title="Edit entry"
@@ -168,7 +184,13 @@ export default function PendingApprovals({
                       variant="ghost"
                       className="w-11 px-0 sm:w-9 sm:px-0"
                       confirmationTitle="Remove this pending entry?"
-                      confirmationDescription={`${player?.name ?? "This player"}’s ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} of ${formatCurrency(buyIn.amount)} will be removed before it is approved.`}
+                      confirmationDescription={(
+                        <p>
+                          Remove the {buyIn.type === "rebuy" ? "rebuy" : "buy-in"} of{" "}
+                          <strong className="whitespace-nowrap tabular-nums text-gray-950">{formatCurrency(buyIn.amount)}</strong>{" "}
+                          for <bdi>{player?.name ?? "this player"}</bdi>.
+                        </p>
+                      )}
                       confirmLabel="Remove entry"
                       aria-label={`Remove ${player?.name ?? "player"} ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} of ${formatCurrency(buyIn.amount)}`}
                       title="Remove entry"
@@ -182,16 +204,19 @@ export default function PendingApprovals({
                 {editing ? (
                   <form
                     id={editFormId}
-                    className="mt-4 flex flex-col gap-2 rounded-lg bg-gray-50 p-3 sm:flex-row sm:items-end"
+                    className="mt-4 flex flex-wrap items-end gap-2 rounded-lg bg-gray-50 p-[12px]"
                     onSubmit={async (event) => {
                       event.preventDefault();
-                      const next = Number(amount);
-                      if (!Number.isFinite(next) || next <= 0) return;
+                      const error = validateCurrencyAmount(amount, { allowZero: false });
+                      if (error) {
+                        setEditError(error);
+                        return;
+                      }
                       const operationKey = editOperationKey ?? randomUUID();
                       setSavingId(buyIn.id);
                       setEditError("");
                       try {
-                        await onEdit(buyIn.id, next, operationKey);
+                        await onEdit(buyIn.id, Number(amount), operationKey);
                         setEditingId(null);
                         setEditOperationKey(null);
                       } catch (error) {
@@ -201,23 +226,23 @@ export default function PendingApprovals({
                       }
                     }}
                   >
-                    <Input
-                      label="Correct amount"
-                      type="number"
-                      min={0.01}
-                      step={0.01}
-                      inputMode="decimal"
-                      prefix="$"
-                      value={amount}
-                      onChange={(event) => {
-                        const next = event.target.value;
-                        if (next !== amount) setEditOperationKey(randomUUID());
-                        setAmount(next);
-                      }}
-                      disabled={actionsBusy}
-                    />
-                    {editError ? <p role="alert" className="text-sm text-red-700 sm:mb-2">{editError}</p> : null}
-                    <Button type="submit" className="mb-px" loading={savingId === buyIn.id} disabled={actionsBusy}>
+                    <div className="min-w-0 flex-[1_1_12rem]">
+                      <Input
+                        label="Correct amount"
+                        type="text"
+                        inputMode="decimal"
+                        className="px-[12px] tabular-nums"
+                        value={amount}
+                        onChange={(event) => {
+                          const next = event.target.value;
+                          if (next !== amount) setEditOperationKey(randomUUID());
+                          setAmount(next);
+                        }}
+                        disabled={actionsBusy}
+                      />
+                    </div>
+                    {editError ? <p role="alert" className="basis-full wrap-anywhere text-sm text-red-700">{editError}</p> : null}
+                    <Button type="submit" variant="secondary" className="h-auto min-h-11 max-w-full py-2" loading={savingId === buyIn.id} disabled={actionsBusy}>
                       Save and approve
                     </Button>
                     <Button

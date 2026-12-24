@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Check, UserPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
-import { useToast } from "@/components/ui/Toast";
 import { withTimeout } from "@/lib/request-timeout";
 import { getCurrentUser } from "@/lib/auth-client";
 import { getFriends } from "@/lib/friends";
@@ -20,13 +18,14 @@ interface FriendInviteListProps {
 type Friend = { profile: Profile; friendship: Friendship };
 
 export default function FriendInviteList({ gameId, isHost }: FriendInviteListProps) {
-  const { toast } = useToast();
   const [friends, setFriends] = useState<Friend[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [friendsLoading, setFriendsLoading] = useState(true);
   const [accountReady, setAccountReady] = useState<boolean | null>(null);
   const [sent, setSent] = useState<Set<string>>(new Set());
   const [sending, setSending] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const [notice, setNotice] = useState<{ id: string; message: string } | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -73,35 +72,49 @@ export default function FriendInviteList({ gameId, isHost }: FriendInviteListPro
 
   return (
     <div className="mt-5 border-t border-gray-100 pt-4">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">Invite your regulars</p>
-      <ul className="max-h-44 space-y-1 overflow-y-auto">
+      <h3 className="mb-2 text-sm font-semibold text-gray-950">Saved friends</h3>
+      <ul className="divide-y divide-gray-100">
         {friends.map(({ profile }) => {
           const wasSent = sent.has(profile.id);
           return (
-            <li key={profile.id} className="flex items-center gap-2 rounded-lg px-1 py-1.5">
-              <Avatar profile={profile} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{friendLabel(profile)}</span>
+            <li key={profile.id} className="flex flex-wrap items-center gap-2 py-2">
+              <div className="flex min-w-0 flex-[1_1_8rem] items-start gap-2">
+                <Avatar profile={profile} size="sm" />
+                <div className="min-w-0 self-center wrap-anywhere text-sm font-medium text-gray-950">
+                  <bdi>{friendLabel(profile)}</bdi>
+                  {profile.display_name && profile.username ? (
+                    <p className="text-xs font-normal text-gray-600"><bdi>@{profile.username}</bdi></p>
+                  ) : null}
+                </div>
+              </div>
               <Button
                 size="sm"
                 variant={wasSent ? "ghost" : "secondary"}
-                disabled={wasSent}
-                loading={sending === profile.id}
-                leftIcon={wasSent ? <Check size={15} /> : <UserPlus size={15} />}
+                aria-disabled={wasSent || sending !== null}
+                aria-label={`${wasSent ? "Invited" : "Invite"} ${friendLabel(profile)}${profile.display_name && profile.username ? ` (@${profile.username})` : ""}`}
+                className="h-auto min-h-11 py-1 aria-disabled:opacity-60"
                 onClick={async () => {
+                  if (wasSent || inFlight.current) return;
+                  inFlight.current = true;
                   setSending(profile.id);
+                  setNotice(null);
                   try {
                     await inviteFriendToGame(gameId, profile.id);
                     setSent((current) => new Set(current).add(profile.id));
-                    toast(`Invited ${friendLabel(profile)}`, "success");
+                    setNotice({ id: profile.id, message: `Invited ${friendLabel(profile)}.` });
                   } catch (error) {
-                    toast(error instanceof Error ? error.message : "Could not send invite.", "error");
+                    setNotice({ id: profile.id, message: error instanceof Error ? error.message : "Could not send invite. Try again." });
                   } finally {
                     setSending(null);
+                    inFlight.current = false;
                   }
                 }}
               >
-                {wasSent ? "Invited" : "Invite"}
+                {wasSent ? "Invited" : sending === profile.id ? "Sending…" : "Invite"}
               </Button>
+              <p role="status" className="basis-full wrap-anywhere text-xs text-gray-600 empty:absolute">
+                {notice?.id === profile.id ? notice.message : ""}
+              </p>
             </li>
           );
         })}

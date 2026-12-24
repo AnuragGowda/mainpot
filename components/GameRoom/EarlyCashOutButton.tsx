@@ -3,12 +3,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { formatCurrency, formatSignedNet, round2 } from "@/lib/format";
 import { playerVerifiedInvested } from "@/lib/game";
-import { calculateEarlyCashOutNet, getEarlyCashOutCarry } from "@/lib/settlement";
+import { calculateEarlyCashOutNet, getEarlyCashOutCarry, getPlayerFundingAdjustment } from "@/lib/settlement";
 import type { GameSnapshot } from "@/lib/types";
+import RoomAmountInput from "./RoomAmountInput";
 
 interface EarlyCashOutButtonProps {
   snapshot: GameSnapshot;
@@ -32,6 +32,7 @@ export default function EarlyCashOutButton({
   const [mode, setMode] = useState<SheetMode>("cash-out");
   const [amount, setAmount] = useState("");
   const [requesting, setRequesting] = useState(false);
+  const requestInFlight = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -46,6 +47,7 @@ export default function EarlyCashOutButton({
   const amountValid = !amountError;
   const parsedAmount = Number(amount);
   const priorCarry = getEarlyCashOutCarry(snapshot.earlyCashOuts, currentPlayerId);
+  const fundingAdjustment = getPlayerFundingAdjustment(snapshot.buyIns, currentPlayerId);
   const net = amountValid
     ? round2(calculateEarlyCashOutNet(snapshot.buyIns, currentPlayerId, parsedAmount) + priorCarry)
     : null;
@@ -101,11 +103,13 @@ export default function EarlyCashOutButton({
   }, [leaving, open, requesting]);
 
   async function submitRequest() {
-    if (!amountValid || pendingEntries.length) return;
+    if (requestInFlight.current || !amountValid || pendingEntries.length) return;
+    requestInFlight.current = true;
     setRequesting(true);
     try {
       if (await onRequest(parsedAmount)) setOpen(false);
     } finally {
+      requestInFlight.current = false;
       setRequesting(false);
     }
   }
@@ -142,24 +146,22 @@ export default function EarlyCashOutButton({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 aria-describedby={descriptionId}
-                className="w-full rounded-t-2xl border border-gray-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-w-md sm:rounded-2xl sm:p-6"
+                className="max-h-dvh w-full min-w-0 overflow-y-auto overscroll-contain wrap-anywhere rounded-t-2xl border border-gray-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl sm:p-6"
               >
                 {mode === "cash-out" ? (
                   <>
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Early cash-out</p>
-                    <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-tight text-gray-950">Cash out &amp; leave</h2>
+                    <h2 id={titleId} className="text-xl font-semibold tracking-tight text-gray-950">Cash out &amp; leave</h2>
                     <p id={descriptionId} className="mt-2 text-sm leading-6 text-gray-600">
                       Enter your final chip value. {snapshot.game.host_name} will review it, then Mainpot will show the one payment between you.
                     </p>
                     <label className="mt-5 block text-sm font-medium text-gray-900">
                       Final chips
-                      <Input
+                      <RoomAmountInput
                         className="mt-1.5"
                         type="text"
                         inputMode="decimal"
                         autoComplete="off"
                         pattern="[0-9]*[.]?[0-9]*"
-                        prefix="$"
                         value={amount}
                         onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))}
                         placeholder="0.00"
@@ -169,28 +171,22 @@ export default function EarlyCashOutButton({
                         disabled={requesting}
                       />
                     </label>
-                    <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
-                      <div className="flex justify-between gap-4 text-gray-600">
-                        <span>Host-confirmed buy-ins</span>
-                        <span className="font-medium tabular-nums text-gray-900">{formatCurrency(verifiedInvested)}</span>
-                      </div>
-                      {priorCarry !== 0 && <p className="mt-2 text-xs text-gray-600">Prior early payments {formatSignedNet(priorCarry)}</p>}
-                      {net != null ? (
-                        <div className="mt-2 flex justify-between gap-4 border-t border-gray-200 pt-2">
-                          <span className="font-medium text-gray-900">Estimated payment result</span>
-                          <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(net)}</span>
-                        </div>
-                      ) : null}
-                      {net != null ? (
-                        <p className="mt-2 text-xs leading-5 text-gray-500">
-                          {net > 0.005
-                            ? `${snapshot.game.host_name} will pay you ${formatCurrency(net)}.`
-                            : net < -0.005
-                              ? `You will pay ${snapshot.game.host_name} ${formatCurrency(Math.abs(net))}.`
-                              : "No payment will be needed."}
-                        </p>
-                      ) : null}
-                    </div>
+                    {net != null ? (
+                      <p className="mt-4 font-semibold text-gray-950">
+                        {net > 0 ? <><bdi>{snapshot.game.host_name}</bdi> will pay you </> : null}
+                        {net < 0 ? <>You will pay <bdi>{snapshot.game.host_name}</bdi>{" "}</> : null}
+                        {net === 0 ? "No payment will be needed." : (
+                          <span className="whitespace-nowrap tabular-nums">{formatCurrency(Math.abs(net))}.</span>
+                        )}
+                      </p>
+                    ) : null}
+                    <details className="mt-1 text-sm text-gray-600">
+                      <summary className="app-touch-row w-fit cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2">Payment calculation</summary>
+                      <p>Host-confirmed buy-ins <strong className="whitespace-nowrap tabular-nums text-gray-900">{formatCurrency(verifiedInvested)}</strong></p>
+                      {fundingAdjustment !== 0 && <p className="mt-1">Funding adjustment <span className="whitespace-nowrap tabular-nums">{formatSignedNet(fundingAdjustment)}</span></p>}
+                      {priorCarry !== 0 && <p className="mt-1">Prior early payments <span className="whitespace-nowrap tabular-nums">{formatSignedNet(priorCarry)}</span></p>}
+                      {net != null && <p className="mt-1">Estimated net <span className="whitespace-nowrap tabular-nums">{formatSignedNet(net)}</span></p>}
+                    </details>
                     {pendingEntries.length ? (
                       <p role="alert" className="mt-3 text-sm leading-6 text-amber-800">
                         Ask the host to resolve {pendingEntries.length} pending {pendingEntries.length === 1 ? "buy-in" : "buy-ins"} involving you first.
