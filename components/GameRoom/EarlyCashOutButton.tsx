@@ -163,7 +163,7 @@ export default function EarlyCashOutButton({
                         autoComplete="off"
                         pattern="[0-9]*[.]?[0-9]*"
                         value={amount}
-                        onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))}
+                        onChange={(event) => setAmount(event.target.value)}
                         placeholder="0.00"
                         aria-label="Final chips for early cash-out"
                         error={amount ? amountError ?? undefined : undefined}

@@ -41,13 +41,18 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
   ]);
   const visiblePlayers = showAllPlayers ? players : players.filter((player) => visiblePlayerIds.has(player.id));
   const hiddenPlayerCount = players.length - visiblePlayers.length;
+  const needsFirstBuyIn = canManage && onHostPlayerSaved && players.some((player) =>
+    player.session_id === null && !player.left_at && getPlayerBuyIns(snapshot, player.id).length === 0
+  );
 
   return (
     <section aria-labelledby="table-heading">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-        <h2 id="table-heading" className="text-base font-semibold text-gray-950">At the table</h2>
-        <p className="text-sm text-gray-500">Host-confirmed entries by player.</p>
+          <h2 id="table-heading" className="text-base font-semibold text-gray-950">At the table</h2>
+          <p className="text-sm text-gray-600">
+            {needsFirstBuyIn ? "Use Manage to record a buy-in when you give a player chips." : "Host-confirmed entries by player."}
+          </p>
         </div>
         {canManage && onHostPlayerSaved ? <AddHostPlayerButton snapshot={snapshot} onSaved={onHostPlayerSaved} /> : null}
       </div>

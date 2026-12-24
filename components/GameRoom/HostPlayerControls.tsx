@@ -8,20 +8,16 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { addBuyIn, addHostPlayer, requestEarlyCashOut } from "@/lib/data";
 import { formatCurrency, round2 } from "@/lib/format";
+import { validateCurrencyAmount } from "@/lib/currency-input";
 import { playerVerifiedInvested } from "@/lib/game";
 import { PLAYER_NAME_MAX_LENGTH } from "@/lib/name-validation";
 import { randomUUID } from "@/lib/session";
-import { calculateEarlyCashOutNet } from "@/lib/settlement";
+import { calculateEarlyCashOutNet, getEarlyCashOutCarry } from "@/lib/settlement";
 import HostManagedSeatClaimLink from "./HostManagedSeatClaimLink";
 import RoomAmountInput from "./RoomAmountInput";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { restorePlayerToTable } from "@/lib/seat-recovery";
 import type { GameSnapshot, Player } from "@/lib/types";
-
-function numericAmount(value: string) {
-  const [whole, ...fraction] = value.replace(/[^0-9.]/g, "").split(".");
-  return fraction.length ? `${whole}.${fraction.join("")}` : whole;
-}
 
 function PlayerSheet({ title, description, busy, error, submitLabel, onSubmit, onClose, children }: {
   title: string;
@@ -94,6 +90,8 @@ function AddPlayerForm({ snapshot, onSaved, onClose }: { snapshot: GameSnapshot;
     event.preventDefault();
     if (inFlight.current) return;
     if (!amount.trim()) { setError("Enter an opening buy-in, or 0 to add it later."); return; }
+    const amountError = validateCurrencyAmount(amount);
+    if (amountError) { setError(amountError); return; }
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -111,7 +109,7 @@ function AddPlayerForm({ snapshot, onSaved, onClose }: { snapshot: GameSnapshot;
   return <PlayerSheet title="Add a player" description="You’ll manage their entries. They don’t need a phone or account."
     busy={busy} error={error} submitLabel="Add player" onSubmit={submit} onClose={onClose}>
     <Input label="Player name" value={name} onChange={(event) => setName(event.target.value)} maxLength={PLAYER_NAME_MAX_LENGTH} autoComplete="off" disabled={busy} />
-    <RoomAmountInput label="Opening buy-in" inputMode="decimal" value={amount} onChange={(event) => setAmount(numericAmount(event.target.value))} disabled={busy} />
+    <RoomAmountInput label="Opening buy-in" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} disabled={busy} />
     <p className="text-xs leading-5 text-gray-500">Recorded as host-confirmed. Enter 0 if they haven’t bought in yet.</p>
   </PlayerSheet>;
 }
@@ -180,13 +178,11 @@ function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: Ga
   const locked = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "locked");
   const hasBuyIn = snapshot.buyIns.some((item) => item.player_id === player.id);
   const previewFinalStack = Number(amount);
-  const hasCashOutPreview = mode === "cash-out"
-    && amount.trim() !== ""
-    && Number.isFinite(previewFinalStack)
-    && previewFinalStack >= 0;
+  const hasCashOutPreview = mode === "cash-out" && !validateCurrencyAmount(amount);
   const verifiedInvested = playerVerifiedInvested(snapshot, player.id);
   const previewNet = hasCashOutPreview
-    ? calculateEarlyCashOutNet(snapshot.buyIns, player.id, round2(previewFinalStack))
+    ? round2(calculateEarlyCashOutNet(snapshot.buyIns, player.id, previewFinalStack)
+        + getEarlyCashOutCarry(snapshot.earlyCashOuts, player.id))
     : null;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -195,8 +191,9 @@ function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: Ga
     // follows it before React has committed the controlled-state update.
     const submittedAmount = amountInput.current?.value ?? amount;
     const parsed = Number(submittedAmount);
-    if (!submittedAmount.trim() || !Number.isFinite(parsed) || parsed < 0 || parsed > 99999999.99 || (mode === "buy-in" && round2(parsed) <= 0)) {
-      setError(mode === "buy-in" ? "Enter a buy-in greater than 0." : "Enter a cash-out of 0 or greater.");
+    const amountError = validateCurrencyAmount(submittedAmount, { allowZero: mode === "cash-out" });
+    if (amountError) {
+      setError(amountError);
       return;
     }
     if (locked || player.left_at || (mode === "cash-out" && pendingCashOut)) { setError("This player already has a cash-out. Review it at the table."); return; }
@@ -225,7 +222,7 @@ function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: Ga
         {value === "buy-in" ? "Buy-in" : "Cash-out"}
       </button>)}
     </div>
-    <RoomAmountInput ref={amountInput} label={mode === "buy-in" ? "Buy-in amount" : "Final stack"} inputMode="decimal" value={amount} onChange={(event) => setAmount(numericAmount(event.target.value))} disabled={busy} />
+    <RoomAmountInput ref={amountInput} label={mode === "buy-in" ? "Buy-in amount" : "Final stack"} inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} disabled={busy} />
     {mode === "buy-in" ? <p className="text-xs text-gray-500">Table buy-in: {formatCurrency(snapshot.game.buy_in_amount)}</p> : null}
     {mode === "cash-out" ? (
       <div className="rounded-lg border border-gray-200 bg-gray-50 p-[12px] text-sm">

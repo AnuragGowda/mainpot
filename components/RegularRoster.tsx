@@ -8,6 +8,7 @@ import { MAX_REGULAR_SEATS, uniqueRosterNames } from "@/lib/regular-roster";
 
 export default function RegularRoster({
   hostName, suggestions, selected, onChange, disabled, canShareSeats,
+  newName, onNewNameChange, draftError,
 }: {
   hostName: string;
   suggestions: readonly string[];
@@ -15,8 +16,10 @@ export default function RegularRoster({
   onChange: (names: string[]) => void;
   disabled: boolean;
   canShareSeats: boolean;
+  newName: string;
+  onNewNameChange: (value: string) => void;
+  draftError?: string;
 }) {
-  const [newName, setNewName] = useState("");
   const [newcomers, setNewcomers] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const names = uniqueRosterNames([...suggestions, ...newcomers, ...selected]);
@@ -35,7 +38,7 @@ export default function RegularRoster({
       const name = existing ?? newName.trim();
       if (!existing) setNewcomers([...newcomers, name]);
       onChange([...selected, name]);
-      setNewName("");
+      onNewNameChange("");
       setError(null);
     }
   }
@@ -84,13 +87,14 @@ export default function RegularRoster({
         ) : null}
         <div className="mt-3 grid items-start gap-2 min-[440px]:grid-cols-[minmax(0,1fr)_auto]">
           <Input
+            id="create-regular"
             label="New player"
             value={newName}
-            onChange={(event) => { setNewName(event.target.value); setError(null); }}
+            onChange={(event) => { onNewNameChange(event.target.value); setError(null); }}
             onKeyDown={handleNewcomerKey}
             maxLength={PLAYER_NAME_MAX_LENGTH}
-            disabled={full}
-            error={error ?? undefined}
+            disabled={full && !newName}
+            error={error ?? draftError}
           />
           <Button variant="secondary" className="h-auto! min-h-11 justify-self-start py-2 min-[440px]:mt-6" onClick={addNewcomer} disabled={full}>
             Include player

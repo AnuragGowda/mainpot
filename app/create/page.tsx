@@ -15,7 +15,7 @@ import { getGameTemplates, saveGameTemplate, type GameTemplate } from "@/lib/acc
 import { getCurrentUser, getCurrentUserId } from "@/lib/auth-client";
 import { getProfileById } from "@/lib/friends";
 import { classifyProductOpsFailure, trackProductOpsEvent } from "@/lib/product-ops";
-import { getActiveGames, getPlayerName, getSessionId, setActiveGame, setPlayerName } from "@/lib/session";
+import { getActiveGames, getPlayerName, getSessionId, setActiveGame, setPlayerName, setTabHint } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import {
@@ -38,6 +38,7 @@ interface FormErrors {
   name?: string;
   gameName?: string;
   buyIn?: string;
+  newRegular?: string;
 }
 
 export default function CreateGamePage() {
@@ -56,6 +57,7 @@ export default function CreateGamePage() {
   const [templateName, setTemplateName] = useState("");
   const [preferredRoster, setPreferredRoster] = useState("");
   const [regularNames, setRegularNames] = useState<string[]>([]);
+  const [newRegular, setNewRegular] = useState("");
   const [rematchRoster, setRematchRoster] = useState<string[]>([]);
   const [rematchLoading, setRematchLoading] = useState(false);
   const [rematchError, setRematchError] = useState(false);
@@ -114,7 +116,7 @@ export default function CreateGamePage() {
         setCanSaveTemplate(true);
         void getProfileById(currentUser.id).then((profile) => {
           const displayName = profile?.display_name?.trim();
-          if (displayName && !nameEdited.current) {
+          if (displayName && !nameEdited.current && !creationInFlight.current) {
             setName(displayName);
             const hostKey = lobbyNameKey(displayName);
             setRegularNames((names) => names.filter((player) => lobbyNameKey(player) !== hostKey));
@@ -135,16 +137,31 @@ export default function CreateGamePage() {
 
     const nextErrors: FormErrors = {};
     nextErrors.name = validatePlayerName(trimmedName) ?? undefined;
+    if (!nextErrors.name && regularNames.some((player) => lobbyNameKey(player) === lobbyNameKey(trimmedName))) {
+      nextErrors.name = "You already have a host seat. Uncheck your name in Players tonight or use a different name.";
+    }
     nextErrors.gameName = validateGameName(trimmedGameName) ?? undefined;
     nextErrors.buyIn = validateCurrencyAmount(buyIn, { allowZero: false }) ?? undefined;
+    if (newRegular.trim()) {
+      nextErrors.newRegular = regularNames.length >= MAX_REGULAR_SEATS
+        ? "Uncheck a player to free a seat or clear this name."
+        : "Choose Include player or clear this name before creating the game.";
+    }
+    setCreationError(null);
     setErrors(nextErrors);
-    if (nextErrors.name || nextErrors.gameName || nextErrors.buyIn) {
-      document.getElementById(nextErrors.name ? "create-name" : nextErrors.gameName ? "create-game-name" : "create-buy-in")?.focus();
+    const invalidField = nextErrors.name ? "create-name"
+      : nextErrors.gameName ? "create-game-name"
+      : nextErrors.buyIn ? "create-buy-in"
+      : nextErrors.newRegular ? "create-regular" : null;
+    if (invalidField) {
+      const input = document.getElementById(invalidField);
+      const disclosure = input?.closest("details");
+      if (disclosure) disclosure.open = true;
+      input?.focus();
       return;
     }
 
     creationInFlight.current = true;
-    setCreationError(null);
     setLoading(true);
     try {
       setPlayerName(trimmedName);
@@ -157,6 +174,8 @@ export default function CreateGamePage() {
         undefined,
         { hostIsPlaying, regularNames },
       );
+      // Make the room resumable before waiting on an optional template save.
+      setActiveGame(code, { notify: false });
       if (saveTemplate && canSaveTemplate && userId) {
         try {
           await withTimeout(saveGameTemplate({
@@ -170,11 +189,8 @@ export default function CreateGamePage() {
           toast("Game created, but the recurring template could not be saved.", "error");
         }
       }
-      // The new document revalidates its saved tables on mount. Refreshing the
-      // departing create page would start unused lookups during navigation.
-      setActiveGame(code, { notify: false });
       markPostGameEntry(code);
-      window.sessionStorage.setItem("ante_post_create_source_game", code);
+      setTabHint("ante_post_create_source_game", code);
       toast("Game created!", "success");
       // A document navigation avoids carrying a stale Next.js client across a
       // deployment and gives the new room a clean service-worker/app shell.
@@ -194,7 +210,7 @@ export default function CreateGamePage() {
         ? "Guest accounts can keep two unfinished tables. Resume or finish one before starting another."
         : failureMessage;
       setCreationError(message);
-      toast(message, "error");
+      window.requestAnimationFrame(() => document.getElementById("creation-error")?.focus());
       setLoading(false);
       creationInFlight.current = false;
     }
@@ -202,7 +218,7 @@ export default function CreateGamePage() {
 
   const buyInAmount = Number(buyIn);
   const hostBuyInNote = hostIsPlaying
-    ? Number.isFinite(buyInAmount) && buyInAmount > 0
+    ? !validateCurrencyAmount(buyIn, { allowZero: false })
       ? `Your opening buy-in of $${buyInAmount.toFixed(2)} will be recorded when you create the game.`
       : null
     : "Host without an opening buy-in. You can buy in later.";
@@ -253,17 +269,19 @@ export default function CreateGamePage() {
             </Button>
           </div>
         ) : null}
-        {creationError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
+        {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
         <Card padding="none" className="px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
           <form aria-label="Game details" onSubmit={handleSubmit} onChange={() => setShowNewTable(true)} noValidate className="min-w-0 space-y-3 sm:space-y-4">
             {templates.length ? (
               <Suspense fallback={null}>
                 <GameTemplateSelect
+                  disabled={loading}
                   templates={templates}
                   onSelect={(template) => {
                     const roster = uniqueRosterNames(template.preferred_roster);
                     const hostKey = lobbyNameKey(name);
                     setShowNewTable(true);
+                    setErrors({});
                     setGameName(template.game_name);
                     setBuyIn(String(template.buy_in_amount));
                     setPreferredRoster(roster.join(", "));
@@ -273,28 +291,28 @@ export default function CreateGamePage() {
               </Suspense>
             ) : null}
             <Input
-              disabled={!ready}
+              disabled={!ready || loading}
               id="create-name"
               label="Your name"
               value={name}
-              onChange={(event) => { nameEdited.current = true; setName(event.target.value); }}
+              onChange={(event) => { nameEdited.current = true; setName(event.target.value); setErrors({ ...errors, name: undefined }); }}
               placeholder="Mike"
               autoComplete="name"
               maxLength={PLAYER_NAME_MAX_LENGTH}
               error={errors.name}
             />
             <Input
-              disabled={!ready}
+              disabled={!ready || loading}
               id="create-game-name"
               label="Game name"
               value={gameName}
-              onChange={(event) => setGameName(event.target.value)}
+              onChange={(event) => { setGameName(event.target.value); setErrors({ ...errors, gameName: undefined }); }}
               placeholder="Friday Night at Mike's"
               maxLength={GAME_NAME_MAX_LENGTH}
               error={errors.gameName}
             />
             <Input
-              disabled={!ready}
+              disabled={!ready || loading}
               id="create-buy-in"
               label="Buy-in amount"
               type="text"
@@ -304,7 +322,7 @@ export default function CreateGamePage() {
               pattern="[0-9]*[.]?[0-9]*"
               prefix="$"
               value={buyIn}
-              onChange={(event) => setBuyIn(event.target.value)}
+              onChange={(event) => { setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
               placeholder="20"
               error={errors.buyIn}
             />
@@ -313,6 +331,7 @@ export default function CreateGamePage() {
                 <input
                   type="checkbox"
                   checked={hostIsPlaying}
+                  disabled={loading}
                   onChange={(event) => setHostIsPlaying(event.target.checked)}
                   aria-describedby={hostBuyInNote ? "host-playing-help" : undefined}
                   className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950 focus:ring-gray-950"
@@ -321,7 +340,7 @@ export default function CreateGamePage() {
               </label>
               {hostBuyInNote ? <p id="host-playing-help" className="pb-2 pl-6.5 text-sm leading-5 text-gray-600">{hostBuyInNote}</p> : null}
             </div>
-            {canSaveTemplate ? <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
+            {canSaveTemplate ? <fieldset disabled={loading} className="min-w-0 rounded-lg border border-gray-200 bg-gray-50 p-3.5">
               <label className="app-touch-row flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
                 <input type="checkbox" checked={saveTemplate} onChange={(event) => setSaveTemplate(event.target.checked)} className="h-4 w-4 rounded border-gray-300 accent-gray-950 focus:ring-gray-950" />
                 Save as a game template
@@ -333,14 +352,23 @@ export default function CreateGamePage() {
                 </div>
               ) : null}
               {saveTemplate ? <p className="mt-2 text-xs leading-5 text-gray-500">The preferred roster is suggested each time you use this template.</p> : null}
-            </div> : null}
+            </fieldset> : null}
             {rematchLoading ? <p role="status" className="text-sm text-gray-600">Loading last game’s players…</p> : null}
             {rematchError ? <p role="status" className="text-sm text-gray-600">Could not load last game’s players. You can include them below.</p> : null}
             <RegularRoster
               hostName={name}
               suggestions={[...preferredRoster.split(","), ...rematchRoster]}
               selected={regularNames}
-              onChange={setRegularNames}
+              onChange={(names) => {
+                setRegularNames(names);
+                setErrors((current) => ({ ...current, name: undefined, newRegular: undefined }));
+              }}
+              newName={newRegular}
+              onNewNameChange={(value) => {
+                setNewRegular(value);
+                setErrors((current) => ({ ...current, newRegular: undefined }));
+              }}
+              draftError={errors.newRegular}
               disabled={loading}
               canShareSeats={!usingLocalStorage()}
             />

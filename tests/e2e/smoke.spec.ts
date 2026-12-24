@@ -472,7 +472,11 @@ test.describe("public local-mode experience", () => {
 
     await page.getByRole("radio", { name: /Enter exact amounts/ }).check();
     await expect(reviewButton).toBeDisabled();
-    await page.getByRole("spinbutton", { name: "Exact discrepancy adjustment for Casey" }).fill("1");
+    const adjustment = page.getByRole("spinbutton", { name: "Exact discrepancy adjustment for Casey" });
+    await adjustment.fill("0.999");
+    await expect(page.getByText(/Use at most two decimal places/)).toBeVisible();
+    await expect(reviewButton).toBeDisabled();
+    await adjustment.fill("1");
     await expect(allocationPreview).toContainText("Discrepancy: $1.00 · exact amounts");
     await expect(reviewButton).toBeEnabled();
     await reviewButton.click();

@@ -18,6 +18,14 @@ export async function runHostPlayerFlow(page: Page) {
     const dialog = page.getByRole("dialog", { name: "Add a player" });
     await expect(dialog.getByRole("textbox", { name: "Player name" })).toBeFocused();
     await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
+    if (name === "Jordan") {
+      const opening = dialog.getByRole("textbox", { name: "Opening buy-in" });
+      await opening.fill("20,50");
+      await dialog.getByRole("button", { name: "Add player", exact: true }).click();
+      await expect(opening).toHaveValue("20,50");
+      await expect(dialog.getByRole("alert")).toContainText("valid amount");
+      await expect(jordan).toHaveCount(0);
+    }
     await dialog.getByRole("textbox", { name: "Opening buy-in" }).fill(amount);
     await dialog.getByRole("button", { name: "Add player", exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -31,6 +39,10 @@ export async function runHostPlayerFlow(page: Page) {
   await jordan.getByRole("button", { name: "Manage Jordan" }).click();
   const jordanForm = page.getByRole("dialog", { name: "Manage Jordan" });
   const jordanAmount = jordanForm.getByRole("textbox", { name: "Buy-in amount" });
+  await jordanAmount.fill("-5");
+  await jordanForm.getByRole("button", { name: "Record buy-in" }).click();
+  await expect(jordanAmount).toHaveValue("-5");
+  await expect(jordanForm.getByRole("alert")).toContainText("at least $0.01");
   await jordanAmount.fill("5.50");
   await expect(jordanAmount).toHaveValue("5.50");
   await jordanForm.getByRole("button", { name: "Record buy-in" }).click();
@@ -52,6 +64,9 @@ export async function runHostPlayerFlow(page: Page) {
   // The host can cash out a phone-free player while the other seats stay active.
   await taylor.getByRole("button", { name: "Manage Taylor" }).click();
   await taylorForm.getByRole("button", { name: "Cash-out", exact: true }).click();
+  await taylorForm.getByRole("textbox", { name: "Final stack" }).fill("5.005");
+  await taylorForm.getByRole("button", { name: "Review cash-out" }).click();
+  await expect(taylorForm.getByRole("alert")).toContainText("two decimal places");
   await taylorForm.getByRole("textbox", { name: "Final stack" }).fill("5");
   await taylorForm.getByRole("button", { name: "Review cash-out" }).click();
   await expect(taylorForm).toHaveCount(0);

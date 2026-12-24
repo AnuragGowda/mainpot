@@ -18,6 +18,22 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("table-specific resume storage", () => {
+  it.each(["ante_active_game", "ante_active_games"])("keeps a usable shortcut if only %s fails", (key) => {
+    vi.spyOn(window.localStorage, "setItem").mockImplementation((name, value) => {
+      if (name === key) throw new Error("full");
+      values.set(name, value);
+    });
+    expect(setActiveGame("TABLEA")).toBe(true);
+    expect(getActiveGames()).toEqual(["TABLEA"]);
+  });
+
+  it("keeps the room usable when all shortcut storage is inaccessible", () => {
+    vi.stubGlobal("window", { get localStorage() { throw new Error("disabled"); } });
+    expect(getActiveGames()).toEqual([]);
+    expect(setActiveGame("TABLEA")).toBe(false);
+    expect(() => clearActiveGame("TABLEA")).not.toThrow();
+  });
+
   it("removing a finalized game preserves the unrelated active game", () => {
     setActiveGame("TABLEA");
     setActiveGame("TABLEB");

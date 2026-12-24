@@ -1,8 +1,9 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select";
 import type { GameTemplate } from "@/lib/account-data";
 
-export default function GameTemplateSelect({ templates, onSelect }: {
+export default function GameTemplateSelect({ templates, onSelect, disabled }: {
   templates: GameTemplate[];
+  disabled?: boolean;
   onSelect: (template: GameTemplate) => void;
 }) {
   return (
@@ -10,7 +11,7 @@ export default function GameTemplateSelect({ templates, onSelect }: {
       <label htmlFor="create-template" className="block text-sm font-medium text-gray-700">
         Use a saved template <span className="font-normal text-gray-600">(optional)</span>
       </label>
-      <Select onValueChange={(id) => {
+      <Select disabled={disabled} onValueChange={(id) => {
         const template = templates.find((item) => item.id === id);
         if (template) onSelect(template);
       }}>

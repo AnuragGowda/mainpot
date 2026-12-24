@@ -1461,7 +1461,7 @@ function clearGameCreationRequest(operationKey: string): void {
       window.localStorage.removeItem(GAME_CREATION_REQUEST_KEY);
     }
   } catch {
-    window.localStorage.removeItem(GAME_CREATION_REQUEST_KEY);
+    // Cleanup must never turn a confirmed room into a failed creation.
   }
 }
 
@@ -2258,9 +2258,8 @@ export async function addHostPlayer(
 ): Promise<Player> {
   const nameError = validatePlayerName(name, "Enter the player's name.");
   if (nameError) throw new Error(nameError);
-  if (!Number.isFinite(openingBuyIn) || openingBuyIn < 0 || openingBuyIn > 99999999.99) {
-    throw new Error("Enter a buy-in between 0 and 99,999,999.99.");
-  }
+  const amountError = validateCurrencyAmount(openingBuyIn);
+  if (amountError) throw new Error(`Invalid opening buy-in. ${amountError}`);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(operationKey)) {
     throw new Error("A valid request key is required.");
   }

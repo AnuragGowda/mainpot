@@ -14,6 +14,7 @@ import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import EarlyCashOuts from "@/components/GameRoom/EarlyCashOuts";
 import { addCashOut, markEnded, saveDiscrepancyAllocation, submitGameFeedback } from "@/lib/data";
 import { formatCurrency, round2 } from "@/lib/format";
+import { validateCurrencyAmount } from "@/lib/currency-input";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
@@ -44,7 +45,7 @@ import SettlementSummary from "./SettlementSummary";
 import TransferList from "./TransferList";
 import styles from "./Settlement.module.css";
 import { trackProductOpsEvent } from "@/lib/product-ops";
-import { clearActiveGame } from "@/lib/session";
+import { clearActiveGame, getTabHint, setTabHint } from "@/lib/session";
 
 type SettlementMode = "entry" | "allocation" | "results";
 type ResultsTab = "min" | "bank";
@@ -114,7 +115,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const previousStageRef = useRef<{ mode: SettlementMode; status: GameStatus } | null>(null);
 
   useEffect(() => {
-    setFeedbackDismissed(window.sessionStorage.getItem(feedbackDismissalKey(snapshot.game.id)) === "true");
+    setFeedbackDismissed(getTabHint(feedbackDismissalKey(snapshot.game.id)) === "true");
   }, [snapshot.game.id]);
 
   useEffect(() => {
@@ -209,7 +210,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const customPlayerAllocations = allocationEligible
     .map((player) => ({
       playerId: player.playerId,
-      amount: round2(Number(customAmounts[player.playerId] ?? 0)),
+      amount: validateCurrencyAmount(customAmounts[player.playerId] ?? "") ? 0 : Number(customAmounts[player.playerId]),
     }))
     .filter((item) => Number.isFinite(item.amount) && item.amount >= 0.005);
   const customAllocatedTotal = round2(
@@ -218,10 +219,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const customHasInvalidAmount = allocationEligible.some((player) => {
     const raw = customAmounts[player.playerId] ?? "";
     if (raw.trim() === "") return false;
-    const parsed = round2(Number(raw));
-    return !Number.isFinite(parsed)
-      || parsed < 0
-      || parsed > Math.abs(player.net) + 0.005;
+    return Boolean(validateCurrencyAmount(raw)) || Number(raw) > Math.abs(player.net) + 0.005;
   });
   const customAllocationValid = customPlayerAllocations.length > 0
     && !customHasInvalidAmount
@@ -410,7 +408,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   }
 
   function dismissFeedback() {
-    window.sessionStorage.setItem(feedbackDismissalKey(snapshot.game.id), "true");
+    setTabHint(feedbackDismissalKey(snapshot.game.id), "true");
     setFeedbackDismissed(true);
   }
 
@@ -625,7 +623,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 </div>
                 <p className={allocationValid ? "text-sm text-emerald-700" : "text-sm text-red-700"}>
                   Assigned {formatCurrency(customAllocatedTotal)} of {formatCurrency(Math.abs(difference))}
-                  {customHasInvalidAmount ? ". Each amount must stay within that player’s result." : "."}
+                  {customHasInvalidAmount ? ". Use at most two decimal places and stay within each player’s result." : "."}
                 </p>
               </fieldset>
             ) : null}

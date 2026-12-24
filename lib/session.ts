@@ -41,25 +41,44 @@ export function getSessionId(): string {
   return sessionId;
 }
 
-export function getPlayerName(): string | null {
-  if (typeof window === "undefined") {
+// Only for convenience state. Session identity, pending writes and the game
+// ledger must continue to report storage failures to the caller.
+function optionalRead(storage: "localStorage" | "sessionStorage", key: string): string | null {
+  try {
+    return window[storage].getItem(key);
+  } catch {
     return null;
   }
-  return window.localStorage.getItem(PLAYER_NAME_KEY);
+}
+
+function optionalWrite(storage: "localStorage" | "sessionStorage", key: string, value: string | null): boolean {
+  try {
+    if (value === null) window[storage].removeItem(key);
+    else window[storage].setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getTabHint(key: string): string | null {
+  return optionalRead("sessionStorage", key);
+}
+
+export function setTabHint(key: string, value: string | null): void {
+  optionalWrite("sessionStorage", key, value);
+}
+
+export function getPlayerName(): string | null {
+  return optionalRead("localStorage", PLAYER_NAME_KEY);
 }
 
 export function setPlayerName(name: string): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-  window.localStorage.setItem(PLAYER_NAME_KEY, name);
+  optionalWrite("localStorage", PLAYER_NAME_KEY, name);
 }
 
 export function getActiveGame(): string | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-  return window.localStorage.getItem(ACTIVE_GAME_KEY);
+  return optionalRead("localStorage", ACTIVE_GAME_KEY);
 }
 
 /**
@@ -68,7 +87,7 @@ export function getActiveGame(): string | null {
  */
 export function getActiveGames(): string[] {
   if (typeof window === "undefined") return [];
-  const fallback = window.localStorage.getItem(ACTIVE_GAME_KEY);
+  const fallback = getActiveGame();
   try {
     const raw = window.localStorage.getItem(ACTIVE_GAMES_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
@@ -82,19 +101,18 @@ export function getActiveGames(): string[] {
 }
 
 /** Skip same-document notifications only when the caller is replacing that document. */
-export function setActiveGame(code: string, options: { notify?: boolean } = {}): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-  const next = [code, ...getActiveGames().filter((existing) => existing !== code)]
-    .slice(0, MAX_RECOVERABLE_GAMES);
-  const previous = window.localStorage.getItem(ACTIVE_GAMES_KEY);
+export function setActiveGame(code: string, options: { notify?: boolean } = {}): boolean {
+  if (typeof window === "undefined") return false;
+  const next = JSON.stringify([code, ...getActiveGames().filter((existing) => existing !== code)]
+    .slice(0, MAX_RECOVERABLE_GAMES));
+  const previous = optionalRead("localStorage", ACTIVE_GAMES_KEY);
   const previousActive = getActiveGame();
-  window.localStorage.setItem(ACTIVE_GAME_KEY, code);
-  window.localStorage.setItem(ACTIVE_GAMES_KEY, JSON.stringify(next));
-  if (options.notify !== false && (previous !== JSON.stringify(next) || previousActive !== code)) {
+  const saved = previousActive === code || optionalWrite("localStorage", ACTIVE_GAME_KEY, code);
+  const indexed = previous === next || optionalWrite("localStorage", ACTIVE_GAMES_KEY, next);
+  if (options.notify !== false && ((indexed && previous !== next) || (saved && previousActive !== code))) {
     window.dispatchEvent(new Event(ACTIVE_GAMES_CHANGED));
   }
+  return saved || indexed;
 }
 
 export function clearActiveGame(code?: string): void {
@@ -104,13 +122,7 @@ export function clearActiveGame(code?: string): void {
   const previous = getActiveGames();
   const remaining = code ? previous.filter((existing) => existing !== code) : [];
   if (code && previous.length === remaining.length) return;
-  if (remaining.length) {
-    window.localStorage.setItem(ACTIVE_GAME_KEY, remaining[0]);
-    window.localStorage.setItem(ACTIVE_GAMES_KEY, JSON.stringify(remaining));
-    window.dispatchEvent(new Event(ACTIVE_GAMES_CHANGED));
-    return;
-  }
-  window.localStorage.removeItem(ACTIVE_GAME_KEY);
-  window.localStorage.removeItem(ACTIVE_GAMES_KEY);
+  optionalWrite("localStorage", ACTIVE_GAME_KEY, remaining[0] ?? null);
+  optionalWrite("localStorage", ACTIVE_GAMES_KEY, remaining.length ? JSON.stringify(remaining) : null);
   if (previous.length) window.dispatchEvent(new Event(ACTIVE_GAMES_CHANGED));
 }

@@ -6,6 +6,66 @@ import type { BuyIn, Game, GameEvent, Player } from "../../lib/types";
 test.describe("entry and calculator safeguards", () => {
   test.use({ serviceWorkers: "block" });
 
+  test("protects a collapsed draft and a renamed host before opening a table", async ({ page }) => {
+    await page.goto("/create");
+    const create = page.getByRole("button", { name: "Create game", exact: true });
+    const host = page.getByLabel("Your name");
+    const draft = page.getByLabel("New player");
+    await host.fill("Casey");
+    await page.locator("#create-game-name").fill("Friday");
+    await page.locator("#create-buy-in").fill("20.005");
+    await expect(page.locator("#host-playing-help")).toHaveCount(0);
+    await page.locator("#create-buy-in").fill("20.05");
+    const summary = page.getByText("Add regulars (optional)", { exact: true });
+    await summary.click();
+    await draft.fill("Taylor");
+    await summary.click();
+    await create.click();
+    await expect(draft).toBeFocused();
+    await expect(draft).toHaveAccessibleDescription(/Include player/);
+    await draft.press("Enter");
+    await host.fill("ＴＡＹＬＯＲ");
+    await create.click();
+    await expect(host).toBeFocused();
+    await expect(host).toHaveAccessibleDescription(/host seat/);
+    await host.fill("Casey");
+    await create.click();
+    await expect(page.getByText(/Use Manage to record/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Manage Taylor" })).toBeVisible();
+    await expect(page.locator("#player-list li").filter({ hasText: "Taylor" })).toContainText("$0.00");
+    await expect(page.locator("#player-list li").filter({ hasText: "Casey" })).toContainText("$20.05");
+  });
+
+  test("a failed ledger write allows retry, a missing shortcut never creates a second table", async ({ page }) => {
+    await page.addInitScript(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (["ante_active_game", "ante_active_games", "ante_post_create_source_game"].includes(key)
+          || (key === "ante_store" && !sessionStorage.getItem("retry"))) {
+          throw new DOMException("Storage full", "QuotaExceededError");
+        }
+        write.call(this, key, value);
+      };
+    });
+    await page.goto("/create");
+    const create = page.getByRole("button", { name: "Create game", exact: true });
+    await page.getByLabel("Your name").fill("Casey");
+    await page.locator("#create-game-name").fill("Friday");
+    await page.locator("#create-buy-in").fill("20");
+    await create.click();
+    await expect(page.getByRole("alert").filter({ hasText: /not saved/ })).toBeFocused();
+    await expect(page).toHaveURL(/\/create$/);
+    await page.evaluate(() => sessionStorage.setItem("retry", "true"));
+    await create.click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    await expect(page.getByText(/Bookmark this page/)).toBeVisible();
+    await page.reload();
+    await expect(page.locator("#player-list")).toContainText("$20.00");
+    const store = await page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!));
+    expect(store.games).toHaveLength(1);
+    expect(store.buyIns).toMatchObject([{ amount: 20 }]);
+  });
+
   test("shows the two funding results in the isolated settlement example", async ({ page }) => {
     await page.setContent(readFileSync("docs/design/settlement-funding-example.html", "utf8"));
     const payments = page.getByRole("listitem");

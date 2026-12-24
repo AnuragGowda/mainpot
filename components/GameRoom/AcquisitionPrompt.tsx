@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { setGameAcquisitionSource } from "@/lib/data";
+import { getTabHint, setTabHint } from "@/lib/session";
 import type { AcquisitionSource, Game } from "@/lib/types";
 
 const POST_CREATE_SOURCE_KEY = "ante_post_create_source_game";
@@ -24,12 +25,12 @@ export default function AcquisitionPrompt({ game }: { game: Game }) {
   useEffect(() => {
     const nextVisible =
       game.acquisition_source == null &&
-      window.sessionStorage.getItem(POST_CREATE_SOURCE_KEY) === game.code;
+      getTabHint(POST_CREATE_SOURCE_KEY) === game.code;
     setVisible(nextVisible);
   }, [game.acquisition_source, game.code]);
 
   function dismiss() {
-    window.sessionStorage.removeItem(POST_CREATE_SOURCE_KEY);
+    setTabHint(POST_CREATE_SOURCE_KEY, null);
     setVisible(false);
   }
 

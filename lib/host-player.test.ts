@@ -88,7 +88,7 @@ describe("host-managed seats in local mode", () => {
 
   it("rejects invalid amounts and names, closed games, and seats over the limit", async () => {
     const game = await createGame("Friday", "Casey", 20);
-    for (const amount of [-1, NaN, Infinity, 100000000]) {
+    for (const amount of [-1, 20.005, NaN, Infinity, 100000000]) {
       await expect(addHostPlayer(game.gameId, "Jordan", amount, randomUUID())).rejects.toThrow("buy-in");
     }
     for (const name of ["", "A".repeat(33), "A\nB"]) {

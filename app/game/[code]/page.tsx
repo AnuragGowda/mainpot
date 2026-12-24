@@ -187,6 +187,7 @@ function GameRoom({ code }: { code: string }) {
   const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [shortcutMissing, setShortcutMissing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const retryRoom = () => setLoadAttempt((attempt) => attempt + 1);
@@ -247,7 +248,7 @@ function GameRoom({ code }: { code: string }) {
         }
 
         if (game.status === "ended") clearActiveGame(code);
-        else setActiveGame(code);
+        else setShortcutMissing(!setActiveGame(code));
         journeyId = game.id;
 
         // A closed room can still show an existing seat. Only active rooms
@@ -798,6 +799,11 @@ function GameRoom({ code }: { code: string }) {
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl px-[16px] pb-32 focus:outline-none md:pb-24">
       <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
+      {shortcutMissing && (
+        <p role="status" className="mt-3 text-sm text-gray-700">
+          This browser couldn’t save a shortcut. Bookmark this page to reopen the table here.
+        </p>
+      )}
       <GameHeader
         game={snapshot.game}
         verifiedPot={verifiedPot(snapshot)}
