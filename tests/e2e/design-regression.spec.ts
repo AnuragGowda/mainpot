@@ -171,6 +171,7 @@ test("public home keeps its hero controls within the screen at 200% text", async
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  await expect(page.locator("html")).toHaveCSS("font-size", "32px");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
   const demo = page.getByRole("region", { name: "Example game" });
   const play = demo.getByRole("button", { name: "Play demo" });

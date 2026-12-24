@@ -11,9 +11,20 @@ Mainpot should feel like a clear table ledger. Lead with the task for the curren
 - A new fixed or sticky bar that covers page content should declare `data-focus-obstacle="top"` or `data-focus-obstacle="bottom"`. Keep safe-area insets and enough end padding for the final control to scroll clear. `ViewportFocus` uses the bar’s rendered bounds when keyboard or validation focus moves. Surface one transient notice at the top edge. Announce routine updates without a floating notice. [W3C Focus Not Obscured](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html), [W3C Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html).
 - Keep the landing example still until requested, provide a persistent pause control during playback, and honor reduced-motion preferences. [W3C Pause, Stop, Hide](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html).
 
+## Decisions at the table
+
+- Give a returning host a direct way back to the unfinished game. Keep an empty roster closed and show selected regulars when a template or rematch supplies them.
+- Use the same host, opening amount and two join choices for room codes and direct invitations. Show the full name when a guest needs to verify a host or a host needs to approve a player.
+- While entries need review, lead the host to the queue. A request to cash out early stays editable until the host confirms the payer, recipient and amount together.
+- Show proposed transfers before locking. Keep corrections reachable, explain any mismatch next to the payment hold, and keep finalized payment controls in one ledger.
+- Keep names out of recap images and captions. Show amounts and losses only after an explicit choice each time the editor opens. The private payment record remains separate.
+- At 320 CSS px and with larger type, let rows wrap before reducing icon sizes or cutting off digits. Keep QR placement independent of the title length. Keep the last demo frame visible until replay.
+
 ## What CI checks
 
 The existing browser job discovers `tests/e2e/design-regression.spec.ts` through the standard Playwright config. It asserts entry field contrast, phone target size and action placement, unobscured validation focus, useful join correction, and page-width reflow at 320, 390, and 1440 CSS px. It also checks keyboard traversal of a seven-seat room and cash-out form at 390 px, notice placement, and keyboard playback and pause on the landing example. Lint and TypeScript check code conventions. Palette, hierarchy, spacing at other screen sizes, and native-device behavior still need review.
+
+The default browser suite also covers the room, settlement presentation and planner. It checks the early payout confirmation, maximum amounts, exported recap files, keyboard navigation and print layout. Font scaling checks wait for the computed root size before measuring. For a local pass across the five configured browser profiles, set `PLAYWRIGHT_ALL_DEVICES=1` when running `npm run test:e2e`.
 
 Run the focused suite in a local checkout with browser-local fixtures.
 

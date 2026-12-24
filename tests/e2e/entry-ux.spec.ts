@@ -309,7 +309,7 @@ test.describe("entry and calculator safeguards", () => {
     await expect(results).toContainText("Enter money in and a final stack for every player.");
     await expect(results).not.toContainText("Totals match");
     await expect(results).not.toContainText("Payment list");
-    await page.screenshot({ path: `docs/audits/2026-09-26/evidence/calculator-incomplete-${test.info().project.name}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath("calculator-incomplete.png"), fullPage: true });
 
     await page.getByLabel("Final stack for player 2", { exact: true }).fill("0");
     await expect(results).toContainText("Totals match");

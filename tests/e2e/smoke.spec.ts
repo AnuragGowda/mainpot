@@ -106,6 +106,15 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByText("Enter an amount.", { exact: true })).toBeVisible();
   });
 
+  test("the footer artwork leaves the host link clickable", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const link = page.getByRole("region", { name: "Ready for your next poker night?" }).getByRole("link", { name: "Host a game" });
+    await link.click();
+    await expect(page).toHaveURL(/\/create$/);
+    await expect(page.getByRole("button", { name: "Create game", exact: true })).toBeEnabled();
+  });
+
   test("keeps invalid buy-in text visible and explains how to correct it", async ({ page }) => {
     await page.goto("/create");
 
@@ -612,7 +621,7 @@ test("does not show a settlement for invalid calculator amounts", async ({ page 
 test("recovers the same game after a real PWA offline navigation", async ({ page, browserName }, testInfo) => {
   test.skip(browserName !== "chromium", "Playwright does not expose WebKit service worker control; physical iOS PWA validation remains required.");
   test.slow();
-  await checkPwaRecovery(page, `docs/audits/2026-09-26/evidence/${testInfo.project.name}-pwa`);
+  await checkPwaRecovery(page, testInfo.outputPath("pwa"));
 });
 
 test("recovers direct join on short screens without adding seats", async ({ browser, baseURL }) => {

@@ -121,6 +121,8 @@ for (const width of [320, 390, 1440]) {
       await page.screenshot({ path: info.outputPath("entry.png") });
 
       const text = await page.addStyleTag({ content: "html { font-size: 200% !important; --settlement-safe-area-bottom: 34px; --safe-area-top: 47px; }" });
+      await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+      if (width === 320) await expect(page.locator("dl dd").first()).toHaveCSS("font-size", "28px");
       await expect(page.locator("dl").getByText(total, { exact: true })).toHaveCount(2);
       for (const value of await page.locator("dl dd").all()) {
         expect(await value.evaluate((el) => {
@@ -250,7 +252,12 @@ for (const width of [320, 390, 1440]) {
 
       const shareAndRead = async (count: number, fileName: string) => {
         await share.click();
-        await expect.poll(() => page.evaluate(() => window.__mainpotTestRecapCards?.length)).toBe(count);
+        // Concurrent browsers rasterize an eight-megapixel image per share.
+        // Wait for the file and for the controls to unlock before editing again.
+        await expect.poll(() => page.evaluate(() => window.__mainpotTestRecapCards?.length), {
+          timeout: 15_000,
+        }).toBe(count);
+        await expect(share).toBeEnabled();
         const { dataUrl, caption } = await page.evaluate(
           (index) => window.__mainpotTestRecapCards![index], count - 1,
         );
@@ -281,6 +288,7 @@ for (const width of [320, 390, 1440]) {
 
       await dialog.locator("summary").filter({ hasText: "Customize stats" }).click();
       await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      await expect(page.locator("html")).toHaveCSS("font-size", "32px");
       await dialog.getByRole("checkbox", { name: "Show game duration" }).uncheck();
       await expect(preview).not.toContainText("DURATION");
       await noHorizontalScroll(page);
@@ -309,6 +317,7 @@ test.describe("exact discrepancy at 320px", () => {
     fixture.cashOuts = fixture.cashOuts.slice(0, 6);
     await seed(page, fixture);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     const reconciliation = page.locator("dl");
     await expect(reconciliation.locator("dd")).toHaveText([total, "$0.00", total]);
     await expect(page.getByRole("button", { name: "Review settlement" })).toBeDisabled();

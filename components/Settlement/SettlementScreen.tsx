@@ -522,10 +522,10 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           {guestExpiryNotice}
           {startAnotherTableAction}
           {isHost ? (
-            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} sticky bottom-0 z-20 -mx-[16px] border-t border-gray-200 bg-white/95 px-[16px] pt-2 backdrop-blur sm:-mx-6 sm:px-6`}>
+            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} @container sticky bottom-0 z-20 -mx-[16px] border-t border-gray-200 bg-white px-[16px] pt-2 sm:-mx-6 sm:px-6`}>
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5">
                 <p role="status" className="flex-1 basis-[12em] text-sm text-gray-600">
-                  {cashOutCount} of {players.length} cash-outs entered
+                  {cashOutCount} of {players.length} <span className="sr-only @min-[14rem]:not-sr-only">cash-outs </span>entered
                 </p>
                 <Button
                   size="md"

@@ -46,6 +46,7 @@ test("host can reach the approval queue and see complete names and currency at l
   await page.setViewportSize({ width: 320, height: 568 });
   await openRoom(page, { pending: true });
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await expect(page.locator("html")).toHaveCSS("font-size", "32px");
   const approvals = page.getByRole("region", { name: "Needs approval" });
   const heading = approvals.getByRole("heading");
   await page.getByRole("button", { name: "Review 2 pending entries" }).click();

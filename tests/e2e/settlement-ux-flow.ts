@@ -9,12 +9,16 @@ export async function runSettlementUxFlow(page: Page) {
   await page.getByRole("textbox", { name: "Buy-in amount" }).fill("20");
   await page.getByRole("button", { name: "Create game" }).click();
   await expect(page.getByRole("heading", { name: "Settlement review test" })).toBeVisible();
+  const table = page.getByRole("region", { name: "At the table" });
   for (const name of ["Jordan", "Taylor"]) {
-    await page.getByRole("button", { name: "Add player", exact: true }).click();
+    await table.getByRole("button", { name: "Add player", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Add a player" });
+    await expect(dialog).toBeVisible();
     await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
     await dialog.getByRole("button", { name: "Add player", exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    // The sheet closes before the refreshed roster arrives.
+    await expect(table.getByRole("listitem").filter({ hasText: name })).toContainText("Host-managed");
   }
   await page.getByRole("button", { name: "End game", exact: true }).click();
   await page.getByRole("button", { name: "Start cash-outs" }).click();
