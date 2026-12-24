@@ -66,6 +66,15 @@ export default function SettlementCalculator() {
   const incompleteAmounts = players.some(
     (player) => !player.moneyIn.trim() || !player.stacksOut.trim()
   );
+  const nameCounts = players.reduce((counts, player) => {
+    const key = lobbyNameKey(player.name);
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    return counts;
+  }, new Map<string, number>());
+  const duplicateNameIds = new Set(players.filter((player) => {
+    const key = lobbyNameKey(player.name);
+    return Boolean(key) && (nameCounts.get(key) ?? 0) > 1;
+  }).map((player) => player.id));
 
   const result = useMemo(() => {
     const rows = players.map((player, index) => ({
@@ -270,6 +279,8 @@ export default function SettlementCalculator() {
                     </label>
                     <input
                       id={`player-${player.id}`}
+                      aria-invalid={duplicateNameIds.has(player.id)}
+                      aria-describedby={duplicateNameIds.has(player.id) ? `player-name-error-${player.id}` : undefined}
                       value={player.name}
                       onChange={(event) =>
                         updatePlayer(player.id, "name", event.target.value)
@@ -277,6 +288,7 @@ export default function SettlementCalculator() {
                       placeholder={`Player ${index + 1}`}
                       className={inputClass}
                     />
+                    {duplicateNameIds.has(player.id) ? <p id={`player-name-error-${player.id}`} className="mt-1 text-xs text-red-700">Choose a different name; payment instructions need unique names.</p> : null}
                   </div>
                   <div className="col-span-2 row-start-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] items-start gap-2 md:contents">
                     <div className="min-w-0">
@@ -590,7 +602,7 @@ export default function SettlementCalculator() {
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <h3 className="font-semibold text-gray-950">{result.balanced ? "Payment list" : "Adjusted payment preview"}</h3>
                   <span className="text-sm font-medium text-gray-600">
-                    {`${result.transfers.length} ${result.transfers.length === 1 ? "payment" : "payments"}`}
+                    {result.duplicateNames ? "Payments on hold" : `${result.transfers.length} ${result.transfers.length === 1 ? "payment" : "payments"}`}
                   </span>
                 </div>
                 {!result.balanced && (
