@@ -66,7 +66,7 @@ function paymentLabel(progress: GameHistory["paymentProgress"]) {
   if (progress === undefined) return "Checking payments…";
   if (progress === null) return "Payment progress unavailable · open game";
   if (progress.total === 0) return "No transfers required";
-  return `${progress.markedSent}/${progress.total} payments marked sent${progress.markedSent < progress.total ? " · review payments" : ""}`;
+  return `${progress.markedSent}/${progress.total} ${progress.total === 1 ? "payment" : "payments"} marked sent`;
 }
 
 export default function DashboardPage() {
@@ -86,6 +86,8 @@ export default function DashboardPage() {
   const loadedOnce = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   const [saving, setSaving] = useState(false);
   const [profileErrors, setProfileErrors] = useState<{ displayName?: string; username?: string; zelle?: string; save?: string }>({});
   const [exporting, setExporting] = useState(false);
@@ -179,6 +181,12 @@ export default function DashboardPage() {
       });
     return () => controller.abort();
   }, [games]);
+
+  useEffect(() => {
+    if (editing) document.getElementById("profile-display-name")?.focus();
+    else if (wasEditing.current) editButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -337,29 +345,30 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-[#f7f8f6]">
       <SiteNav />
-      <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-        <section className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-4">
-            <Avatar profile={profile} email={user.email} size="lg" />
-            <div className="min-w-0 flex-auto basis-32 wrap-anywhere">
-              <p className="text-sm font-medium text-gray-600">Your poker ledger</p>
-              <h1 className="break-words text-3xl font-semibold tracking-tight text-gray-950">
+      <main tabIndex={-1} id="main-content" className="@container mx-auto w-full max-w-6xl px-[16px] py-8 wrap-anywhere sm:px-6 sm:py-12">
+        {!editing && <section className="flex flex-col gap-5 @min-[40rem]:flex-row @min-[40rem]:items-center @min-[40rem]:justify-between">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <div className="hidden @min-[18rem]:block">
+              <Avatar profile={profile} email={user.email} size="lg" />
+            </div>
+            <div className="@container min-w-0 flex-1">
+              <h1 className="text-xl font-semibold tracking-tight text-gray-950 @min-[14rem]:text-2xl @min-[19rem]:text-3xl">
                 {profile?.display_name || user.email?.split("@")[0] || "Player"}
               </h1>
-              <p className="mt-0.5 text-sm text-gray-500">
+              <p className="mt-0.5 text-xs text-gray-600 @min-[14rem]:text-sm">
                 {profile?.username ? `@${profile.username}` : "Add a username so friends can find you"}
               </p>
             </div>
           </div>
-          {!editing ? <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" disabled={refreshing || Boolean(sectionErrors.Profile)} onClick={startEditing}>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button ref={editButton} variant="secondary" disabled={refreshing || Boolean(sectionErrors.Profile)} onClick={startEditing}>
               Edit profile
             </Button>
-            <Link href="/create" className="inline-flex h-11 items-center justify-center rounded-lg bg-gray-950 px-4 text-sm font-medium text-white transition hover:bg-gray-800">
+            {!isFirstUse && <Link href="/create" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-950 px-4 text-sm font-medium text-white transition hover:bg-gray-800">
               New game
-            </Link>
-          </div> : null}
-        </section>
+            </Link>}
+          </div>
+        </section>}
 
         {Object.keys(sectionErrors).length ? (
           <Card className="mt-6 border-amber-200" padding="sm">
@@ -370,34 +379,34 @@ export default function DashboardPage() {
             <Button variant="secondary" size="sm" className="mt-3" loading={refreshing} disabled={editing || saving} onClick={() => void load()}>Retry dashboard</Button>
           </Card>
         ) : null}
-        {unfinishedGames.length ? (
+        {!editing && unfinishedGames.length ? (
           <section aria-label="Your unfinished games" className="mt-7">
             <h2 className="text-lg font-semibold text-gray-950">Pick up where you left off</h2>
-            <p className="mt-1 text-sm text-gray-600">Resume a table to keep playing or finish its cash-outs. Starting another game keeps these ledgers saved.</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <p className="mt-1 text-sm text-gray-600">These games stay saved when you start another table.</p>
+            <div className="mt-3 grid grid-cols-1 gap-3 @min-[38rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
               {unfinishedGames.map((game) => <ResumeGameCard key={game.id} game={{ code: game.code, name: game.name, status: game.status === "settling" ? "settling" : "active" }} />)}
             </div>
           </section>
         ) : null}
 
-        {editing ?  (
-          <Card className="mt-7">
-            <h2 className="mb-5 text-lg font-semibold text-gray-950">Edit profile</h2>
-            <form onSubmit={saveProfile} className="grid gap-5 sm:grid-cols-2">
+        {editing ? (
+          <Card padding="none" className="p-[16px] @min-[36rem]:p-6">
+            <h1 className="mb-5 text-xl font-semibold text-gray-950">Edit profile</h1>
+            <form onSubmit={saveProfile} className="grid grid-cols-1 gap-5 @min-[36rem]:grid-cols-2">
               <Input id="profile-display-name" error={profileErrors.displayName} label="Display name" value={form.display_name} onChange={(event) => setForm({ ...form, display_name: event.target.value })} maxLength={PLAYER_NAME_MAX_LENGTH} />
               <Input id="profile-username" error={profileErrors.username} label="Username" prefix="@" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value.replace(/^@/, "") })} placeholder="pocketaces" maxLength={USERNAME_MAX_LENGTH} autoCapitalize="none" spellCheck={false} />
               <Input label="Venmo" prefix="@" value={form.venmo_handle} onChange={(event) => setForm({ ...form, venmo_handle: event.target.value.replace(/^@/, "") })} placeholder="your-handle" />
               <Input id="profile-zelle" error={profileErrors.zelle} label="Zelle email or U.S. mobile number" value={form.zelle_handle} onChange={(event) => setForm({ ...form, zelle_handle: event.target.value })} placeholder="you@example.com or (312) 555-1234" />
-              <p className="-mt-2 text-xs leading-5 text-gray-500 sm:col-span-2">
-                Optional. Mainpot uses these to create settlement shortcuts; you always review and send the payment yourself.
+              <p className="col-span-full -mt-2 text-xs leading-5 text-gray-500">
+                Venmo and Zelle are optional. You review and send each payment yourself.
               </p>
-              <label className="sm:col-span-2">
+              <label className="col-span-full">
                 <span className="mb-1 block text-sm font-medium text-gray-700">Bio</span>
-                <textarea value={form.bio} onChange={(event) => setForm({ ...form, bio: event.target.value })} maxLength={160} rows={3} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10" placeholder="Tuesday $20 home game" />
-                <span className="mt-1 block text-xs leading-5 text-gray-500">Public to Mainpot members who find you, and to your friends. Never shown in a game room or payment instructions.</span>
+                <textarea value={form.bio} onChange={(event) => setForm({ ...form, bio: event.target.value })} maxLength={160} rows={3} className="w-full rounded-lg border border-(--ante-field-border) bg-white px-3 py-2 text-gray-900 placeholder:text-(--ante-field-hint) focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10" placeholder="Tuesday $20 home game" />
+                <span className="mt-1 block text-xs leading-5 text-gray-500">Visible to friends and members who find you. Hidden in games and payment instructions.</span>
               </label>
-              {profileErrors.save ? <p role="alert" className="text-sm text-red-700 sm:col-span-2">{profileErrors.save}</p> : null}
-              <div className="flex gap-2 sm:col-span-2">
+              {profileErrors.save ? <p role="alert" className="col-span-full text-sm text-red-700">{profileErrors.save}</p> : null}
+              <div className="col-span-full flex flex-wrap gap-2">
                 <Button type="submit" loading={saving}>Save profile</Button>
                 <Button type="button" variant="secondary" disabled={saving} onClick={cancelEditing}>Cancel</Button>
               </div>
@@ -407,13 +416,13 @@ export default function DashboardPage() {
         {gameInvites.length ? (
           <section aria-label="Game invitations" className="mt-7 space-y-2">
             {gameInvites.map((invite) => (
-              <Card key={invite.id} padding="sm" className="flex flex-col gap-3 border-gray-300 sm:flex-row sm:items-center">
+              <Card key={invite.id} padding="none" className="flex flex-col gap-3 border-gray-300 p-[16px] @min-[36rem]:flex-row @min-[36rem]:items-center">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Table invite</p>
-                  <p className="mt-1 truncate font-semibold text-gray-950">{invite.game.name}</p>
+                  <p className="mt-1 font-semibold text-gray-950">{invite.game.name}</p>
                   <p className="text-sm text-gray-500">{friendLabel(invite.inviter ?? { display_name: null, username: null })} invited you · {formatCurrency(invite.game.buy_in_amount)} buy-in</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -449,24 +458,17 @@ export default function DashboardPage() {
         </section> : null}
 
         {isFirstUse ? (
-          <Card className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-semibold text-gray-950">Start your first table</h2>
-              <p className="mt-1 text-sm text-gray-600">Create a game, then add your regulars when they join.</p>
-            </div>
+          <Card padding="none" className="mt-6 flex flex-col gap-4 p-[16px] @min-[36rem]:flex-row @min-[36rem]:items-center @min-[36rem]:justify-between">
+            <h2 className="font-semibold text-gray-950">Start your first table</h2>
             <div className="flex flex-wrap gap-2">
               <Link href="/create" className="inline-flex h-10 items-center justify-center rounded-lg bg-gray-950 px-3 text-sm font-medium text-white hover:bg-gray-800">New game</Link>
               <Link href="/friends" className="inline-flex h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 hover:bg-gray-50">Find friends</Link>
             </div>
           </Card>
-        ) : <div className="mt-6 grid gap-6 lg:grid-cols-[1.55fr_1fr]">
+        ) : <div className="mt-6 grid grid-cols-1 items-start gap-6 @min-[56rem]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
           <Card padding="none" className="overflow-hidden rounded-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4">
-              <div>
-                <h2 className="font-semibold text-gray-950">Recent games</h2>
-                <p className="text-sm text-gray-500">Final game results. Payments may still be outstanding.</p>
-              </div>
-              {!sectionErrors.Statistics ? <span className="text-xs text-gray-600">Best win {formatCurrency(stats.biggestWin)}</span> : null}
+            <div className="border-b border-gray-100 px-4 py-4 sm:px-5">
+              <h2 className="font-semibold text-gray-950">Recent games</h2>
             </div>
             {sectionErrors["Recent games"] ? <p className="px-5 py-8 text-sm text-gray-600">Game history is unavailable. Use Retry dashboard to load your results.</p> : games.length ? (
               <ul className="divide-y divide-gray-100">
@@ -487,7 +489,7 @@ export default function DashboardPage() {
                       {game.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · {game.playerCount} {game.playerCount === 1 ? "player" : "players"} · {formatCurrency(game.buyInAmount)} buy-in
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-x-2">
-                      <Link href={`/game/${game.gameCode}#payment-ledger`} className="inline-flex min-h-[44px] flex-auto basis-32 items-center py-1 text-xs font-medium text-gray-700 underline underline-offset-2">
+                      <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className="inline-flex min-h-[44px] flex-auto basis-32 items-center py-1 text-xs font-medium text-gray-700 underline underline-offset-2">
                         {paymentLabel(game.paymentProgress)}
                       </Link>
                       <Link
@@ -504,8 +506,6 @@ export default function DashboardPage() {
             ) : (
               <div className="px-6 py-14 text-center">
                 <p className="text-sm font-medium text-gray-700">No final results yet</p>
-                <p className="mt-1 text-sm text-gray-500">Finish your first game and the result appears here.</p>
-                <Link href="/create" className="mt-5 inline-block text-sm font-semibold text-gray-900">Create a game →</Link>
               </div>
             )}
             {games.some((game) => game.paymentProgress === null) && (
@@ -517,43 +517,41 @@ export default function DashboardPage() {
             )}
           </Card>
 
-          <Card padding="none" className="overflow-hidden rounded-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4">
+          <Card padding="none" className="@container">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-gray-100 px-[16px] py-3 @min-[24rem]:px-5">
               <div>
                 <h2 className="font-semibold text-gray-950">Friends</h2>
-                <p className="text-sm text-gray-500">Ranked by total game result</p>
+                {friendStats.length > 1 && <p className="text-xs text-gray-600">Ranked by total game result</p>}
               </div>
-              <Link href="/friends" className="text-sm font-medium text-gray-900">Manage friends</Link>
+              <Link href="/friends" className="inline-flex min-h-[44px] items-center text-sm font-medium text-gray-900 underline underline-offset-4">{friendStats.length || sectionErrors.Friends ? "Manage friends" : "Find friends"}</Link>
             </div>
             {sectionErrors.Friends ? <p className="px-5 py-8 text-sm text-gray-600">Friend records are unavailable. Use Retry dashboard to load them.</p> : friendStats.length ? (
               <ol className="divide-y divide-gray-100">
                 {friendStats.slice(0, 5).map((friend, index) => (
-                  <li key={friend.userId} className="flex items-center gap-3 px-5 py-3.5">
-                    <span className="w-5 text-xs font-medium text-gray-600">{index + 1}</span>
-                    <Avatar profile={{ display_name: friend.displayName, username: friend.username, avatar_url: friend.avatarUrl }} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-gray-900">{friend.displayName || friend.username || "Player"}</p>
-                      <p className="text-xs text-gray-500">{friend.gamesPlayed} games</p>
+                  <li key={friend.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[16px] py-3.5 @min-[24rem]:px-5">
+                    {friendStats.length > 1 && <span className="hidden text-xs font-medium text-gray-600 @min-[21rem]:block">{index + 1}</span>}
+                    <div className="hidden @min-[18rem]:block">
+                      <Avatar profile={{ display_name: friend.displayName, username: friend.username, avatar_url: friend.avatarUrl }} size="sm" />
+                    </div>
+                    <div className="min-w-0 flex-auto basis-28">
+                      <p className="text-sm font-medium text-gray-900">{friend.displayName || friend.username || "Player"}</p>
+                      <p className="text-xs text-gray-500">{friend.gamesPlayed} {friend.gamesPlayed === 1 ? "game" : "games"}</p>
                     </div>
                     <span className={`text-sm font-semibold tabular-nums ${resultClass(friend.totalPL)}`}>{formatSignedNet(friend.totalPL)}</span>
                   </li>
                 ))}
               </ol>
             ) : (
-              <div className="px-6 py-14 text-center">
-                <p className="text-sm font-medium text-gray-700">Build your regular table</p>
-                <p className="mt-1 text-sm text-gray-500">Find friends and compare records.</p>
-                <Link href="/friends" className="mt-5 inline-block text-sm font-semibold text-gray-900">Find friends →</Link>
-              </div>
+              <p className="px-[16px] py-4 text-sm text-gray-600 @min-[24rem]:px-5">Add friends to compare game results.</p>
             )}
           </Card>
         </div>}
 
-        <details className="mt-6 rounded-xl border border-gray-200 bg-white px-5 py-4">
+        <details className="mt-6 rounded-xl border border-gray-200 bg-white px-[16px] py-4 @min-[36rem]:px-5">
           <summary className="cursor-pointer font-semibold text-gray-950">Account data and deletion</summary>
           <p className="mt-3 text-sm leading-6 text-gray-600">Export your profile, templates, hosted game details, final results, friendships, invitations, and feedback.</p>
           <p className="mt-2 text-sm leading-6 text-gray-600">The export does not include detailed buy-in, cash-out, or payment ledgers. Support handles account deletion requests; deletion is not immediate.</p>
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-3 [&_button]:h-auto [&_button]:min-h-11 [&_button]:py-2">
             <Button variant="secondary" onClick={exportData} loading={exporting}>Export my data</Button>
             {deletionRequest?.status === "pending" ? <Button variant="secondary" loading={deleting} onClick={async () => {
               setDeleting(true);

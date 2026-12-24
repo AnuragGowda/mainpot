@@ -26,6 +26,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("button", { name: "Create account", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard/);
     await expect(page.getByRole("heading", { name: "Account Casey", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "New game", exact: true })).toHaveCount(1);
     await captureCopyAudit(page, "dashboard-first-use");
 
     await page.goto("/create");
@@ -67,6 +68,15 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     expect(await gameTitle.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeInViewport();
+    await expect(page.getByText(/Best win/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Edit profile" }).click();
+    await expect(page.locator("#profile-display-name")).toBeFocused();
+    await page.locator("#profile-display-name").fill("Aleksandra Wiśniewska-Kowalczyk");
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+    await page.getByRole("button", { name: "Save profile" }).click({ trial: true });
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Edit profile" })).toBeFocused();
+    await expect(gameTitle).toBeVisible();
     await textSize.evaluate((node) => node.parentNode?.removeChild(node));
     if (originalViewport) await page.setViewportSize(originalViewport);
     await captureCopyAudit(page, "dashboard-history");

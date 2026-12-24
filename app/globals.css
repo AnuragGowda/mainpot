@@ -69,7 +69,12 @@ body {
   content: "";
 }
 
-.app-skip-link {
+.app-skip-link:not(:focus) {
+  bottom: 100%;
+  clip-path: inset(50%);
+}
+
+.app-skip-link:focus {
   top: calc(0.75rem + var(--safe-area-top));
 }
 
@@ -197,111 +202,12 @@ body {
   box-shadow: 0 12px 30px rgba(31, 35, 48, 0.14), inset 0 1px rgba(255, 255, 255, 0.72);
   -webkit-backdrop-filter: blur(18px) saturate(70%);
   backdrop-filter: blur(18px) saturate(70%);
-  will-change: transform;
 }
 
 .ante-suit-card svg {
   display: block;
   height: 1.4rem;
   width: 1.4rem;
-}
-
-.ante-step:hover {
-  background: #f7f8fa;
-  transform: translateY(-3px);
-  box-shadow: 0 10px 20px rgba(17, 24, 39, 0.06);
-}
-
-.ante-steps {
-  position: relative;
-}
-
-@media (min-width: 768px) {
-  .ante-step {
-    overflow: hidden;
-    transition: transform 220ms ease, box-shadow 220ms ease;
-    animation: ante-step-highlight 7.2s ease-in-out infinite;
-  }
-
-  .ante-step:nth-child(2) {
-    animation-delay: 2.4s;
-  }
-
-  .ante-step:nth-child(3) {
-    animation-delay: 4.8s;
-  }
-
-  .ante-step::before {
-    position: absolute;
-    top: 0;
-    right: 1.75rem;
-    left: 1.75rem;
-    height: 2px;
-    border-radius: 999px;
-    background: #111512;
-    content: "";
-    opacity: 0;
-    transform: scaleX(0.3);
-    transition: opacity 220ms ease, transform 220ms ease;
-    animation: ante-step-line 7.2s ease-in-out infinite;
-  }
-
-  .ante-step:nth-child(2)::before {
-    animation-delay: 2.4s;
-  }
-
-  .ante-step:nth-child(3)::before {
-    animation-delay: 4.8s;
-  }
-
-  .ante-step-marker {
-    display: inline-flex;
-    border: 1px solid #e0e5e0;
-    border-radius: 999px;
-    padding: 0.2rem 0.45rem;
-    background: #f8faf8;
-    transition: border-color 220ms ease, background 220ms ease, color 220ms ease;
-    animation: ante-step-marker 7.2s ease-in-out infinite;
-  }
-
-  .ante-step:nth-child(2) .ante-step-marker {
-    animation-delay: 2.4s;
-  }
-
-  .ante-step:nth-child(3) .ante-step-marker {
-    animation-delay: 4.8s;
-  }
-}
-
-@media (min-width: 768px) and (hover: hover) {
-  .ante-step:hover::before {
-    opacity: 1;
-    transform: scaleX(1);
-  }
-
-  .ante-step:hover .ante-step-marker {
-    border-color: #111512;
-    background: #111512;
-    color: white;
-  }
-}
-
-.ante-step::after {
-  position: absolute;
-  right: 2rem;
-  bottom: 0;
-  left: 2rem;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(17, 24, 39, 0.14), transparent);
-  content: "";
-  opacity: 0;
-  transform: scaleX(0.65);
-  transition: opacity 220ms ease, transform 220ms ease;
-}
-
-.ante-step:hover::after {
-  opacity: 1;
-  transform: scaleX(1);
 }
 
 .ante-cta {
@@ -359,21 +265,28 @@ body {
 }
 
 .ante-cta-card-diamond {
-  right: 0;
+  right: 0.5rem;
   bottom: 0;
 }
 
 .ante-cta-card-heart {
   top: 0;
-  left: 0;
+  left: 0.5rem;
 }
 
+/* Keep the paper corners still and clear of the heading, even at large type. */
 .ante-cta-card-diamond .ante-suit-card-surface {
-  animation: ante-cta-suit-two 6.25s ease-in-out 0.5s infinite;
+  transform: translate(-50%, -50%) rotate(-7deg);
 }
 
 .ante-cta-card-heart .ante-suit-card-surface {
-  animation: ante-cta-suit-one 5.5s ease-in-out infinite;
+  transform: translate(-50%, -50%) rotate(7deg);
+}
+
+@container (width < 42rem) {
+  .ante-cta-suit-card {
+    display: none;
+  }
 }
 
 .ante-faq-toggle {
@@ -403,16 +316,6 @@ body {
   opacity: 0;
 }
 
-@keyframes ante-cta-suit-one {
-  0%, 100% { transform: translate(-50%, -50%) translateY(2px) rotate(7deg); }
-  50% { transform: translate(-50%, -50%) translateY(-6px) rotate(10deg); }
-}
-
-@keyframes ante-cta-suit-two {
-  0%, 100% { transform: translate(-50%, -50%) translateY(-2px) rotate(-7deg); }
-  50% { transform: translate(-50%, -50%) translateY(6px) rotate(-10deg); }
-}
-
 @keyframes ante-cta-ledger-row {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -420,21 +323,6 @@ body {
 
 @keyframes ante-balance-progress {
   to { width: 100%; }
-}
-
-@keyframes ante-step-highlight {
-  0%, 8%, 28%, 100% { background: transparent; transform: translateY(0); box-shadow: none; }
-  14%, 22% { background: #f7f8fa; transform: translateY(-3px); box-shadow: 0 10px 20px rgba(17, 24, 39, 0.06); }
-}
-
-@keyframes ante-step-line {
-  0%, 8%, 28%, 100% { opacity: 0; transform: scaleX(0.3); }
-  14%, 22% { opacity: 1; transform: scaleX(1); }
-}
-
-@keyframes ante-step-marker {
-  0%, 8%, 28%, 100% { border-color: #e0e5e0; background: #f8faf8; color: #6b7280; }
-  14%, 22% { border-color: #111512; background: #111512; color: white; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -450,26 +338,5 @@ body {
   .ante-balance-progress {
     width: 100%;
     animation: none;
-  }
-}
-
-@media (max-width: 767px) {
-  .ante-suit-card {
-    height: 0;
-    width: 0;
-  }
-
-  .ante-suit-card-surface {
-    height: 3.25rem;
-    width: 2.55rem;
-  }
-
-  .ante-suit-card svg {
-    height: 1.15rem;
-    width: 1.15rem;
-  }
-
-  .ante-cta-suit-card {
-    display: none;
   }
 }

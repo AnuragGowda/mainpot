@@ -159,7 +159,8 @@ test.describe("public local-mode experience", () => {
     });
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
-    await page.locator("#create-game-name").fill("Resume test game");
+    const table = "Sunday night at Christopher’s place";
+    await page.locator("#create-game-name").fill(table);
     await page.locator("#create-buy-in").fill("20");
     await page.getByRole("button", { name: "Create game" }).click();
 
@@ -169,11 +170,18 @@ test.describe("public local-mode experience", () => {
 
     const resume = page.getByRole("region", { name: "Resume active game" });
     await expect(resume).toContainText("Active game waiting");
-    await expect(resume).toContainText("Resume test game");
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await page.evaluate(() => document.fonts.ready);
+    const title = resume.getByText(table, { exact: true });
+    await expect(title).toBeVisible();
+    expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     await resume.getByRole("button", { name: "Resume game" }).click();
 
     await expect(page).toHaveURL(gameUrl);
-    await expect(page.getByRole("heading", { name: "Resume test game" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: table })).toBeVisible();
     expect(pushConfigRequests, "Device-only games cannot receive server push notifications").toBe(0);
   });
 

@@ -25,7 +25,11 @@ Mainpot should feel like a clear table ledger. Lead with the task for the curren
 
 ## How to review a change
 
+Keep the landing page focused on starting or joining a game. Put the planner and calculator with the instructions and keep source and self-hosting links in the footer. In Recent games, give the result and payment status priority over lifetime statistics.
+
 Start with a normal four-player game, then repeat the same task with long names, missing or duplicate values, large amounts and enlarged text. Inspect the rendered text and controls, including anything inside a clipped container. A page can be the correct width while a number or a link is invisible.
+
+At 200% text, check 320, 768 and 844 px widths. Let the space available to each component determine when columns stack. Verify that longer names wrap at spaces and hyphens where possible. Check that opening Edit profile focuses the display name and Cancel returns focus to the button that opened it.
 
 Impeccable helps review hierarchy, contrast, spacing and interaction states. Break UI helps choose difficult inputs for those checks. The skills guide review when invoked. Encode repeatable failures in tests so other contributors get the same protection without installing either skill.
 

@@ -56,6 +56,39 @@ async function expectContentFits(group: Locator) {
   expect(overflows).toEqual([]);
 }
 
+test("keeps the home tools and hosting action usable with enlarged text", async ({ page }) => {
+  await page.goto("/");
+  const main = page.getByRole("main");
+  const tools = main.getByRole("navigation", { name: "Poker tools" });
+  await expect(tools.getByRole("link", { name: "Poker night planner" })).toHaveAttribute("href", "/poker-night-planner");
+  await expect(tools.getByRole("link", { name: "Settlement calculator" })).toHaveAttribute("href", "/poker-settlement-calculator");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "Self-host" })).toHaveAttribute("href", "/self-host");
+  await expect(footer.getByRole("link", { name: "Open source" })).toHaveAttribute("href", /github\.com\//);
+  await expect(main.locator('a[href="/self-host"]')).toHaveCount(0);
+  const question = main.locator("summary").filter({ hasText: "Who can change the ledger?" });
+  await question.focus();
+  await page.keyboard.press("Enter");
+  await expect(main.getByText(/Players can enter their own buy-ins/)).toBeVisible();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+  await page.evaluate(() => document.fonts.ready);
+  const closing = main.getByRole("region", { name: "Ready for your next poker night?" });
+  const steps = main.locator(".ante-steps");
+  for (const width of [320, 768, 844]) {
+    await page.setViewportSize({ width, height: 568 });
+    await expectContentFits(steps.locator("h3, p"));
+    await expectContentFits(tools.getByRole("link"));
+    await expectContentFits(closing.locator("h2, a"));
+    const host = closing.getByRole("link", { name: "Host a game" });
+    await host.scrollIntoViewIfNeeded();
+    await host.click({ trial: true });
+    const skip = page.getByRole("link", { name: "Skip to content" });
+    await skip.focus();
+    await expect(skip).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("keeps the demo's dollar amounts and the feedback address readable at 320px and 200% text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   for (const path of ["/", "/feedback", "/poker-settlement-calculator", "/signin", "/privacy", "/terms"]) {
