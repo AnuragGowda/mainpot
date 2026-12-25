@@ -64,9 +64,9 @@ export default function FriendInviteList({ gameId, isHost }: FriendInviteListPro
   }
   if (!friends.length) {
     return (
-      <p className="mt-4 text-center text-xs text-gray-500">
-        <Link href="/friends" className="font-semibold text-gray-900 underline underline-offset-2">Add friends</Link> to build your regular table.
-      </p>
+      <div className="text-center">
+        <Link href="/friends" className="inline-flex min-h-11 items-center px-2 text-sm text-gray-700 underline underline-offset-2">Add friends</Link>
+      </div>
     );
   }
 

@@ -35,7 +35,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.locator("#create-buy-in").fill("20");
     await page.getByRole("checkbox", { name: "Save as a game template" }).check();
     await page.getByLabel("Template name", { exact: true }).fill(originalTemplateName);
-    await page.getByLabel("Preferred roster", { exact: true }).fill("Alex, Jordan");
+    await page.getByLabel("Preferred roster", { exact: true }).fill("Alex\nJordan");
     await page.getByRole("button", { name: "Create game", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Account polish game", exact: true })).toBeVisible({ timeout: 15_000 });
 
@@ -58,7 +58,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     const gameTitle = page.getByRole("link", { name: "Account polish game", exact: true });
     await expect(gameTitle).toBeVisible();
     await expect(page.getByText("Payment status unavailable")).toBeVisible();
-    await page.getByRole("button", { name: "Retry payment check" }).click();
+    await page.getByRole("button", { name: /Retry payment check for/ }).click();
     const noTransfers = page.getByRole("link", { name: /No transfers required/ });
     await expect(noTransfers).toBeVisible();
     const originalViewport = page.viewportSize();
@@ -117,7 +117,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(templateName).toBeFocused();
     await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
     await expect(editTemplate).toBeFocused();
-    await manageTemplates.press("Enter");
+    await page.getByText("Back to game setup", { exact: true }).press("Enter");
     await expect(createGame).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).toBeChecked();
     await manageTemplates.press("Enter");
@@ -125,10 +125,10 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByLabel("Template name", { exact: true }).fill(updatedTemplateName);
     await page.getByLabel("Saved game name", { exact: true }).fill("Saturday account game");
     await page.getByLabel("Saved buy-in", { exact: true }).fill("25");
-    await page.getByLabel("Preferred roster", { exact: true }).fill("Alex, Jordan, Sam");
+    await page.getByLabel("Preferred roster", { exact: true }).fill("Alex\nJordan\nSam, Jr.\n王秀英");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: `docs/audits/2026-09-26/evidence/template-edit-${test.info().project.name}.png`, fullPage: true });
-    await page.getByRole("button", { name: "Save template", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText(updatedTemplateName, { exact: true }).last()).toBeVisible();
 
     await page.reload();
@@ -137,7 +137,8 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("option", { name: updatedTemplateName, exact: true }).click();
     await expect(page.locator("#create-game-name")).toHaveValue("Saturday account game");
     await expect(page.locator("#create-buy-in")).toHaveValue("25");
-    await expect(page.getByRole("checkbox", { name: "Sam", exact: true })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Sam, Jr.", exact: true })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "王秀英", exact: true })).toBeChecked();
 
     await page.getByText("Manage saved templates", { exact: true }).click();
     await page.getByRole("button", { name: "Remove", exact: true }).click();

@@ -18,7 +18,7 @@ export default function GameTemplateSelect({ templates, onSelect, disabled }: {
         <SelectTrigger id="create-template" className="mt-2 h-auto! min-h-11 py-2 [&>span]:min-w-0 [&>span]:[overflow-wrap:anywhere]">
           <SelectValue placeholder="Choose a template" />
         </SelectTrigger>
-        <SelectContent className="w-[var(--radix-select-trigger-width)]">
+        <SelectContent position="item-aligned" className="w-[min(26rem,calc(100vw-32px))] max-h-[calc(100dvh-24px)]! max-w-[calc(100vw-32px)]!">
           {templates.map((template) => (
             <SelectItem key={template.id} value={template.id}><bdi>{template.name}</bdi></SelectItem>
           ))}

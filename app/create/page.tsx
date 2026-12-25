@@ -8,6 +8,7 @@ import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import GameSetupShell from "@/components/GameSetupShell";
 import TemplateManager from "@/components/TemplateManager";
+import TemplateTextField, { templateRosterNames } from "@/components/TemplateTextField";
 import RegularRoster from "@/components/RegularRoster";
 import { useToast } from "@/components/ui/Toast";
 import { createGame, getGame, getRematchRoster, recordGameEvent, usingLocalStorage } from "@/lib/data";
@@ -52,6 +53,7 @@ export default function CreateGamePage() {
   const [gameName, setGameName] = useState("");
   const [buyIn, setBuyIn] = useState("");
   const [hostIsPlaying, setHostIsPlaying] = useState(true);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [templates, setTemplates] = useState<GameTemplate[]>([]);
   const [canSaveTemplate, setCanSaveTemplate] = useState(false);
   const [saveTemplate, setSaveTemplate] = useState(false);
@@ -184,7 +186,7 @@ export default function CreateGamePage() {
             name: templateName.trim() || trimmedGameName,
             gameName: trimmedGameName,
             buyInAmount: parsedBuyIn,
-            preferredRoster: preferredRoster.trim() ? preferredRoster.split(",") : regularNames,
+            preferredRoster: preferredRoster.trim() ? templateRosterNames(preferredRoster) : regularNames,
           }), "The table was created, but its recurring template could not be confirmed.");
         } catch {
           toast("Game created, but the recurring template could not be saved.", "error");
@@ -226,7 +228,8 @@ export default function CreateGamePage() {
 
   return (
     <GameSetupShell
-      title={showResume ? `Unfinished ${resumeGames.length === 1 ? "table" : "tables"}` : "Start a game"}
+      title={showResume ? `Unfinished ${resumeGames.length === 1 ? "table" : "tables"}` : templatesOpen && templates.length ? "Templates" : "Start a game"}
+      description={!showResume && !(templatesOpen && templates.length) ? "Set the buy-in, then invite players." : undefined}
     >
       {showResume ? (
         <div className="space-y-3 [&>section]:max-w-none [&>section_button]:min-h-11">
@@ -254,7 +257,7 @@ export default function CreateGamePage() {
       ) : null}
       <div id="new-table-form" hidden={showResume} className="space-y-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] has-[>details[open]]:pb-0 sm:pb-0">
         {canSaveTemplate && templates.length > 0 && !loading ? (
-          <TemplateManager templates={templates} onChanged={setTemplates} />
+          <TemplateManager templates={templates} onChanged={setTemplates} open={templatesOpen} onOpenChange={setTemplatesOpen} />
         ) : null}
         {resumeGames.length ? (
           <div className="peer-open/templates:hidden">
@@ -286,7 +289,7 @@ export default function CreateGamePage() {
                     setErrors({});
                     setGameName(template.game_name);
                     setBuyIn(String(template.buy_in_amount));
-                    setPreferredRoster(roster.join(", "));
+                    setPreferredRoster(roster.join("\n"));
                     setRegularNames(roster.filter((player) => lobbyNameKey(player) !== hostKey).slice(0, MAX_REGULAR_SEATS));
                   }}
                 />
@@ -348,9 +351,9 @@ export default function CreateGamePage() {
                 Save as a game template
               </label>
               {saveTemplate ? (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <Input label="Template name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="Friday game" maxLength={TEMPLATE_NAME_MAX_LENGTH} />
-                  <Input label="Preferred roster" value={preferredRoster} onChange={(event) => setPreferredRoster(event.target.value)} placeholder="Alex, Sam, Jordan" />
+                <div className="mt-3 space-y-3">
+                  <TemplateTextField label="Template name" value={templateName} onChange={setTemplateName} placeholder="Friday game" maxLength={TEMPLATE_NAME_MAX_LENGTH} />
+                  <TemplateTextField label="Preferred roster" hint="Press Enter between players." value={preferredRoster} onChange={setPreferredRoster} />
                 </div>
               ) : null}
             </fieldset> : null}
@@ -358,7 +361,7 @@ export default function CreateGamePage() {
             {rematchError ? <p role="status" className="text-sm text-gray-600">Could not load last game’s players. You can include them below.</p> : null}
             <RegularRoster
               hostName={name}
-              suggestions={[...preferredRoster.split(","), ...rematchRoster]}
+              suggestions={[...templateRosterNames(preferredRoster), ...rematchRoster]}
               selected={regularNames}
               onChange={(names) => {
                 setRegularNames(names);

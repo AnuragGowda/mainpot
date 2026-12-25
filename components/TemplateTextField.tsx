@@ -1,0 +1,51 @@
+import { useId, type Ref } from "react";
+
+export function templateRosterNames(value: string) {
+  return value.split("\n").map((name) => name.trim()).filter(Boolean);
+}
+
+export default function TemplateTextField({
+  label, value, onChange, maxLength, hint, disabled, fieldRef, placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  maxLength?: number;
+  hint?: string;
+  disabled?: boolean;
+  fieldRef?: Ref<HTMLTextAreaElement>;
+  placeholder?: string;
+}) {
+  const id = useId();
+  const sizing = "col-start-1 row-start-1 min-w-0 w-full min-h-11 wrap-anywhere whitespace-pre-wrap rounded-lg border px-3 py-2 leading-6";
+
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>
+      {hint ? <p id={`${id}-hint`} className="mb-1.5 text-sm text-gray-600">{hint}</p> : null}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+        {/* Size the editable field to its wrapped value, including a trailing blank line. */}
+        <div aria-hidden="true" dir="auto" className={`${sizing} invisible`}>{value || placeholder}{"\u200b"}</div>
+        <textarea
+          ref={fieldRef}
+          id={id}
+          dir="auto"
+          rows={1}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          value={value}
+          maxLength={maxLength}
+          disabled={disabled}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={maxLength ? (event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          } : undefined}
+          className={`${sizing} resize-none bg-white border-(--ante-field-border) text-gray-900 placeholder:text-(--ante-field-hint) focus:border-gray-950 focus:ring-2 focus:ring-gray-950/10 focus:outline-none`}
+        />
+      </div>
+    </div>
+  );
+}

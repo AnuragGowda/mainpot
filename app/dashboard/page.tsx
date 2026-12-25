@@ -334,14 +334,27 @@ export default function DashboardPage() {
 
   if (!user) return null;
 
-  const statsCoveredByHistory = stats.gamesPlayed === 1 && games.length === 1 && games[0].netResult === stats.totalPL;
+  const showStats = !sectionErrors.Statistics && (stats.gamesPlayed > 1 || (stats.gamesPlayed === 1 && games.length === 0));
   const tableStats = [
-    { label: "Total result", value: formatSignedNet(stats.totalPL), tone: resultClass(stats.totalPL), duplicate: statsCoveredByHistory },
-    { label: "Games played", value: String(stats.gamesPlayed), tone: "text-gray-950" },
-    { label: "Win rate", value: `${stats.winRate}%`, tone: "text-gray-950" },
-    { label: "Average game", value: formatSignedNet(stats.avgPL), tone: resultClass(stats.avgPL), duplicate: statsCoveredByHistory },
+    { label: "Total result", value: formatSignedNet(stats.totalPL), tone: resultClass(stats.totalPL) },
+    { label: "Games played", value: String(stats.gamesPlayed), tone: "text-gray-950", multiGame: true },
+    { label: "Win rate", value: `${stats.winRate}%`, tone: "text-gray-950", multiGame: true },
+    { label: "Average game", value: formatSignedNet(stats.avgPL), tone: resultClass(stats.avgPL), multiGame: true },
   ];
   const isFirstUse = Object.keys(sectionErrors).length === 0 && stats.gamesPlayed === 0 && games.length === 0 && friendStats.length === 0 && unfinishedGames.length === 0;
+
+  const showHistory = games.length > 0 || Boolean(sectionErrors["Recent games"]) || stats.gamesPlayed > 0 || !unfinishedGames.length;
+  const showFriendsCard = friendStats.length > 0 || Boolean(sectionErrors.Friends);
+  const profileActions = (
+    <div className="flex shrink-0 flex-wrap gap-2">
+      <Button ref={editButton} variant="secondary" disabled={refreshing || Boolean(sectionErrors.Profile)} onClick={startEditing}>
+        Edit profile
+      </Button>
+      {!isFirstUse && <Link href="/create" className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition ${unfinishedGames.length ? "text-gray-800 underline underline-offset-4 hover:text-gray-950" : "bg-gray-950 text-white hover:bg-gray-800"}`}>
+        New game
+      </Link>}
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-(--ante-canvas)">
@@ -361,14 +374,7 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Button ref={editButton} variant="secondary" disabled={refreshing || Boolean(sectionErrors.Profile)} onClick={startEditing}>
-              Edit profile
-            </Button>
-            {!isFirstUse && <Link href="/create" className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition ${unfinishedGames.length ? "text-gray-800 underline underline-offset-4 hover:text-gray-950" : "bg-gray-950 text-white hover:bg-gray-800"}`}>
-              New game
-            </Link>}
-          </div>
+          {!unfinishedGames.length ? profileActions : null}
         </section>}
 
         {Object.keys(sectionErrors).length ? (
@@ -382,10 +388,11 @@ export default function DashboardPage() {
         ) : null}
         {!editing && unfinishedGames.length ? (
           <section aria-label="Your unfinished games" className="mt-7">
-            <h2 className="text-lg font-semibold text-gray-950">Pick up where you left off</h2>
+            <h2 className="text-lg font-semibold text-gray-950">Resume a table</h2>
             <div className="mt-3 grid grid-cols-1 gap-3 @min-[38rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
               {unfinishedGames.map((game) => <ResumeGameCard key={game.id} game={{ code: game.code, name: game.name, status: game.status === "settling" ? "settling" : "active" }} />)}
             </div>
+            <div className="mt-3">{profileActions}</div>
           </section>
         ) : null}
 
@@ -459,8 +466,8 @@ export default function DashboardPage() {
               <Link href="/friends" className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-gray-800 underline underline-offset-4 hover:text-gray-950">Find friends</Link>
             </div>
           </Card>
-        ) : <div className="mt-6 grid grid-cols-1 items-start gap-6 @min-[56rem]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-          <Card padding="none" className="overflow-hidden rounded-xl">
+        ) : <div className={`mt-6 grid grid-cols-1 items-start gap-6 ${showHistory && showFriendsCard ? "@min-[56rem]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : ""}`}>
+          {showHistory ? <Card padding="none" className="overflow-hidden rounded-xl">
             <div className="border-b border-gray-100 px-4 py-4 sm:px-5">
               <h2 className="font-semibold text-gray-950">Recent games</h2>
             </div>
@@ -483,9 +490,30 @@ export default function DashboardPage() {
                       {game.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · {game.playerCount} {game.playerCount === 1 ? "player" : "players"} · {formatCurrency(game.buyInAmount)} buy-in
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-x-2">
-                      <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className="inline-flex min-h-[44px] flex-auto basis-32 items-center py-1 text-xs font-medium text-gray-700 underline underline-offset-2">
-                        {paymentLabel(game.paymentProgress)}
-                      </Link>
+                      <div tabIndex={-1} className="flex min-w-0 flex-auto basis-40 flex-wrap items-center gap-x-2 rounded-sm text-xs text-gray-700">
+                        <div aria-live="polite">
+                          {game.paymentProgress ? (
+                            <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className="inline-flex min-h-11 items-center py-1 font-medium underline underline-offset-2">
+                              {paymentLabel(game.paymentProgress)}
+                            </Link>
+                          ) : (
+                            <span className="py-1">{paymentLabel(game.paymentProgress)}</span>
+                          )}
+                        </div>
+                        {game.paymentProgress === null ? (
+                          <Button
+                            variant="ghost"
+                            className="h-auto! min-h-11 px-1! py-1 text-xs underline underline-offset-2"
+                            aria-label={`Retry payment check for ${game.gameName}`}
+                            onClick={(event) => {
+                              event.currentTarget.parentElement?.focus();
+                              setGames((current) => current.map((row) =>
+                                row.gameId === game.gameId ? { ...row, paymentProgress: undefined } : row
+                              ));
+                            }}
+                          >Retry</Button>
+                        ) : null}
+                      </div>
                       <Link
                         href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}&rematch=${encodeURIComponent(game.gameCode)}`}
                         aria-label={`Play ${game.gameName} again`}
@@ -502,16 +530,9 @@ export default function DashboardPage() {
                 <p className="text-sm font-medium text-gray-700">No final results yet</p>
               </div>
             )}
-            {games.some((game) => game.paymentProgress === null) && (
-              <div className="border-t border-gray-100 px-5 py-3">
-                <Button variant="secondary" size="sm" onClick={() => setGames((current) =>
-                  current.map((game) => game.paymentProgress === null ? { ...game, paymentProgress: undefined } : game)
-                )}>Retry payment check</Button>
-              </div>
-            )}
-            {!sectionErrors.Statistics && stats.gamesPlayed > 0 ? (
+            {showStats ? (
               <dl aria-label="Poker statistics" className="flex flex-wrap gap-x-6 gap-y-2 border-t border-gray-100 bg-gray-50 px-4 py-3 text-sm sm:px-5">
-                {tableStats.filter((item) => !item.duplicate).map((item) => (
+                {tableStats.filter((item) => !item.multiGame || stats.gamesPlayed > 1).map((item) => (
                   <div key={item.label} className="flex flex-wrap items-baseline gap-x-2">
                     <dt className="text-gray-600">{item.label}</dt>
                     <dd className={`font-semibold tabular-nums ${item.tone}`}>{item.value}</dd>
@@ -519,9 +540,9 @@ export default function DashboardPage() {
                 ))}
               </dl>
             ) : null}
-          </Card>
+          </Card> : null}
 
-          <Card padding="none" className="@container">
+          {showFriendsCard ? <Card padding="none" className="@container">
             <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-gray-100 px-[16px] py-3 @min-[24rem]:px-5">
               <div>
                 <h2 className="font-semibold text-gray-950">Friends</h2>
@@ -545,10 +566,10 @@ export default function DashboardPage() {
                   </li>
                 ))}
               </ol>
-            ) : (
-              <p className="px-[16px] py-4 text-sm text-gray-600 @min-[24rem]:px-5">Add friends to compare game results.</p>
-            )}
-          </Card>
+            ) : null}
+          </Card> : (
+            <Link href="/friends" className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-gray-800 underline underline-offset-4">Find friends</Link>
+          )}
         </div>}
 
         <details className="mt-6 rounded-xl border border-gray-200 bg-white px-[16px] pb-0 open:pb-4 @min-[36rem]:px-5">

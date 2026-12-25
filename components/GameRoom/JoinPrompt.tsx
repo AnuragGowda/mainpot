@@ -45,12 +45,14 @@ export function JoinTableActions({ amount, loading, onJoin }: {
       <Button fullWidth loading={loading} onClick={() => onJoin(false)} className="h-auto! min-h-11 py-2">
         Join without a buy-in
       </Button>
-      <Button variant="secondary" fullWidth disabled={loading} onClick={() => onJoin(true)} aria-describedby="join-buy-in-help" className="h-auto! min-h-11 py-2 tabular-nums">
-        Join and request {formatCurrency(amount)} buy-in
-      </Button>
-      <p id="join-buy-in-help" className="text-sm leading-5 text-gray-600">
-        Requests are pending host approval.
-      </p>
+      <div className="space-y-1">
+        <Button variant="secondary" fullWidth disabled={loading} onClick={() => onJoin(true)} aria-describedby="join-buy-in-help" className="h-auto! min-h-11 py-2 tabular-nums">
+          Join and request {formatCurrency(amount)} buy-in
+        </Button>
+        <p id="join-buy-in-help" className="text-sm leading-5 text-gray-600">
+          Requests are pending host approval.
+        </p>
+      </div>
       <p className="border-t border-gray-200 pt-2 text-sm leading-5 text-gray-600">
         If the host reserved your seat, use your private link.
       </p>
