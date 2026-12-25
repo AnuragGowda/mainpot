@@ -24,6 +24,8 @@ export default function GameNotifications({
 }: GameNotificationsProps) {
   const { toast } = useToast();
   const cardRef = useRef<HTMLElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const restoreTriggerFocus = useRef(false);
   const [config, setConfig] = useState<PushConfig | null>(null);
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
   const [pushSupported, setPushSupported] = useState(false);
@@ -94,7 +96,19 @@ export default function GameNotifications({
     return () => window.clearTimeout(timeout);
   }, [expanded]);
 
+  useEffect(() => {
+    if (expanded || !restoreTriggerFocus.current) return;
+    restoreTriggerFocus.current = false;
+    triggerRef.current?.focus();
+  }, [expanded]);
+
   if (!available) return null;
+
+  function closeAlerts() {
+    restoreTriggerFocus.current = true;
+    setExpanded(false);
+    setError(null);
+  }
 
   async function handlePrimaryAction() {
     setError(null);
@@ -104,7 +118,7 @@ export default function GameNotifications({
     try {
       const nextSubscription = await subscribeToPush(config.publicKey);
       setSubscription(nextSubscription);
-      setExpanded(false);
+      closeAlerts();
       toast("Game alerts are on", "success");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not turn on game alerts.");
@@ -120,7 +134,7 @@ export default function GameNotifications({
     try {
       await unsubscribeFromPush(subscription);
       setSubscription(null);
-      setExpanded(false);
+      closeAlerts();
       toast("Game alerts are off");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not turn off game alerts.");
@@ -132,6 +146,7 @@ export default function GameNotifications({
   if (!expanded) {
     return (
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setExpanded(true)}
         className={`mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 ${
@@ -192,10 +207,7 @@ export default function GameNotifications({
                 size="sm"
                 variant="ghost"
                 disabled={busy}
-                onClick={() => {
-                  setExpanded(false);
-                  setError(null);
-                }}
+                onClick={closeAlerts}
               >
                 {subscription ? "Done" : "Not now"}
               </Button>

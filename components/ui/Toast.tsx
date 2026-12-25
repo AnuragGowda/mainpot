@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export type ToastType = "success" | "error" | "info";
 
@@ -17,10 +18,11 @@ interface ToastItem {
   id: number;
   message: string;
   type: ToastType;
+  inlineTarget?: HTMLElement | null;
 }
 
 interface ToastContextValue {
-  toast: (message: string, type?: ToastType) => void;
+  toast: (message: string, type?: ToastType, inlineTarget?: HTMLElement | null) => void;
   clearSuccess: () => void;
 }
 
@@ -90,9 +92,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  const toast = useCallback((message: string, type: ToastType = "info") => {
+  const toast = useCallback((message: string, type: ToastType = "info", inlineTarget?: HTMLElement | null) => {
     nextId.current += 1;
-    const item = { id: nextId.current, message, type };
+    const item = { id: nextId.current, message, type, inlineTarget };
     if (type !== "error" && inlineFeedback.has(message)) {
       const now = performance.now();
       const previous = lastAnnouncement.current;
@@ -112,16 +114,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ToastContextValue>(() => ({ toast, clearSuccess }), [toast, clearSuccess]);
 
+  const inlineTarget = notice?.inlineTarget;
+
   return (
     <ToastContext.Provider value={value}>
       {children}
       <div
         role="status"
         data-focus-obstacle="top"
-        className="app-toast pointer-events-none fixed z-50 break-words"
+        className={inlineTarget ? "pointer-events-none fixed" : "app-toast pointer-events-none fixed z-50 break-words"}
       >
-        {notice ? <ToastPill key={notice.id} item={notice} /> : null}
+        {notice && !inlineTarget ? <ToastPill key={notice.id} item={notice} /> : null}
       </div>
+      {notice && inlineTarget ? createPortal(
+        <div className="app-toast mt-3 break-words">
+          <ToastPill key={notice.id} item={notice} />
+        </div>,
+        inlineTarget,
+      ) : null}
       <div role="status" className="sr-only">
         {announcement ? <span key={announcement.id}>{announcement.message}</span> : null}
       </div>

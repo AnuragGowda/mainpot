@@ -203,7 +203,7 @@ export default function BuyInActions({
   }
 
   return (
-    <div className="w-full">
+    <div className="@container w-full">
       {rebuyOpen ? (
         <div
           id="rebuy-panel"
@@ -253,7 +253,12 @@ export default function BuyInActions({
         </div>
       ) : null}
 
-      <div ref={actionsRef} className="flex flex-wrap gap-2">
+      <div
+        ref={actionsRef}
+        className={`flex flex-wrap gap-2 ${hasBuyIn && !isHost
+          ? "@max-[10em]:grid @max-[10em]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @max-[10em]:[&>button]:h-auto! @max-[10em]:[&>button]:min-h-11 @max-[10em]:[&>button]:min-w-0 @max-[10em]:[&>button]:px-[12px] @max-[10em]:[&>button]:py-2"
+          : ""}`}
+      >
         {hasBuyIn ? (
           <Button
             variant={quiet ? "secondary" : "primary"}
@@ -269,7 +274,7 @@ export default function BuyInActions({
           <ConfirmButton
             variant={quiet ? "secondary" : "primary"}
             confirmVariant="primary"
-            className={`h-auto min-h-11 min-w-0 flex-wrap py-2 ${quiet ? "" : "flex-1"}`}
+            className={`h-auto min-h-11 min-w-0 max-w-full flex-wrap py-2 @max-[11em]:px-[12px] ${quiet ? "" : "flex-1 @max-[11em]:flex-[1_1_max-content]"}`}
             confirmationTitle={`${isHost ? "Add" : "Request"} your ${formatCurrency(game.buy_in_amount)} buy-in?`}
             confirmationDescription={(
               <div className="space-y-3">
@@ -292,7 +297,7 @@ export default function BuyInActions({
             loading={ledgerAction === "buy-in"}
             disabled={submitting}
           >
-            {ledgerAction === "buy-in" ? "Sending…" : <>{isHost ? "Buy in" : "Request buy-in"} <span className="whitespace-nowrap tabular-nums">· {formatCurrency(game.buy_in_amount)}</span></>}
+            {ledgerAction === "buy-in" ? "Sending…" : <>{isHost ? "Buy in" : "Request buy-in"} <span className="min-w-0 wrap-anywhere tabular-nums">· {formatCurrency(game.buy_in_amount)}</span></>}
           </ConfirmButton>
         )}
         {leaveAction ?? <ConfirmButton

@@ -20,6 +20,7 @@ export default defineConfig({
         "**/entry-ux.spec.ts",
         "**/design-regression.spec.ts",
         "**/room.spec.ts",
+        "**/room-buy-in-feedback.spec.ts",
         "**/settlement-presentation.spec.ts",
         "**/poker-night-planner.spec.ts",
         "**/public-readability.spec.ts",

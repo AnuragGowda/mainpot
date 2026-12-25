@@ -214,6 +214,7 @@ function GameRoom({ code }: { code: string }) {
   const currentPlayerRef = useRef(false);
   const isHostRef = useRef(false);
   const focusRequestedCashOut = useRef(false);
+  const pendingRequestStatus = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Local tables have no remote connection to lose or reconnect.
@@ -448,6 +449,7 @@ function GameRoom({ code }: { code: string }) {
           ? (entry.fronted_by_player_id ? "Buy-in and outstanding advance added" : "Buy-in added")
           : "Buy-in requested. Waiting for the host.",
         entry.verified ? "success" : "info",
+        entry.verified ? undefined : pendingRequestStatus.current,
       );
       return true;
     } catch (err) {
@@ -487,6 +489,7 @@ function GameRoom({ code }: { code: string }) {
           ? (entry.fronted_by_player_id ? "Rebuy and outstanding advance added" : "Rebuy added")
           : "Rebuy requested. Waiting for the host.",
         entry.verified ? "success" : "info",
+        entry.verified ? undefined : pendingRequestStatus.current,
       );
       return true;
     } catch (err) {
@@ -828,6 +831,8 @@ function GameRoom({ code }: { code: string }) {
         onReview={focusReviewQueue}
         onAddLocalPlayer={isHost && !leftGame ? () => addPlayerTrigger.current?.click() : undefined}
       />
+
+      <div ref={pendingRequestStatus} role="status" />
 
       <div className="mt-7 space-y-8">
         <PendingApprovals
