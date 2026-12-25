@@ -101,7 +101,8 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByText("Enter your name.")).toBeVisible();
     await expect(page.locator("#create-name")).toBeFocused();
     await expect(page.getByText("Enter a game name.")).toBeVisible();
-    await expect(page.getByText("Enter an amount.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Enter the buy-in.", { exact: true })).toBeVisible();
+    await expect(page.locator("#create-buy-in")).toHaveAccessibleDescription(/Enter the buy-in\./);
   });
 
   test("opens Join from the homepage and keeps footer destinations clickable", async ({ page }) => {
