@@ -30,8 +30,7 @@ export default function RoomCodeField({ onChange, ...props }: InputProps) {
       }}
       hint={(
         <>
-          <p>Six characters, e.g. <bdi className="font-mono font-semibold">ABC234</bdi>.</p>
-          <p>Codes never use 0, 1, I or O.</p>
+          <p>Six characters like <bdi className="font-semibold">ABC234</bdi>. No 0, 1, I or O.</p>
           <div role="status">
             {correction ? <p className="mt-1 font-medium text-red-700">{correction}</p> : null}
           </div>
