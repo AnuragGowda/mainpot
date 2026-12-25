@@ -14,7 +14,7 @@ interface LegalPageProps {
 export default function LegalPage({ eyebrow, title, intro, children }: LegalPageProps) {
   return (
     <div className={styles.page}>
-      <SiteNav paper />
+      <SiteNav />
       <main tabIndex={-1} id="main-content" className={styles.article}>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{eyebrow}</p>
         <div className="mt-2"><PublicHeading title={title}><p>{intro}</p></PublicHeading></div>

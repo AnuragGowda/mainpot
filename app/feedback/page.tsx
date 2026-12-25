@@ -28,7 +28,7 @@ const options = [
 export default function FeedbackPage() {
   return (
     <div className={styles.page}>
-      <SiteNav paper />
+      <SiteNav />
       <main tabIndex={-1} id="main-content" className={styles.article}>
         <PublicHeading title="Feedback">
           <p>Tell us what went wrong or what would help at your next poker night.</p>

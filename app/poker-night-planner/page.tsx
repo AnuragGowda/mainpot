@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 export default function PokerNightPlannerPage() {
   return (
     <div className={styles.page}>
-      <div className="contents print:hidden"><SiteNav paper /></div>
+      <div className="contents print:hidden"><SiteNav /></div>
       <main id="main-content" tabIndex={-1}>
         <Planner />
       </main>

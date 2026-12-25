@@ -1,7 +1,5 @@
 "use client";
 
-import Image from "next/image";
-import styles from "./public-paper.module.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -10,12 +8,14 @@ import { LayoutDashboard, LogIn, LogOut, UsersRound } from "lucide-react";
 import { getCurrentUser, signOutUser } from "@/lib/auth-client";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { isSupabaseConfigured } from "@/lib/supabase";
-import BrandMark from "@/components/BrandMark";
+import BrandHomeLink from "@/components/BrandHomeLink";
 
 const navLink =
-  "min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2";
+  "min-h-[44px] items-center justify-center rounded-md px-3 py-2 text-sm font-medium text-gray-600 transition hover:bg-(--ante-brand-tint) hover:text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)";
 
-export default function SiteNav({ paper = false }: { paper?: boolean }) {
+const compactLink = `${navLink} inline-flex @max-[27rem]:w-[44px] @max-[27rem]:p-0`;
+
+export default function SiteNav() {
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(!isSupabaseConfigured);
@@ -85,20 +85,9 @@ export default function SiteNav({ paper = false }: { paper?: boolean }) {
     : { href: "/create", desktop: "Start a game", mobile: "Start game" };
 
   return (
-    <header data-focus-obstacle="top" className={`app-site-nav sticky z-30 border-b border-gray-200/80 bg-white/85 backdrop-blur-xl ${entry || hasAccount ? "" : "app-public-nav"} ${paper ? styles.nav : ""}`}>
+    <header data-focus-obstacle="top" className="app-site-nav sticky z-30 border-b">
       <div className="@container mx-auto flex min-h-[64px] w-full max-w-6xl flex-wrap items-center justify-between gap-[8px] px-[16px] py-[8px] sm:px-[24px]">
-        <Link href="/" aria-label="Mainpot home" className="group inline-flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2">
-          {paper ? (
-            <Image src="/illustrations/mainpot-wordmark.svg" alt="" width={112} height={32} unoptimized />
-          ) : (
-            <>
-              <BrandMark className="size-[28px] shadow-sm transition group-hover:bg-gray-800" />
-              <span className="hidden text-lg font-semibold tracking-tight text-gray-950 @min-[20.5rem]:inline">
-                Mainpot
-              </span>
-            </>
-          )}
-        </Link>
+        <BrandHomeLink />
 
         <nav aria-label="Main navigation" className="flex min-w-0 shrink flex-wrap items-center justify-end gap-0.5 sm:gap-1">
           {hasAccount ? (
@@ -107,38 +96,35 @@ export default function SiteNav({ paper = false }: { paper?: boolean }) {
                 href="/dashboard"
                 title="Dashboard"
                 aria-current={pathname === "/dashboard" ? "page" : undefined}
-                className={`${navLink} inline-flex justify-center px-2 text-xs @max-[16rem]:min-h-[44px] @max-[16rem]:w-[44px] @max-[16rem]:p-0 sm:px-3 sm:text-sm ${
-                  pathname === "/dashboard" ? "bg-gray-100 text-gray-950" : ""
+                className={`${compactLink} ${
+                  pathname === "/dashboard" ? "bg-(--ante-brand-tint) text-gray-950" : ""
                 }`}
               >
-                <LayoutDashboard aria-hidden size={20} className="@min-[16rem]:hidden" />
-                <span className="@max-[16rem]:sr-only">Dashboard</span>
+                <LayoutDashboard aria-hidden size={20} className="@min-[27rem]:hidden" />
+                <span className="@max-[27rem]:sr-only">Dashboard</span>
               </Link>
               <Link
                 href="/friends"
                 title="Friends"
                 aria-current={pathname === "/friends" ? "page" : undefined}
-                className={`${navLink} inline-flex justify-center px-2 text-xs @max-[16rem]:min-h-[44px] @max-[16rem]:w-[44px] @max-[16rem]:p-0 sm:px-3 sm:text-sm ${
-                  pathname === "/friends" ? "bg-gray-100 text-gray-950" : ""
+                className={`${compactLink} ${
+                  pathname === "/friends" ? "bg-(--ante-brand-tint) text-gray-950" : ""
                 }`}
               >
-                <UsersRound aria-hidden size={20} className="@min-[16rem]:hidden" />
-                <span className="@max-[16rem]:sr-only">Friends</span>
+                <UsersRound aria-hidden size={20} className="@min-[27rem]:hidden" />
+                <span className="@max-[27rem]:sr-only">Friends</span>
               </Link>
               {!home && <Link href="/create" className={`${navLink} hidden @min-[36rem]:inline-flex`}>New game</Link>}
-              <button type="button" onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut} className={`${navLink} hidden disabled:cursor-wait disabled:opacity-60 @min-[36rem]:inline-flex`}>
-                {signingOut ? "Signing out…" : "Sign out"}
-              </button>
               <button
                 type="button"
                 onClick={handleSignOut}
                 disabled={signingOut}
                 aria-busy={signingOut}
-                aria-label={signingOut ? "Signing out" : "Sign out"}
                 title="Sign out"
-                className={`${navLink} grid min-h-[44px] w-[44px] place-items-center p-0 @min-[36rem]:hidden`}
+                className={`${compactLink} disabled:cursor-wait disabled:opacity-60`}
               >
-                <LogOut aria-hidden size={18} />
+                <LogOut aria-hidden size={18} className="@min-[27rem]:hidden" />
+                <span className="@max-[27rem]:sr-only">{signingOut ? "Signing out…" : "Sign out"}</span>
               </button>
             </>
           ) : ready ? (
@@ -148,17 +134,10 @@ export default function SiteNav({ paper = false }: { paper?: boolean }) {
                   Local mode
                 </span>
               ) : null}
-              <Link href="/signin" className={`${navLink} ${paper ? "inline-flex" : "hidden @min-[36rem]:inline-flex"}`}>
-                Sign in
+              <Link href="/signin" title="Sign in" className={compactLink}>
+                <LogIn aria-hidden size={18} className="@min-[27rem]:hidden" />
+                <span className="@max-[27rem]:sr-only">Sign in</span>
               </Link>
-              {!paper && <Link
-                href="/signin"
-                aria-label="Sign in"
-                title="Sign in"
-                className={`${navLink} grid min-h-[44px] w-[44px] place-items-center p-0 @min-[36rem]:hidden`}
-              >
-                <LogIn aria-hidden size={18} />
-              </Link>}
               {!home && (
                 <Link
                   href={publicAction.href}

@@ -156,7 +156,7 @@ export default function FriendsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f7f8f6]">
+      <div className="min-h-screen bg-(--ante-canvas)">
         <SiteNav />
         <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-4xl px-4 py-12 sm:px-6">
           <div className="h-44 animate-pulse rounded-xl bg-gray-200/70" />
@@ -167,7 +167,7 @@ export default function FriendsPage() {
 
   if (loadError) {
     return (
-      <div className="min-h-screen bg-[#f7f8f6]">
+      <div className="min-h-screen bg-(--ante-canvas)">
         <SiteNav />
         <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
           <Card className="text-center">
@@ -183,7 +183,7 @@ export default function FriendsPage() {
   if (!userId) return null;
 
   return (
-    <div className="min-h-screen bg-[#f7f8f6]">
+    <div className="min-h-screen bg-(--ante-canvas)">
       <SiteNav />
       <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <Link href="/dashboard" className="text-sm font-medium text-gray-500 hover:text-gray-900">← Dashboard</Link>

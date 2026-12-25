@@ -168,9 +168,9 @@ function GameRecapEditor({
         aria-modal="true"
         aria-labelledby="game-recap-title"
         aria-describedby="game-recap-description"
-        className={`${styles.recapSheet} mx-auto flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-[#f7f4ed] shadow-2xl focus:outline-none sm:h-[min(100dvh-2rem,820px)] sm:rounded-2xl`}
+        className={`${styles.recapSheet} mx-auto flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-(--ante-canvas) shadow-2xl focus:outline-none sm:h-[min(100dvh-2rem,820px)] sm:rounded-2xl`}
       >
-        <header className="flex shrink-0 items-center justify-between gap-[8px] border-b border-gray-200 bg-white px-[16px] py-[8px] pt-[max(8px,env(safe-area-inset-top))] sm:px-6">
+        <header className="flex shrink-0 items-center justify-between gap-[8px] border-b border-gray-200 bg-(--ante-surface) px-[16px] py-[8px] pt-[max(8px,env(safe-area-inset-top))] sm:px-6">
           <h2 id="game-recap-title" className="text-lg leading-tight font-semibold tracking-tight text-gray-950">Your game card</h2>
           <button ref={closeButtonRef} type="button" onClick={onClose} aria-label="Close game recap" className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
             <X aria-hidden size={20} />
@@ -189,7 +189,7 @@ function GameRecapEditor({
             />
           </figure>
 
-          <div className="min-w-0 border-t border-gray-200 bg-white px-[16px] py-2 lg:border-l lg:border-t-0 lg:px-6 lg:py-4">
+          <div className="min-w-0 border-t border-gray-200 bg-(--ante-surface) px-[16px] py-2 lg:border-l lg:border-t-0 lg:px-6 lg:py-4">
             <details className="group">
               <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
                 <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none group-open:rotate-90" />
@@ -213,7 +213,7 @@ function GameRecapEditor({
           </div>
         </div>
 
-        <footer className={`${styles.recapShare} shrink-0 border-t border-gray-200 bg-white px-[16px] pt-1.5 sm:px-6`}>
+        <footer className={`${styles.recapShare} shrink-0 border-t border-gray-200 bg-(--ante-surface) px-[16px] pt-1.5 sm:px-6`}>
           <div className="ml-auto max-w-sm">
             <label className="flex min-h-[44px] cursor-pointer items-center gap-[8px] py-[4px] text-sm leading-tight text-gray-800">
               <input type="checkbox" checked={privacy.showDollarAmounts && privacy.showLosses} disabled={exporting} onChange={(event) => setAmountsAndLosses(event.target.checked)} className="h-[18px] w-[18px] shrink-0 rounded border-gray-300 accent-gray-950" />

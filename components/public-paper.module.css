@@ -1,10 +1,10 @@
 .page {
-  --paper: #faf5e9;
-  --sheet: #fffdf6;
-  --ink: #172c42;
-  --muted: #4e5b62;
-  --rule: #d4c9b8;
-  --orange: #a53720;
+  --paper: var(--ante-canvas);
+  --sheet: var(--ante-surface);
+  --ink: var(--ante-ink);
+  --muted: var(--ante-muted);
+  --rule: var(--ante-border);
+  --orange: var(--ante-accent);
   min-height: 100vh;
   background: var(--paper);
   color: var(--ink);
@@ -14,21 +14,6 @@
 .frame {
   width: min(100% - 2rem, 69rem);
   margin-inline: auto;
-}
-
-.nav:global(.app-site-nav) {
-  background: var(--paper);
-  border-color: var(--rule);
-  backdrop-filter: none;
-}
-
-.nav img {
-  width: 114px;
-  height: auto;
-}
-
-.nav a:hover {
-  background: #ede4d5;
 }
 
 .hero {
@@ -98,8 +83,8 @@
   color: white;
 }
 
-.primary:hover { background: #2b4257; }
-.secondary:hover { background: #ede4d5; }
+.primary:hover { background: var(--ante-brand-hover); }
+.secondary:hover { background: var(--ante-brand-tint); }
 
 .page :is(a, button, summary):focus-visible {
   outline: 2px solid var(--orange);

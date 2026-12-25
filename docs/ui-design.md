@@ -1,9 +1,11 @@
 # Mainpot UI
 
-Mainpot should feel like a clear table ledger. Lead with the task for the current phase. Use the filled charcoal action for the next step, a secondary button for alternatives, and plain text for supporting links. Keep money and status easy to scan with tabular amounts, explicit labels, and text alongside status colors.
+Mainpot should feel like a clear table ledger. Lead with the task for the current phase. Use the filled ink action for the next step, a secondary button for alternatives, and plain text for supporting links. Keep money and status easy to scan with tabular amounts, explicit labels, and text alongside status colors.
 
 ## Shared components and spacing
 
+- The same paper canvas, sheet, ink and warm rules carry from the homepage through setup and the account and room screens. Use `BrandHomeLink` for the wordmark and `SiteNav` for full navigation. The room uses a compact home link to leave space for play and settlement.
+- Use the display serif for editorial headings and entry titles. Handle player names, amounts, status, inputs and dense controls in the app sans. Keep the orange focus accent and semantic status colors distinct from ink primary actions.
 - Use `components/ui/Button`, `Input`, `Select`, `Card`, `Badge` and `Avatar` as the defaults. Use `GameSetupShell` for Create and Join. Prefer their existing variants before adding utility overrides. Keep decorative landing art in its own component styles.
 - Use the global surface and ink tokens for foundations and the shared field border and hint tokens for form controls. Preserve the keyboard focus ring when composing a custom control. Use at least 4.5:1 contrast for normal text and 3:1 for boundaries and indicators needed to identify controls. [W3C Text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), [W3C Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
 - Use the 4 px spacing scale. Start with 8 px inside control groups, 12 px between tightly related form items, 16 px inside phone cards, and 24–32 px to separate major sections. Use `app-touch-row` for custom phone disclosures and choice labels and keep frequent touch targets at least 44 CSS px tall. This is a product target based on the 44-point iOS default. Apply the WCAG minimum and spacing exceptions when evaluating other controls. [Apple Accessibility HIG](https://developer.apple.com/design/human-interface-guidelines/accessibility), [W3C Target Size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).

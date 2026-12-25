@@ -141,7 +141,7 @@ export default function GameHeader({
   const needsReview = isHost && (pendingApprovalCount > 0 || earlyRequestCount > 0);
 
   return (
-    <header className="pt-8 md:pt-12">
+    <header className="pt-5 md:pt-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">

@@ -112,7 +112,7 @@ export default function PokerSettlementCalculatorPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <SiteNav paper />
+      <SiteNav />
       <main tabIndex={-1} id="main-content">
         <section className="px-4 pb-1 pt-6 sm:px-6 sm:pt-10">
           <div className="mx-auto w-full max-w-6xl">

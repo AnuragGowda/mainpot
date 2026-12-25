@@ -44,7 +44,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           aria-invalid={error ? true : undefined}
           aria-describedby={[errorId, hintId, describedBy].filter(Boolean).join(" ") || undefined}
           className={[
-            "h-11 w-full rounded-lg border bg-white px-3 text-gray-900 shadow-[0_1px_1px_rgba(16,24,16,0.02)] placeholder:text-(--ante-field-hint) transition",
+            "h-11 w-full rounded-lg border bg-(--ante-surface) px-3 text-gray-900 placeholder:text-(--ante-field-hint) transition",
             "focus:outline-none focus:border-gray-950 focus:ring-2",
             error
               ? "border-red-700 focus:ring-red-700/20"

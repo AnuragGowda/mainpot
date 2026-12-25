@@ -157,7 +157,7 @@ function SyncStatusNotice({
         className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg backdrop-blur ${
           offline || status === "stale"
             ? "border-amber-300 bg-amber-50/95 text-amber-950"
-            : "border-gray-300 bg-white/95 text-gray-700"
+            : "border-gray-300 bg-(--ante-surface) text-gray-700"
         }`}
       >
         <span>{message}</span>
@@ -846,7 +846,7 @@ function GameRoom({ code }: { code: string }) {
           data-focus-obstacle={reviewing ? undefined : "bottom"}
           className={reviewing
             ? "mt-5 rounded-xl border border-gray-200 bg-white p-3"
-            : "fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-white/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"}
+            : "fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-(--ante-surface) p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"}
         >
           <div className="mx-auto flex w-full max-w-3xl gap-2" role="group" aria-label="Your seat">
             <BuyInActions

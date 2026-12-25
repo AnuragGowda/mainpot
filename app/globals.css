@@ -2,19 +2,32 @@
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-gray-50: #f8f3ea;
+  --color-gray-100: #f0e8db;
+  --color-gray-200: #dfd4c3;
+  --color-gray-300: #cbbda9;
+  --color-gray-400: #918575;
+  --color-gray-500: #625d55;
+  --color-gray-600: #4e5b62;
+  --color-gray-700: #3d4c57;
+  --color-gray-800: #2b4257;
+  --color-gray-900: #22384c;
+  --color-gray-950: #172c42;
 }
 
 :root {
   --safe-area-top: env(safe-area-inset-top, 0px);
-  --ante-canvas: #f7f8f6;
-  --ante-surface: #ffffff;
-  --ante-ink: #111512;
-  --ante-muted: #69716b;
-  --ante-border: #e3e7e3;
-  --ante-brand: #171917;
-  --ante-brand-dark: #0a0b0a;
-  --ante-field-border: #808894;
-  --ante-field-hint: #5c6677;
+  --ante-canvas: #faf5e9;
+  --ante-surface: #fffdf6;
+  --ante-ink: var(--color-gray-950);
+  --ante-muted: var(--color-gray-600);
+  --ante-border: #d4c9b8;
+  --ante-brand: var(--ante-ink);
+  --ante-brand-hover: var(--color-gray-800);
+  --ante-brand-tint: #ede4d5;
+  --ante-accent: #a53720;
+  --ante-field-border: #84796a;
+  --ante-field-hint: #5e5b56;
   --ante-touch-target: 2.75rem;
   --app-nav-height: 65px;
 }
@@ -48,6 +61,22 @@ body:has(.app-site-nav) .app-toast {
   align-content: center;
 }
 
+@utility app-display-title {
+  font-family: Georgia, Cambria, serif;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  color: var(--ante-ink);
+}
+
+@utility app-primary-action {
+  background: var(--ante-brand);
+  color: white;
+  &:hover {
+    background: var(--ante-brand-hover);
+  }
+}
+
 body {
   background: var(--ante-canvas);
   color: var(--ante-ink);
@@ -59,13 +88,19 @@ body {
   top: var(--safe-area-top);
 }
 
+.app-site-nav,
+.app-room-brand {
+  background: var(--ante-canvas);
+  border-color: var(--ante-border);
+}
+
 .app-site-nav::before {
   position: absolute;
   right: 0;
   bottom: 100%;
   left: 0;
   height: var(--safe-area-top);
-  background: var(--ante-surface);
+  background: var(--ante-canvas);
   content: "";
 }
 
@@ -79,8 +114,8 @@ body {
 }
 
 ::selection {
-  background: #dfe2de;
-  color: #111512;
+  background: var(--ante-brand-tint);
+  color: var(--ante-ink);
 }
 
 .ante-landing {

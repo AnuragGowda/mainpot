@@ -71,7 +71,7 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <SiteNav paper />
+      <SiteNav />
       <main tabIndex={-1} id="main-content" className={styles.frame}>
         <section className={styles.hero} aria-labelledby="home-heading">
           <div className={styles.pitch}>

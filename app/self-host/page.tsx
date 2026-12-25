@@ -127,7 +127,7 @@ export default function SelfHostPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <SiteNav paper />
+      <SiteNav />
       <main tabIndex={-1} id="main-content">
         <section className={`${styles.frame} pt-8 sm:pt-14`}>
           <PublicHeading title={heading}>

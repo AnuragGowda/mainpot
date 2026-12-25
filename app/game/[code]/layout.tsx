@@ -1,8 +1,18 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import BrandHomeLink from "@/components/BrandHomeLink";
 
 export const metadata: Metadata = { title: "Game room" };
 
 export default function Layout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <>
+      <header className="app-room-brand border-b">
+        <div className="mx-auto flex max-w-6xl px-4 sm:px-6">
+          <BrandHomeLink />
+        </div>
+      </header>
+      {children}
+    </>
+  );
 }

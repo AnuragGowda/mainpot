@@ -73,7 +73,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "light",
-  themeColor: "#f7f8f6",
+  themeColor: "#faf5e9",
   viewportFit: "cover",
 };
 
@@ -84,7 +84,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen bg-[#f7f8f6] font-sans text-gray-900">
+      <body className="min-h-screen font-sans">
         <a href="#main-content" className="app-skip-link fixed left-4 z-[100] max-w-[calc(100%-2rem)] rounded-lg bg-gray-950 px-4 py-3 font-medium text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-gray-950">
           Skip to content
         </a>

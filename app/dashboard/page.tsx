@@ -350,7 +350,7 @@ export default function DashboardPage() {
       <Button ref={editButton} variant="secondary" disabled={refreshing || Boolean(sectionErrors.Profile)} onClick={startEditing}>
         Edit profile
       </Button>
-      {!isFirstUse && <Link href="/create" className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition ${unfinishedGames.length ? "text-gray-800 underline underline-offset-4 hover:text-gray-950" : "bg-gray-950 text-white hover:bg-gray-800"}`}>
+      {!isFirstUse && <Link href="/create" className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition ${unfinishedGames.length ? "text-gray-800 underline underline-offset-4 hover:text-gray-950" : "app-primary-action"}`}>
         New game
       </Link>}
     </div>
@@ -462,7 +462,7 @@ export default function DashboardPage() {
               <p className="text-sm text-gray-600">Finished games and payment status will appear here.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href="/create" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-950 px-3 text-sm font-medium text-white hover:bg-gray-800">New game</Link>
+              <Link href="/create" className="inline-flex min-h-11 items-center justify-center rounded-lg app-primary-action px-3 text-sm font-medium">New game</Link>
               <Link href="/friends" className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-gray-800 underline underline-offset-4 hover:text-gray-950">Find friends</Link>
             </div>
           </Card>

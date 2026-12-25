@@ -218,7 +218,7 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f8f6]">
+    <div className="min-h-screen bg-(--ante-canvas)">
       <SiteNav />
       <main tabIndex={-1} id="main-content" className="mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-12 px-[16px] py-10 wrap-anywhere sm:px-6 sm:py-14 lg:grid-cols-[1fr_440px] lg:py-20">
         <section className="hidden lg:block">
