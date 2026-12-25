@@ -247,9 +247,22 @@ export default function CreateGamePage() {
     : "Host without an opening buy-in. You can buy in later.";
 
   const managingTemplates = templatesOpen && templates.length > 0;
+  const hostKey = lobbyNameKey(name);
+  const returningKeys = new Set(rematch?.players.map(lobbyNameKey).filter((key) => key !== hostKey));
+  const showReturningControls = returningKeys.size > 0;
+  const selectedReturning = regularNames.filter((player) => returningKeys.has(lobbyNameKey(player))).length;
   const setupDescription = rematch
-    ? `From ${rematch.gameName}. Choose returning players.`
+    ? `From ${rematch.gameName}.`
     : "Your name, game name and buy-in are required.";
+
+  function jumpToReturningPlayers() {
+    const summary = document.getElementById("returning-players");
+    const disclosure = summary?.closest("details");
+    if (!summary || !disclosure) return;
+    disclosure.open = true;
+    summary.scrollIntoView({ block: "start", behavior: "instant" });
+    focusEntryField(summary);
+  }
 
   return (
     <GameSetupShell
@@ -280,7 +293,12 @@ export default function CreateGamePage() {
           </Button>
         </div>
       ) : null}
-      <div id="new-table-form" hidden={showResume} className="space-y-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] has-[>details[open]]:pb-0 sm:pb-0">
+      <div id="new-table-form" hidden={showResume} className={`space-y-4 has-[>details[open]]:pb-0 sm:pb-0 ${showReturningControls ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-[calc(4.5rem+env(safe-area-inset-bottom))]"}`}>
+        {showReturningControls && !managingTemplates ? (
+          <Button variant="secondary" className="h-auto! min-h-11 py-2" disabled={loading} onClick={jumpToReturningPlayers}>
+            Choose returning players
+          </Button>
+        ) : null}
         {canSaveTemplate && templates.length > 0 && !loading ? (
           <TemplateManager templates={templates} onChanged={setTemplates} open={templatesOpen} onOpenChange={setTemplatesOpen} />
         ) : null}
@@ -402,6 +420,7 @@ export default function CreateGamePage() {
             {rematchLoading ? <p role="status" className="text-sm text-gray-600">Loading last game’s players…</p> : null}
             {rematchError ? <p role="status" className="text-sm text-gray-600">Could not load last game’s players. You can include them below.</p> : null}
             <RegularRoster
+              disclosureId={showReturningControls ? "returning-players" : undefined}
               hostName={name}
               suggestions={[...templateRosterNames(preferredRoster), ...(rematch?.players ?? [])]}
               selected={regularNames}
@@ -422,6 +441,11 @@ export default function CreateGamePage() {
               data-focus-obstacle="bottom"
               className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-(--ante-surface) px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
             >
+              {showReturningControls ? (
+                <p aria-live="polite" className="mb-2 text-xs leading-tight text-gray-600">
+                  {selectedReturning} returning selected
+                </p>
+              ) : null}
               <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-11 py-2">
                 {ready ? "Create game" : "Loading game setup…"}
               </Button>

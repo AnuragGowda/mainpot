@@ -8,9 +8,10 @@ import { lobbyNameKey, PLAYER_NAME_MAX_LENGTH, validatePlayerName } from "@/lib/
 import { MAX_REGULAR_SEATS, uniqueRosterNames } from "@/lib/regular-roster";
 
 export default function RegularRoster({
-  hostName, suggestions, selected, onChange, disabled, canShareSeats,
+  disclosureId, hostName, suggestions, selected, onChange, disabled, canShareSeats,
   newName, onNewNameChange, draftError,
 }: {
+  disclosureId?: string;
   hostName: string;
   suggestions: readonly string[];
   selected: readonly string[];
@@ -56,7 +57,8 @@ export default function RegularRoster({
   return (
     <details open={names.length > 0 || undefined} className="min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-[12px]">
       <summary
-        className="app-touch-row cursor-pointer rounded-sm py-2 text-sm font-medium text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2"
+        id={disclosureId}
+        className={`app-touch-row cursor-pointer rounded-sm py-2 text-sm font-medium text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 ${disclosureId ? "scroll-mt-4" : ""}`}
         onClick={(event) => focusEntryField(event.currentTarget)}
       >
         {names.length ? "Players tonight" : "Add regulars (optional)"}

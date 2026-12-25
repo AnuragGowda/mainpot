@@ -207,12 +207,16 @@ test.describe("entry and calculator safeguards", () => {
 
     await page.goto(`/create?name=Friday%20again&buyin=20&rematch=${oldCode}`);
     await expect(page.getByRole("heading", { name: "Set up a rematch", exact: true })).toBeVisible();
-    await expect(page.getByText("From Friday night. Choose returning players.", { exact: true })).toBeVisible();
+    await expect(page.getByText("From Friday night.", { exact: true })).toBeVisible();
+    await expect(page.getByText("0 returning selected", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Choose returning players", exact: true }).press("Enter");
+    await expect(page.locator("summary#returning-players")).toBeFocused();
     await expect(page.getByLabel("Game name", { exact: true })).toHaveValue("Friday again");
     await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).not.toBeChecked();
     await page.getByRole("checkbox", { name: "Jordan", exact: true }).check();
     await page.getByRole("checkbox", { name: "Jordan", exact: true }).uncheck();
     await page.getByRole("checkbox", { name: "Jordan", exact: true }).check();
+    await expect(page.getByText("1 returning selected", { exact: true })).toBeVisible();
     await page.getByLabel("New player").fill("Ｊｏｒｄａｎ");
     await page.getByRole("button", { name: "Include player" }).click();
     await expect(page.getByText("This player is already included.")).toBeVisible();
