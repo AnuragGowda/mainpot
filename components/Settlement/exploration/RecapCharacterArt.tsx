@@ -1,12 +1,19 @@
 import { useId } from 'react';
 import type { CharacterDirection, CharacterKind } from '@/lib/recap-characters';
 
-const ink = '#202923';
-const paper = '#fff9ec';
-const orange = '#be5635';
-const buff = '#e8d8b8';
+export const RECAP_PAPER = {
+  ink: '#172c42',
+  paper: '#faf5e9',
+  sheet: '#fffdf6',
+  muted: '#4e5b62',
+  rule: '#d4c9b8',
+  suitRed: '#a53720',
+  illustrationOrange: '#f57848',
+  buff: '#ede4d5',
+};
+const { ink, sheet: paper, illustrationOrange: orange, buff, suitRed } = RECAP_PAPER;
 export const CHARACTER_SPADE = 'M12 2C9.95 5.6 4 9.02 4 14.13A4.12 4.12 0 0 0 8.12 18.25c1.14 0 2.18-.47 2.94-1.23-.23 1.82-.97 3.23-2.31 4.98h6.5c-1.34-1.75-2.08-3.16-2.31-4.98a4.15 4.15 0 0 0 7.06-2.89C20 9.02 14.05 5.6 12 2Z';
-const heart = 'M12 21.25 10.48 19.87C5.08 15 1.5 11.77 1.5 7.8A5.3 5.3 0 0 1 6.85 2.5 5.8 5.8 0 0 1 12 5.48 5.8 5.8 0 0 1 17.15 2.5 5.3 5.3 0 0 1 22.5 7.8c0 3.97-3.58 7.2-8.98 12.08L12 21.25Z';
+export const CHARACTER_HEART = 'M12 21.25 10.48 19.87C5.08 15 1.5 11.77 1.5 7.8A5.3 5.3 0 0 1 6.85 2.5 5.8 5.8 0 0 1 12 5.48 5.8 5.8 0 0 1 17.15 2.5 5.3 5.3 0 0 1 22.5 7.8c0 3.97-3.58 7.2-8.98 12.08L12 21.25Z';
 const card = 'M-145-151Q-147-182-112-183L111-186Q145-187 146-154C151-59 141 56 150 150Q153 181 121 185L-113 190Q-151 191-150 155C-147 52-139-50-145-151Z';
 
 type Placement = [x: number, y: number, rotation: number];
@@ -169,6 +176,8 @@ export default function RecapCharacterArt({kind, direction}: {kind:CharacterKind
   const pocket = direction === 'pocket';
   const id = useId();
   const pose = poses[kind];
+  const suit = kind === 'sponsor' ? CHARACTER_HEART : CHARACTER_SPADE;
+  const suitInk = kind === 'sponsor' ? suitRed : ink;
   return <g strokeLinecap="round" strokeLinejoin="round">
     <defs>
       <clipPath id={`${id}-body`}>{pocket ? <circle r="167"/> : <path d={card}/>}</clipPath>
@@ -207,7 +216,7 @@ export default function RecapCharacterArt({kind, direction}: {kind:CharacterKind
         {(kind === 'encore' || kind === 'marathoner') &&
           <path d={pocket ? 'M-160-111Q0-208 160-111v-32Q0-237-160-143Z' : 'M-145-146Q0-180 146-149v-29Q0-213-145-175Z'} fill={kind === 'encore' ? ink : orange} stroke={ink} strokeWidth="4"/>}
       </g>
-      <path d={kind === 'sponsor' ? heart : CHARACTER_SPADE} fill={kind === 'sponsor' ? orange : ink} transform="translate(-50 19) scale(4.15)"/>
+      <path d={suit} fill={suitInk} transform="translate(-50 19) scale(4.15)"/>
       {kind === 'sponsor' && <path d="M-37-143v40l37-17 37 17v-40L0-127Z" fill={ink}/>}
       {kind === 'marathoner' && <g transform={pocket ? 'translate(101 -124)' : 'translate(141 -161)'} fill={orange} stroke={ink} strokeWidth="4">
         <path d="M0 0Q31-28 65-22L40-3Z"/><path d="M0 0Q32-4 61 15L38 35Z"/>
@@ -215,9 +224,9 @@ export default function RecapCharacterArt({kind, direction}: {kind:CharacterKind
       <Headwear kind={kind} pocket={pocket}/>
       {!pocket && [false, true].map(flipped => {
         const baseline = flipped && kind === 'encore' ? -90 : flipped && kind === 'mayor' ? -97 : -111;
-        return <g key={String(flipped)} transform={flipped ? 'rotate(180)' : undefined} fill={ink}>
+        return <g key={String(flipped)} transform={flipped ? 'rotate(180)' : undefined} fill={suitInk}>
           <text x="-119" y={baseline} fontFamily="Georgia,serif" fontSize="40" fontWeight="700">A</text>
-          <path d={kind === 'sponsor' ? heart : CHARACTER_SPADE} transform={`translate(-116 ${baseline + 5}) scale(1.02)`}/>
+          <path d={suit} transform={`translate(-116 ${baseline + 5}) scale(1.02)`}/>
         </g>;
       })}
       {kind === 'social' ? <path d="M-84-82Q-48-91-10-78L-17-46Q-50-31-73-49ZM10-78Q47-91 84-82L73-49Q50-31 17-46ZM-12-77h24v8h-24Z" fill={ink}/> : <>
