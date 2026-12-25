@@ -721,7 +721,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     const guestLedger = guest.locator('[data-testid="payment-ledger"]');
     await expect(guestLedger.locator(":scope > summary")).toContainText("0 of 1 payment marked sent");
     await guestLedger.locator(":scope > summary").click();
-    await expect(guestLedger.getByRole("listitem")).toContainText("Jordan → Casey");
+    await expect(guestLedger.getByRole("listitem")).toContainText("Jordan pays Casey");
     const markSent = guest.getByRole("checkbox", { name: /^Mark sent:/ }).first();
     const markSentControl = guest.getByTitle("Mark sent").first();
     const [paymentWrite] = await Promise.all([
@@ -741,7 +741,8 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(hostPlan).toHaveCount(0);
     const hostLedger = host.getByTestId("payment-ledger");
     await hostLedger.locator(":scope > summary").click();
-    await expect(hostLedger.getByRole("checkbox", { name: /^Mark sent:/ })).toBeChecked();
+    await expect(hostLedger.getByRole("checkbox", { name: /^Mark sent:/ })).toHaveCount(0);
+    await expect(hostLedger.getByRole("listitem").filter({ hasText: "Jordan pays Casey" })).toContainText("Marked sent");
   } finally {
     await guestContext.close();
     await hostContext.close();

@@ -105,7 +105,7 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
                   ))}
                 </div>
                 <div className="flex min-w-0 max-w-full shrink-0 flex-col items-end">
-                <p className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(verified)}</p>
+                <p className="text-base font-semibold tabular-nums wrap-anywhere text-gray-950">{formatCurrency(verified)}</p>
                 {canManage && onHostPlayerSaved && player.id !== currentPlayerId && !earlyCashOutLocked ? (
                   <HostPlayerActions snapshot={snapshot} player={player} onSaved={onHostPlayerSaved} />
                 ) : null}

@@ -51,15 +51,15 @@ function stressGame(): GameSnapshot {
   };
 }
 
-async function seed(page: Page, fixture = stressGame()) {
-  await page.addInitScript(({ game, ...snapshot }) => {
+async function seed(page: Page, fixture = stressGame(), sessionId = fixture.game.host_session_id) {
+  await page.addInitScript(({ fixture: { game, ...snapshot }, sessionId }) => {
     if (localStorage.getItem("ante_store")) return;
-    localStorage.setItem("ante_session_id", game.host_session_id);
+    localStorage.setItem("ante_session_id", sessionId);
     localStorage.setItem("ante_store", JSON.stringify({ ...snapshot, games: [game], feedback: [] }));
     // Simulate legacy preferences capable of enabling amounts before explicit opt-in.
     sessionStorage.setItem(`mainpot:recap-privacy:v1:${JSON.stringify([game.id, "seat-1"])}`,
       JSON.stringify({ showDollarAmounts: true, showPlayerNames: true, showLosses: true }));
-  }, fixture);
+  }, { fixture, sessionId });
   await page.goto("/game/SET234");
   await expect(page.getByRole("heading", { name: tableName })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -202,7 +202,9 @@ for (const width of [320, 390, 1440]) {
       await ledger.locator(":scope > summary").click();
       await expect(ledger.getByRole("heading", { name: "Net results" })).toBeVisible();
       await expect(ledger.getByRole("button", { name: "Copy payment record" })).toBeVisible();
-      await expect(ledger.getByRole("checkbox").first()).toBeChecked();
+      await expect(mark).toBeChecked();
+      await expect(ledger.getByRole("listitem").filter({ hasText: hostName }).filter({ hasText: "Marked sent" })).toHaveCount(1);
+      await expect(ledger.getByRole("checkbox")).toHaveCount(5);
       await expect(page.getByTestId("full-settlement-plan")).toHaveCount(0);
       await noHorizontalScroll(page);
     });
@@ -549,11 +551,13 @@ test.describe("early payment review", () => {
       expect(copied?.match(/ pays /g)).toHaveLength(1);
       expect(copied).toContain(`${direction} ${amount} · Unpaid`);
       expect(copied).toContain(noFinal);
-      await expect(ledger.getByRole("checkbox")).toHaveCount(1);
+      await expect(ledger.getByRole("checkbox")).toHaveCount(0);
       await page.screenshot({ path: info.outputPath("locked-ledger.png"), fullPage: true });
 
-      const payment = ledger.getByRole("checkbox", { name: `Mark sent: ${amount}`, exact: false });
+      const payment = page.getByRole("checkbox", { name: `Mark sent: ${amount}`, exact: false });
       await payment.press("Space");
+      await expect(payment).toBeFocused();
+      await expect(ledger.getByRole("article").getByText("Marked sent", { exact: true })).toBeVisible();
       await expect(ledger).toContainText("1 of 1 payment marked sent");
       await ledger.getByRole("button", { name: "Copy payment record" }).press("Enter");
       expect(await page.evaluate(() => sessionStorage.getItem("copied-payment-record")))
@@ -638,5 +642,57 @@ test.describe("early payment review", () => {
         await expect(ledger.getByText(/this player is even/i)).toHaveCount(0);
       }
     });
+  }
+});
+
+test("keeps equal-cent early and final payments independent for a host and a guest", async ({ browser }) => {
+  for (const guest of [false, true]) {
+    const page = await browser.newPage();
+    try {
+      const fixture = earlyReviewGame([28.5, 15.75, 15.75, 20], 1);
+      fixture.game.status = "ended";
+      fixture.players[1].name = "Jordan";
+      fixture.players[2].name = "Taylor";
+      if (guest) {
+        fixture.players[2].session_id = "settlement-fixture-guest";
+      }
+      await seed(page, fixture, guest ? "settlement-fixture-guest" : hostSession);
+      const ledger = page.getByTestId("payment-ledger");
+      await ledger.locator(":scope > summary").press("Enter");
+      const final = page.getByRole("checkbox", { name: `Mark sent: $4.25 from Taylor to ${hostName}`, exact: true });
+      const early = page.getByRole("checkbox", { name: `Mark sent: $4.25 from Jordan to ${hostName}, early cash-out`, exact: true });
+      await expect(final).toHaveCount(1);
+      await expect(early).toHaveCount(guest ? 0 : 1);
+      await expect(ledger.getByRole("checkbox")).toHaveCount(0);
+      await final.press("Space");
+      await expect(final).toBeFocused();
+      await expect(ledger.locator(":scope > summary")).toContainText("1 of 2 payments marked sent");
+      await expect(ledger.getByRole("region", { name: "Final settlement", exact: true })).toContainText("Marked sent");
+      await expect(ledger.getByRole("article")).toContainText("Unpaid");
+      await final.press("Space");
+      await expect(ledger.locator(":scope > summary")).toContainText("0 of 2 payments marked sent");
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+test("wraps feedback scores and exposes every choice to the keyboard at 320px and 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const fixture = earlyReviewGame([20, 20], 1);
+  fixture.game.status = "ended";
+  await seed(page, fixture);
+  await expect(page.getByText("No payment needed.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await page.getByText("How did game night go?", { exact: true }).click();
+  const scores = page.getByRole("radiogroup", { name: "Ease of use score" }).getByRole("radio");
+  await scores.first().focus();
+  for (let index = 0; index < 5; index++) {
+    if (index) await page.keyboard.press("ArrowRight");
+    await expect(scores.nth(index)).toBeFocused();
+    const box = (await scores.nth(index).locator("..").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
   }
 });

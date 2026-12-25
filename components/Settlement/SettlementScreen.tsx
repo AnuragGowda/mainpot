@@ -43,7 +43,7 @@ import PlayerSettlementSummary from "./PlayerSettlementSummary";
 import ReconciliationBar from "./ReconciliationBar";
 import SettlementSummary from "./SettlementSummary";
 import SettlementReviewPayments, { paymentRecordStatus, missingEarlyPaymentDetails } from "./SettlementReviewPayments";
-import TransferList from "./TransferList";
+import TransferList, { markSentInstruction } from "./TransferList";
 import styles from "./Settlement.module.css";
 import { trackProductOpsEvent } from "@/lib/product-ops";
 import { clearActiveGame, getTabHint, setTabHint } from "@/lib/session";
@@ -445,6 +445,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         currentPlayerId={currentPlayerId ?? ""}
         isHost={isHost}
         paymentStatus={isEnded || reviewingEarlyPayments ? paymentStatus : undefined}
+        inLedger={isEnded}
       />
     </RoomSectionBoundary>
   ) : null;
@@ -454,7 +455,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       <FundingNotes snapshot={snapshot} />
       <section aria-labelledby="settlement-net-results">
         <h2 id="settlement-net-results" className="mb-2 text-sm font-semibold text-gray-950">Net results</h2>
-        <NetList nets={fullNightNets} />
+        <NetList nets={fullNightNets} compact={isEnded} />
       </section>
       <SettlementSummary
         snapshot={snapshot}
@@ -790,7 +791,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
             <details
               id="payment-ledger"
               data-testid="payment-ledger"
-              className="group/ledger rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,16,0.04)]"
+              className="group/ledger rounded-xl border border-(--ante-border) bg-(--ante-surface)"
             >
               <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
                 <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open/ledger:rotate-90" />
@@ -807,7 +808,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               </summary>
               <div className="space-y-4 border-t border-gray-200 p-3 sm:p-5">
                 {paymentStatus.phase === "known" ? (
-                  <p className="text-sm text-gray-600">The payer, recipient, or host can mark a payment sent.</p>
+                  <p className="text-sm text-gray-600">{currentPlayerId ? "Track your payments above. The payer, recipient, or host can mark payments sent." : markSentInstruction}</p>
                 ) : <PaymentStatusNotice status={paymentStatus} />}
                 {earlyCashOutLedger}
                 <section aria-labelledby="final-settlement-payments-heading">
@@ -822,6 +823,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                     currentPlayerId={currentPlayerId}
                     isHost={isHost}
                     actionsEnabled
+                    inLedger
                     paymentStatus={paymentStatus}
                     emptyMessage="No new transfers from final cash-outs."
                   />
@@ -860,17 +862,17 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         </div>
       )}
       {snapshot.game.status === "ended" && !feedbackSent && !feedbackDismissed ? (
-        <section aria-labelledby="feedback-heading" className="mt-6 rounded-xl border border-dashed border-gray-300 bg-gray-50/60 p-1">
-          <div className="flex items-start gap-2">
+        <section aria-labelledby="feedback-heading" className="relative mt-6 rounded-xl border border-dashed border-gray-300 bg-gray-50/60 p-1 wrap-break-word">
+          <div className="[overflow-wrap:break-word]">
             <details className="min-w-0 flex-1">
-              <summary className="cursor-pointer list-none px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
+              <summary className="cursor-pointer list-none py-3 pr-[calc(16px+2.5rem)] pl-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
                 <span id="feedback-heading" className="block text-sm font-semibold text-gray-950">How did game night go?</span>
                 <span className="mt-0.5 block text-xs text-gray-500">Optional · about 30 seconds</span>
               </summary>
               <form onSubmit={handleFeedbackSubmit} className="space-y-4 border-t border-dashed border-gray-300 px-4 pb-4 pt-3">
-                <fieldset>
-                  <legend className="text-sm font-medium text-gray-700">How easy was Mainpot to use?</legend>
-                  <div className="mt-2 flex gap-2" role="radiogroup" aria-label="Ease of use score">
+                <fieldset className="min-w-0">
+                  <legend className="max-w-full text-sm font-medium text-gray-700">How easy was Mainpot to use?</legend>
+                  <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Ease of use score">
                     {[1, 2, 3, 4, 5].map((score) => (
                       <label key={score} className="relative cursor-pointer">
                         <input type="radio" name="feedback-score" value={score} checked={feedbackScore === score}
@@ -883,14 +885,14 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   <p className="mt-2 text-xs text-gray-500">1 = difficult · 5 = easy</p>
                 </fieldset>
                 <label className="block text-sm font-medium text-gray-700" htmlFor="feedback-confusing">
-                  What was confusing? <span className="font-normal text-gray-400">(optional)</span>
+                  What was confusing? <span className="font-normal text-gray-600">(optional)</span>
                   <textarea id="feedback-confusing" value={confusing} onChange={(event) => setConfusing(event.target.value)} maxLength={1000} rows={3}
                     className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal text-gray-900 focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10" />
                 </label>
-                <Button type="submit" size="md" disabled={feedbackScore == null} loading={feedbackSaving}>Send feedback</Button>
+                <Button type="submit" size="md" className="h-auto min-h-11 max-w-full py-2" disabled={feedbackScore == null} loading={feedbackSaving}>Send feedback</Button>
               </form>
             </details>
-            <button type="button" onClick={dismissFeedback} aria-label="Dismiss feedback prompt" className="mr-1 mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-white hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
+            <button type="button" onClick={dismissFeedback} aria-label="Dismiss feedback prompt" className="absolute top-2 right-2 grid h-10 w-10 place-items-center rounded-lg text-gray-500 transition hover:bg-white hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
               <X aria-hidden size={18} />
             </button>
           </div>

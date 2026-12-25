@@ -49,7 +49,8 @@ export async function runSettlementUxFlow(page: Page) {
   await personal.getByTitle("Mark sent").first().click();
   await expect(personal.getByRole("heading")).toHaveText("You owe $10.00.");
   await expect(ledger.locator(":scope > summary")).toContainText("1 of 2 payments marked sent");
-  await expect(ledger.getByRole("checkbox").first()).toBeChecked();
+  await expect(ledger.getByRole("checkbox")).toHaveCount(0);
+  await expect(ledger.getByRole("listitem").filter({ hasText: "Marked sent" })).toHaveCount(1);
   await personal.getByTitle("Mark sent").click();
   await expect(personal.getByRole("heading")).toHaveText("All your payments are marked sent.");
   await expect(personal).toContainText("Your net result: -$20.00");

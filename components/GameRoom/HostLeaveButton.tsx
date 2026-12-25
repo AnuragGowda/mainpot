@@ -72,7 +72,7 @@ export default function HostLeaveButton({
 
   if (!candidates.length) {
     return (
-      <Button variant="ghost" className="flex-none text-red-600 hover:bg-red-50" disabled>
+      <Button variant="ghost" className="flex-none text-red-800! hover:bg-red-50" disabled>
         Leave
       </Button>
     );
@@ -83,7 +83,7 @@ export default function HostLeaveButton({
       <Button
         ref={triggerRef}
         variant="ghost"
-        className="flex-none text-red-600 hover:bg-red-50"
+        className="flex-none text-red-800! hover:bg-red-50"
         onClick={() => setOpen(true)}
         aria-label="Leave the game"
         aria-haspopup="dialog"

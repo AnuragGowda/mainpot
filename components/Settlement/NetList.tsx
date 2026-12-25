@@ -4,6 +4,7 @@ import type { PlayerNet } from "@/lib/settlement";
 
 export interface NetListProps {
   nets: PlayerNet[];
+  compact?: boolean;
   /** When set, the bank player is excluded from the main list and called
    *  out explicitly with a footer line. */
   bankPlayerId?: string;
@@ -30,7 +31,7 @@ function netMeta(net: number): NetMeta {
     return {
       amount: formatSignedNet(net),
       caption: `down ${formatCurrency(Math.abs(net))}`,
-      amountClass: "text-red-600",
+      amountClass: "text-red-800",
     };
   }
   return {
@@ -51,6 +52,7 @@ function netMeta(net: number): NetMeta {
  */
 export default function NetList({
   nets,
+  compact = false,
   bankPlayerId,
   bankResidual,
 }: NetListProps) {
@@ -63,8 +65,8 @@ export default function NetList({
     : null;
   const bankMeta = bankPlayerId ? netMeta(bankResidual ?? 0) : null;
 
-  return (
-    <Card padding="none">
+  const list = (
+    <>
       <ul className="divide-y divide-gray-100">
         {nets
           .filter((net) => net.playerId !== bankPlayerId)
@@ -73,16 +75,16 @@ export default function NetList({
             return (
               <li
                 key={net.playerId}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                className={`flex flex-wrap items-center justify-between gap-3 ${compact ? "py-2" : "px-4 py-3"}`}
               >
                 <span className="flex min-w-0 flex-1 basis-[6rem] flex-wrap items-center gap-2">
                   <span className="break-words font-medium text-gray-900">{net.name}</span>
                 </span>
                 <div className="min-w-0 max-w-full text-right [overflow-wrap:anywhere]">
-                  <p className={`font-semibold ${meta.amountClass}`}>
+                  <p className={`text-base font-semibold tabular-nums ${meta.amountClass}`}>
                     {meta.amount}
                   </p>
-                  <p className="text-xs text-gray-500">{meta.caption}</p>
+                  {!compact ? <p className="text-xs text-gray-500">{meta.caption}</p> : null}
                 </div>
               </li>
             );
@@ -104,6 +106,7 @@ export default function NetList({
           </div>
         </div>
       ) : null}
-    </Card>
+    </>
   );
+  return compact ? <div className="border-y border-gray-200">{list}</div> : <Card padding="none">{list}</Card>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
@@ -42,17 +42,34 @@ export default function PendingApprovals({
   const [approvingAll, setApprovingAll] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const approvalInFlight = useRef(false);
+  const section = useRef<HTMLElement>(null);
+  const focusAfterApproval = useRef<{ trigger: HTMLButtonElement; index: number } | null>(null);
   const [progress, setProgress] = useState<ApprovalProgress | null>(null);
-  if (!isHost) return null;
 
   const pending = snapshot.buyIns.filter((buyIn) => !buyIn.verified);
-  if (!pending.length) return null;
   const retryIds = progress?.remainingIds.filter((id) => pending.some((item) => item.id === id)) ?? [];
   const actionsBusy = approvingAll || approvingId !== null || savingId !== null;
   const showBatchAction = retryIds.length > 0 || pending.length > 1;
 
-  async function approveBatch(retry: boolean) {
+  useLayoutEffect(() => {
+    const target = focusAfterApproval.current;
+    if (!target || actionsBusy) return;
+    focusAfterApproval.current = null;
+    if (target.trigger.isConnected || document.activeElement !== document.body) return;
+    const buttons = section.current?.querySelectorAll<HTMLButtonElement>("button[data-approve-entry]");
+    const next = buttons?.length ? buttons[Math.min(target.index, buttons.length - 1)] : null;
+    (next ?? document.getElementById("active-table-heading"))?.focus();
+  });
+
+  if (!isHost || !pending.length) return null;
+
+  function rememberApprovalFocus(trigger: HTMLButtonElement, index: number) {
+    focusAfterApproval.current = document.activeElement === trigger ? { trigger, index } : null;
+  }
+
+  async function approveBatch(retry: boolean, trigger: HTMLButtonElement) {
     if (approvalInFlight.current) return;
+    rememberApprovalFocus(trigger, 0);
     approvalInFlight.current = true;
     setApprovingAll(true);
     try {
@@ -65,8 +82,9 @@ export default function PendingApprovals({
     }
   }
 
-  async function approveOne(id: string) {
+  async function approveOne(id: string, index: number, trigger: HTMLButtonElement) {
     if (approvalInFlight.current) return;
+    rememberApprovalFocus(trigger, index);
     approvalInFlight.current = true;
     setApprovingId(id);
     try {
@@ -78,7 +96,7 @@ export default function PendingApprovals({
   }
 
   return (
-    <section aria-labelledby="approvals-heading">
+    <section ref={section} aria-labelledby="approvals-heading">
       <Card padding="none" className="overflow-hidden border-amber-200 shadow-none">
         <div className="border-b border-amber-100 bg-amber-50/50 px-[clamp(16px,4vw,20px)] py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -103,9 +121,9 @@ export default function PendingApprovals({
               <Button
                 size="sm"
                 className="h-auto min-h-11 max-w-full py-2"
-                loading={approvingAll}
-                disabled={actionsBusy}
-                onClick={() => void approveBatch(retryIds.length > 0)}
+                aria-busy={approvingAll}
+                aria-disabled={actionsBusy}
+                onClick={(event) => { if (!actionsBusy) void approveBatch(retryIds.length > 0, event.currentTarget); }}
               >
                 {retryIds.length > 0 ? "Retry remaining approvals" : "Approve all"}
               </Button>
@@ -118,7 +136,7 @@ export default function PendingApprovals({
           ) : null}
         </div>
         <ul className="divide-y divide-amber-100">
-          {pending.map((buyIn) => {
+          {pending.map((buyIn, index) => {
             const player = snapshot.players.find((item) => item.id === buyIn.player_id);
             const lender = snapshot.players.find(
               (item) => item.id === buyIn.fronted_by_player_id,
@@ -146,7 +164,7 @@ export default function PendingApprovals({
                       </p>
                     ) : null}
                   </div>
-                  <p id={`approval-amount-${buyIn.id}`} className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-gray-950">
+                  <p id={`approval-amount-${buyIn.id}`} className="min-w-0 max-w-full text-base font-semibold tabular-nums text-gray-950 wrap-anywhere">
                     {formatCurrency(buyIn.amount)}
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -154,9 +172,10 @@ export default function PendingApprovals({
                       size="sm"
                       variant={showBatchAction ? "secondary" : "primary"}
                       className="h-auto min-h-11 py-1"
-                      onClick={() => void approveOne(buyIn.id)}
-                      disabled={actionsBusy}
-                      loading={approvingId === buyIn.id}
+                      data-approve-entry
+                      onClick={(event) => { if (!actionsBusy) void approveOne(buyIn.id, index, event.currentTarget); }}
+                      aria-disabled={actionsBusy}
+                      aria-busy={approvingId === buyIn.id}
                       aria-describedby={`approval-player-${buyIn.id} approval-type-${buyIn.id} approval-amount-${buyIn.id}`}
                     >
                       Approve

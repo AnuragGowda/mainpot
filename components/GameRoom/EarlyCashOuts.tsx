@@ -9,7 +9,7 @@ import { validateCurrencyAmount } from "@/lib/currency-input";
 import { getEarlyCashOutReview, getEarlyCashOutTransfer } from "@/lib/settlement";
 import type { EarlyCashOut, GameSnapshot } from "@/lib/types";
 import { useSettlementPaymentStatus, type SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
-import TransferList from "@/components/Settlement/TransferList";
+import TransferList, { markSentInstruction } from "@/components/Settlement/TransferList";
 import ConfirmButton from "./ConfirmButton";
 import RoomAmountInput from "./RoomAmountInput";
 
@@ -23,6 +23,7 @@ interface EarlyCashOutsProps {
   paymentStatus?: SettlementPaymentStatusState;
   sectionHeadingId?: string;
   paymentReviewSecondary?: boolean;
+  inLedger?: boolean;
 }
 
 type Review = ReturnType<typeof getEarlyCashOutReview>;
@@ -48,6 +49,7 @@ export default function EarlyCashOuts({
   paymentStatus,
   sectionHeadingId,
   paymentReviewSecondary,
+  inLedger = false,
 }: EarlyCashOutsProps) {
   const generatedHeadingId = useId();
   const headingId = sectionHeadingId ?? generatedHeadingId;
@@ -240,6 +242,10 @@ export default function EarlyCashOuts({
                     Confirmed by {bank?.name ?? "the host"}. This result is excluded from the remaining payment calculation.
                   </p>
                   {transfer ? (
+                    <>
+                    {!inLedger && activePaymentStatus.canMutate && (isHost || transfer.fromPlayerId === currentPlayerId || transfer.toPlayerId === currentPlayerId) ? (
+                      <p className="mb-2 text-sm text-gray-600">{markSentInstruction}</p>
+                    ) : null}
                     <TransferList
                       transfers={[transfer]}
                       gameId={snapshot.game.id}
@@ -247,9 +253,11 @@ export default function EarlyCashOuts({
                       currentPlayerId={currentPlayerId}
                       isHost={isHost}
                       actionsEnabled
+                      inLedger={inLedger}
                       earlyCashOut={earlyCashOut}
                       paymentStatus={activePaymentStatus}
                     />
+                    </>
                   ) : (
                     <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm font-medium text-gray-700">
                       {earlyCashOut.net_amount === 0

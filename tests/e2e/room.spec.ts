@@ -102,6 +102,7 @@ test("host can reach the approval queue and see complete names and currency at l
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.locator("[data-focus-obstacle=bottom]")).toHaveCount(0);
   const row = approvals.getByRole("listitem").filter({ hasText: player });
+  await expect(row.locator('[id^="approval-amount-"]')).toHaveCSS("font-size", "32px");
   await expect(row.getByRole("button", { name: "Approve", exact: true })).toHaveAccessibleDescription(`${player} Buy-in $99,999,999.99`);
   await expect(row.getByText(lender, { exact: true })).toBeVisible();
   const amount = page.getByText("+$199,999,999.98", { exact: true });
@@ -147,6 +148,19 @@ test("host can reach the approval queue and see complete names and currency at l
       - parseFloat(style.borderRightWidth) - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     return width <= innerWidth;
   })).toBe(true);
+});
+
+test("keyboard approval restores focus as pending rows disappear", async ({ page }) => {
+  await openRoom(page, { pending: true, early: false });
+  const approvals = page.getByRole("region", { name: "Needs approval" });
+  const approve = approvals.getByRole("button", { name: "Approve", exact: true });
+  await expect(approve).toHaveCount(2);
+  await approve.first().press("Enter");
+  await expect(approve).toHaveCount(1);
+  await expect(approve).toBeFocused();
+  await approve.press("Enter");
+  await expect(approvals).toBeHidden();
+  await expect(page.getByRole("heading", { name: "MidsummerChampionshipInvitationalXXVIII" })).toBeFocused();
 });
 
 test("retrying an interrupted approval batch only writes its remaining entries", async ({ page }) => {

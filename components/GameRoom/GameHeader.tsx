@@ -151,7 +151,7 @@ export default function GameHeader({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="min-w-0 wrap-anywhere text-2xl font-semibold tracking-tight text-gray-900">
+            <h1 id="active-table-heading" tabIndex={-1} className="min-w-0 wrap-anywhere rounded-sm text-2xl font-semibold tracking-tight text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2">
               {game.name}
             </h1>
             <Badge variant={status.variant}>{status.label}</Badge>
@@ -240,7 +240,7 @@ export default function GameHeader({
       </div>
 
       {isLocalMode ? (
-        <div className="mt-4 flex items-center gap-2 text-xs text-amber-700">
+        <div className="mt-4 flex items-center gap-2 text-xs text-amber-900">
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-500" />
           Saved on this device · live sync is off
         </div>

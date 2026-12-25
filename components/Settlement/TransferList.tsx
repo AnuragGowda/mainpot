@@ -4,9 +4,7 @@ import { Check, Copy, ExternalLink, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
 import { formatCurrency } from "@/lib/format";
@@ -23,6 +21,9 @@ import type { Transfer } from "@/lib/settlement";
 import type { EarlyCashOut } from "@/lib/types";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
+import { paymentRecordStatus } from "./SettlementReviewPayments";
+
+export const markSentInstruction = "Check Mark sent after the money is sent outside Mainpot. Uncheck it to undo.";
 
 export interface TransferListProps {
   transfers: Transfer[];
@@ -32,19 +33,12 @@ export interface TransferListProps {
   currentPlayerId?: string | null;
   isHost?: boolean;
   actionsEnabled?: boolean;
-  /** Compact sender-facing wording for a player's own outgoing payments. */
-  personalOutgoing?: boolean;
-  /** Identify the payer without repeating the current recipient. */
-  personalIncoming?: boolean;
+  /** The personal payment list already owns the status controls for this player. */
+  inLedger?: boolean;
   /** Required for the active-game payment created by a locked early exit. */
   earlyCashOut?: EarlyCashOut;
   /** Shared read state for all finalized settlement views. */
   paymentStatus?: SettlementPaymentStatusState;
-}
-
-function PartyName({ name }: { name: string }) {
-  if (name === "Bank") return <Badge variant="gray">Bank</Badge>;
-  return <span className="font-medium text-gray-900">{name}</span>;
 }
 
 interface PaymentDetails {
@@ -155,8 +149,7 @@ export default function TransferList({
   currentPlayerId = null,
   isHost = false,
   actionsEnabled = true,
-  personalOutgoing = false,
-  personalIncoming = false,
+  inLedger = false,
   earlyCashOut,
   paymentStatus,
 }: TransferListProps) {
@@ -166,7 +159,8 @@ export default function TransferList({
   const ownPaymentStatus = useSettlementPaymentStatus(gameId, actionsEnabled && !paymentStatus);
   const activePaymentStatus = paymentStatus ?? ownPaymentStatus;
   const settledKeys = activePaymentStatus.settledKeys;
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [paymentHandles, setPaymentHandles] = useState<Map<string, PlayerPaymentHandles>>(new Map());
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetails | null>(null);
 
@@ -174,6 +168,7 @@ export default function TransferList({
   // rather than that array reference so confirmed details are not re-fetched
   // on every realtime or payment-status render.
   const recipientKey = Array.from(new Set(transfers
+    .filter(transfer => !inLedger || transfer.fromPlayerId !== currentPlayerId)
     .filter(transfer => isHost || transfer.fromPlayerId === currentPlayerId)
     .map(transfer => transfer.toPlayerId)
     .filter((id): id is string => Boolean(id)))).sort().join(",");
@@ -195,13 +190,15 @@ export default function TransferList({
   if (!transfers.length) return <p className="text-sm text-gray-500">{emptyMessage}</p>;
 
   return (
-    <Card padding="none">
-      <ul className="divide-y divide-gray-100">
+    <>
+      <ul className={actionsEnabled ? "divide-y divide-gray-200 border-y border-gray-200" : "divide-y divide-gray-100 rounded-xl border border-(--ante-border) bg-(--ante-surface) px-4"}>
         {transfers.map((transfer) => {
           const key = settlementPaymentKey(mode, transfer);
           const settled = settledKeys.has(key);
-          const canManage = actionsEnabled && activePaymentStatus.canMutate && (isHost || isPlayerInTransfer(transfer, currentPlayerId));
-          const canUsePaymentShortcut = actionsEnabled && activePaymentStatus.canMutate && (isHost || transfer.fromPlayerId === currentPlayerId);
+          const involvesPlayer = isPlayerInTransfer(transfer, currentPlayerId);
+          const canManage = actionsEnabled && activePaymentStatus.canMutate && (isHost || involvesPlayer) && !(inLedger && involvesPlayer);
+          const sender = transfer.fromPlayerId === currentPlayerId;
+          const canUsePaymentShortcut = actionsEnabled && activePaymentStatus.canMutate && (isHost || sender) && !(inLedger && sender);
           const handles = transfer.toPlayerId ? paymentHandles.get(transfer.toPlayerId) : undefined;
           const venmoUrl = canUsePaymentShortcut && handles?.venmo
             ? buildVenmoPaymentUrl(handles.venmo, transfer.amount)
@@ -211,18 +208,18 @@ export default function TransferList({
             : null;
           const statusControl = canManage ? (
             <label
-              className={`min-h-11 max-w-full cursor-pointer items-center rounded-lg transition hover:bg-gray-100 focus-within:ring-2 focus-within:ring-gray-950 focus-within:ring-offset-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${personalOutgoing
-                ? "flex shrink-0 gap-2 border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-950"
-                : "grid h-11 w-11 shrink-0 place-items-center"}`}
+              className="flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait"
               title={settled ? "Reopen payment" : "Mark sent"}
             >
               <input
                 type="checkbox"
                 checked={settled}
-                disabled={busyKey === key}
-                aria-label={`Mark sent: ${formatCurrency(transfer.amount)} from ${transfer.from} to ${transfer.to}`}
+                aria-disabled={saving || undefined}
+                aria-label={`Mark sent: ${formatCurrency(transfer.amount)} from ${transfer.from} to ${transfer.to}${mode === "early_exit" ? ", early cash-out" : ""}`}
                 onChange={async () => {
-                  setBusyKey(key);
+                  if (busy.current) return;
+                  busy.current = true;
+                  setSaving(true);
                   try {
                     if (mode === "early_exit") {
                       if (!earlyCashOut) throw new Error("This early cash-out cannot be identified.");
@@ -235,44 +232,38 @@ export default function TransferList({
                   } catch (error) {
                     toast(error instanceof Error ? error.message : "Could not update payment.", "error");
                   } finally {
-                    setBusyKey(null);
+                    busy.current = false;
+                    setSaving(false);
                   }
                 }}
                 className="peer sr-only"
               />
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-gray-300 bg-white text-transparent shadow-sm transition duration-150 peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-gray-950 peer-focus-visible:ring-offset-2">
+              <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded border border-(--ante-field-border) bg-(--ante-surface) text-transparent peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white">
                 <Check aria-hidden size={14} strokeWidth={3} />
               </span>
-              {personalOutgoing ? <span>{settled ? "Sent" : "Mark sent"}</span> : null}
+              <span>Mark sent</span>
             </label>
           ) : actionsEnabled ? (
-            <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${settled ? "border-gray-950 bg-gray-950 text-white" : "border-gray-300 bg-white"}`}>
-              {settled ? <Check size={14} strokeWidth={3} /> : null}
-            </span>
+            <span className="text-sm text-gray-600">{paymentRecordStatus(activePaymentStatus, key)}</span>
           ) : null;
-          const settledAmountClass = personalOutgoing || personalIncoming
-            ? "text-gray-600"
-            : "text-gray-500 line-through decoration-gray-300";
+          const direction = <><bdi>{transfer.from}</bdi> pays <bdi>{transfer.to}</bdi></>;
           return (
-            <li key={key} className={`flex flex-wrap items-center gap-3 py-3 ${personalOutgoing || personalIncoming ? "px-[12px] sm:px-4" : "px-4"}`}>
-              {!personalOutgoing ? statusControl : null}
+            <li key={key} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+              <div className="flex min-w-0 flex-[1_1_14rem] flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-base text-gray-900">
+                <span className="min-w-0 font-medium wrap-anywhere">{actionsEnabled ? direction : <><bdi>{transfer.from}</bdi> → <bdi>{transfer.to}</bdi></>}</span>
+                <span className="min-w-0 max-w-full font-semibold tabular-nums wrap-anywhere">{formatCurrency(transfer.amount)}</span>
+              </div>
+              {statusControl}
               {canUsePaymentShortcut && (venmoUrl || zelleText) ? (
-                <button type="button" aria-label={`Payment details for ${transfer.to}, ${formatCurrency(transfer.amount)}`} onClick={() => setPaymentDetails({ recipient: transfer.to, amount: transfer.amount, venmoUrl, zelleText })} className="flex min-w-0 flex-1 basis-[8rem] flex-wrap items-center justify-between gap-3 rounded-lg px-1 py-1 text-left transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
-                  <span className="min-w-0 flex-1 basis-[6rem]"><span className={`block break-words font-medium ${settled ? "text-gray-500 line-through decoration-gray-300" : "text-gray-900"}`}>{personalOutgoing ? transfer.to : `${transfer.from} → ${transfer.to}`}</span><span className="mt-0.5 block text-xs font-medium text-gray-600 underline underline-offset-2">Payment details</span></span>
-                  <span className={`min-w-0 max-w-full font-semibold tabular-nums [overflow-wrap:anywhere] ${personalIncoming ? "self-end" : ""} ${settled ? settledAmountClass : "text-gray-900"}`}>{formatCurrency(transfer.amount)}</span>
+                <button type="button" aria-label={`Payment details for ${transfer.to}, ${formatCurrency(transfer.amount)}`} onClick={() => setPaymentDetails({ recipient: transfer.to, amount: transfer.amount, venmoUrl, zelleText })} className="min-h-11 rounded-md px-2 text-sm text-gray-700 underline underline-offset-2 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">
+                  Payment details
                 </button>
-              ) : (
-                <div className={personalIncoming ? "flex min-w-0 flex-1 basis-[8rem] flex-col gap-1 px-1 py-1" : "flex min-w-0 flex-1 basis-[8rem] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 py-1"}>
-                  <span className={`min-w-0 ${personalIncoming ? "" : "flex-1 basis-[6rem]"} break-words font-medium ${settled ? "text-gray-500 line-through decoration-gray-300" : "text-gray-900"}`}>{personalIncoming ? `From ${transfer.from}` : personalOutgoing ? transfer.to : <><PartyName name={transfer.from} /> <span className="text-gray-500">→</span> <PartyName name={transfer.to} /></>}</span>
-                  <span className={`min-w-0 max-w-full font-semibold tabular-nums [overflow-wrap:anywhere] ${personalIncoming ? "self-end" : ""} ${settled ? settledAmountClass : "text-gray-900"}`}>{formatCurrency(transfer.amount)}</span>
-                </div>
-              )}
-              {personalOutgoing ? statusControl : null}
+              ) : null}
             </li>
           );
         })}
       </ul>
       {paymentDetails ? <PaymentDetailsDialog details={paymentDetails} onClose={() => setPaymentDetails(null)} /> : null}
-    </Card>
+    </>
   );
 }

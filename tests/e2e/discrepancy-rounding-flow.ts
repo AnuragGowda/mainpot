@@ -65,9 +65,10 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
   const ledger = page.locator('[data-testid="payment-ledger"]');
+  const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
   await ledger.locator(":scope > summary").click();
   for (const [i, name] of names.slice(0, 4).entries()) {
-    const checkbox = ledger.getByRole("checkbox", {
+    const checkbox = (i === 0 ? personal : ledger).getByRole("checkbox", {
       name: `Mark sent: $${i < 2 ? "0.99" : "1.00"} from ${name} to Elliot`, exact: true,
     });
     await expect(checkbox).toBeEnabled();
@@ -79,5 +80,7 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   await page.reload();
   await expect(ledger.locator(":scope > summary")).toContainText("4 of 4 payments marked sent");
   await ledger.locator(":scope > summary").click();
-  await expect(ledger.getByRole("checkbox", { checked: true })).toHaveCount(4);
+  await expect(personal.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await expect(ledger.getByRole("checkbox", { checked: true })).toHaveCount(3);
+  await expect(ledger.getByRole("listitem").filter({ hasText: "Casey pays Elliot" })).toContainText("Marked sent");
 }

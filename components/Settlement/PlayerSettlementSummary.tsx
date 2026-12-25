@@ -8,7 +8,7 @@ import type { SettlementPaymentTransfer } from "@/lib/settlement";
 import { settlementPaymentKey } from "@/lib/payments";
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import PaymentStatusNotice from "./PaymentStatusNotice";
-import TransferList from "./TransferList";
+import TransferList, { markSentInstruction } from "./TransferList";
 
 export interface PlayerSettlementSummaryProps {
   payments: SettlementPaymentTransfer[];
@@ -27,11 +27,10 @@ function paymentLabel(payment: SettlementPaymentTransfer): string {
   return payment.mode === "early_exit" ? "Early cash-out" : "Final settlement";
 }
 
-function PaymentGroups({ payments, gameId, currentPlayerId, direction, paymentStatus }: {
+function PaymentGroups({ payments, gameId, currentPlayerId, paymentStatus }: {
   payments: SettlementPaymentTransfer[];
   gameId: string;
   currentPlayerId: string;
-  direction: "outgoing" | "incoming";
   paymentStatus: SettlementPaymentStatusState;
 }) {
   const grouped = [
@@ -65,8 +64,6 @@ function PaymentGroups({ payments, gameId, currentPlayerId, direction, paymentSt
         mode={mode}
         currentPlayerId={currentPlayerId}
         actionsEnabled
-        personalOutgoing={direction === "outgoing"}
-        personalIncoming={direction === "incoming"}
         earlyCashOut={items[0].earlyCashOut}
         paymentStatus={paymentStatus}
       />
@@ -114,7 +111,7 @@ export default function PlayerSettlementSummary({
                   {owesPayment ? "All your payments are marked sent." : "All payments to you are marked sent."}
                 </h2>
                 <p className="mt-0.5 text-sm leading-5 text-gray-600">
-                  {owesPayment ? "Nothing left to mark. You can reopen a payment below." : "Check your payment app or cash to confirm receipt."}
+                  {owesPayment ? "Nothing left to mark." : "Check your payment app or cash to confirm receipt."}
                 </p>
               </div>
             </div>
@@ -123,18 +120,12 @@ export default function PlayerSettlementSummary({
               <h2 id="your-settlement-heading" className="text-lg font-semibold tracking-tight text-gray-950">
                 Send {formatCurrency(outgoingTotal)} · collect {formatCurrency(incomingTotal)}.
               </h2>
-              <p className="mt-0.5 text-sm leading-5 text-gray-600">
-                Collect the incoming payments and send the outgoing payments below. Your net result is shown separately.
-              </p>
             </>
           ) : owesPayment && outgoingTotal > 0 ? (
             <>
               <h2 id="your-settlement-heading" className="text-lg font-semibold tracking-tight text-gray-950">
                 You owe {formatCurrency(outgoingTotal)}.
               </h2>
-              <p className="mt-0.5 text-sm leading-5 text-gray-600">
-                Send each payment below, then mark it sent so the table can keep track.
-              </p>
             </>
           ) : isUp || incomingTotal > 0 ? (
             <div className="flex items-start gap-2.5">
@@ -143,7 +134,6 @@ export default function PlayerSettlementSummary({
                 <h2 id="your-settlement-heading" className="text-lg font-semibold tracking-tight text-gray-950">
                   {formatCurrency(incomingTotal)} coming to you.
                 </h2>
-                <p className="mt-0.5 text-sm leading-5 text-gray-600">See exactly who is paying you below.</p>
               </div>
             </div>
           ) : (
@@ -158,13 +148,11 @@ export default function PlayerSettlementSummary({
         </div>
         {typeof finalNet === "number" ? <p className="mt-2 text-sm text-gray-600">Your net result: <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(finalNet)}</span></p> : null}
         {showDiscrepancyAdjustment ? <p className="mt-2 border-t border-gray-200 pt-2 text-sm text-gray-500"><span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(discrepancyAdjustment)}</span>{" discrepancy adjustment · was "}<span className="tabular-nums text-gray-700">{formatSignedNet(resultBeforeDiscrepancy)}</span></p> : null}
-        {hasFreshPaymentStatus && owesPayment ? <div className="mt-4"><PaymentGroups payments={outgoing} gameId={gameId} currentPlayerId={currentPlayerId} direction="outgoing" paymentStatus={paymentStatus} /></div> : null}
-        {hasFreshPaymentStatus && hasIncoming ? <div className="mt-4"><p className="mb-2 text-xs font-semibold uppercase tracking-widest text-gray-500">{allMarkedSent ? "Payment record" : "Payments coming to you"}</p><PaymentGroups payments={incoming} gameId={gameId} currentPlayerId={currentPlayerId} direction="incoming" paymentStatus={paymentStatus} /></div> : null}
-        {hasStalePaymentStatus && (owesPayment || hasIncoming) ? (
-          <div className="mt-4 border-t border-gray-200 pt-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-gray-500">Last recorded payment status</p>
-            {owesPayment ? <PaymentGroups payments={outgoing} gameId={gameId} currentPlayerId={currentPlayerId} direction="outgoing" paymentStatus={paymentStatus} /> : null}
-            {hasIncoming ? <div className={owesPayment ? "mt-4" : ""}><PaymentGroups payments={incoming} gameId={gameId} currentPlayerId={currentPlayerId} direction="incoming" paymentStatus={paymentStatus} /></div> : null}
+        {(hasFreshPaymentStatus || hasStalePaymentStatus) && (owesPayment || hasIncoming) ? (
+          <div className="mt-4">
+            <p className="mb-2 text-sm text-gray-600">{hasFreshPaymentStatus ? markSentInstruction : "Last recorded payment status"}</p>
+            {owesPayment ? <PaymentGroups payments={outgoing} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} /> : null}
+            {hasIncoming ? <div className={owesPayment ? "mt-4" : undefined}><PaymentGroups payments={incoming} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} /></div> : null}
           </div>
         ) : null}
       </Card>

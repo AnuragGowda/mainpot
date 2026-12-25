@@ -293,7 +293,7 @@ export default function BuyInActions({
         )}
         {leaveAction ?? <ConfirmButton
           variant="ghost"
-          className="flex-none text-red-600 hover:bg-red-50"
+          className="flex-none text-red-800! hover:bg-red-50"
           confirmationTitle="Leave the table?"
           confirmationDescription="Your buy-ins stay in the ledger. You won’t be able to add more, and the host can enter your final cash-out when the game ends."
           confirmLabel="Leave table"
