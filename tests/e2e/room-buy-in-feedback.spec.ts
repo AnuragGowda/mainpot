@@ -53,7 +53,18 @@ test("fits the maximum opening buy-in and keeps Leave keyboard reachable", async
   await page.evaluate(() => document.fonts.ready);
   await expect.poll(() => textFitsButton(buyIn)).toBe(true);
   await buyIn.press("Enter");
-  await expect(page.getByRole("alertdialog").getByRole("heading")).toHaveText(`Request your ${maxAmount} buy-in?`);
+  const heading = page.getByRole("alertdialog").getByRole("heading");
+  await expect(heading).toHaveText(`Request your ${maxAmount} buy-in?`);
+  await expect.poll(() => heading.getByText(maxAmount, { exact: true }).evaluate((amount) => {
+    const range = document.createRange();
+    range.selectNodeContents(amount);
+    const fragments = Array.from(range.getClientRects()).filter(({ width }) => width > 0);
+    const panel = amount.closest('[role="alertdialog"]')!.getBoundingClientRect();
+    return fragments.length === 1 && fragments.every(({ left, right, top, bottom }) =>
+      left >= Math.max(panel.left, 0) && right <= Math.min(panel.right, window.innerWidth)
+      && top >= Math.max(panel.top, 0) && bottom <= Math.min(panel.bottom, window.innerHeight),
+    );
+  })).toBe(true);
   await page.keyboard.press("Escape");
   await expect(buyIn).toBeFocused();
   await page.keyboard.press("Tab");

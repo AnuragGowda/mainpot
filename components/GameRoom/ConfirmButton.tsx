@@ -14,7 +14,8 @@ export interface ConfirmButtonProps
   /** Capture the values the user will review when the dialog opens. */
   onOpen?: () => void;
   /** Dialog heading that names the decision. */
-  confirmationTitle: string;
+  confirmationTitle: ReactNode;
+  confirmationTitleClassName?: string;
   /** Short explanation of what will happen after confirmation. */
   confirmationDescription: ReactNode;
   /** Final action label in the dialog. */
@@ -39,6 +40,7 @@ export default function ConfirmButton({
   onConfirm,
   onOpen,
   confirmationTitle,
+  confirmationTitleClassName,
   confirmationDescription,
   confirmLabel = "Confirm",
   confirmDisabled = false,
@@ -151,13 +153,13 @@ export default function ConfirmButton({
             aria-modal="true"
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
-            className={`${styles.panel} max-h-dvh w-full min-w-0 overflow-y-auto overscroll-contain rounded-t-2xl border border-gray-200 bg-white p-[clamp(16px,4vw,24px)] pb-[calc(clamp(16px,4vw,24px)+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl`}
+            className={`${styles.panel} ${confirmationTitleClassName ? "@container/confirm-panel" : ""} max-h-dvh w-full min-w-0 overflow-y-auto overscroll-contain rounded-t-2xl border border-gray-200 bg-white p-[clamp(16px,4vw,24px)] pb-[calc(clamp(16px,4vw,24px)+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl`}
           >
             <h2
               id={titleId}
               ref={headingRef}
               tabIndex={-1}
-              className="wrap-anywhere text-xl font-semibold tracking-tight text-gray-950"
+              className={`wrap-anywhere text-xl font-semibold tracking-tight text-gray-950 ${confirmationTitleClassName ?? ""}`}
             >
               {confirmationTitle}
             </h2>

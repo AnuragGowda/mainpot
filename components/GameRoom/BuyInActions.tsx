@@ -129,6 +129,7 @@ export default function BuyInActions({
   const rebuyOperationKey = useRef<string | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const submitting = ledgerAction !== null;
+  const buyInAmount = formatCurrency(game.buy_in_amount);
   const rebuyAction = isHost ? "Add a rebuy" : "Request a rebuy";
   const submitRebuyLabel = isHost ? "Add rebuy" : "Request rebuy";
 
@@ -275,7 +276,14 @@ export default function BuyInActions({
             variant={quiet ? "secondary" : "primary"}
             confirmVariant="primary"
             className={`h-auto min-h-11 min-w-0 max-w-full flex-wrap py-2 @max-[11em]:px-[12px] ${quiet ? "" : "flex-1 @max-[11em]:flex-[1_1_max-content]"}`}
-            confirmationTitle={`${isHost ? "Add" : "Request"} your ${formatCurrency(game.buy_in_amount)} buy-in?`}
+            confirmationTitleClassName="@max-[10em]/confirm-panel:-mx-[10px]"
+            confirmationTitle={(
+              <>
+                {isHost ? "Add" : "Request"} your{" "}
+                <span className="whitespace-nowrap">{buyInAmount}</span>{" "}
+                buy-in?
+              </>
+            )}
             confirmationDescription={(
               <div className="space-y-3">
                 <p>{isHost ? "This records your opening buy-in in the pot." : "The host approves this request before it counts toward the pot."}</p>
@@ -297,7 +305,7 @@ export default function BuyInActions({
             loading={ledgerAction === "buy-in"}
             disabled={submitting}
           >
-            {ledgerAction === "buy-in" ? "Sending…" : <>{isHost ? "Buy in" : "Request buy-in"} <span className="min-w-0 wrap-anywhere tabular-nums">· {formatCurrency(game.buy_in_amount)}</span></>}
+            {ledgerAction === "buy-in" ? "Sending…" : <>{isHost ? "Buy in" : "Request buy-in"} <span className="min-w-0 wrap-anywhere tabular-nums">· {buyInAmount}</span></>}
           </ConfirmButton>
         )}
         {leaveAction ?? <ConfirmButton
