@@ -140,9 +140,12 @@ function SettlementSummaryContents({
           <Button
             ref={recapTriggerRef}
             variant="secondary"
-            onClick={() => setShowGameRecap(true)}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              setShowGameRecap(true);
+            }}
             aria-label="Customize and share your game card"
-            className="h-auto min-h-11 max-w-full justify-start gap-3 py-2 text-left"
+            className="h-auto min-h-11 max-w-full justify-start gap-[8px] px-[12px] py-2 text-left"
           >
             <span aria-hidden className="w-[30px] shrink-0">
               <RecapStoryCard
@@ -154,7 +157,7 @@ function SettlementSummaryContents({
                 decorative
               />
             </span>
-            <span className="min-w-0">
+            <span className="min-w-0 wrap-break-word">
               <span className="block font-semibold">Game card</span>
               <span className="block text-xs text-gray-600">Customize &amp; share</span>
             </span>
@@ -170,19 +173,19 @@ function SettlementSummaryContents({
     <Card padding="none" className="p-3 sm:p-6">
       {finalized ? (
         <div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-[8px]">
             <h2 className="text-sm font-semibold text-gray-950">Payment record</h2>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" size="md" onClick={handleCopy} aria-label="Copy payment record" className="w-11 px-0">
+            <div className="flex flex-wrap gap-[4px]">
+              <Button variant="ghost" size="md" onClick={handleCopy} aria-label="Copy payment record" className="h-[44px] w-[44px] px-0!">
                 <Copy aria-hidden size={18} />
               </Button>
-              <Button variant="ghost" size="md" onClick={handleShare} aria-label="Share payment record" className="w-11 px-0">
+              <Button variant="ghost" size="md" onClick={handleShare} aria-label="Share payment record" className="h-[44px] w-[44px] px-0!">
                 <Share2 aria-hidden size={18} />
               </Button>
             </div>
           </div>
           <details className="group rounded-lg border border-gray-200 bg-gray-50/70">
-            <summary className="app-touch-row flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
+            <summary className="app-touch-row flex min-h-11 cursor-pointer list-none items-center gap-[8px] rounded-lg px-[12px] py-2 text-sm font-medium text-gray-900 wrap-break-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
               <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
               View payment record
             </summary>
