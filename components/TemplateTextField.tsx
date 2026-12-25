@@ -1,7 +1,7 @@
 import { useId, type ClipboardEventHandler, type KeyboardEventHandler, type Ref } from "react";
 
 export default function TemplateTextField({
-  label, id: inputId, value, onChange, maxLength, disabled, fieldRef, hideLabel, describedBy, hint, error, required, onKeyDown, onPaste,
+  label, id: inputId, value, onChange, maxLength, disabled, fieldRef, hideLabel, describedBy, hint, error, required, submitOnEnter = typeof maxLength === "number", onKeyDown, onPaste,
 }: {
   label: string;
   value: string;
@@ -13,6 +13,7 @@ export default function TemplateTextField({
   hint?: string;
   error?: string;
   required?: boolean;
+  submitOnEnter?: boolean;
   hideLabel?: boolean;
   describedBy?: string;
   onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
@@ -43,7 +44,7 @@ export default function TemplateTextField({
           required={required}
           onChange={(event) => onChange(event.target.value)}
           onPaste={onPaste}
-          onKeyDown={onKeyDown ?? (maxLength ? (event) => {
+          onKeyDown={onKeyDown ?? (submitOnEnter ? (event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
               event.preventDefault();
               event.currentTarget.form?.requestSubmit();

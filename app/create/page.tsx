@@ -22,7 +22,6 @@ import { getActiveGames, getPlayerName, getSessionId, setActiveGame, setPlayerNa
 import { markPostGameEntry } from "@/lib/push-client";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import {
-  GAME_NAME_MAX_LENGTH,
   TEMPLATE_NAME_MAX_LENGTH,
   lobbyNameKey,
   PLAYER_NAME_MAX_LENGTH,
@@ -38,6 +37,10 @@ import { withTimeout } from "@/lib/request-timeout";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 
 const GameTemplateSelect = lazy(() => import("@/components/GameTemplateSelect"));
+
+function singleLineGameName(value: string) {
+  return value.replace(/(?:\r\n|\r|\n)+/g, " ");
+}
 
 interface FormErrors {
   name?: string;
@@ -103,7 +106,7 @@ export default function CreateGamePage() {
       }));
     }
     const params = new URLSearchParams(window.location.search);
-    const suggestedName = params.get("name")?.trim().slice(0, GAME_NAME_MAX_LENGTH);
+    const suggestedName = singleLineGameName(params.get("name") ?? "").trim();
     const suggestedBuyIn = Number(params.get("buyin"));
     const rematchCode = params.get("rematch");
     if (suggestedName || suggestedBuyIn > 0 || rematchCode) setShowNewTable(true);
@@ -133,6 +136,11 @@ export default function CreateGamePage() {
       }
     }).catch(() => undefined);
   }, []);
+
+  function changeGameName(value: string) {
+    setGameName(singleLineGameName(value));
+    setErrors((current) => ({ ...current, gameName: undefined }));
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -304,7 +312,7 @@ export default function CreateGamePage() {
                     const hostKey = lobbyNameKey(name);
                     setShowNewTable(true);
                     setErrors({});
-                    setGameName(template.game_name);
+                    setGameName(singleLineGameName(template.game_name));
                     setBuyIn(String(template.buy_in_amount));
                     setPreferredRoster(roster.join("\n"));
                     setRegularNames(roster.filter((player) => lobbyNameKey(player) !== hostKey).slice(0, MAX_REGULAR_SEATS));
@@ -323,14 +331,23 @@ export default function CreateGamePage() {
               maxLength={PLAYER_NAME_MAX_LENGTH}
               error={errors.name}
             />
-            <Input
+            <TemplateTextField
               disabled={!ready || loading}
               id="create-game-name"
               label="Game name"
               value={gameName}
-              onChange={(event) => { setGameName(event.target.value); setErrors({ ...errors, gameName: undefined }); }}
+              onChange={changeGameName}
+              onPaste={(event) => {
+                const text = event.clipboardData.getData("text/plain");
+                const line = singleLineGameName(text);
+                if (line === text) return;
+                event.preventDefault();
+                const field = event.currentTarget;
+                field.setRangeText(line, field.selectionStart, field.selectionEnd, "end");
+                changeGameName(field.value);
+              }}
               required
-              maxLength={GAME_NAME_MAX_LENGTH}
+              submitOnEnter
               error={errors.gameName}
             />
             <Input

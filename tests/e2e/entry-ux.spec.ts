@@ -232,6 +232,31 @@ test.describe("entry and calculator safeguards", () => {
     expect(ledger.events.filter((event) => event.event_type === "buy_in_added")).toEqual([]);
   });
 
+  test("shows and submits the full setup game name at large text", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const longName = "Thursday at Morgan’s East Village Table";
+    const overlongName = "i".repeat(80);
+    await page.goto(`/create?buyin=20&name=${overlongName}`);
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const host = page.getByRole("textbox", { name: "Your name", exact: true });
+    const game = page.getByRole("textbox", { name: "Game name", exact: true });
+    await expect(host).toHaveAttribute("autocomplete", "name");
+    await expect(game).toHaveValue(overlongName);
+    await host.fill("Morgan");
+    await host.press("Tab");
+    await expect(game).toBeFocused();
+    await game.press("Enter");
+    await expect(game).toHaveAccessibleDescription("Game name must be 40 characters or fewer.");
+    await expect(game).toHaveValue(overlongName);
+
+    await game.fill(longName);
+    await game.press("Tab");
+    await expect.poll(() => game.evaluate((field) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
+    await expect(game).toHaveValue(longName);
+    await game.press("Enter");
+    await expect(page.getByRole("heading", { name: longName, exact: true })).toBeVisible();
+  });
+
   test("keeps all eleven rematch suggestions within 320px and selects long names with the keyboard", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto("/create");
