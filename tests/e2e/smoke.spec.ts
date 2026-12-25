@@ -629,11 +629,11 @@ test.describe("public local-mode experience", () => {
     await page.getByLabel("Money in for Sam").fill("20");
     await page.getByLabel("Final stack for Alex").fill("30");
     await page.getByLabel("Final stack for Sam").fill("10");
-    await page.getByRole("link", { name: "View payments ↓" }).click();
-    await expect(page.getByRole("complementary", { name: "Settlement results" })).toBeFocused();
-    await expect(page.locator("#calculator-results")).toContainText("$10.00");
-    await expect(page.locator("#calculator-results")).toContainText("Alex");
-    await expect(page.locator("#calculator-results")).toContainText("Sam");
+    await page.getByRole("link", { name: "Review results", exact: true }).press("Enter");
+    const results = page.getByRole("complementary", { name: "Settlement results" });
+    await expect(results).toBeFocused();
+    await expect(results.getByRole("status")).toHaveText("Totals match");
+    await expect(results.getByRole("listitem")).toHaveText([/Sam.*Alex.*\$10\.00/]);
   });
 
 });

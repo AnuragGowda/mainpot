@@ -230,18 +230,28 @@ test("public worksheet holds payments beside the mismatch until correction or an
   await expect(results.getByRole("listitem")).toHaveCount(0);
   await expect(results.getByRole("radio")).toHaveCount(0);
 
-  const correction = results.getByRole("link", { name: "Back to worksheet" });
+  const correction = results.getByRole("link", { name: "Review entries", exact: true });
   await correction.press("Enter");
-  await expect(worksheet).toBeFocused();
+  await expect(worksheet.locator("#calculator-entries")).toBeFocused();
   const adjustment = results.getByText("Agreed adjustment", { exact: true });
   await adjustment.press("Space");
   await results.getByRole("radio", { name: /Enter exact amounts/ }).check();
   await results.getByRole("textbox", { name: "Exact discrepancy adjustment for Morgan" }).fill("10");
   await expect(results.getByRole("heading", { name: "Adjusted payment preview" })).toBeVisible();
-  await expect(results.getByRole("listitem").filter({ hasText: /Morgan.*\$61\.25/ })).toHaveCount(1);
+  const payments = results.getByRole("listitem");
+  await expect(payments.filter({ hasText: /Alex.*Morgan.*\$61\.25/ })).toHaveCount(1);
   await casey.fill("50");
+  await expect(results.getByRole("status")).toHaveText("Totals match");
   await expect(results.getByRole("heading", { name: "Payment list" })).toBeVisible();
+  await expect(payments).toHaveText([
+    /Alex.*Morgan.*\$61\.25/,
+    /Casey.*Morgan.*\$31\.00/,
+    /Sam.*Jordan.*\$21\.50/,
+    /Casey.*Jordan.*\$19\.00/,
+  ]);
   await casey.fill("40");
+  await expect(results.getByRole("status")).toContainText("Payments on hold");
+  await expect(payments).toHaveCount(0);
   await expect(results.getByRole("radio")).toHaveCount(0);
 
   const add = worksheet.getByRole("button", { name: "Add player" });

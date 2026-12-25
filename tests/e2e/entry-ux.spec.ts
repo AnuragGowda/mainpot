@@ -17,12 +17,25 @@ test.describe("entry and calculator safeguards", () => {
     await draft.press("Enter");
     const check = page.getByRole("checkbox", { name, exact: true });
     await expect(check).toBeChecked();
-    const text = page.getByText(name, { exact: true });
-    const box = (await check.boundingBox())!;
-    const nameBox = (await text.boundingBox())!;
-    expect(nameBox.height).toBeGreaterThan(40);
-    expect(Math.abs(box.y - nameBox.y)).toBeLessThan(16);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await check.focus();
+    await expect(check).toBeFocused();
+    // Sample both rectangles in the same viewport before focus scrolling can move either.
+    const geometry = await check.evaluate((input) => {
+      const name = input.closest("label")?.querySelector("bdi");
+      if (!name) throw new Error("The roster checkbox must label a player name.");
+      const checkbox = input.getBoundingClientRect();
+      const playerName = name.getBoundingClientRect();
+      return {
+        checkboxTop: checkbox.top,
+        nameTop: playerName.top,
+        nameHeight: playerName.height,
+        scrollY: window.scrollY,
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+    });
+    expect(geometry.nameHeight).toBeGreaterThan(40);
+    expect(Math.abs(geometry.checkboxTop - geometry.nameTop), JSON.stringify(geometry)).toBeLessThan(16);
+    expect(geometry.scrollWidth).toBe(320);
     await check.press("Space");
     await expect(check).not.toBeChecked();
   });
