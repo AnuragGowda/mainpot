@@ -78,7 +78,7 @@ export default function NetList({
                 className={`flex flex-wrap items-center justify-between gap-3 ${compact ? "py-2" : "px-4 py-3"}`}
               >
                 <span className="flex min-w-0 flex-1 basis-[6rem] flex-wrap items-center gap-2">
-                  <span className="break-words font-medium text-gray-900">{net.name}</span>
+                  <span className={`font-medium text-gray-900 ${compact ? "min-w-0 max-w-full wrap-anywhere" : "break-words"}`}>{net.name}</span>
                 </span>
                 <div className="min-w-0 max-w-full text-right [overflow-wrap:anywhere]">
                   <p className={`text-base font-semibold tabular-nums ${meta.amountClass}`}>

@@ -35,6 +35,7 @@ export interface TransferListProps {
   actionsEnabled?: boolean;
   /** The personal payment list already owns the status controls for this player. */
   inLedger?: boolean;
+  personalSettlement?: boolean;
   /** Required for the active-game payment created by a locked early exit. */
   earlyCashOut?: EarlyCashOut;
   /** Shared read state for all finalized settlement views. */
@@ -150,6 +151,7 @@ export default function TransferList({
   isHost = false,
   actionsEnabled = true,
   inLedger = false,
+  personalSettlement = false,
   earlyCashOut,
   paymentStatus,
 }: TransferListProps) {
@@ -206,6 +208,7 @@ export default function TransferList({
           const zelleText = canUsePaymentShortcut && handles?.zelle
             ? buildZellePaymentText(handles.zelle, transfer.amount)
             : null;
+          const statusLabel = settled && (inLedger || personalSettlement) ? "Marked sent" : "Mark sent";
           const statusControl = canManage ? (
             <label
               className="flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait"
@@ -215,7 +218,7 @@ export default function TransferList({
                 type="checkbox"
                 checked={settled}
                 aria-disabled={saving || undefined}
-                aria-label={`Mark sent: ${formatCurrency(transfer.amount)} from ${transfer.from} to ${transfer.to}${mode === "early_exit" ? ", early cash-out" : ""}`}
+                aria-label={`${statusLabel}: ${formatCurrency(transfer.amount)} from ${transfer.from} to ${transfer.to}${mode === "early_exit" ? ", early cash-out" : ""}`}
                 onChange={async () => {
                   if (busy.current) return;
                   busy.current = true;
@@ -241,10 +244,13 @@ export default function TransferList({
               <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded border border-(--ante-field-border) bg-(--ante-surface) text-transparent peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white">
                 <Check aria-hidden size={14} strokeWidth={3} />
               </span>
-              <span>Mark sent</span>
+              <span>{statusLabel}</span>
             </label>
           ) : actionsEnabled ? (
-            <span className="text-sm text-gray-600">{paymentRecordStatus(activePaymentStatus, key)}</span>
+            <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-gray-700">
+              <span className="font-medium">{paymentRecordStatus(activePaymentStatus, key)}</span>
+              {inLedger && involvesPlayer ? <span><span aria-hidden="true">· </span><span>Your payment</span></span> : null}
+            </span>
           ) : null;
           const direction = <><bdi>{transfer.from}</bdi> pays <bdi>{transfer.to}</bdi></>;
           return (

@@ -43,7 +43,8 @@ import PlayerSettlementSummary from "./PlayerSettlementSummary";
 import ReconciliationBar from "./ReconciliationBar";
 import SettlementSummary from "./SettlementSummary";
 import SettlementReviewPayments, { paymentRecordStatus, missingEarlyPaymentDetails } from "./SettlementReviewPayments";
-import TransferList, { markSentInstruction } from "./TransferList";
+import TransferList from "./TransferList";
+import LockedEarlyCashOuts from "./LockedEarlyCashOuts";
 import styles from "./Settlement.module.css";
 import { trackProductOpsEvent } from "@/lib/product-ops";
 import { clearActiveGame, getTabHint, setTabHint } from "@/lib/session";
@@ -296,9 +297,10 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   });
   const earlyCashOutTransfers = earlyCashOutPayments.map(({ transfer }) => transfer);
   const identifiedEarlyCashOutIds = new Set(earlyCashOutPayments.map(({ earlyCashOut }) => earlyCashOut.id));
-  const hasMissingEarlyDetails = lockedEarlyCashOuts.some((earlyCashOut) =>
+  const earlyCashOutsMissingDetails = lockedEarlyCashOuts.filter((earlyCashOut) =>
     !identifiedEarlyCashOutIds.has(earlyCashOut.id) && earlyCashOut.net_amount !== 0
   );
+  const hasMissingEarlyDetails = earlyCashOutsMissingDetails.length > 0;
   const isEnded = snapshot.game.status === "ended";
   const reviewing = isHost && snapshot.game.status === "settling";
   const reviewingEarlyPayments = reviewing && mode === "results" && earlyCashOutPayments.length > 0;
@@ -446,8 +448,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         snapshot={snapshot}
         currentPlayerId={currentPlayerId ?? ""}
         isHost={isHost}
-        paymentStatus={isEnded || reviewingEarlyPayments ? paymentStatus : undefined}
-        inLedger={isEnded}
+        paymentStatus={reviewingEarlyPayments ? paymentStatus : undefined}
       />
     </RoomSectionBoundary>
   ) : null;
@@ -789,6 +790,10 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               beforeDiscrepancyNet={currentPlayerNetBeforeDiscrepancy}
               finalNet={currentPlayerFinalNet}
               paymentStatus={paymentStatus}
+              hasMissingPaymentDetails={earlyCashOutsMissingDetails.some((cashOut) =>
+                cashOut.player_id === currentPlayerId || cashOut.bank_player_id === currentPlayerId
+                || (isHost && cashOut.bank_player_id == null)
+              )}
             />
           ) : null}
 
@@ -801,8 +806,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
                 <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open/ledger:rotate-90" />
                 <span>
-                  <span className="block text-sm font-semibold text-gray-950">Payment ledger</span>
-                  <span className="mt-0.5 block text-xs text-gray-500">
+                  <span className="block text-sm font-semibold text-gray-950">All table payments</span>
+                  <span className="mt-0.5 block text-sm text-gray-700">
                     {paymentStatus.phase === "known" || paymentStatus.phase === "stale"
                       ? <>{settledPaymentCount} of {paymentCount} {paymentCount === 1 ? "payment" : "payments"} marked sent{paymentStatus.phase === "stale" ? " · status needs refresh" : null}{lockedEarlyCashOuts.length ? " · includes early cash-outs" : null}</>
                       : paymentStatus.phase === "loading"
@@ -812,10 +817,15 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 </span>
               </summary>
               <div className="space-y-4 border-t border-gray-200 p-3 sm:p-5">
-                {paymentStatus.phase === "known" ? (
-                  <p className="text-sm text-gray-600">{currentPlayerId ? "Track your payments above. The payer, recipient, or host can mark payments sent." : markSentInstruction}</p>
-                ) : <PaymentStatusNotice status={paymentStatus} />}
-                {earlyCashOutLedger}
+                {!currentPlayerId && paymentStatus.phase !== "known" ? <PaymentStatusNotice status={paymentStatus} /> : null}
+                <LockedEarlyCashOuts
+                  cashOuts={lockedEarlyCashOuts}
+                  payments={earlyCashOutPayments}
+                  players={players}
+                  currentPlayerId={currentPlayerId}
+                  isHost={isHost}
+                  paymentStatus={paymentStatus}
+                />
                 <section aria-labelledby="final-settlement-payments-heading">
                   <h2 id="final-settlement-payments-heading" className="mb-2 text-sm font-semibold text-gray-950">
                     Final settlement
@@ -842,6 +852,16 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   />
                 ) : null}
                 {hostRecord}
+                {!isHost ? (
+                  <section aria-labelledby="locked-table-players">
+                    <h2 id="locked-table-players" className="mb-2 text-sm font-semibold text-gray-950">Players</h2>
+                    <ul className="divide-y divide-gray-200 border-y border-gray-200">
+                      {players.map((player) => (
+                        <li key={player.id} className="py-2 text-sm text-gray-900"><bdi>{player.name}</bdi></li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
               </div>
             </details>
           ) : null}
