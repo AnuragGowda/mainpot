@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { deleteGameTemplate, updateGameTemplate, type GameTemplate } from "@/lib/account-data";
 import { validateCurrencyAmount } from "@/lib/currency-input";
@@ -7,7 +8,8 @@ import { TEMPLATE_NAME_MAX_LENGTH, validateHumanName } from "@/lib/name-validati
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import TemplateTextField, { templateRosterNames } from "@/components/TemplateTextField";
+import TemplateRosterFields, { templateRosterNames } from "@/components/TemplateRosterFields";
+import TemplateTextField from "@/components/TemplateTextField";
 
 export default function TemplateManager({ templates, onChanged, open, onOpenChange }: {
   templates: GameTemplate[];
@@ -42,8 +44,9 @@ export default function TemplateManager({ templates, onChanged, open, onOpenChan
       className="peer/templates open:rounded-lg open:border open:border-gray-200 open:bg-white open:px-[16px] open:pb-4"
       onToggle={(event) => onOpenChange(event.currentTarget.open)}
     >
-      <summary className="app-touch-row cursor-pointer rounded-sm py-2 text-sm font-medium text-gray-800">
-        {open ? "Back to game setup" : "Manage saved templates"}
+      <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-sm py-2 text-sm font-medium text-gray-800 [&::-webkit-details-marker]:hidden">
+        {open ? <ChevronLeft className="size-4 shrink-0" aria-hidden /> : <ChevronRight className="size-4 shrink-0" aria-hidden />}
+        <span>{open ? "Back to game setup" : "Manage saved templates"}</span>
       </summary>
       <ul hidden={editing !== null} className="space-y-3">
         {templates.map((template) => (
@@ -121,7 +124,7 @@ export default function TemplateManager({ templates, onChanged, open, onOpenChan
           <TemplateTextField fieldRef={nameField} label="Template name" value={draft.name} maxLength={TEMPLATE_NAME_MAX_LENGTH} disabled={busy} onChange={(name) => setDraft({ ...draft, name })} />
           <TemplateTextField label="Saved game name" value={draft.gameName} maxLength={TEMPLATE_NAME_MAX_LENGTH} disabled={busy} onChange={(gameName) => setDraft({ ...draft, gameName })} />
           <Input label="Saved buy-in" value={draft.buyIn} inputMode="decimal" prefix="$" disabled={busy} onChange={(event) => setDraft({ ...draft, buyIn: event.target.value })} />
-          <TemplateTextField label="Preferred roster" hint="Press Enter between players." value={draft.roster} disabled={busy} onChange={(roster) => setDraft({ ...draft, roster })} />
+          <TemplateRosterFields value={draft.roster} disabled={busy} onChange={(roster) => setDraft({ ...draft, roster })} />
           {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" className="h-auto! min-h-11 px-[16px]! py-2" loading={busy}>Save</Button>

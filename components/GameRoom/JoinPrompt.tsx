@@ -50,7 +50,7 @@ export function JoinTableActions({ amount, loading, onJoin }: {
           Join and request {formatCurrency(amount)} buy-in
         </Button>
         <p id="join-buy-in-help" className="text-sm leading-5 text-gray-600">
-          Requests are pending host approval.
+          The host approves buy-in requests.
         </p>
       </div>
       <p className="border-t border-gray-200 pt-2 text-sm leading-5 text-gray-600">

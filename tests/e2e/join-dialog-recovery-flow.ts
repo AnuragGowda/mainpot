@@ -47,7 +47,7 @@ export async function runJoinDialogRecoveryFlow(browser: Browser, baseURL: strin
       })).toBe(true);
       await page.locator("#join-game-details").getByText("$20.00", { exact: true }).scrollIntoViewIfNeeded();
       await expect(page.getByText("$20.00", { exact: true })).toBeInViewport();
-      await page.getByText("Requests are pending host approval.").scrollIntoViewIfNeeded();
+      await page.getByText("The host approves buy-in requests.").scrollIntoViewIfNeeded();
       await page.getByRole("button", { name: /^Join and request / }).scrollIntoViewIfNeeded();
       await expect(page.getByRole("button", { name: /^Join and request / })).toBeInViewport();
       await page.screenshot({ path: test.info().outputPath(`join-${viewport.width}x${viewport.height}-bottom.png`) });

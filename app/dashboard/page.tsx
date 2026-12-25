@@ -475,7 +475,7 @@ export default function DashboardPage() {
               <ul className="divide-y divide-gray-100">
                 {games.map((game) => (
                   <li key={game.gameId} className="px-4 pt-4 pb-2 wrap-anywhere sm:px-5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <Link
                         href={`/game/${game.gameCode}`}
                         className="block wrap-anywhere font-medium text-gray-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
@@ -489,8 +489,8 @@ export default function DashboardPage() {
                     <p className="mt-0.5 text-xs text-gray-600">
                       {game.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · {game.playerCount} {game.playerCount === 1 ? "player" : "players"} · {formatCurrency(game.buyInAmount)} buy-in
                     </p>
-                    <div className="flex flex-wrap items-center justify-between gap-x-2">
-                      <div tabIndex={-1} className="flex min-w-0 flex-auto basis-40 flex-wrap items-center gap-x-2 rounded-sm text-xs text-gray-700">
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <div tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-xs text-gray-700">
                         <div aria-live="polite">
                           {game.paymentProgress ? (
                             <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className="inline-flex min-h-11 items-center py-1 font-medium underline underline-offset-2">
@@ -503,7 +503,7 @@ export default function DashboardPage() {
                         {game.paymentProgress === null ? (
                           <Button
                             variant="ghost"
-                            className="h-auto! min-h-11 px-1! py-1 text-xs underline underline-offset-2"
+                            className="h-auto! min-h-[44px] min-w-[44px] px-2! py-1 text-xs underline underline-offset-2"
                             aria-label={`Retry payment check for ${game.gameName}`}
                             onClick={(event) => {
                               event.currentTarget.parentElement?.focus();
@@ -517,7 +517,7 @@ export default function DashboardPage() {
                       <Link
                         href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}&rematch=${encodeURIComponent(game.gameCode)}`}
                         aria-label={`Play ${game.gameName} again`}
-                        className="inline-flex min-h-[44px] items-center rounded-md text-xs font-semibold text-gray-600 transition hover:text-gray-950 hover:underline"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 text-xs font-semibold text-gray-600 transition hover:text-gray-950 hover:underline"
                       >
                         Rematch
                       </Link>

@@ -8,7 +8,8 @@ import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import GameSetupShell from "@/components/GameSetupShell";
 import TemplateManager from "@/components/TemplateManager";
-import TemplateTextField, { templateRosterNames } from "@/components/TemplateTextField";
+import TemplateRosterFields, { templateRosterNames } from "@/components/TemplateRosterFields";
+import TemplateTextField from "@/components/TemplateTextField";
 import RegularRoster from "@/components/RegularRoster";
 import { useToast } from "@/components/ui/Toast";
 import { createGame, getGame, getRematchRoster, recordGameEvent, usingLocalStorage } from "@/lib/data";
@@ -353,7 +354,7 @@ export default function CreateGamePage() {
               {saveTemplate ? (
                 <div className="mt-3 space-y-3">
                   <TemplateTextField label="Template name" value={templateName} onChange={setTemplateName} placeholder="Friday game" maxLength={TEMPLATE_NAME_MAX_LENGTH} />
-                  <TemplateTextField label="Preferred roster" hint="Press Enter between players." value={preferredRoster} onChange={setPreferredRoster} />
+                  <TemplateRosterFields value={preferredRoster} onChange={setPreferredRoster} />
                 </div>
               ) : null}
             </fieldset> : null}
