@@ -194,7 +194,7 @@ export default function JoinGamePage() {
   return (
     <GameSetupShell
       title={preview ? "Confirm your table" : "Join a table"}
-      description={preview ? undefined : "Enter the room code from your host, or paste their invite link."}
+      description={preview ? undefined : "Enter your host’s code or paste their invite link."}
     >
       {preview ? (
         <section aria-label="Confirm table details" className="space-y-3 border-t border-(--ante-border) py-4 sm:py-6">
@@ -213,7 +213,12 @@ export default function JoinGamePage() {
           </div>
         </section>
       ) : (
-        <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="space-y-3 border-t border-(--ante-border) py-4 sm:py-6">
+        <form
+          aria-label="Join a game"
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-3 rounded-xl border border-(--ante-border) bg-(--ante-surface) px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6"
+        >
           {nameField}
           <RoomCodeField
             disabled={!ready || loading}
