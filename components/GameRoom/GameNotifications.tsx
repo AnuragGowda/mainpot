@@ -161,18 +161,20 @@ export default function GameNotifications({
     );
   }
 
+  const setupActionClass = "h-auto! max-w-full wrap-anywhere whitespace-normal py-1.5";
+
   return (
     <section
       ref={cardRef}
       aria-labelledby="game-alerts-heading"
-      className="mt-5 overflow-hidden rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white shadow-sm"
+      className="@container mt-5 overflow-hidden rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white shadow-sm"
     >
       <div className="p-4 sm:p-5">
-        <div className="flex items-start gap-3.5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-900 text-white shadow-sm">
+        <div className="flex items-start gap-3.5 @max-[10em]:flex-col @max-[10em]:gap-2">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-900 text-white shadow-sm @max-[10em]:size-[40px]">
             {subscription ? <BellRing aria-hidden size={19} /> : <Bell aria-hidden size={19} />}
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 wrap-anywhere">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-800">
               Game alerts
             </p>
@@ -195,17 +197,18 @@ export default function GameNotifications({
 
             <div className="mt-4 flex flex-wrap gap-2">
               {subscription ? (
-                <Button size="sm" variant="secondary" loading={busy} onClick={handleUnsubscribe}>
+                <Button size="sm" variant="secondary" className={setupActionClass} loading={busy} onClick={handleUnsubscribe}>
                   Turn off alerts
                 </Button>
               ) : (
-                <Button size="sm" loading={busy} leftIcon={<Bell aria-hidden size={16} />} onClick={handlePrimaryAction}>
+                <Button size="sm" className={setupActionClass} loading={busy} leftIcon={<Bell aria-hidden size={16} className="shrink-0" />} onClick={handlePrimaryAction}>
                   Turn on game alerts
                 </Button>
               )}
               <Button
                 size="sm"
                 variant="ghost"
+                className={setupActionClass}
                 disabled={busy}
                 onClick={closeAlerts}
               >
