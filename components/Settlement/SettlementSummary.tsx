@@ -140,10 +140,7 @@ function SettlementSummaryContents({
           <Button
             ref={recapTriggerRef}
             variant="secondary"
-            onClick={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
-              setShowGameRecap(true);
-            }}
+            onClick={() => setShowGameRecap(true)}
             aria-label="Customize and share your game card"
             className="h-auto min-h-11 max-w-full justify-start gap-[8px] px-[12px] py-2 text-left"
           >
