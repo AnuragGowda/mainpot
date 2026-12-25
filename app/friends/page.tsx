@@ -185,17 +185,16 @@ export default function FriendsPage() {
   return (
     <div className="min-h-screen bg-(--ante-canvas)">
       <SiteNav />
-      <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-        <Link href="/dashboard" className="text-sm font-medium text-gray-500 hover:text-gray-900">← Dashboard</Link>
-        <div className="mt-5">
-          <h1 className="text-3xl font-semibold tracking-tight text-gray-950">Friends</h1>
-          <p className="mt-2 text-gray-600">Add your regular players to invite them to games and compare results.</p>
+      <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-3xl px-4 py-8 wrap-anywhere sm:px-6 sm:py-12 [&_button]:min-h-11">
+        <div>
+          <h1 className="app-display-title text-3xl">Friends</h1>
+          <p className="mt-2 text-sm text-gray-600">Find players to invite back to your table.</p>
         </div>
 
-        <Card className="mt-8 rounded-xl">
-          <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row">
-            <Input label="Find a player" value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Search name or @username" />
-            <Button type="submit" loading={searching} className="sm:mt-6">Search</Button>
+        <div className="mt-6 border-y border-(--ante-border) py-4">
+          <form onSubmit={handleSearch} className="flex flex-wrap items-end gap-3 [&>div]:min-w-0 [&>div]:flex-[1_1_14rem]">
+            <Input label="Find a player" value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Name or @username" />
+            <Button type="submit" loading={searching}>Search</Button>
           </form>
           {submittedQuery ? <p className="mt-4 text-sm text-gray-500">Search results for <span className="font-medium text-gray-700">{submittedQuery}</span></p> : null}
           {searchError ? (
@@ -206,59 +205,59 @@ export default function FriendsPage() {
           ) : results.length ? (
             <ul className="mt-5 divide-y divide-gray-100 border-t border-gray-100">
               {results.map((profile) => (
-                <li key={profile.id} className="flex items-center gap-3 py-3.5">
+                <li key={profile.id} className="flex flex-wrap items-center gap-3 py-3">
                   <Avatar profile={profile} />
                   <div className="min-w-0 flex-1">
                     <p data-testid="friend-name" className="break-words text-sm font-medium text-gray-900">{profile.display_name || profile.username || "Player"}</p>
-                    <p className="truncate text-xs text-gray-500">{profileDetail(profile, "No username yet")}</p>
+                    <p className="wrap-anywhere text-xs text-gray-500">{profileDetail(profile, "No username yet")}</p>
                   </div>
                   <Button size="sm" variant="secondary" loading={busyId === profile.id} onClick={() => addFriend(profile)}>Add friend</Button>
                 </li>
               ))}
             </ul>
-          ) : submittedQuery && !searching ? <div className="mt-5 border-t border-gray-100 pt-5 text-sm text-gray-500"><p>No matching players found. Friends need accounts; guests can still join a game without one.</p><Link href="/create" className="mt-2 inline-block font-semibold text-gray-900 underline underline-offset-2">Start a game and share its invite link</Link></div> : null}
-        </Card>
+          ) : submittedQuery && !searching ? <div className="mt-5 border-t border-gray-100 pt-5 text-sm text-gray-500"><p>No matching players found. Friends need accounts; guests can still join a game without one.</p><Link href="/create" className="mt-2 inline-flex min-h-11 items-center py-2 font-medium text-gray-900 underline underline-offset-2">Start a game and share its invite link</Link></div> : null}
+        </div>
 
         {incoming.length ? (
           <section className="mt-8">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">Friend requests · {incoming.length}</h2>
-            <Card padding="none" className="mt-3 overflow-hidden rounded-xl">
+            <h2 className="text-base font-semibold text-gray-950">Friend requests · {incoming.length}</h2>
+            <div className="mt-3 border-y border-(--ante-border) bg-(--ante-surface)">
               <ul className="divide-y divide-gray-100">
                 {incoming.map(({ friendship, profile }) => (
-                  <li key={friendship.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+                  <li key={friendship.id} className="flex flex-wrap items-center gap-3 px-4 py-4">
                     <Avatar profile={profile} />
                     <div className="min-w-0 flex-1"><p data-testid="friend-name" className="break-words font-medium text-gray-900">{profile.display_name || profile.username || "Player"}</p><p className="break-words text-xs text-gray-500">{profile.username ? `@${profile.username}` : "Sent you a friend request"}</p></div>
-                    <div className="flex w-full justify-end gap-2 sm:w-auto">
+                    <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                       <Button size="sm" loading={busyId === friendship.id} onClick={() => act(friendship.id, () => acceptFriendRequest(friendship.id), "Friend added")}>Accept</Button>
                       <Button size="sm" variant="ghost" disabled={busyId === friendship.id} onClick={() => act(friendship.id, () => declineFriendRequest(friendship.id), "Request declined")}>Decline</Button>
                     </div>
                   </li>
                 ))}
               </ul>
-            </Card>
+            </div>
           </section>
         ) : null}
 
         <section className="mt-8">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">Friends · {friends.length}</h2>
-          <Card padding="none" className="mt-3 overflow-hidden rounded-xl">
+          <h2 className="text-base font-semibold text-gray-950">Your players</h2>
+          <div className="mt-3 border-y border-(--ante-border) bg-(--ante-surface)">
             {friends.length ? (
               <ul className="divide-y divide-gray-100">
                 {friends.map(({ friendship, profile }) => (
-                  <li key={friendship.id} className="flex items-center gap-3 px-5 py-4">
+                  <li key={friendship.id} className="flex flex-wrap items-center gap-3 px-4 py-4">
                     <Avatar profile={profile} />
-                    <div className="min-w-0 flex-1"><p data-testid="friend-name" className="break-words font-medium text-gray-900">{profile.display_name || profile.username || "Player"}</p><p className="truncate text-xs text-gray-500">{profileDetail(profile, "No username yet")}</p></div>
+                    <div className="min-w-0 flex-1"><p data-testid="friend-name" className="break-words font-medium text-gray-900">{profile.display_name || profile.username || "Player"}</p><p className="wrap-anywhere text-xs text-gray-500">{profileDetail(profile, "No username yet")}</p></div>
                     <Button size="sm" variant="ghost" loading={busyId === friendship.id} onClick={() => act(friendship.id, () => removeFriend(friendship.id), "Friend removed")}>Remove</Button>
                   </li>
                 ))}
               </ul>
-            ) : <div className="px-6 py-14 text-center"><p className="text-sm font-medium text-gray-700">No friends added yet</p><p className="mt-1 text-sm text-gray-500">Search above to build your regular table.</p></div>}
-          </Card>
+            ) : <div className="px-4 py-6"><p className="text-sm font-medium text-gray-700">No friends added yet</p><p className="mt-1 text-sm text-gray-500">Search for someone you play poker with to send a friend request.</p></div>}
+          </div>
         </section>
 
         {outgoing.length ? (
           <section className="mt-8 pb-8">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">Sent requests · {outgoing.length}</h2>
+            <h2 className="text-base font-semibold text-gray-950">Sent requests · {outgoing.length}</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {outgoing.map(({ friendship, profile }) => (
                 <button key={friendship.id} type="button" aria-label={`Cancel friend request to ${profile.display_name || profile.username || "Player"}`} disabled={busyId === friendship.id} onClick={() => act(friendship.id, () => cancelFriendRequest(friendship.id), "Request canceled")} className="inline-flex max-w-full items-center gap-2 rounded-full border border-gray-200 bg-white py-1.5 pl-1.5 pr-3 text-sm text-gray-700 shadow-sm transition hover:border-red-200 hover:text-red-600 disabled:opacity-50">

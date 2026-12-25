@@ -46,12 +46,8 @@ const emptyStats: UserStats = {
 function LoadingDashboard() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="h-24 animate-pulse rounded-xl bg-gray-200/70" />
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((item) => (
-          <div key={item} className="h-28 animate-pulse rounded-xl bg-gray-200/70" />
-        ))}
-      </div>
+      <div className="h-16 animate-pulse rounded-lg bg-(--ante-brand-tint)" />
+      <div className="mt-8 h-48 animate-pulse border-y border-(--ante-border) bg-(--ante-surface)" />
     </div>
   );
 }
@@ -341,25 +337,23 @@ export default function DashboardPage() {
     { label: "Win rate", value: `${stats.winRate}%`, tone: "text-gray-950", multiGame: true },
     { label: "Average game", value: formatSignedNet(stats.avgPL), tone: resultClass(stats.avgPL), multiGame: true },
   ];
-  const isFirstUse = Object.keys(sectionErrors).length === 0 && stats.gamesPlayed === 0 && games.length === 0 && friendStats.length === 0 && unfinishedGames.length === 0;
-
   const showHistory = games.length > 0 || Boolean(sectionErrors["Recent games"]) || stats.gamesPlayed > 0 || !unfinishedGames.length;
   const showFriendsCard = friendStats.length > 0 || Boolean(sectionErrors.Friends);
-  const profileActions = (
+  const tableActions = (
     <div className="flex shrink-0 flex-wrap gap-2">
-      <Button ref={editButton} variant="secondary" disabled={refreshing || Boolean(sectionErrors.Profile)} onClick={startEditing}>
+      <Link href="/create" className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors ${unfinishedGames.length ? "text-gray-800 underline underline-offset-4 hover:text-gray-950" : "app-primary-action"}`}>
+        New game
+      </Link>
+      <Button ref={editButton} variant="ghost" className="h-auto! min-h-11 py-2" disabled={refreshing || Boolean(sectionErrors.Profile)} onClick={startEditing}>
         Edit profile
       </Button>
-      {!isFirstUse && <Link href="/create" className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition ${unfinishedGames.length ? "text-gray-800 underline underline-offset-4 hover:text-gray-950" : "app-primary-action"}`}>
-        New game
-      </Link>}
     </div>
   );
 
   return (
     <div className="min-h-screen bg-(--ante-canvas)">
       <SiteNav />
-      <main tabIndex={-1} id="main-content" className="@container mx-auto w-full max-w-6xl px-[16px] py-8 wrap-anywhere sm:px-6 sm:py-12">
+      <main tabIndex={-1} id="main-content" className="@container mx-auto w-full max-w-5xl px-[16px] py-8 wrap-anywhere sm:px-6 sm:py-12 [&_button]:min-h-11">
         {!editing && <section className="flex flex-col gap-5 @min-[40rem]:flex-row @min-[40rem]:items-center @min-[40rem]:justify-between">
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <div className="hidden @min-[18rem]:block">
@@ -374,7 +368,7 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          {!unfinishedGames.length ? profileActions : null}
+          {!unfinishedGames.length ? tableActions : null}
         </section>}
 
         {Object.keys(sectionErrors).length ? (
@@ -392,7 +386,7 @@ export default function DashboardPage() {
             <div className="mt-3 grid grid-cols-1 gap-3 @min-[38rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
               {unfinishedGames.map((game) => <ResumeGameCard key={game.id} game={{ code: game.code, name: game.name, status: game.status === "settling" ? "settling" : "active" }} />)}
             </div>
-            <div className="mt-3">{profileActions}</div>
+            <div className="mt-3">{tableActions}</div>
           </section>
         ) : null}
 
@@ -455,94 +449,85 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
-        {isFirstUse ? (
-          <Card padding="none" className="mt-6 flex flex-col gap-4 p-[16px] @min-[36rem]:flex-row @min-[36rem]:items-center @min-[36rem]:justify-between">
-            <div className="space-y-1">
-              <h2 className="font-semibold text-gray-950">Start your first table</h2>
-              <p className="text-sm text-gray-600">Finished games and payment status will appear here.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link href="/create" className="inline-flex min-h-11 items-center justify-center rounded-lg app-primary-action px-3 text-sm font-medium">New game</Link>
-              <Link href="/friends" className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-gray-800 underline underline-offset-4 hover:text-gray-950">Find friends</Link>
-            </div>
-          </Card>
-        ) : <div className={`mt-6 grid grid-cols-1 items-start gap-6 ${showHistory && showFriendsCard ? "@min-[56rem]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : ""}`}>
-          {showHistory ? <Card padding="none" className="overflow-hidden rounded-xl">
-            <div className="border-b border-gray-100 px-4 py-4 sm:px-5">
-              <h2 className="font-semibold text-gray-950">Recent games</h2>
-            </div>
-            {sectionErrors["Recent games"] ? <p className="px-5 py-8 text-sm text-gray-600">Game history is unavailable. Use Retry dashboard to load your results.</p> : games.length ? (
-              <ul className="divide-y divide-gray-100">
-                {games.map((game) => (
-                  <li key={game.gameId} className="px-4 pt-4 pb-2 wrap-anywhere sm:px-5">
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <Link
-                        href={`/game/${game.gameCode}`}
-                        className="block wrap-anywhere font-medium text-gray-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
-                      >
-                        {game.gameName}
-                      </Link>
-                      <p className={`font-semibold tabular-nums ${resultClass(game.netResult)}`}>
-                        {formatSignedNet(game.netResult)}
-                      </p>
-                    </div>
-                    <p className="mt-0.5 text-xs text-gray-600">
-                      {game.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · {game.playerCount} {game.playerCount === 1 ? "player" : "players"} · {formatCurrency(game.buyInAmount)} buy-in
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-2">
-                      <div tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-xs text-gray-700 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
-                        <div aria-live="polite">
-                          {game.paymentProgress ? (
-                            <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className="inline-flex min-h-11 items-center py-1 font-medium underline underline-offset-2">
-                              {paymentLabel(game.paymentProgress)}
-                            </Link>
-                          ) : (
-                            <span className="py-1">{paymentLabel(game.paymentProgress)}</span>
-                          )}
-                        </div>
-                        {game.paymentProgress === null ? (
-                          <Button
-                            variant="ghost"
-                            className="h-auto! min-h-[44px] min-w-[44px] px-2! py-1 text-xs underline underline-offset-2"
-                            aria-label={`Retry payment check for ${game.gameName}`}
-                            onClick={(event) => {
-                              event.currentTarget.parentElement?.focus();
-                              setGames((current) => current.map((row) =>
-                                row.gameId === game.gameId ? { ...row, paymentProgress: undefined } : row
-                              ));
-                            }}
-                          >Retry</Button>
-                        ) : null}
+        <div className={`mt-8 grid grid-cols-1 items-start gap-8 ${showHistory && showFriendsCard ? "@min-[52rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : ""}`}>
+          {showHistory ? <section aria-labelledby="history-title" className="min-w-0">
+            <h2 id="history-title" className="app-display-title mb-4 text-xl @min-[18rem]:text-2xl">Game history</h2>
+            <div className="border-y border-(--ante-border) bg-(--ante-surface)">
+              {sectionErrors["Recent games"] ? <p className="px-5 py-8 text-sm text-gray-600">Game history is unavailable. Use Retry dashboard to load your results.</p> : games.length ? (
+                <ul className="divide-y divide-(--ante-border)">
+                  {games.map((game) => (
+                    <li key={game.gameId} className="px-4 py-3 wrap-anywhere sm:px-5">
+                      <div className="grid items-baseline gap-x-3 @min-[18rem]:grid-cols-[minmax(0,1fr)_auto]">
+                        <Link
+                          href={`/game/${game.gameCode}`}
+                          className="flex min-h-11 min-w-0 items-center py-2 wrap-anywhere font-semibold text-gray-950 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)"
+                        >
+                          <span className="min-w-0">{game.gameName}</span>
+                        </Link>
+                        <p className={`font-semibold tabular-nums @min-[18rem]:text-right ${resultClass(game.netResult)}`}>
+                          {formatSignedNet(game.netResult)}
+                        </p>
                       </div>
-                      <Link
-                        href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}&rematch=${encodeURIComponent(game.gameCode)}`}
-                        aria-label={`Play ${game.gameName} again`}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 text-xs font-semibold text-gray-600 transition hover:text-gray-950 hover:underline"
-                      >
-                        Rematch
-                      </Link>
+                      <p className="flex flex-wrap gap-x-2 gap-y-1 text-sm tabular-nums text-gray-600">
+                        <time dateTime={game.date.toISOString()}>{game.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>
+                        <span>{game.playerCount} {game.playerCount === 1 ? "seat" : "seats"} · {formatCurrency(game.buyInAmount)} buy-in</span>
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
+                        <div tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-xs text-gray-700 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
+                          <div aria-live="polite">
+                            {game.paymentProgress ? (
+                              <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className="inline-flex min-h-11 items-center py-1 font-medium underline underline-offset-2">
+                                {paymentLabel(game.paymentProgress)}
+                              </Link>
+                            ) : (
+                              <span className="py-1">{paymentLabel(game.paymentProgress)}</span>
+                            )}
+                          </div>
+                          {game.paymentProgress === null ? (
+                            <Button
+                              variant="ghost"
+                              className="h-auto! min-h-[44px] min-w-[44px] px-2! py-1 text-xs underline underline-offset-2"
+                              aria-label={`Retry payment check for ${game.gameName}`}
+                              onClick={(event) => {
+                                event.currentTarget.parentElement?.focus();
+                                setGames((current) => current.map((row) =>
+                                  row.gameId === game.gameId ? { ...row, paymentProgress: undefined } : row
+                                ));
+                              }}
+                            >Retry</Button>
+                          ) : null}
+                        </div>
+                        <Link
+                          href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}&rematch=${encodeURIComponent(game.gameCode)}`}
+                          aria-label={`Play ${game.gameName} again`}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 text-xs font-semibold text-gray-600 transition hover:text-gray-950 hover:underline"
+                        >
+                          Rematch
+                        </Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="px-4 py-6 sm:px-5">
+                  <p className="font-medium text-gray-950">No final results yet</p>
+                  <p className="mt-1 text-sm text-gray-600">Finished tables will appear here with your result and payment status.</p>
+                </div>
+              )}
+              {showStats ? (
+                <dl aria-label="Poker statistics" className="flex flex-wrap gap-x-6 gap-y-2 border-t border-(--ante-border) px-4 py-4 text-sm sm:px-5">
+                  {tableStats.filter((item) => !item.multiGame || stats.gamesPlayed > 1).map((item) => (
+                    <div key={item.label} className="flex flex-wrap items-baseline gap-x-2">
+                      <dt className="text-gray-600">{item.label}</dt>
+                      <dd className={`font-semibold tabular-nums ${item.tone}`}>{item.value}</dd>
                     </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="px-4 py-4 sm:px-5">
-                <p className="text-sm font-medium text-gray-700">No final results yet</p>
-              </div>
-            )}
-            {showStats ? (
-              <dl aria-label="Poker statistics" className="flex flex-wrap gap-x-6 gap-y-2 border-t border-gray-100 bg-gray-50 px-4 py-3 text-sm sm:px-5">
-                {tableStats.filter((item) => !item.multiGame || stats.gamesPlayed > 1).map((item) => (
-                  <div key={item.label} className="flex flex-wrap items-baseline gap-x-2">
-                    <dt className="text-gray-600">{item.label}</dt>
-                    <dd className={`font-semibold tabular-nums ${item.tone}`}>{item.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
-          </Card> : null}
+                  ))}
+                </dl>
+              ) : null}
+            </div>
+          </section> : null}
 
-          {showFriendsCard ? <Card padding="none" className="@container">
+          {showFriendsCard ? <section className="@container border-y border-(--ante-border)">
             <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-gray-100 px-[16px] py-3 @min-[24rem]:px-5">
               <div>
                 <h2 className="font-semibold text-gray-950">Friends</h2>
@@ -567,12 +552,10 @@ export default function DashboardPage() {
                 ))}
               </ol>
             ) : null}
-          </Card> : (
-            <Link href="/friends" className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-gray-800 underline underline-offset-4">Find friends</Link>
-          )}
-        </div>}
+          </section> : null}
+        </div>
 
-        <details className="mt-6 rounded-xl border border-gray-200 bg-white px-[16px] pb-0 open:pb-4 @min-[36rem]:px-5">
+        <details className="mt-8 border-t border-(--ante-border) pb-0 open:pb-4">
           <summary className="app-touch-row cursor-pointer py-2 text-sm font-medium text-gray-800">Account data and deletion</summary>
           <p className="mt-3 text-sm leading-6 text-gray-600">Export your profile, templates, hosted game details, final results, friendships, invitations, and feedback.</p>
           <p className="mt-2 text-sm leading-6 text-gray-600">The export does not include detailed buy-in, cash-out, or payment ledgers. Support handles account deletion requests; deletion is not immediate.</p>

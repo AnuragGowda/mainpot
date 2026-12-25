@@ -9,7 +9,6 @@ import type { FormEvent } from "react";
 import SiteNav from "@/components/SiteNav";
 import GoogleMark from "@/components/GoogleMark";
 import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import {
   claimAnonymousAccountTransfer,
@@ -220,20 +219,8 @@ export default function SignInPage() {
   return (
     <div className="min-h-screen bg-(--ante-canvas)">
       <SiteNav />
-      <main tabIndex={-1} id="main-content" className="mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-12 px-[16px] py-10 wrap-anywhere sm:px-6 sm:py-14 lg:grid-cols-[1fr_440px] lg:py-20">
-        <section className="hidden lg:block">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gray-700">
-            Keep your history
-          </p>
-          <h2 className="app-display-title mt-4 max-w-xl text-5xl">
-            Your games. Your results. One place.
-          </h2>
-          <p className="mt-5 max-w-lg text-lg leading-8 text-gray-600">
-            Create an account or sign in to save results, find regular players, and track your record over time.
-          </p>
-        </section>
-
-        <Card padding="none" className="min-w-0 p-[20px] sm:p-8">
+      <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-md px-[16px] py-8 wrap-anywhere sm:px-6 sm:py-14">
+        <div className="min-w-0 border-y border-(--ante-border) py-6">
           {!isSupabaseConfigured ? (
             <div className="text-center">
               <h1 className="app-display-title text-2xl">
@@ -248,9 +235,6 @@ export default function SignInPage() {
               >
                 Start a game
               </Link>
-              <p className="mt-4 text-xs text-gray-600">
-                Account history and live sync are unavailable in this setup.
-              </p>
             </div>
           ) : accountReady ? (
             <div className="py-8 text-center">
@@ -280,10 +264,10 @@ export default function SignInPage() {
           ) : (
             <>
               <h1 className="app-display-title text-2xl">
-                {mode === "signin" ? "Welcome back" : "Create your account"}
+                {mode === "signin" ? "Sign in" : "Create your account"}
               </h1>
               <p className="mt-1.5 text-sm text-gray-500">
-                {mode === "signin" ? "View your saved games and results." : "Save games and track results over time."}
+                {mode === "signin" ? "Open your saved tables and results." : "Save your poker results and find the players you play with."}
               </p>
               {authError ? <p role="alert" className="mt-4 text-sm font-medium text-red-700">{authError}</p> : null}
               {authStatus ? <p aria-live="polite" className="mt-4 text-sm text-gray-600">{authStatus}</p> : null}
@@ -305,27 +289,27 @@ export default function SignInPage() {
                 {mode === "signup" ? (
                   <Input label="Display name" disabled={!isHydrated} value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" placeholder="Alex" maxLength={PLAYER_NAME_MAX_LENGTH} />
                 ) : null}
-                <Input label="Email" disabled={!isHydrated} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required placeholder="you@example.com" />
-                <Input label="Password" disabled={!isHydrated || loading} type="password" value={password} onChange={(event) => { setPassword(event.target.value); setAllowUncheckedPassword(false); }} autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={6} required placeholder="At least 6 characters" />
+                <Input label="Email" disabled={!isHydrated} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required />
+                <Input label="Password" disabled={!isHydrated || loading} type="password" value={password} onChange={(event) => { setPassword(event.target.value); setAllowUncheckedPassword(false); }} autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={6} required hint={mode === "signup" ? "At least 6 characters" : undefined} />
                 <Button type="submit" disabled={!isHydrated} fullWidth loading={loading}>
                   {mode === "signin" ? "Sign in" : "Create account"}
                 </Button>
               </form>
 
               {mode === "signin" ? (
-                <button type="button" onClick={handleMagicLink} disabled={!isHydrated || loading} className="mt-4 w-full text-sm text-gray-600 hover:text-gray-950 disabled:opacity-50">
-                  Forgot your password? <span className="font-medium text-gray-900">Get a sign-in link</span>
+                <button type="button" onClick={handleMagicLink} disabled={!isHydrated || loading} className="mt-3 min-h-11 w-full py-2 text-left text-sm text-gray-700 underline underline-offset-4 hover:text-gray-950 disabled:opacity-50">
+                  Get a sign-in link instead
                 </button>
               ) : null}
-              <p className="mt-6 text-center text-sm text-gray-500">
+              <p className="mt-3 flex flex-wrap items-center gap-x-2 border-t border-(--ante-border) pt-3 text-sm text-gray-600">
                 {mode === "signin" ? "New to Mainpot?" : "Already have an account?"}{" "}
-                <button type="button" disabled={!isHydrated || loading} onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setAllowUncheckedPassword(false); setAuthError(null); setAuthStatus(null); }} className="font-medium text-gray-900 hover:text-gray-600 disabled:opacity-50">
+                <button type="button" disabled={!isHydrated || loading} onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setAllowUncheckedPassword(false); setAuthError(null); setAuthStatus(null); }} className="min-h-11 py-2 text-left font-medium text-gray-900 underline underline-offset-4 hover:text-gray-600 disabled:opacity-50">
                   {mode === "signin" ? "Create an account" : "Sign in"}
                 </button>
               </p>
             </>
           )}
-        </Card>
+        </div>
       </main>
     </div>
   );

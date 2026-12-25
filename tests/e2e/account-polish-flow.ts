@@ -17,7 +17,16 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
   let primaryError: unknown;
 
   try {
-    await page.goto("/signin");
+    const initialViewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/");
+    const signInLink = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Sign in", exact: true });
+    await expect(signInLink.getByText("Sign in", { exact: true })).toBeInViewport();
+    expect((await signInLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await signInLink.press("Enter");
+    await expect(page).toHaveURL(/\/signin$/);
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    if (initialViewport) await page.setViewportSize(initialViewport);
     await page.getByRole("button", { name: "Create an account", exact: true }).click();
     await page.getByLabel("Display name", { exact: true }).fill("Account Casey");
     await page.getByLabel("Email", { exact: true }).fill(email);
@@ -71,6 +80,11 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     expect(await gameTitle.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
+    const accountNav = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(accountNav.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(accountNav.getByRole("link", { name: "Friends", exact: true }).getByText("Friends", { exact: true })).toBeInViewport();
+    await expect(accountNav.getByRole("link", { name: "New game", exact: true })).toHaveCount(0);
+    await expect(accountNav.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeInViewport();
     await expect(page.getByText(/Best win/)).toHaveCount(0);
     await page.getByRole("button", { name: "Edit profile" }).click();
