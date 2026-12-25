@@ -180,7 +180,7 @@ export default function JoinGamePage() {
   return (
     <GameSetupShell
       title={preview ? "Confirm your table" : "Join a table"}
-      description={preview ? undefined : "Enter the host’s six-character code or paste an invite link."}
+      description={preview ? undefined : "Enter the room code or paste an invite link."}
     >
       <Card padding="none" className="space-y-4 px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
         {preview ? (

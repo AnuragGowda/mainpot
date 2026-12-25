@@ -50,15 +50,15 @@ export default function RegularRoster({
   }
 
   return (
-    <details open={names.length > 0 || undefined} className="min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3">
+    <details open={names.length > 0 || undefined} className="min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-[12px]">
       <summary className="app-touch-row cursor-pointer rounded-sm py-2 text-sm font-medium text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2">
         {names.length ? "Players tonight" : "Add regulars (optional)"}
       </summary>
       <fieldset disabled={disabled} className="min-w-0 pb-3">
         <legend className="sr-only">Players tonight</legend>
         <p className="text-xs leading-5 text-gray-600">
-          Include the players who are coming. Their seats start at $0.
-          {canShareSeats ? " To join on their phones, each player needs their private link from the Manage menu." : ""}
+          Seats start at $0.
+          {canShareSeats ? " Share each private seat link from Manage." : ""}
         </p>
         {names.length ? (
           <ul className="mt-2 divide-y divide-gray-200">
@@ -68,7 +68,7 @@ export default function RegularRoster({
               const isHost = key === lobbyNameKey(hostName);
               return (
                 <li key={key}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-gray-900">
+                  <label className="grid min-h-11 cursor-pointer grid-cols-[16px_minmax(0,1fr)] items-start gap-x-[10px] py-2.5 text-sm leading-6 text-gray-900">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -76,7 +76,7 @@ export default function RegularRoster({
                       onChange={() => onChange(checked
                         ? selected.filter((regular) => lobbyNameKey(regular) !== key)
                         : [...selected, name])}
-                      className="h-4 w-4 shrink-0 accent-gray-950"
+                      className="mt-[0.5lh] size-[16px] -translate-y-1/2 accent-gray-950"
                     />
                     <span className="min-w-0 [overflow-wrap:anywhere]"><bdi>{name}</bdi>{isHost ? " (host)" : ""}</span>
                   </label>

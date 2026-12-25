@@ -1,4 +1,5 @@
 export const GAME_NAME_MAX_LENGTH = 40;
+export const TEMPLATE_NAME_MAX_LENGTH = 80;
 export const PLAYER_NAME_MAX_LENGTH = 32;
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 24;
@@ -19,7 +20,7 @@ export function lobbyNameKey(value: string): string {
 export const DUPLICATE_LOBBY_NAME_MESSAGE = "That name is already used at this table. Choose a different name. If the host already added you, ask them before creating another seat.";
 
 interface HumanNameOptions {
-  label: "Game name" | "Player name" | "Display name";
+  label: "Game name" | "Player name" | "Display name" | "Template name" | "Saved game name";
   maxLength: number;
   requiredMessage?: string;
   optional?: boolean;

@@ -20,6 +20,7 @@ import { markPostGameEntry } from "@/lib/push-client";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import {
   GAME_NAME_MAX_LENGTH,
+  TEMPLATE_NAME_MAX_LENGTH,
   lobbyNameKey,
   PLAYER_NAME_MAX_LENGTH,
   validateGameName,
@@ -226,7 +227,6 @@ export default function CreateGamePage() {
   return (
     <GameSetupShell
       title={showResume ? `Unfinished ${resumeGames.length === 1 ? "table" : "tables"}` : "Start a game"}
-      description={showResume ? undefined : "Set the buy-in, then invite players."}
     >
       {showResume ? (
         <div className="space-y-3 [&>section]:max-w-none [&>section_button]:min-h-11">
@@ -252,10 +252,12 @@ export default function CreateGamePage() {
           </Button>
         </div>
       ) : null}
-      <div id="new-table-form" hidden={showResume} className="space-y-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0">
+      <div id="new-table-form" hidden={showResume} className="space-y-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] has-[>details[open]]:pb-0 sm:pb-0">
+        {canSaveTemplate && templates.length > 0 && !loading ? (
+          <TemplateManager templates={templates} onChanged={setTemplates} />
+        ) : null}
         {resumeGames.length ? (
-          <div className="space-y-1">
-            <p className="text-sm leading-5 text-gray-600">Starting a new table keeps your unfinished tables available.</p>
+          <div className="peer-open/templates:hidden">
             <Button
               variant="ghost"
               className="px-2"
@@ -269,8 +271,8 @@ export default function CreateGamePage() {
             </Button>
           </div>
         ) : null}
-        {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <Card padding="none" className="px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
+        {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="peer-open/templates:hidden rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
+        <Card padding="none" className="peer-open/templates:hidden px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
           <form aria-label="Game details" onSubmit={handleSubmit} onChange={() => setShowNewTable(true)} noValidate className="min-w-0 space-y-3 sm:space-y-4">
             {templates.length ? (
               <Suspense fallback={null}>
@@ -347,11 +349,10 @@ export default function CreateGamePage() {
               </label>
               {saveTemplate ? (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <Input label="Template name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="Friday game" maxLength={GAME_NAME_MAX_LENGTH} />
+                  <Input label="Template name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="Friday game" maxLength={TEMPLATE_NAME_MAX_LENGTH} />
                   <Input label="Preferred roster" value={preferredRoster} onChange={(event) => setPreferredRoster(event.target.value)} placeholder="Alex, Sam, Jordan" />
                 </div>
               ) : null}
-              {saveTemplate ? <p className="mt-2 text-xs leading-5 text-gray-500">The preferred roster is suggested each time you use this template.</p> : null}
             </fieldset> : null}
             {rematchLoading ? <p role="status" className="text-sm text-gray-600">Loading last game’s players…</p> : null}
             {rematchError ? <p role="status" className="text-sm text-gray-600">Could not load last game’s players. You can include them below.</p> : null}
@@ -382,18 +383,13 @@ export default function CreateGamePage() {
             </div>
           </form>
         </Card>
-        <div className="text-sm leading-5 text-gray-600">
+        <div className="peer-open/templates:hidden text-sm leading-5 text-gray-600">
           <p>Mainpot suggests who owes whom. If someone collected cash buy-ins, work out that payout separately.</p>
           <details className="mt-1">
             <summary className="app-touch-row cursor-pointer font-medium text-gray-700">Guest game limits</summary>
             <p>Guests can keep two unfinished tables open. Resume or finish one before starting another, or sign in for more history.</p>
           </details>
         </div>
-        {canSaveTemplate ? (
-          <div className="[overflow-wrap:anywhere]">
-            <TemplateManager templates={templates} onChanged={setTemplates} />
-          </div>
-        ) : null}
       </div>
     </GameSetupShell>
   );

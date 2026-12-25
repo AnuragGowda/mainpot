@@ -6,6 +6,27 @@ import type { BuyIn, Game, GameEvent, Player } from "../../lib/types";
 test.describe("entry and calculator safeguards", () => {
   test.use({ serviceWorkers: "block" });
 
+  test("keeps wrapped roster names aligned with their checkboxes", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/create");
+    await page.getByText("Add regulars (optional)", { exact: true }).press("Enter");
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const name = "Alexandria Fitzsimons-Waterson";
+    const draft = page.getByLabel("New player", { exact: true });
+    await draft.fill(name);
+    await draft.press("Enter");
+    const check = page.getByRole("checkbox", { name, exact: true });
+    await expect(check).toBeChecked();
+    const text = page.getByText(name, { exact: true });
+    const box = (await check.boundingBox())!;
+    const nameBox = (await text.boundingBox())!;
+    expect(nameBox.height).toBeGreaterThan(40);
+    expect(Math.abs(box.y - nameBox.y)).toBeLessThan(16);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await check.press("Space");
+    await expect(check).not.toBeChecked();
+  });
+
   test("protects a collapsed draft and a renamed host before opening a table", async ({ page }) => {
     await page.goto("/create");
     const create = page.getByRole("button", { name: "Create game", exact: true });
@@ -249,7 +270,7 @@ test.describe("entry and calculator safeguards", () => {
     const code = page.url().split("/").at(-1)!;
     await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
     await page.goto(`/game/${code}`);
-    await expect(page.getByText(/ask them for your private seat link/i)).toBeVisible();
+    await expect(page.getByText(/use your private link/i)).toBeVisible();
     await page.getByLabel("Your name").fill("JORDAN  DOE");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
     await expect(page.getByText(/that name is already used/i)).toBeVisible();

@@ -295,37 +295,27 @@ export default function GameHeader({
             </div>
           ) : (
             <>
-              <div className="mx-auto mt-2 w-fit max-w-full rounded-xl border border-gray-200 bg-white p-[8px]">
+              <div className="mx-auto w-fit max-w-full bg-white">
                 {inviteUrl ? (
                   <QRCodeSVG
                     value={inviteUrl}
                     title={`QR code for room ${game.code}`}
                     size={196}
                     className="h-auto max-w-full"
-                    level="H"
+                    level="M"
                     marginSize={4}
                     bgColor="#ffffff"
                     fgColor="#111512"
-                    imageSettings={{
-                      src: "/icon.svg",
-                      height: 36,
-                      width: 36,
-                      excavate: true,
-                    }}
                   />
                 ) : (
                   <div className="h-[196px] w-[196px] animate-pulse rounded-lg bg-gray-100" />
                 )}
               </div>
 
-              <div className="mt-3 text-center">
-                <p className="text-xs uppercase tracking-widest text-gray-500">Room code</p>
-                <p className="mt-1 whitespace-nowrap font-mono text-xl font-semibold tracking-[0.14em] text-gray-950">{game.code}</p>
-              </div>
-
-              <p className="mt-2 text-center text-xs text-gray-600">
-                Scan with your camera · no account required
-              </p>
+              <dl className="text-center">
+                <dt className="text-sm text-gray-600">Room code</dt>
+                <dd className="mt-1 font-mono text-xl font-semibold tracking-wider text-gray-950">{game.code}</dd>
+              </dl>
 
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={handleCopy} className="h-auto min-h-11 flex-[1_0_auto] px-2 py-2">Copy code</Button>

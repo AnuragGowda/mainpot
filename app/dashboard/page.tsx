@@ -64,7 +64,7 @@ function resultClass(value: number) {
 
 function paymentLabel(progress: GameHistory["paymentProgress"]) {
   if (progress === undefined) return "Checking payments…";
-  if (progress === null) return "Payment progress unavailable · open game";
+  if (progress === null) return "Payment status unavailable";
   if (progress.total === 0) return "No transfers required";
   return `${progress.markedSent}/${progress.total} ${progress.total === 1 ? "payment" : "payments"} marked sent`;
 }
@@ -310,7 +310,7 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f7f8f6]">
+      <div className="min-h-screen bg-(--ante-canvas)">
         <SiteNav />
         <main tabIndex={-1} id="main-content"><LoadingDashboard /></main>
       </div>
@@ -319,7 +319,7 @@ export default function DashboardPage() {
 
   if (loadError) {
     return (
-      <div className="min-h-screen bg-[#f7f8f6]">
+      <div className="min-h-screen bg-(--ante-canvas)">
         <SiteNav />
         <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
           <Card className="text-center">
@@ -334,16 +334,17 @@ export default function DashboardPage() {
 
   if (!user) return null;
 
-  const statCards = [
-    { label: "Total result", value: formatSignedNet(stats.totalPL), tone: resultClass(stats.totalPL) },
+  const statsCoveredByHistory = stats.gamesPlayed === 1 && games.length === 1 && games[0].netResult === stats.totalPL;
+  const tableStats = [
+    { label: "Total result", value: formatSignedNet(stats.totalPL), tone: resultClass(stats.totalPL), duplicate: statsCoveredByHistory },
     { label: "Games played", value: String(stats.gamesPlayed), tone: "text-gray-950" },
     { label: "Win rate", value: `${stats.winRate}%`, tone: "text-gray-950" },
-    { label: "Average game", value: formatSignedNet(stats.avgPL), tone: resultClass(stats.avgPL) },
+    { label: "Average game", value: formatSignedNet(stats.avgPL), tone: resultClass(stats.avgPL), duplicate: statsCoveredByHistory },
   ];
   const isFirstUse = Object.keys(sectionErrors).length === 0 && stats.gamesPlayed === 0 && games.length === 0 && friendStats.length === 0 && unfinishedGames.length === 0;
 
   return (
-    <div className="min-h-screen bg-[#f7f8f6]">
+    <div className="min-h-screen bg-(--ante-canvas)">
       <SiteNav />
       <main tabIndex={-1} id="main-content" className="@container mx-auto w-full max-w-6xl px-[16px] py-8 wrap-anywhere sm:px-6 sm:py-12">
         {!editing && <section className="flex flex-col gap-5 @min-[40rem]:flex-row @min-[40rem]:items-center @min-[40rem]:justify-between">
@@ -364,7 +365,7 @@ export default function DashboardPage() {
             <Button ref={editButton} variant="secondary" disabled={refreshing || Boolean(sectionErrors.Profile)} onClick={startEditing}>
               Edit profile
             </Button>
-            {!isFirstUse && <Link href="/create" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-950 px-4 text-sm font-medium text-white transition hover:bg-gray-800">
+            {!isFirstUse && <Link href="/create" className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition ${unfinishedGames.length ? "text-gray-800 underline underline-offset-4 hover:text-gray-950" : "bg-gray-950 text-white hover:bg-gray-800"}`}>
               New game
             </Link>}
           </div>
@@ -382,7 +383,6 @@ export default function DashboardPage() {
         {!editing && unfinishedGames.length ? (
           <section aria-label="Your unfinished games" className="mt-7">
             <h2 className="text-lg font-semibold text-gray-950">Pick up where you left off</h2>
-            <p className="mt-1 text-sm text-gray-600">These games stay saved when you start another table.</p>
             <div className="mt-3 grid grid-cols-1 gap-3 @min-[38rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
               {unfinishedGames.map((game) => <ResumeGameCard key={game.id} game={{ code: game.code, name: game.name, status: game.status === "settling" ? "settling" : "active" }} />)}
             </div>
@@ -448,21 +448,15 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
-        {!isFirstUse && !sectionErrors.Statistics ? <section aria-label="Poker statistics" className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 sm:gap-4 lg:grid-cols-4">
-          {statCards.map((item) => (
-            <Card key={item.label} padding="sm" className="min-w-0 rounded-xl">
-              <p className="text-xs font-medium uppercase tracking-wider text-gray-500">{item.label}</p>
-              <p className={`mt-3 min-w-0 break-words text-2xl font-semibold tracking-tight tabular-nums ${item.tone}`}>{item.value}</p>
-            </Card>
-          ))}
-        </section> : null}
-
         {isFirstUse ? (
           <Card padding="none" className="mt-6 flex flex-col gap-4 p-[16px] @min-[36rem]:flex-row @min-[36rem]:items-center @min-[36rem]:justify-between">
-            <h2 className="font-semibold text-gray-950">Start your first table</h2>
+            <div className="space-y-1">
+              <h2 className="font-semibold text-gray-950">Start your first table</h2>
+              <p className="text-sm text-gray-600">Finished games and payment status will appear here.</p>
+            </div>
             <div className="flex flex-wrap gap-2">
-              <Link href="/create" className="inline-flex h-10 items-center justify-center rounded-lg bg-gray-950 px-3 text-sm font-medium text-white hover:bg-gray-800">New game</Link>
-              <Link href="/friends" className="inline-flex h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 hover:bg-gray-50">Find friends</Link>
+              <Link href="/create" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-950 px-3 text-sm font-medium text-white hover:bg-gray-800">New game</Link>
+              <Link href="/friends" className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-gray-800 underline underline-offset-4 hover:text-gray-950">Find friends</Link>
             </div>
           </Card>
         ) : <div className="mt-6 grid grid-cols-1 items-start gap-6 @min-[56rem]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
@@ -504,7 +498,7 @@ export default function DashboardPage() {
                 ))}
               </ul>
             ) : (
-              <div className="px-6 py-14 text-center">
+              <div className="px-4 py-4 sm:px-5">
                 <p className="text-sm font-medium text-gray-700">No final results yet</p>
               </div>
             )}
@@ -515,6 +509,16 @@ export default function DashboardPage() {
                 )}>Retry payment check</Button>
               </div>
             )}
+            {!sectionErrors.Statistics && stats.gamesPlayed > 0 ? (
+              <dl aria-label="Poker statistics" className="flex flex-wrap gap-x-6 gap-y-2 border-t border-gray-100 bg-gray-50 px-4 py-3 text-sm sm:px-5">
+                {tableStats.filter((item) => !item.duplicate).map((item) => (
+                  <div key={item.label} className="flex flex-wrap items-baseline gap-x-2">
+                    <dt className="text-gray-600">{item.label}</dt>
+                    <dd className={`font-semibold tabular-nums ${item.tone}`}>{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
           </Card>
 
           <Card padding="none" className="@container">
@@ -547,8 +551,8 @@ export default function DashboardPage() {
           </Card>
         </div>}
 
-        <details className="mt-6 rounded-xl border border-gray-200 bg-white px-[16px] py-4 @min-[36rem]:px-5">
-          <summary className="cursor-pointer font-semibold text-gray-950">Account data and deletion</summary>
+        <details className="mt-6 rounded-xl border border-gray-200 bg-white px-[16px] pb-0 open:pb-4 @min-[36rem]:px-5">
+          <summary className="app-touch-row cursor-pointer py-2 text-sm font-medium text-gray-800">Account data and deletion</summary>
           <p className="mt-3 text-sm leading-6 text-gray-600">Export your profile, templates, hosted game details, final results, friendships, invitations, and feedback.</p>
           <p className="mt-2 text-sm leading-6 text-gray-600">The export does not include detailed buy-in, cash-out, or payment ledgers. Support handles account deletion requests; deletion is not immediate.</p>
           <div className="mt-4 flex flex-wrap gap-3 [&_button]:h-auto [&_button]:min-h-11 [&_button]:py-2">

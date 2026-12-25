@@ -13,7 +13,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
   const email = `account-polish-${suffix}@example.com`;
   const password = `AccountPolish-${suffix}`;
   const originalTemplateName = "Friday regulars";
-  const updatedTemplateName = "Saturday regulars";
+  const updatedTemplateName = "Saturday Night Home Game for the East Village and Lower East Side Poker Regulars";
   let primaryError: unknown;
 
   try {
@@ -57,7 +57,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.goto("/dashboard");
     const gameTitle = page.getByRole("link", { name: "Account polish game", exact: true });
     await expect(gameTitle).toBeVisible();
-    await expect(page.getByText("Payment progress unavailable · open game")).toBeVisible();
+    await expect(page.getByText("Payment status unavailable")).toBeVisible();
     await page.getByRole("button", { name: "Retry payment check" }).click();
     const noTransfers = page.getByRole("link", { name: /No transfers required/ });
     await expect(noTransfers).toBeVisible();
@@ -107,8 +107,21 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Jordan", exact: true })).toBeVisible();
 
-    await page.getByText("Manage saved templates", { exact: true }).click();
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const manageTemplates = page.getByText("Manage saved templates", { exact: true });
+    const createGame = page.getByRole("button", { name: "Create game", exact: true });
+    const editTemplate = page.getByRole("button", { name: "Edit", exact: true });
+    const templateName = page.getByLabel("Template name", { exact: true });
+    await manageTemplates.press("Enter");
+    await expect(createGame).toBeHidden();
+    await editTemplate.press("Enter");
+    await expect(templateName).toBeFocused();
+    await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect(editTemplate).toBeFocused();
+    await manageTemplates.press("Enter");
+    await expect(createGame).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).toBeChecked();
+    await manageTemplates.press("Enter");
+    await editTemplate.press("Enter");
     await page.getByLabel("Template name", { exact: true }).fill(updatedTemplateName);
     await page.getByLabel("Saved game name", { exact: true }).fill("Saturday account game");
     await page.getByLabel("Saved buy-in", { exact: true }).fill("25");
