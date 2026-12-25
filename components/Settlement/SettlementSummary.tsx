@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ChevronRight,
   Copy,
@@ -62,6 +62,7 @@ function SettlementSummaryContents({
 }: SettlementSummaryProps) {
   const { toast } = useToast();
   const [showGameRecap, setShowGameRecap] = useState(false);
+  const recapTriggerRef = useRef<HTMLButtonElement>(null);
 
   const summaryText = buildSummaryText({
     game,
@@ -137,6 +138,7 @@ function SettlementSummaryContents({
       <>
         <section aria-label="Game recap">
           <Button
+            ref={recapTriggerRef}
             variant="secondary"
             onClick={() => setShowGameRecap(true)}
             aria-label="Customize and share your game card"
@@ -159,7 +161,7 @@ function SettlementSummaryContents({
             <ChevronRight aria-hidden className="h-4 w-4 shrink-0" />
           </Button>
         </section>
-        {showGameRecap ? <GameRecapDialog snapshot={snapshot} nets={nets} transfers={recapTransfers} featuredPlayerId={featuredPlayer?.id} onClose={() => setShowGameRecap(false)} /> : null}
+        {showGameRecap ? <GameRecapDialog snapshot={snapshot} nets={nets} transfers={recapTransfers} featuredPlayerId={featuredPlayer?.id} triggerRef={recapTriggerRef} onClose={() => setShowGameRecap(false)} /> : null}
       </>
     );
   }

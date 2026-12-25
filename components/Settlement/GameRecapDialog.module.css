@@ -1,3 +1,57 @@
+.available {
+  container: recap-space / size;
+}
+
+.body,
+.flow {
+  scroll-padding-block: 8px;
+}
+
+.privacyJump {
+  display: none;
+}
+
+/* Keep the preview and privacy controls in one scroll area when the persistent
+   header and primary action leave too little room for the full footer. */
+@container recap-space (max-height: 17rem) {
+  .flow {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .body {
+    flex: none;
+    overflow: visible;
+  }
+
+  .privacy {
+    padding-bottom: 8px;
+  }
+
+  .footer {
+    border-top: 1px solid var(--ante-border);
+    padding-top: 0;
+  }
+
+  .privacyJump {
+    display: inline-flex;
+  }
+}
+
+/* Very short landscape panes keep the existing whole-dialog scroll. */
+@media (max-height: 480px), (orientation: landscape) and (max-height: 600px) {
+  .available {
+    container-type: normal;
+  }
+
+  .available,
+  .flow,
+  .body {
+    flex: none;
+    overflow: visible;
+  }
+}
+
 /* On wide displays the preview and customization column share the same height.
    Cap the paper to the scroll area's actual block size, including enlarged text. */
 @media (min-width: 1024px) and (min-height: 601px) {

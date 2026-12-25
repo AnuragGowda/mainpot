@@ -26,7 +26,7 @@ const poses: Record<CharacterKind, {
   social: { tilt: -13, arms: 'M-127-7Q-199 11-220-73M130 13Q198 58 189 106', legs: 'M329 451Q329 519 347 546M457 456Q495 513 534 544', left: [347,546,0], right: [534,544,-4] },
   encore: { tilt: 10, arms: 'M-135 0Q-206 46-229 8M127 10Q188 46 224-28', legs: 'M329 462Q310 507 252 503M460 465Q453 522 458 546', left: [252,503,14], right: [458,546,0] },
   marathoner: { tilt: 15, arms: 'M-129-22Q-197-51-189 18M129-27Q188 10 207-57', legs: 'M334 450Q270 484 240 515M450 463Q517 473 487 538', left: [240,515,-20], right: [487,538,-12] },
-  correspondent: { tilt: -5, arms: 'M-131-3Q-189-20-197-111M128 62Q189 112 176 38', legs: 'M331 456Q324 510 319 546M466 463Q473 505 496 546', left: [319,546,0], right: [496,546,0] },
+  correspondent: { tilt: -5, arms: 'M-131-3Q-189-20-207-111M128 62Q189 112 176 38', legs: 'M331 456Q324 510 319 546M466 463Q473 505 496 546', left: [319,546,0], right: [496,546,0] },
 };
 
 const expressions: Record<CharacterKind, string> = {
@@ -128,7 +128,7 @@ function PropsAndHands({ kind }: { kind: CharacterKind }) {
       </Grip>
     </>;
     case 'correspondent': return <>
-      <g transform="translate(-197 -111) rotate(-17)" fill={paper} stroke={ink} strokeWidth="5">
+      <g transform="translate(-207 -111) rotate(-17)" fill={paper} stroke={ink} strokeWidth="5">
         <path d="M-17 4Q-24-8-22-25L-20-49Q-17-60-7-54L13-35 27-16 16 2 9 9Z"/>
         <path d="M-18 1 13 5 9 17-20 12Z"/>
         <rect x="-28" y="-133" width="80" height="115" rx="13" fill={ink}/>

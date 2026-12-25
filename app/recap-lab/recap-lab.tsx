@@ -44,6 +44,7 @@ export default function RecapLab() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const ref = useRef<SVGSVGElement>(null);
+  const editorTriggerRef = useRef<HTMLButtonElement>(null);
   const revealRef = useRef<RecapRevealHandle>(null);
   const exportLock = useRef(false);
   const example = examples[index];
@@ -120,12 +121,12 @@ export default function RecapLab() {
           <label className="mt-3 block text-sm text-gray-700">Example game
             <select value={index} disabled={busy} onChange={event => choose(Number(event.target.value))} className="mt-2 min-h-11 w-full rounded-xl border border-gray-300 bg-white px-3">{examples.map((item,i) => <option key={item.label} value={i}>{item.label}</option>)}</select>
           </label>
-          <button disabled={busy} onClick={() => setEditorOpen(true)} className="mt-4 min-h-11 text-sm font-medium text-gray-700 underline decoration-gray-300 underline-offset-4">Preview game editor</button>
+          <button ref={editorTriggerRef} disabled={busy} onClick={() => setEditorOpen(true)} className="mt-4 min-h-11 text-sm font-medium text-gray-700 underline decoration-gray-300 underline-offset-4">Preview game editor</button>
           <p className="mt-2 text-xs leading-5 text-gray-500">Fictional ledger data. Opens the actual game-end editor with this game’s facts and its own saved privacy settings. Fixture controls are absent from the product.</p>
         </div>
       </section>
     </div>
-    {editorOpen && <GameRecapDialog key={example.id} snapshot={snapshot} nets={nets} transfers={[]} featuredPlayerId="subject" onClose={() => setEditorOpen(false)}/>}
+    {editorOpen && <GameRecapDialog key={example.id} snapshot={snapshot} nets={nets} transfers={[]} featuredPlayerId="subject" triggerRef={editorTriggerRef} onClose={() => setEditorOpen(false)}/>}
     <details className="mt-12 border-t border-[#dedfdc] pt-5">
       <summary className="min-h-11 cursor-pointer text-sm font-medium text-gray-500">Earlier design references</summary>
       <p className="mt-2 text-xs text-gray-500">Historical design and copy, retained for comparison.</p>

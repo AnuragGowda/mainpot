@@ -350,6 +350,95 @@ test.describe("exact discrepancy at 320px", () => {
   });
 });
 
+test.describe("compact recap at enlarged text", () => {
+  test.use({ viewport: { width: 320, height: 568 }, reducedMotion: "reduce" });
+
+  test("keeps the card in view and scrolls privacy into keyboard reach", async ({ page }, info) => {
+    await seed(page);
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.getByRole("button", { name: "Review settlement" }).click();
+    await lockSettlement(page);
+
+    const open = page.getByRole("button", { name: "Customize and share your game card" });
+    await open.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Your game card" });
+    const close = dialog.getByRole("button", { name: "Close game recap" });
+    const share = dialog.getByRole("button", { name: "Share game card" });
+    const preview = dialog.getByRole("img");
+    const amounts = dialog.getByRole("checkbox", { name: "Show amounts and losses" });
+    await expect(close).toBeFocused();
+    await expect(dialog.getByRole("heading", { name: "Your game card" })).toBeInViewport({ ratio: 1 });
+    await expect(share).toBeInViewport({ ratio: 1 });
+    await expect(amounts).not.toBeInViewport();
+    await expect(amounts).not.toBeChecked();
+
+    const previewBox = (await preview.boundingBox())!;
+    const dock = dialog.locator("footer");
+    const dockTop = (await dock.boundingBox())!.y;
+    expect(dockTop - previewBox.y).toBeGreaterThan(315);
+    await page.screenshot({ path: info.outputPath("recap-compact-initial.png"), scale: "css" });
+
+    const privacyJump = dialog.getByRole("button", { name: "Privacy options" });
+    await expect(privacyJump).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Shift+Tab");
+    await expect(share).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(privacyJump).toBeFocused();
+    await privacyJump.press("Enter");
+    await expect(amounts).toBeFocused();
+    await expect(amounts).toBeInViewport({ ratio: 1 });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    expect((await dock.boundingBox())!.y).toBeCloseTo(dockTop);
+    await amounts.press("Space");
+    await expect(preview).toContainText(`−${maxAmount}`);
+    await amounts.press("Space");
+    await expect(preview).not.toContainText(/\$|MY NET RESULT/);
+    await page.screenshot({ path: info.outputPath("recap-compact-privacy.png"), scale: "css" });
+
+    await page.keyboard.press("Tab");
+    await expect(privacyJump).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(share).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+  });
+});
+
+test.describe("recap trigger focus on phone", () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+
+  test("restores the opener after keyboard Close, tap Close and Escape", async ({ page }) => {
+    await seed(page);
+    await page.getByRole("button", { name: "Review settlement" }).click();
+    await lockSettlement(page);
+
+    const open = page.getByRole("button", { name: "Customize and share your game card" });
+    const dialog = page.getByRole("dialog", { name: "Your game card" });
+    const close = dialog.getByRole("button", { name: "Close game recap" });
+
+    await open.press("Enter");
+    await expect(close).toBeFocused();
+    await close.press("Enter");
+    await expect(open).toBeFocused();
+
+    await page.getByRole("main").focus();
+    await open.tap();
+    await expect(close).toBeFocused();
+    await close.tap();
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+
+    await page.getByRole("main").focus();
+    await open.tap();
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+  });
+});
+
 test.describe("recap landscape reflow", () => {
   test.use({ viewport: { width: 667, height: 375 }, reducedMotion: "reduce" });
 

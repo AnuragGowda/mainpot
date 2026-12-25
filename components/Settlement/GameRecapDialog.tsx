@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Share2, X } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { ChevronRight, LoaderCircle, Share2, X } from "lucide-react";
 import { renderRecapPng } from "@/lib/recap-image";
 import { getRecapCharacter, getRecapSubject, recapCaption } from "@/lib/recap-characters";
 import Button from "@/components/ui/Button";
@@ -22,6 +22,7 @@ interface GameRecapDialogProps {
   nets: PlayerNet[];
   transfers: Transfer[];
   featuredPlayerId?: string;
+  triggerRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }
 
@@ -43,12 +44,14 @@ function GameRecapEditor({
   nets,
   transfers,
   featuredPlayerId,
+  triggerRef,
   onClose,
 }: GameRecapDialogProps) {
   const { toast } = useToast();
   const svgRef = useRef<SVGSVGElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const amountsRef = useRef<HTMLInputElement>(null);
   const data = deriveRecapData(snapshot, nets, transfers);
   const subjectId = featuredPlayerId ?? getRecapSubject(data)?.id;
   const sessionKey = recapSessionKey(data.gameId, subjectId);
@@ -59,18 +62,19 @@ function GameRecapEditor({
   const caption = recapCaption(character);
 
   useEffect(() => {
-    const previouslyFocused = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+    // Touch activation in WebKit can leave focus on the page before the dialog opens.
+    const trigger = triggerRef.current;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeButtonRef.current?.focus();
 
     return () => {
       document.body.style.overflow = previousOverflow;
-      previouslyFocused?.focus();
+      if (trigger?.isConnected && !trigger.disabled) {
+        trigger.focus();
+      }
     };
-  }, []);
+  }, [triggerRef]);
 
   useEffect(() => {
     function handleDialogKeyDown(event: KeyboardEvent) {
@@ -172,59 +176,83 @@ function GameRecapEditor({
       >
         <header className="flex shrink-0 items-center justify-between gap-[8px] border-b border-gray-200 bg-(--ante-surface) px-[16px] py-[8px] pt-[max(8px,env(safe-area-inset-top))] sm:px-6">
           <h2 id="game-recap-title" className="text-lg leading-tight font-semibold tracking-tight text-gray-950">Your game card</h2>
-          <button ref={closeButtonRef} type="button" onClick={onClose} aria-label="Close game recap" className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
+          <button ref={closeButtonRef} type="button" onClick={onClose} aria-label="Close game recap" className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-lg text-gray-500 transition motion-reduce:transition-none hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
             <X aria-hidden size={20} />
           </button>
         </header>
 
-        <div className={`${styles.recapBody} ${recapStyles.body} min-h-0 flex-1 overflow-y-auto overscroll-contain lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(18rem,40%)]`}>
-          <figure className={`${recapStyles.preview} mx-auto w-full max-w-[346px] px-[16px] py-[12px] lg:self-start`}>
-            <RecapStoryCard
-              ref={svgRef}
-              data={data}
-              privacy={privacy}
-              mode="summary"
-              featuredPlayerId={subjectId}
-              sharePreview
-            />
-          </figure>
+        <div className={`${recapStyles.available} flex min-h-0 flex-1 flex-col`}>
+          <div className={`${recapStyles.flow} flex min-h-0 flex-1 flex-col`}>
+            <div className={`${recapStyles.body} min-h-0 flex-1 overflow-y-auto overscroll-contain lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(18rem,40%)]`}>
+              <figure className={`${recapStyles.preview} mx-auto w-full max-w-[346px] px-[16px] py-[12px] lg:self-start`}>
+                <RecapStoryCard
+                  ref={svgRef}
+                  data={data}
+                  privacy={privacy}
+                  mode="summary"
+                  featuredPlayerId={subjectId}
+                  sharePreview
+                />
+              </figure>
 
-          <div className="min-w-0 border-t border-gray-200 bg-(--ante-surface) px-[16px] py-2 lg:border-l lg:border-t-0 lg:px-6 lg:py-4">
-            <details className="group">
-              <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
-                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none group-open:rotate-90" />
-                Customize stats
-              </summary>
-              <fieldset disabled={exporting} className="min-w-0">
-                <legend className="sr-only">Card stats</legend>
-                {([
-                  ["showResult", "Net result"],
-                  ["showPlayerCount", "Player count"],
-                  ["showDuration", "Game duration"],
-                  ["showRebuys", "Rebuys"],
-                ] as const).map(([key, label]) => (
-                  <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 border-t border-gray-100 py-2 text-sm text-gray-700 has-[:disabled]:cursor-default has-[:disabled]:text-gray-500">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
-                    <input type="checkbox" aria-label={`Show ${label.toLowerCase()}`} disabled={key === "showResult" && !privacy.showDollarAmounts} checked={key === "showResult" ? privacy.showDollarAmounts && privacy[key] !== false : privacy[key] !== false} onChange={(event) => setBoolean(key, event.target.checked)} className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950" />
-                  </label>
-                ))}
-              </fieldset>
-            </details>
+              <div className="min-w-0 border-t border-gray-200 bg-(--ante-surface) px-[16px] py-2 lg:border-l lg:border-t-0 lg:px-6 lg:py-4">
+                <details className="group">
+                  <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
+                    <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none group-open:rotate-90" />
+                    Customize stats
+                  </summary>
+                  <fieldset disabled={exporting} className="min-w-0">
+                    <legend className="sr-only">Card stats</legend>
+                    {([
+                      ["showResult", "Net result"],
+                      ["showPlayerCount", "Player count"],
+                      ["showDuration", "Game duration"],
+                      ["showRebuys", "Rebuys"],
+                    ] as const).map(([key, label]) => (
+                      <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 border-t border-gray-100 py-2 text-sm text-gray-700 has-[:disabled]:cursor-default has-[:disabled]:text-gray-500">
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+                        <input type="checkbox" aria-label={`Show ${label.toLowerCase()}`} disabled={key === "showResult" && !privacy.showDollarAmounts} checked={key === "showResult" ? privacy.showDollarAmounts && privacy[key] !== false : privacy[key] !== false} onChange={(event) => setBoolean(key, event.target.checked)} className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950" />
+                      </label>
+                    ))}
+                  </fieldset>
+                </details>
+              </div>
+            </div>
+            <div className={`${recapStyles.privacy} shrink-0 border-t border-gray-200 bg-(--ante-surface) px-[16px] pt-1.5 sm:px-6`}>
+              <div className="ml-auto max-w-sm">
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-[8px] py-[4px] text-sm leading-tight text-gray-800">
+                  <input ref={amountsRef} id="game-recap-amounts" type="checkbox" checked={privacy.showDollarAmounts && privacy.showLosses} disabled={exporting} onChange={(event) => setAmountsAndLosses(event.target.checked)} className="h-[18px] w-[18px] shrink-0 rounded border-gray-300 accent-gray-950" />
+                  Show amounts and losses
+                </label>
+                <p id="game-recap-description" className="text-xs leading-tight text-gray-600">Names stay private.</p>
+              </div>
+            </div>
           </div>
+          <footer className={`${styles.recapShare} ${recapStyles.footer} shrink-0 bg-(--ante-surface) px-[16px] pt-2 sm:px-6`}>
+            <div className="ml-auto max-w-sm">
+              <button
+                type="button"
+                aria-controls="game-recap-amounts"
+                disabled={exporting}
+                className={`${recapStyles.privacyJump} min-h-[44px] items-center rounded text-xs font-medium text-gray-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950`}
+                onClick={() => amountsRef.current?.focus()}
+              >
+                Privacy options
+              </button>
+              <Button
+                fullWidth
+                size="md"
+                aria-disabled={exporting}
+                aria-busy={exporting}
+                onClick={handleShare}
+                className="h-auto min-h-[44px] gap-[8px] px-[12px] py-[8px] leading-tight aria-disabled:cursor-wait aria-disabled:opacity-70 motion-reduce:transition-none motion-reduce:active:translate-y-0"
+                leftIcon={exporting ? <LoaderCircle aria-hidden size={17} className="shrink-0 motion-safe:animate-spin" /> : <Share2 aria-hidden size={17} className="shrink-0" />}
+              >
+                Share game card
+              </Button>
+            </div>
+          </footer>
         </div>
-
-        <footer className={`${styles.recapShare} shrink-0 border-t border-gray-200 bg-(--ante-surface) px-[16px] pt-1.5 sm:px-6`}>
-          <div className="ml-auto max-w-sm">
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-[8px] py-[4px] text-sm leading-tight text-gray-800">
-              <input type="checkbox" checked={privacy.showDollarAmounts && privacy.showLosses} disabled={exporting} onChange={(event) => setAmountsAndLosses(event.target.checked)} className="h-[18px] w-[18px] shrink-0 rounded border-gray-300 accent-gray-950" />
-              Show amounts and losses
-            </label>
-            <p id="game-recap-description" className="mb-[8px] text-xs leading-tight text-gray-600">Names stay private.</p>
-            <Button fullWidth size="md" loading={exporting} onClick={handleShare} className="h-auto min-h-[44px] gap-[8px] px-[12px] py-[8px] leading-tight" leftIcon={<Share2 aria-hidden size={17} className="shrink-0" />}>
-              Share game card
-            </Button>
-          </div>
-        </footer>
       </div>
     </div>
   );
