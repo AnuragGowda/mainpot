@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateRoomCode, normalizeRoomCode } from "./roomcode";
+import { generateRoomCode, normalizeRoomCode, readRoomCodeEntry } from "./roomcode";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -37,5 +37,30 @@ describe("normalizeRoomCode", () => {
     expect(normalizeRoomCode("https://mainpot.app/game/ABC234?x=1")).toBe(
       "ABC234"
     );
+  });
+});
+
+describe("readRoomCodeEntry", () => {
+  it.each([
+    "http://127.0.0.1:4363/01",
+    "https://mainpot.app/",
+    "https://mainpot.app/not-an-invite",
+    "https://mainpot.app/game/ABC234XYZ",
+    "https:/",
+    "//mainpot.app/",
+  ])("rejects a link without a complete room code: %s", (input) => {
+    expect(readRoomCodeEntry(input)).toBeNull();
+  });
+
+  it.each([
+    ["http27", "HTTP27"],
+    ["HTT", "HTT"],
+    ["ABC234XYZ", "ABC234"],
+    ["/game/AB-C 234/", "ABC234"],
+    ["https://mainpot.app/game/ABC234?source=fixture#invite", "ABC234"],
+    ["//fixture.example/game/ABC234", "ABC234"],
+    ["https://fixture.example/game/ABC123", "ABC123"],
+  ])("keeps typing and existing invite normalization: %s", (input, code) => {
+    expect(readRoomCodeEntry(input)).toBe(code);
   });
 });

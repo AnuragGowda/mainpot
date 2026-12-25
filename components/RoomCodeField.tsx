@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { InputProps } from "@/components/ui/Input";
 import Input from "@/components/ui/Input";
-import { normalizeRoomCode } from "@/lib/roomcode";
+import { looksLikeRoomInvite, normalizeRoomCode } from "@/lib/roomcode";
 
 export default function RoomCodeField({ onChange, ...props }: InputProps) {
   const [correction, setCorrection] = useState("");
@@ -19,13 +19,10 @@ export default function RoomCodeField({ onChange, ...props }: InputProps) {
       onChange={(event) => {
         const raw = event.currentTarget.value;
         const normalized = normalizeRoomCode(raw);
-        const looksLikeLink = /[/\\]/.test(raw);
         const removed = /[^A-HJ-NP-Z2-9\s-]/i.test(raw) && normalized !== raw.trim().toUpperCase();
-        if (looksLikeLink) {
-          setCorrection(normalized ? "" : "That link has no room code. Paste the full invite link.");
-        } else {
-          setCorrection(removed ? "Some characters were removed. Check the host’s code or paste the invite link." : "");
-        }
+        setCorrection(!looksLikeRoomInvite(raw) && removed
+          ? "Some characters were removed. Check the host’s code or paste the invite link."
+          : "");
         onChange?.(event);
       }}
       hint={(

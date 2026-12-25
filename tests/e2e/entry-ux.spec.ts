@@ -125,6 +125,72 @@ test.describe("entry and calculator safeguards", () => {
     await expect(page.getByRole("button", { name: "Open private seat link" })).toHaveCount(0);
   });
 
+  test("malformed invite links never look up a fabricated room code", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/join");
+    const submit = page.getByRole("button", { name: "View table details", exact: true });
+    await expect(submit).toBeEnabled();
+
+    const code = "HTTP27";
+    const title = "Invite regression table";
+    const local = await page.getByText(/Only tables saved in this browser/).isVisible();
+    const lookups: string[] = [];
+    if (local) {
+      await page.goto("/create");
+      await page.getByLabel("Your name", { exact: true }).fill("Casey");
+      await page.getByLabel("Game name", { exact: true }).fill(title);
+      await page.getByLabel("Buy-in amount", { exact: true }).fill("20");
+      await page.getByRole("button", { name: "Create game", exact: true }).click();
+      await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+      await page.evaluate((roomCode) => {
+        const store = JSON.parse(localStorage.getItem("ante_store")!) as { games: Game[] };
+        store.games[0].code = roomCode;
+        localStorage.setItem("ante_store", JSON.stringify(store));
+      }, code);
+      await page.goto("/join");
+    } else {
+      await page.route("**/rest/v1/rpc/get_game_by_code", async (route) => {
+        if (route.request().method() !== "POST") {
+          await route.continue();
+          return;
+        }
+        const { input_code: roomCode } = route.request().postDataJSON();
+        lookups.push(roomCode);
+        await route.fulfill({
+          json: roomCode === code ? [{ code, name: title, status: "active", host_name: "Casey", buy_in_amount: 20 }] : [],
+        });
+      });
+    }
+
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await page.getByLabel("Your name", { exact: true }).fill("Jordan");
+    const room = page.getByRole("textbox", { name: "Room code", exact: true });
+    await room.focus();
+    await page.keyboard.insertText(`${new URL(page.url()).origin}/01`);
+    await expect(room).toHaveValue("");
+    await expect(room).toBeFocused();
+    await expect(room).toHaveAccessibleDescription(/That link has no room code/);
+    await room.press("Enter");
+    await expect(room).toBeFocused();
+    await expect(room).toHaveAccessibleDescription(/Paste the full invite link/);
+    await expect(page.getByRole("heading", { name: "Confirm your table" })).toHaveCount(0);
+    expect(lookups).toEqual([]);
+
+    await room.pressSequentially(code.toLowerCase());
+    await expect(room).toHaveValue(code);
+    await room.press("Enter");
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeFocused();
+    if (!local) expect(lookups).toEqual([code]);
+
+    await page.getByRole("button", { name: "Change code" }).press("Enter");
+    await expect(room).toBeFocused();
+    await room.fill("");
+    await page.keyboard.insertText(`/game/${code}?from=fixture`);
+    await expect(room).toHaveValue(code);
+    await room.press("Enter");
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeFocused();
+  });
+
   test("puts Resume first and opens a fresh table deliberately without losing its draft", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/create");

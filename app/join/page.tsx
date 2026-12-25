@@ -11,12 +11,14 @@ import RoomCodeField from "@/components/RoomCodeField";
 import { useToast } from "@/components/ui/Toast";
 import { getGame, joinGame, usingLocalStorage } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
-import { normalizeRoomCode } from "@/lib/roomcode";
+import { normalizeRoomCode, readRoomCodeEntry } from "@/lib/roomcode";
 import { pastedSeatClaimPath } from "@/lib/seat-claim";
 import { getPlayerName, setActiveGame, setPlayerName } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { PLAYER_NAME_MAX_LENGTH, validatePlayerName } from "@/lib/name-validation";
 import type { Game } from "@/lib/types";
+
+const malformedInviteMessage = "That link has no room code. Paste the full invite link.";
 
 interface FormErrors {
   name?: string;
@@ -91,18 +93,16 @@ export default function JoinGamePage() {
       setJoinError(joinFailureMessage(err));
       return;
     }
-    // A pasted URL (e.g. ".../game/ABC123") extracts to the room code;
-    // otherwise keep a typing-friendly partial: uppercase, drop characters
-    // that can never appear in a code, cap at 6 characters.
-    const extracted = normalizeRoomCode(value);
-    if (extracted) {
-      setCode(extracted);
-      return;
-    }
-    setCode(value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, "").slice(0, 6));
+    const entry = readRoomCodeEntry(value);
+    setCode(entry ?? "");
+    if (entry === null) setErrors((current) => ({ ...current, code: malformedInviteMessage }));
   }
 
   function validateDetails() {
+    if (errors.code === malformedInviteMessage) {
+      document.getElementById("join-code")?.focus();
+      return null;
+    }
     const trimmedName = name.trim();
     const normalizedCode = normalizeRoomCode(code);
 

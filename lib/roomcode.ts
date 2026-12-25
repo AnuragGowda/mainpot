@@ -59,3 +59,32 @@ export function normalizeRoomCode(input: string): string {
   const token = candidate.match(/[A-Z0-9]{6}/);
   return token ? token[0] : "";
 }
+
+
+const URL_SCHEME = /^[A-Z][A-Z0-9+.-]*:/i;
+
+export function looksLikeRoomInvite(input: string): boolean {
+  return /[/\\]/.test(input) || URL_SCHEME.test(input.trim());
+}
+
+/** A malformed link must not fall back to characters from its URL. */
+export function readRoomCodeEntry(input: string): string | null {
+  if (!looksLikeRoomInvite(input)) {
+    return normalizeRoomCode(input) || input.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, "").slice(0, ROOM_CODE_LENGTH);
+  }
+
+  const link = input.trim().replaceAll("\\", "/");
+  try {
+    let path = link.split(/[?#]/)[0];
+    if (URL_SCHEME.test(link) || link.startsWith("//")) {
+      if (!/^(?:[A-Z][A-Z0-9+.-]*:)?\/\/[^/]/i.test(link)) return null;
+      path = new URL(link.startsWith("//") ? `https:${link}` : link).pathname;
+    }
+
+    const tail = path.split("/").filter(Boolean).at(-1) ?? "";
+    const code = decodeURIComponent(tail).replace(/[\s-]/g, "");
+    return code.length === ROOM_CODE_LENGTH && /^[A-Z0-9]+$/i.test(code) ? normalizeRoomCode(code) : null;
+  } catch {
+    return null;
+  }
+}
