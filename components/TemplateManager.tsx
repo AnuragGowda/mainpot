@@ -43,7 +43,7 @@ export default function TemplateManager({ templates, onChanged, open, onOpenChan
 
   return (
     <details
-      className="peer/templates open:rounded-lg open:border open:border-gray-200 open:bg-white open:px-[16px] open:pb-4"
+      className="peer/templates open:rounded-lg open:border open:border-(--ante-border) open:bg-(--ante-surface) open:px-[16px] open:pb-4"
       onToggle={(event) => onOpenChange(event.currentTarget.open)}
     >
       <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-sm py-2 text-sm font-medium text-gray-800 [&::-webkit-details-marker]:hidden">

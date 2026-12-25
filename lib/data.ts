@@ -2224,29 +2224,37 @@ export async function getGame(code: string): Promise<Game | null> {
   return usingLocalStorage() ? getGameLocal(code) : getGameSupabase(code);
 }
 
-/** Reuse only names, and only from a table the current viewer hosted. */
-export async function getRematchRoster(code: string): Promise<string[]> {
+export interface RematchSetup {
+  gameName: string;
+  players: string[];
+}
+
+/** Read the name and roster of a finished game the current viewer hosted. */
+export async function getRematchSetup(code: string): Promise<RematchSetup | null> {
   const normalized = normalizeRoomCode(code);
-  if (!normalized) return [];
+  if (!normalized) return null;
   if (usingLocalStorage()) {
     const store = loadStore();
     const game = store.games.find((candidate) => candidate.code === normalized
       && candidate.status === "ended" && candidate.host_session_id === getSessionId());
-    if (!game) return [];
-    return uniqueRosterNames(store.players
-      .filter((player) => player.game_id === game.id && !player.is_host)
-      .map((player) => player.name));
+    if (!game) return null;
+    return {
+      gameName: game.name,
+      players: uniqueRosterNames(store.players
+        .filter((player) => player.game_id === game.id && !player.is_host)
+        .map((player) => player.name)),
+    };
   }
 
   const { client, userId } = await ensureSupabaseReady();
-  const { data: game, error: gameError } = await client.from("games").select("id")
+  const { data: game, error: gameError } = await client.from("games").select("id, name")
     .eq("code", normalized).eq("status", "ended").eq("host_user_id", userId).maybeSingle();
   if (gameError) throw gameError;
-  if (!game) return [];
+  if (!game) return null;
   const { data: players, error: playersError } = await client.from("players").select("name")
     .eq("game_id", game.id).eq("is_host", false).order("joined_at");
   if (playersError) throw playersError;
-  return uniqueRosterNames((players ?? []).map((player) => player.name));
+  return { gameName: game.name, players: uniqueRosterNames((players ?? []).map((player) => player.name)) };
 }
 
 /** Adds a seat and its optional opening buy-in atomically, without signing in as that player. */

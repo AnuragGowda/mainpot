@@ -13,7 +13,7 @@ import TemplateTextField from "@/components/TemplateTextField";
 import { focusEntryField } from "@/components/focus-entry-field";
 import RegularRoster from "@/components/RegularRoster";
 import { useToast } from "@/components/ui/Toast";
-import { createGame, getGame, getRematchRoster, recordGameEvent, usingLocalStorage } from "@/lib/data";
+import { createGame, getGame, getRematchSetup, type RematchSetup, recordGameEvent, usingLocalStorage } from "@/lib/data";
 import { getGameTemplates, saveGameTemplate, type GameTemplate } from "@/lib/account-data";
 import { getCurrentUser, getCurrentUserId } from "@/lib/auth-client";
 import { getProfileById } from "@/lib/friends";
@@ -65,7 +65,7 @@ export default function CreateGamePage() {
   const [preferredRoster, setPreferredRoster] = useState("");
   const [regularNames, setRegularNames] = useState<string[]>([]);
   const [newRegular, setNewRegular] = useState("");
-  const [rematchRoster, setRematchRoster] = useState<string[]>([]);
+  const [rematch, setRematch] = useState<RematchSetup | null>(null);
   const [rematchLoading, setRematchLoading] = useState(false);
   const [rematchError, setRematchError] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -113,8 +113,8 @@ export default function CreateGamePage() {
     }
     if (rematchCode) {
       setRematchLoading(true);
-      void withTimeout(getRematchRoster(rematchCode), "Could not load last game's players.")
-        .then(setRematchRoster)
+      void withTimeout(getRematchSetup(rematchCode), "Could not load last game's players.")
+        .then(setRematch)
         .catch(() => setRematchError(true))
         .finally(() => setRematchLoading(false));
     }
@@ -238,10 +238,15 @@ export default function CreateGamePage() {
       : null
     : "Host without an opening buy-in. You can buy in later.";
 
+  const managingTemplates = templatesOpen && templates.length > 0;
+  const setupDescription = rematch
+    ? `From ${rematch.gameName}. Choose returning players.`
+    : "Your name, game name and buy-in are required.";
+
   return (
     <GameSetupShell
-      title={showResume ? `Unfinished ${resumeGames.length === 1 ? "table" : "tables"}` : templatesOpen && templates.length ? "Templates" : "Start a game"}
-      description={!showResume && !(templatesOpen && templates.length) ? "Your name, game name and buy-in are required." : undefined}
+      title={showResume ? `Unfinished ${resumeGames.length === 1 ? "table" : "tables"}` : managingTemplates ? "Templates" : rematch ? "Set up a rematch" : "Start a game"}
+      description={!showResume && !managingTemplates ? setupDescription : undefined}
     >
       {showResume ? (
         <div className="space-y-3 [&>section]:max-w-none [&>section_button]:min-h-11">
@@ -381,7 +386,7 @@ export default function CreateGamePage() {
             {rematchError ? <p role="status" className="text-sm text-gray-600">Could not load last game’s players. You can include them below.</p> : null}
             <RegularRoster
               hostName={name}
-              suggestions={[...templateRosterNames(preferredRoster), ...rematchRoster]}
+              suggestions={[...templateRosterNames(preferredRoster), ...(rematch?.players ?? [])]}
               selected={regularNames}
               onChange={(names) => {
                 setRegularNames(names);

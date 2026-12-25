@@ -49,7 +49,7 @@ export default function TemplateTextField({
               event.currentTarget.form?.requestSubmit();
             }
           } : undefined)}
-          className={`${sizing} resize-none bg-white text-gray-900 focus:ring-2 focus:outline-none ${error ? "border-red-700 focus:ring-red-700/20" : "border-(--ante-field-border) focus:border-gray-950 focus:ring-gray-950/10"}`}
+          className={`${sizing} resize-none bg-(--ante-surface) text-gray-900 focus:ring-2 focus:outline-none ${error ? "border-red-700 focus:ring-red-700/20" : "border-(--ante-field-border) focus:border-gray-950 focus:ring-gray-950/10"}`}
         />
       </div>
       {error ? <p id={errorId} role="alert" className="mt-1 text-sm text-red-700">{error}</p> : null}

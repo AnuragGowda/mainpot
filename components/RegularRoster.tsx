@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { focusEntryField } from "@/components/focus-entry-field";
 import { lobbyNameKey, PLAYER_NAME_MAX_LENGTH, validatePlayerName } from "@/lib/name-validation";
 import { MAX_REGULAR_SEATS, uniqueRosterNames } from "@/lib/regular-roster";
 
@@ -20,6 +21,7 @@ export default function RegularRoster({
   onNewNameChange: (value: string) => void;
   draftError?: string;
 }) {
+  const newNameField = useRef<HTMLInputElement>(null);
   const [newcomers, setNewcomers] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const names = uniqueRosterNames([...suggestions, ...newcomers, ...selected]);
@@ -31,8 +33,10 @@ export default function RegularRoster({
     const key = lobbyNameKey(newName);
     if (nameError) {
       setError(nameError);
+      focusEntryField(newNameField.current);
     } else if (key === lobbyNameKey(hostName) || selectedKeys.includes(key)) {
       setError("This player is already included.");
+      focusEntryField(newNameField.current);
     } else if (!full) {
       const existing = names.find((name) => lobbyNameKey(name) === key);
       const name = existing ?? newName.trim();
@@ -51,7 +55,10 @@ export default function RegularRoster({
 
   return (
     <details open={names.length > 0 || undefined} className="min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-[12px]">
-      <summary className="app-touch-row cursor-pointer rounded-sm py-2 text-sm font-medium text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2">
+      <summary
+        className="app-touch-row cursor-pointer rounded-sm py-2 text-sm font-medium text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2"
+        onClick={(event) => focusEntryField(event.currentTarget)}
+      >
         {names.length ? "Players tonight" : "Add regulars (optional)"}
       </summary>
       <fieldset disabled={disabled} className="min-w-0 pb-3">
@@ -73,9 +80,12 @@ export default function RegularRoster({
                       type="checkbox"
                       checked={checked}
                       disabled={(isHost || full) && !checked}
-                      onChange={() => onChange(checked
-                        ? selected.filter((regular) => lobbyNameKey(regular) !== key)
-                        : [...selected, name])}
+                      onChange={(event) => {
+                        event.currentTarget.focus({ preventScroll: true });
+                        onChange(checked
+                          ? selected.filter((regular) => lobbyNameKey(regular) !== key)
+                          : [...selected, name]);
+                      }}
                       className="mt-[0.5lh] size-[16px] -translate-y-1/2 accent-gray-950"
                     />
                     <span className="min-w-0 [overflow-wrap:anywhere]"><bdi>{name}</bdi>{isHost ? " (host)" : ""}</span>
@@ -87,6 +97,7 @@ export default function RegularRoster({
         ) : null}
         <div className="mt-3 grid items-start gap-2 min-[440px]:grid-cols-[minmax(0,1fr)_auto]">
           <Input
+            ref={newNameField}
             id="create-regular"
             label="New player"
             value={newName}

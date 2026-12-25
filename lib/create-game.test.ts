@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addBuyIn, createGame, endGame, getGameSnapshot, getRematchRoster, joinGame, markEnded } from "./data";
+import { addBuyIn, createGame, endGame, getGameSnapshot, getRematchSetup, joinGame, markEnded } from "./data";
 import { randomUUID } from "./session";
 
 vi.mock("./supabase", () => ({ isSupabaseConfigured: false }));
@@ -100,16 +100,16 @@ describe("regulars and joining before buying in", () => {
     expect(window.localStorage.getItem("ante_store")).toBeNull();
   });
 
-  it("suggests only player names from the viewer's finished table", async () => {
+  it("identifies the viewer's finished table and suggests only its player names", async () => {
     const game = await createGame("Friday", "Casey", 20, null, null, {
       hostIsPlaying: false, regularNames: ["Jordan", "Sam"],
     });
-    expect(await getRematchRoster(game.code)).toEqual([]);
+    expect(await getRematchSetup(game.code)).toBeNull();
     await endGame(game.gameId);
     await markEnded(game.gameId);
-    expect(await getRematchRoster(game.code)).toEqual(["Jordan", "Sam"]);
+    expect(await getRematchSetup(game.code)).toEqual({ gameName: "Friday", players: ["Jordan", "Sam"] });
     window.localStorage.setItem("ante_session_id", randomUUID());
-    expect(await getRematchRoster(game.code)).toEqual([]);
+    expect(await getRematchSetup(game.code)).toBeNull();
   });
 
   it("joins without a ledger entry, reuses the seat on retry, and can request chips later", async () => {

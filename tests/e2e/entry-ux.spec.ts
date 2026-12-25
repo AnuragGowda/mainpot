@@ -205,7 +205,10 @@ test.describe("entry and calculator safeguards", () => {
       localStorage.setItem("ante_store", JSON.stringify(store));
     }, oldCode);
 
-    await page.goto(`/create?name=Friday%20night&buyin=20&rematch=${oldCode}`);
+    await page.goto(`/create?name=Friday%20again&buyin=20&rematch=${oldCode}`);
+    await expect(page.getByRole("heading", { name: "Set up a rematch", exact: true })).toBeVisible();
+    await expect(page.getByText("From Friday night. Choose returning players.", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Game name", { exact: true })).toHaveValue("Friday again");
     await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).not.toBeChecked();
     await page.getByRole("checkbox", { name: "Jordan", exact: true }).check();
     await page.getByRole("checkbox", { name: "Jordan", exact: true }).uncheck();
@@ -230,7 +233,7 @@ test.describe("entry and calculator safeguards", () => {
   });
 
   test("keeps all eleven rematch suggestions within 320px and selects long names with the keyboard", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 740 });
+    await page.setViewportSize({ width: 320, height: 568 });
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Rematch setup");
@@ -267,6 +270,16 @@ test.describe("entry and calculator safeguards", () => {
     await expect(roster.getByRole("checkbox", { name: names[1], exact: true })).not.toBeChecked();
     await expect(roster.locator("[aria-live=polite]")).toContainText("1 of 11 additional seats selected");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+    const name = page.getByLabel("New player", { exact: true });
+    await name.press("Enter");
+    await expect(name).toBeFocused();
+    await expect(name).toHaveAccessibleDescription("Enter your name.");
+    const message = page.locator("#create-regular-error");
+    await expect.poll(() => message.evaluate((element) => {
+      const dock = document.querySelector('[data-focus-obstacle="bottom"]');
+      return Boolean(dock && element.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top);
+    })).toBe(true);
   });
 
   test("allows direct and code guests to join before a buy-in, with only one later request", async ({ page }) => {
