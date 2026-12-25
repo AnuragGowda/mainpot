@@ -793,6 +793,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               beforeDiscrepancyNet={currentPlayerNetBeforeDiscrepancy}
               finalNet={currentPlayerFinalNet}
               paymentStatus={paymentStatus}
+              hasTableOnlyTracking={hasTableOnlyTracking}
               hasMissingPaymentDetails={earlyCashOutsMissingDetails.some((cashOut) =>
                 cashOut.player_id === currentPlayerId || cashOut.bank_player_id === currentPlayerId
                 || (isHost && cashOut.bank_player_id == null)
@@ -817,6 +818,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                         ? "Checking payment status"
                         : "Payment status unavailable"}
                   </span>
+                  {hasTableOnlyTracking && settledPaymentCount < paymentCount ? (
+                    <span className="mt-0.5 block text-sm font-medium text-gray-950">Payments still to track</span>
+                  ) : null}
                 </span>
               </summary>
               <div className="space-y-4 border-t border-gray-200 p-3 sm:p-5">

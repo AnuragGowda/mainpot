@@ -193,13 +193,18 @@ export default function TransferList({
 
   return (
     <>
-      <ul className={actionsEnabled ? "divide-y divide-gray-200 border-y border-gray-200" : "divide-y divide-gray-100 rounded-xl border border-(--ante-border) bg-(--ante-surface) px-4"}>
+      <ul className={personalSettlement
+        ? "divide-y divide-gray-200 rounded-lg border border-(--ante-border) bg-(--ante-surface)"
+        : actionsEnabled ? "divide-y divide-gray-200 border-y border-gray-200" : "divide-y divide-gray-100 rounded-xl border border-(--ante-border) bg-(--ante-surface) px-4"}>
         {transfers.map((transfer) => {
           const key = settlementPaymentKey(mode, transfer);
           const settled = settledKeys.has(key);
           const involvesPlayer = isPlayerInTransfer(transfer, currentPlayerId);
           const canManage = actionsEnabled && activePaymentStatus.canMutate && (isHost || involvesPlayer) && !(inLedger && involvesPlayer);
           const sender = transfer.fromPlayerId === currentPlayerId;
+          const recipient = transfer.toPlayerId === currentPlayerId;
+          const hasPersonalDirection = personalSettlement && involvesPlayer
+            && Boolean(transfer.fromPlayerId && transfer.toPlayerId && transfer.fromPlayerId !== transfer.toPlayerId);
           const canUsePaymentShortcut = actionsEnabled && activePaymentStatus.canMutate && (isHost || sender) && !(inLedger && sender);
           const handles = transfer.toPlayerId ? paymentHandles.get(transfer.toPlayerId) : undefined;
           const venmoUrl = canUsePaymentShortcut && handles?.venmo
@@ -208,11 +213,13 @@ export default function TransferList({
           const zelleText = canUsePaymentShortcut && handles?.zelle
             ? buildZellePaymentText(handles.zelle, transfer.amount)
             : null;
-          const statusLabel = settled && (inLedger || personalSettlement) ? "Marked sent" : "Mark sent";
+          const statusLabel = settled && (inLedger || personalSettlement)
+            ? "Marked sent"
+            : hasPersonalDirection && recipient ? "Record payment" : "Mark sent";
           const statusControl = canManage ? (
             <label
-              className="flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait"
-              title={settled ? "Reopen payment" : "Mark sent"}
+              className={`flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait ${personalSettlement ? "border border-gray-300 px-[10px] py-[6px]" : "px-2"}`}
+              title={settled ? "Reopen payment" : statusLabel}
             >
               <input
                 type="checkbox"
@@ -252,12 +259,21 @@ export default function TransferList({
               {inLedger && involvesPlayer ? <span><span aria-hidden="true">· </span><span>Your payment</span></span> : null}
             </span>
           ) : null;
-          const direction = <><bdi>{transfer.from}</bdi> pays <bdi>{transfer.to}</bdi></>;
+          let direction = <><bdi>{transfer.from}</bdi> pays <bdi>{transfer.to}</bdi></>;
+          if (personalSettlement) {
+            direction = hasPersonalDirection && !settled && !saving && canManage && activePaymentStatus.phase === "known"
+              ? sender ? <>You owe <bdi>{transfer.to}</bdi></> : <><bdi>{transfer.from}</bdi> owes you</>
+              : <><bdi>{transfer.from}</bdi> to <bdi>{transfer.to}</bdi></>;
+          }
           return (
-            <li key={key} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-              <div className="flex min-w-0 flex-[1_1_14rem] flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-base text-gray-900">
-                <span className="min-w-0 font-medium wrap-anywhere">{actionsEnabled ? direction : <><bdi>{transfer.from}</bdi> → <bdi>{transfer.to}</bdi></>}</span>
-                <span className="min-w-0 max-w-full font-semibold tabular-nums wrap-anywhere">{formatCurrency(transfer.amount)}</span>
+            <li key={key} className={personalSettlement
+              ? "flex flex-wrap items-center gap-x-[12px] gap-y-2 px-[12px] py-3"
+              : "flex flex-wrap items-center gap-x-4 gap-y-1 py-2"}>
+              <div className={personalSettlement
+                ? "min-w-0 flex-[1_1_7rem] space-y-0.5 text-base text-gray-950 md:min-w-[min(10rem,100%)] md:flex-[0_1_auto]"
+                : "flex min-w-0 flex-[1_1_14rem] flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-base text-gray-900"}>
+                <span className={`min-w-0 font-medium wrap-anywhere ${personalSettlement ? "block" : ""}`}>{actionsEnabled ? direction : <><bdi>{transfer.from}</bdi> → <bdi>{transfer.to}</bdi></>}</span>
+                <span className={`min-w-0 max-w-full font-semibold tabular-nums wrap-anywhere ${personalSettlement ? "block text-lg" : ""}`}>{formatCurrency(transfer.amount)}</span>
               </div>
               {statusControl}
               {canUsePaymentShortcut && (venmoUrl || zelleText) ? (

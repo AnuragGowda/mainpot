@@ -10,7 +10,9 @@ const hostName = "Aleksandra Wiśniewska-Kowalczyk";
 const amount = MAX_CURRENCY_AMOUNT;
 const maxAmount = "$99,999,999.99";
 const total = "$599,999,999.94";
-const trackingHelp = "Check after you pay or get paid outside Mainpot. Uncheck to undo.";
+const trackingHelp = "Mark sent after you pay outside Mainpot. Uncheck to undo.";
+const incomingHelp = "Record payments after you receive them outside Mainpot. Uncheck to undo.";
+const mixedHelp = "Record payments after you send or receive them outside Mainpot. Uncheck to undo.";
 const tableTrackingHelp = "Check after players pay each other outside Mainpot. Uncheck to undo.";
 
 type SharedCard = { dataUrl: string; caption: string };
@@ -558,7 +560,7 @@ test.describe("early payment review", () => {
       await expect(ledger.getByRole("checkbox")).toHaveCount(0);
       await page.screenshot({ path: info.outputPath("locked-ledger.png"), fullPage: true });
 
-      const payment = page.getByRole("checkbox", { name: new RegExp(`^Mark(?:ed)? sent: ${amount.replace("$", "[$]")}`) });
+      const payment = page.getByRole("checkbox", { name: new RegExp(`^(?:Mark(?:ed)? sent|Record payment): ${amount.replace("$", "[$]")}`) });
       await payment.press("Space");
       await expect(payment).toBeFocused();
       await expect(ledger.getByRole("article").getByText("Marked sent", { exact: true })).toBeVisible();
@@ -666,8 +668,8 @@ test("keeps equal-cent early and final payments independent for a host and a gue
       await seed(page, fixture, guest ? "settlement-fixture-guest" : hostSession);
       const ledger = page.getByTestId("payment-ledger");
       await ledger.locator(":scope > summary").press("Enter");
-      const final = page.getByRole("checkbox", { name: /^(Mark sent|Marked sent): \$4\.25 from Taylor to Aleksandra Wiśniewska-Kowalczyk$/ });
-      const early = page.getByRole("checkbox", { name: `Mark sent: $4.25 from Jordan to ${hostName}, early cash-out`, exact: true });
+      const final = page.getByRole("checkbox", { name: /^(Mark sent|Record payment|Marked sent): \$4\.25 from Taylor to Aleksandra Wiśniewska-Kowalczyk$/ });
+      const early = page.getByRole("checkbox", { name: `Record payment: $4.25 from Jordan to ${hostName}, early cash-out`, exact: true });
       await expect(final).toHaveCount(1);
       await expect(early).toHaveCount(guest ? 0 : 1);
       await expect(ledger.getByRole("checkbox")).toHaveCount(0);
@@ -688,7 +690,7 @@ test("keeps equal-cent early and final payments independent for a host and a gue
       await expect(ledger.locator(":scope > summary")).toContainText("1 of 2 payments marked sent");
       await final.press("Space");
       await expect(final).toBeFocused();
-      await expect(final).toHaveAccessibleName(`Mark sent: $4.25 from Taylor to ${hostName}`);
+      await expect(final).toHaveAccessibleName(`${guest ? "Mark sent" : "Record payment"}: $4.25 from Taylor to ${hostName}`);
       await expect(ledger.locator(":scope > summary")).toContainText("0 of 2 payments marked sent");
     } finally {
       await page.close();
@@ -785,31 +787,57 @@ test.describe("locked table payment hierarchy", () => {
     const outgoing = personal.getByRole("checkbox", { name: /from Aleksandra.*to Player 2/ });
     const incoming = personal.getByRole("checkbox", { name: /from Player 3.*to Aleksandra/ });
     await expect(outgoing).toBeVisible();
-    await expect(personal.getByRole("status")).toHaveText("Send $10.00 · collect $16.00.");
+    const outgoingRow = outgoing.locator("xpath=ancestor::li[1]");
+    const incomingRow = incoming.locator("xpath=ancestor::li[1]");
+    const outgoingLabel = "You owe Player 2 OberhauserWettsten";
+    const incomingLabel = "Player 3 OberhauserWettsten owes you";
+    await expect(outgoingRow).toContainText(outgoingLabel);
+    await expect(outgoingRow.getByText("$10.00", { exact: true })).toBeVisible();
+    await expect(incomingRow).toContainText(incomingLabel);
+    await expect(incomingRow.getByText("$16.00", { exact: true })).toBeVisible();
+    await expect(incoming).toHaveAccessibleName(/^Record payment:/);
+    await expect(personal.getByText("Early cash-out", { exact: true })).toBeVisible();
+    await expect(personal.getByText("Final settlement", { exact: true })).toBeVisible();
+    for (const control of [outgoing, incoming]) {
+      const target = (await control.locator("..").boundingBox())!;
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+    }
     await expect(personal).toContainText("Your net result: +$6.00");
     await expect(summary).toContainText("All table payments");
 
     await outgoing.press("Space");
     await expect(outgoing).toBeFocused();
-    await expect(personal.getByRole("status")).toHaveText("$16.00 coming to you.");
+    await expect(outgoingRow).not.toContainText(outgoingLabel);
+    await expect(outgoingRow).toContainText("Marked sent");
+    await expect(incomingRow).toContainText(incomingLabel);
     await expect(personal).toContainText("Your net result: +$6.00");
     await expect(outgoing).toHaveAccessibleName(/^Marked sent:/);
     await incoming.press("Space");
     await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
     await expect(personal).toContainText("Your net result: +$6.00");
     await expect(summary).toContainText("2 of 2 payments marked sent");
-    await expect(personal.getByText(trackingHelp, { exact: true })).toBeVisible();
+    await expect(personal.getByText(mixedHelp, { exact: true })).toBeVisible();
+    await expect(incomingRow).not.toContainText(incomingLabel);
     await summary.press("Enter");
     await expect(ledger.getByRole("checkbox")).toHaveCount(0);
     await expect(ledger.getByText("Your payment", { exact: true })).toHaveCount(2);
     await expect(ledger.getByText("Marked sent", { exact: true })).toHaveCount(2);
     await noHorizontalScroll(page);
 
-    await page.evaluate((id) => localStorage.setItem(`ante_settlement_payments_${id}`, "unreadable"), gameId);
+    await page.evaluate((id) => {
+      const key = `ante_settlement_payments_${id}`;
+      localStorage.setItem(key, "unreadable");
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    }, gameId);
+    await expect(personal.getByRole("alert")).toContainText("Payment status needs refresh");
+    await expect(personal.getByText("Last recorded as sent", { exact: true })).toHaveCount(2);
+    await expect(personal.getByRole("checkbox")).toHaveCount(0);
     await page.reload();
     await expect(personal.getByRole("alert")).toContainText("Payment status unavailable");
     await expect(personal).toContainText("Your net result: +$6.00");
     await expect(personal.getByText("Status unavailable", { exact: true })).toHaveCount(2);
+    await expect(personal.getByText(/owe[s]? (you|Player)/)).toHaveCount(0);
     await expect(personal.getByRole("checkbox")).toHaveCount(0);
     await expect(summary).toContainText("Payment status unavailable");
     await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(0);
@@ -831,7 +859,7 @@ for (const recipient of [false, true]) {
     const personal = page.getByRole("region", { name: "Your payments" });
     const ledger = page.getByTestId("payment-ledger");
     const summary = ledger.locator(":scope > summary");
-    const help = (recipient ? personal : ledger).getByText(recipient ? trackingHelp : tableTrackingHelp, { exact: true });
+    const help = (recipient ? personal : ledger).getByText(recipient ? incomingHelp : tableTrackingHelp, { exact: true });
     await expect(ledger).toHaveJSProperty("open", false);
     if (recipient) {
       await expect(help).toBeVisible();
@@ -839,26 +867,50 @@ for (const recipient of [false, true]) {
     } else {
       await expect(personal.getByText(trackingHelp, { exact: true })).toHaveCount(0);
       await expect(help).toBeHidden();
+      await expect(personal).toContainText("You have no payments.");
+      await expect(summary).toContainText("Payments still to track");
     }
     await summary.press("Enter");
     await expect(ledger).toHaveJSProperty("open", true);
     await expect(summary).toBeFocused();
     await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(1);
     await expect(help).toBeVisible();
-    const payment = (recipient ? personal : ledger).getByRole("checkbox", { name: /^Mark(?:ed)? sent:/ });
+    const payment = (recipient ? personal : ledger).getByRole("checkbox", { name: /^(Mark(?:ed)? sent|Record payment):/ });
     await payment.press("Space");
     await expect(payment).toBeFocused();
     await expect(payment).toHaveAccessibleName(/^Marked sent: \$10\.00 from Player 3/);
     await expect(payment).toBeChecked();
+    await expect(summary).not.toContainText("Payments still to track");
     if (recipient) {
       await expect(personal.getByRole("status")).toHaveText("All payments to you are marked sent.");
       await expect(ledger.getByRole("checkbox")).toHaveCount(0);
     }
     await expect(help).toBeVisible();
     await payment.press("Space");
-    await expect(payment).toHaveAccessibleName(/^Mark sent: \$10\.00 from Player 3/);
+    await expect(payment).toHaveAccessibleName(recipient
+      ? /^Record payment: \$10\.00 from Player 3/
+      : /^Mark sent: \$10\.00 from Player 3/);
     await expect(payment).not.toBeChecked();
     await expect(payment).toBeFocused();
     await noHorizontalScroll(page);
   });
 }
+
+test("uses the bank player's two real obligations even when their game net is zero", async ({ page }) => {
+  const fixture = earlyReviewGame([20, 20, 29.75, 10.25], 0);
+  fixture.game.status = "ended";
+  fixture.game.settlement_mode = "bank";
+  fixture.game.settlement_bank_player_id = "seat-2";
+  fixture.players[1].session_id = "bank-player";
+  fixture.players[2].name = "Morgan";
+  fixture.players[3].name = "Casey";
+  await seed(page, fixture, "bank-player");
+  const personal = page.getByRole("region", { name: "Your payments" });
+  await expect(personal).toContainText("Your net result: $0.00");
+  for (const [direction, action] of [["You owe Morgan", /^Mark sent:/], ["Casey owes you", /^Record payment:/]] as const) {
+    const row = personal.getByRole("listitem").filter({ hasText: direction });
+    await expect(row.getByText("$9.75", { exact: true })).toBeVisible();
+    await expect(row.getByRole("checkbox", { name: action })).toHaveCount(1);
+  }
+  await expect(personal.getByRole("checkbox")).toHaveCount(2);
+});

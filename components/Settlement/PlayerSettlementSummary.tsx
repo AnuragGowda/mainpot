@@ -1,7 +1,7 @@
 "use client";
 
 import Card from "@/components/ui/Card";
-import { formatCurrency, formatSignedNet, round2 } from "@/lib/format";
+import { formatSignedNet, round2 } from "@/lib/format";
 import { getPlayerPaymentTransfers } from "@/lib/settlement";
 import type { SettlementPaymentTransfer } from "@/lib/settlement";
 import { settlementPaymentKey } from "@/lib/payments";
@@ -17,21 +17,19 @@ export interface PlayerSettlementSummaryProps {
   finalNet?: number;
   paymentStatus: SettlementPaymentStatusState;
   hasMissingPaymentDetails?: boolean;
-}
-
-function totalAmount(payments: SettlementPaymentTransfer[]): number {
-  return payments.reduce((sum, { transfer }) => sum + transfer.amount, 0);
+  hasTableOnlyTracking?: boolean;
 }
 
 function paymentLabel(payment: SettlementPaymentTransfer): string {
   return payment.mode === "early_exit" ? "Early cash-out" : "Final settlement";
 }
 
-function PaymentGroups({ payments, gameId, currentPlayerId, paymentStatus }: {
+function PaymentGroups({ payments, gameId, currentPlayerId, paymentStatus, showLabels }: {
   payments: SettlementPaymentTransfer[];
   gameId: string;
   currentPlayerId: string;
   paymentStatus: SettlementPaymentStatusState;
+  showLabels: boolean;
 }) {
   const grouped = [
     ...payments
@@ -49,8 +47,6 @@ function PaymentGroups({ payments, gameId, currentPlayerId, paymentStatus }: {
       }))
       .filter(({ payments: items }) => items.length > 0),
   ];
-  const showLabels = grouped.length > 1 || grouped[0]?.mode === "early_exit";
-
   return grouped.map(({ key, mode, payments: items }) => (
     <div key={key} className="mt-3 first:mt-0">
       {showLabels ? (
@@ -81,19 +77,18 @@ export default function PlayerSettlementSummary({
   finalNet,
   paymentStatus,
   hasMissingPaymentDetails = false,
+  hasTableOnlyTracking = false,
 }: PlayerSettlementSummaryProps) {
   const { outgoing, incoming } = getPlayerPaymentTransfers(payments, currentPlayerId);
-  const outstandingOutgoing = outgoing.filter(({ mode, transfer }) => !paymentStatus.settledKeys.has(settlementPaymentKey(mode, transfer)));
-  const outstandingIncoming = incoming.filter(({ mode, transfer }) => !paymentStatus.settledKeys.has(settlementPaymentKey(mode, transfer)));
-  const outgoingTotal = totalAmount(outstandingOutgoing);
-  const incomingTotal = totalAmount(outstandingIncoming);
-  const hasPayments = outgoing.length + incoming.length > 0;
-  const allMarkedSent = hasPayments && outstandingOutgoing.length + outstandingIncoming.length === 0;
+  const personalPayments = [...outgoing, ...incoming];
+  const hasPayments = personalPayments.length > 0;
+  const allMarkedSent = hasPayments && personalPayments.every(({ mode, transfer }) =>
+    paymentStatus.settledKeys.has(settlementPaymentKey(mode, transfer))
+  );
+  const showLabels = personalPayments.some(({ mode }) => mode === "early_exit");
   const resultBeforeDiscrepancy = beforeDiscrepancyNet ?? finalNet ?? 0;
   const discrepancyAdjustment = round2((finalNet ?? resultBeforeDiscrepancy) - resultBeforeDiscrepancy);
   const hasFreshPaymentStatus = paymentStatus.phase === "known";
-  const netMatchesOutstanding = (outgoing.length === 0 || incoming.length === 0)
-    && finalNet === round2(incomingTotal - outgoingTotal);
 
   let progress: string | undefined;
   if (hasMissingPaymentDetails) {
@@ -101,14 +96,14 @@ export default function PlayerSettlementSummary({
   } else if (allMarkedSent) {
     progress = outgoing.length ? "All your payments are marked sent." : "All payments to you are marked sent.";
   } else if (!hasPayments) {
-    progress = "No payment needed.";
-  } else if (outgoingTotal > 0 && incomingTotal > 0) {
-    progress = `Send ${formatCurrency(outgoingTotal)} · collect ${formatCurrency(incomingTotal)}.`;
-  } else if (!netMatchesOutstanding) {
-    progress = outgoingTotal > 0
-      ? `You owe ${formatCurrency(outgoingTotal)}.`
-      : `${formatCurrency(incomingTotal)} coming to you.`;
+    progress = hasTableOnlyTracking ? "You have no payments." : "No payment needed.";
   }
+
+  const trackingHelp = outgoing.length && incoming.length
+    ? "Record payments after you send or receive them outside Mainpot."
+    : outgoing.length
+      ? "Mark sent after you pay outside Mainpot."
+      : "Record payments after you receive them outside Mainpot.";
 
   return (
     <section aria-labelledby="your-settlement-heading">
@@ -117,8 +112,27 @@ export default function PlayerSettlementSummary({
           Your payments
         </h2>
         <div className="mt-2 space-y-2">
+          <p role="status" className="text-sm font-medium text-gray-700 empty:!m-0">
+            {hasFreshPaymentStatus ? progress : undefined}
+          </p>
+          {!hasFreshPaymentStatus ? <PaymentStatusNotice status={paymentStatus} /> : null}
+        </div>
+        {hasPayments ? (
+          <div className="mt-3">
+            {outgoing.length ? <PaymentGroups payments={outgoing} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} showLabels={showLabels} /> : null}
+            {incoming.length ? (
+              <div className={outgoing.length ? "mt-3" : undefined}>
+                <PaymentGroups payments={incoming} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} showLabels={showLabels} />
+              </div>
+            ) : null}
+            {paymentStatus.canMutate ? (
+              <p className="mt-2 text-sm text-gray-700">{trackingHelp} Uncheck to undo.</p>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="mt-3 space-y-2">
           {typeof finalNet === "number" ? (
-            <p className="text-base text-gray-700">
+            <p className="text-sm text-gray-700">
               Your net result: <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(finalNet)}</span>
             </p>
           ) : null}
@@ -129,24 +143,7 @@ export default function PlayerSettlementSummary({
               <span className="tabular-nums text-gray-700">{formatSignedNet(resultBeforeDiscrepancy)}</span>
             </p>
           ) : null}
-          <p role="status" className="text-sm font-medium text-gray-700 empty:!m-0">
-            {hasFreshPaymentStatus ? progress : undefined}
-          </p>
-          {!hasFreshPaymentStatus ? <PaymentStatusNotice status={paymentStatus} /> : null}
         </div>
-        {hasPayments ? (
-          <div className="mt-3">
-            {paymentStatus.canMutate ? (
-              <p className="mb-2 text-sm text-gray-700">Check after you pay or get paid outside Mainpot. Uncheck to undo.</p>
-            ) : null}
-            {outgoing.length ? <PaymentGroups payments={outgoing} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} /> : null}
-            {incoming.length ? (
-              <div className={outgoing.length ? "mt-3" : undefined}>
-                <PaymentGroups payments={incoming} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} />
-              </div>
-            ) : null}
-          </div>
-        ) : null}
       </Card>
     </section>
   );
