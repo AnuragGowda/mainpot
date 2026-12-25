@@ -177,6 +177,28 @@
   border-bottom: 1px solid var(--rule);
 }
 
+@media screen {
+  .discrepancy {
+    container-type: inline-size;
+  }
+
+  @container (inline-size < 14rem) {
+    .discrepancyOnHold {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      row-gap: 0;
+    }
+
+    .discrepancyOnHold .discrepancyText {
+      display: contents;
+    }
+
+    .discrepancyOnHold .discrepancyExplanation {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
 .result .allocation {
   display: block;
   padding: 0.55rem 0.2rem;

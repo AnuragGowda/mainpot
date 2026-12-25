@@ -400,12 +400,12 @@ export default function SettlementCalculator() {
                 <Check aria-hidden="true" className="size-5 shrink-0" /> Totals match
               </p>
             ) : (
-              <div className="border-b border-gray-300 py-4">
-                <div role="status" className="flex items-start gap-2 text-gray-950">
+              <div className={`${sheet.discrepancy} border-b border-gray-300 py-4`}>
+                <div role="status" className={`flex items-start gap-2 text-gray-950 ${result.allocationValid ? "" : sheet.discrepancyOnHold}`}>
                   <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-amber-700" />
-                  <div className="min-w-0">
+                  <div className={`${sheet.discrepancyText} min-w-0`}>
                     {!result.allocationValid && <p className="font-semibold">Payments on hold</p>}
-                    <p className="wrap-anywhere">
+                    <p className={`${sheet.discrepancyExplanation} wrap-anywhere`}>
                       {result.difference < 0 ? "Final stacks exceed total buy-ins" : "Total buy-ins exceed final stacks"} by {formatCurrency(discrepancyAmount)}
                     </p>
                   </div>
