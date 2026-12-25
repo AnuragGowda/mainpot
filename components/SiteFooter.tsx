@@ -10,7 +10,7 @@ export default function SiteFooter({ page }: { page?: "home" | "feedback" | "sel
           {page !== "home" && <Link href="/#game-steps">Tools and help</Link>}
           {page !== "feedback" && <Link href="/feedback">Support &amp; feedback</Link>}
           {page !== "self-host" && <Link href="/self-host">Self-host</Link>}
-          {page !== "self-host" && page !== "feedback" && (
+          {page !== "self-host" && (
             <a href={GITHUB_URL} target="_blank" rel="noreferrer">Source</a>
           )}
           {SUPPORT_URL && <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">Support Mainpot</a>}

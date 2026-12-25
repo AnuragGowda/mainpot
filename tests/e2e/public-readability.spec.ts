@@ -238,3 +238,37 @@ test("self-host commands wrap and copy exactly at 320px and 200% text", async ({
   await expect(page.getByRole("list", { name: "Shared instance checklist" }).locator("code")).toHaveText("npx supabase db push");
   await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
 });
+
+test("Feedback leads with private email and separates public issue links", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/feedback");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Poker night support");
+
+  const email = main.getByRole("region", { name: "Email us privately" }).getByRole("link");
+  await expect(email).toHaveAttribute("href", /^mailto:[^@]+@[^@]+$/);
+  await expectContentFits(email);
+  const join = main.getByRole("link", { name: "enter the room code" });
+  const publicIssues = main.getByRole("region", { name: "Public GitHub issues" });
+  await expect(publicIssues).toContainText("Keep room links, player names, and payment details out of public issues.");
+  const bug = publicIssues.getByRole("link", { name: "Report a bug" });
+  const feature = publicIssues.getByRole("link", { name: "Request a feature" });
+  await expect(bug).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot/issues/new?template=bug_report.yml");
+  await expect(feature).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot/issues/new?template=feature_request.yml");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Source" })).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot");
+  await expect(main.getByRole("link")).toHaveCount(4);
+
+  const nextLink = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await email.focus();
+  await page.keyboard.press(nextLink);
+  await expect(join).toBeFocused();
+  await page.keyboard.press(nextLink);
+  await expect(bug).toBeFocused();
+  await page.keyboard.press(nextLink);
+  await expect(feature).toBeFocused();
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+  await join.press("Enter");
+  await expect(page).toHaveURL(/\/join$/);
+  await expect(page.getByLabel("Room code", { exact: true })).toBeVisible();
+});

@@ -34,13 +34,13 @@ const stages = [
     shortLabel: "Reconcile",
     title: "One missing add-on explains the gap.",
     description:
-      "Casey remembers taking another $10.00 in chips. The host records the add-on, bringing Casey’s total buy-ins to $50.00.",
+      "Casey confirms a $10.00 add-on that was left off the sheet. The host updates Casey’s buy-ins from $40.00 to $50.00.",
     metricLabel: "Corrected buy-ins",
     metricValue: "$310.00",
     metricNote: "Matches $310.00 in final stacks",
     rows: [
       ["Recorded buy-ins", "$300.00"],
-      ["Casey add-on", "+$10.00"],
+      ["Casey’s add-on", "+$10.00"],
       ["Corrected buy-ins", "$310.00"],
       ["Final stacks", "$310.00"],
     ],
@@ -89,22 +89,19 @@ export default function SettlementWalkthrough() {
 
   return (
     <div className={guide.walkthrough}>
-      <header className={guide.walkthroughHeader}>
-        <div className={guide.headingRow}>
-          <p className="font-semibold">Five-player example</p>
-          {!reducedMotion && (
-            <button type="button" className={`${guide.action} gap-2 text-sm`} onClick={() => setPaused(!paused)}
-              aria-label={paused ? "Play settlement walkthrough" : "Pause settlement walkthrough"}>
-              {paused ? <Play aria-hidden size={14} /> : <Pause aria-hidden size={14} />}
-              {paused ? "Play" : "Pause"}
-            </button>
-          )}
-        </div>
+      <header className={`${guide.walkthroughHeader} ${guide.headingRow}`}>
         <dl className={guide.terms}>
           <div><dt>Stakes</dt><dd>$0.25 / $0.50</dd></div>
           <div><dt>Buy-in</dt><dd>$40.00</dd></div>
           <div><dt>Players</dt><dd>5</dd></div>
         </dl>
+        {!reducedMotion && (
+          <button type="button" className={`${guide.action} gap-2 text-sm`} onClick={() => setPaused(!paused)}
+            aria-label={paused ? "Play settlement walkthrough" : "Pause settlement walkthrough"}>
+            {paused ? <Play aria-hidden size={14} /> : <Pause aria-hidden size={14} />}
+            {paused ? "Play" : "Pause"}
+          </button>
+        )}
       </header>
 
       <div
