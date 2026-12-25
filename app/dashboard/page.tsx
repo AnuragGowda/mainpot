@@ -35,6 +35,8 @@ import {
   validateZelleContact,
 } from "@/lib/name-validation";
 
+const historyAction = "inline-flex min-h-[44px] min-w-[44px] items-center rounded-sm py-1 text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)";
+
 const emptyStats: UserStats = {
   gamesPlayed: 0,
   totalPL: 0,
@@ -55,7 +57,7 @@ function LoadingDashboard() {
 
 function resultClass(value: number) {
   if (value > 0) return "text-emerald-700";
-  if (value < 0) return "text-red-600";
+  if (value < 0) return "text-red-800";
   return "text-gray-700";
 }
 
@@ -331,12 +333,12 @@ export default function DashboardPage() {
 
   if (!user) return null;
 
-  const showStats = !sectionErrors.Statistics && (stats.gamesPlayed > 1 || (stats.gamesPlayed === 1 && games.length === 0));
+  const showStats = !sectionErrors.Statistics && stats.gamesPlayed >= 5;
   const tableStats = [
     { label: "Total result", value: formatSignedNet(stats.totalPL), tone: resultClass(stats.totalPL) },
-    { label: "Games played", value: String(stats.gamesPlayed), tone: "text-gray-950", multiGame: true },
-    { label: "Win rate", value: `${stats.winRate}%`, tone: "text-gray-950", multiGame: true },
-    { label: "Average game", value: formatSignedNet(stats.avgPL), tone: resultClass(stats.avgPL), multiGame: true },
+    { label: "Games played", value: String(stats.gamesPlayed), tone: "text-gray-950" },
+    { label: "Win rate", value: `${stats.winRate}%`, tone: "text-gray-950" },
+    { label: "Average game", value: formatSignedNet(stats.avgPL), tone: resultClass(stats.avgPL) },
   ];
   const showHistory = games.length > 0 || Boolean(sectionErrors["Recent games"]) || stats.gamesPlayed > 0 || !unfinishedGames.length;
   const showFriendsCard = friendStats.length > 0 || Boolean(sectionErrors.Friends);
@@ -391,7 +393,7 @@ export default function DashboardPage() {
                   className={`${index === 0 ? resumeStyles.resumePrimary : resumeStyles.resumeOther} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)`}
                   onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}
                 >
-                  <span>{game.status === "settling" ? "Finish cash-outs" : "Resume game"}</span>
+                  <span>{game.status === "settling" ? "Finish cash-outs" : "Return to table"}</span>
                   <strong>{game.name}</strong>
                 </button>
               ))}
@@ -485,11 +487,11 @@ export default function DashboardPage() {
                         <span aria-hidden="true"> · </span>
                         {formatCurrency(game.buyInAmount)} buy-in
                       </p>
-                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
-                        <div tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-xs text-gray-700 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3">
+                        <div role="group" aria-label={`Payment status for ${game.gameName}`} tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-sm text-gray-700 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
                           <div aria-live="polite">
                             {game.paymentProgress ? (
-                              <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className="inline-flex min-h-11 items-center py-1 font-medium underline underline-offset-2">
+                              <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className={historyAction}>
                                 {paymentLabel(game.paymentProgress)}
                               </Link>
                             ) : (
@@ -497,9 +499,9 @@ export default function DashboardPage() {
                             )}
                           </div>
                           {game.paymentProgress === null ? (
-                            <Button
-                              variant="ghost"
-                              className="h-auto! min-h-[44px] min-w-[44px] px-2! py-1 text-xs underline underline-offset-2"
+                            <button
+                              type="button"
+                              className={`${historyAction} cursor-pointer justify-center text-gray-600 hover:text-gray-950`}
                               aria-label={`Retry payment check for ${game.gameName}`}
                               onClick={(event) => {
                                 event.currentTarget.parentElement?.focus();
@@ -507,13 +509,13 @@ export default function DashboardPage() {
                                   row.gameId === game.gameId ? { ...row, paymentProgress: undefined } : row
                                 ));
                               }}
-                            >Retry</Button>
+                            >Retry</button>
                           ) : null}
                         </div>
                         <Link
                           href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}&rematch=${encodeURIComponent(game.gameCode)}`}
-                          aria-label={`Play ${game.gameName} again`}
-                          className="-mr-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 text-xs font-semibold text-gray-600 underline-offset-4 transition-colors hover:text-gray-950 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)"
+                          aria-label={`Rematch ${game.gameName}`}
+                          className={`${historyAction} ml-auto justify-end text-gray-600 hover:text-gray-950`}
                         >
                           Rematch
                         </Link>
@@ -529,7 +531,7 @@ export default function DashboardPage() {
               )}
               {showStats ? (
                 <dl aria-label="Poker statistics" className="flex flex-wrap gap-x-6 gap-y-2 border-t border-(--ante-border) px-4 py-4 text-sm sm:px-5">
-                  {tableStats.filter((item) => !item.multiGame || stats.gamesPlayed > 1).map((item) => (
+                  {tableStats.map((item) => (
                     <div key={item.label} className="flex flex-wrap items-baseline gap-x-2">
                       <dt className="text-gray-600">{item.label}</dt>
                       <dd className={`font-semibold tabular-nums ${item.tone}`}>{item.value}</dd>
