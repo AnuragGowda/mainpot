@@ -90,7 +90,7 @@ export default function JoinGamePage() {
       }
     } catch (err) {
       setCode("");
-      setJoinError(joinFailureMessage(err));
+      setErrors((current) => ({ ...current, code: joinFailureMessage(err) }));
       return;
     }
     const entry = readRoomCodeEntry(value);
@@ -99,7 +99,7 @@ export default function JoinGamePage() {
   }
 
   function validateDetails() {
-    if (errors.code === malformedInviteMessage) {
+    if (!code && errors.code) {
       document.getElementById("join-code")?.focus();
       return null;
     }

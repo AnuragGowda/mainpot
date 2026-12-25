@@ -1,5 +1,36 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+for (const width of [320, 390]) {
+  test(`keeps both recap lab actions visible at ${width}px and doubled text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto("/recap-lab");
+    await page.evaluate(async () => {
+      document.documentElement.style.fontSize = "200%";
+      await document.fonts.ready;
+    });
+
+    const share = page.getByRole("button", { name: "Share card", exact: true });
+    const download = page.getByRole("button", { name: "Download PNG", exact: true });
+    await share.focus();
+    await page.keyboard.press("Tab");
+    await expect(download).toBeFocused();
+    for (const button of [share, download]) {
+      await expect(button).toBeEnabled();
+      const edges = await button.evaluate((element) => {
+        const label = document.createRange();
+        label.selectNodeContents(element);
+        return [element.getBoundingClientRect(), ...label.getClientRects()]
+          .map(({ left, right }) => ({ left, right }));
+      });
+      for (const { left, right } of edges) {
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(right).toBeLessThanOrEqual(width);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
 async function openWorksheet(page: Page) {
   await page.goto("/poker-settlement-calculator");
   await page.getByRole("button", { name: "Clear example" }).click();

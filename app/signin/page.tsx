@@ -41,7 +41,6 @@ export default function SignInPage() {
   const googleAuthEnabled = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
 
   useEffect(() => {
-    setIsHydrated(true);
     const params = new URLSearchParams(window.location.search);
     const requestedNext = params.get("next");
     if (requestedNext?.startsWith("/") && !requestedNext.startsWith("//")) {
@@ -50,23 +49,43 @@ export default function SignInPage() {
     const authError = params.get("error");
     if (authError) setAuthError("Sign-in could not be completed. Please try again.");
     const accountRecovery = params.get("account_recovery");
-    if (accountRecovery === "failed" || accountRecovery === "expired") {
-      const supabase = getBrowserSupabase();
-      void supabase?.auth.getUser().then(({ data }) => {
-        if (!data.user?.is_anonymous) {
-          setAccountReady(true);
-          if (accountRecovery === "expired") {
-            discardAnonymousAccountTransfer();
-            setRecoveryCanRetry(false);
-            setAuthError(`${GUEST_RECOVERY_WINDOW_EXPIRED} Your account is still ready.`);
-            setAuthStatus("Guest games can only be recovered within one hour after requesting the confirmation email, from the same browser.");
-          } else {
-            setAuthError("Your account is signed in, but guest-game recovery needs another try.");
-            setAuthStatus("Retry recovery from the same browser where you played as a guest.");
-          }
-        }
-      });
+    if (accountRecovery !== "failed" && accountRecovery !== "expired") {
+      setIsHydrated(true);
+      return;
     }
+
+    let active = true;
+    const expired = accountRecovery === "expired";
+    setAuthStatus("Checking your sign-in…");
+    async function checkRecoverySession() {
+      try {
+        const supabase = getBrowserSupabase();
+        const result = supabase && await withTimeout(supabase.auth.getUser(), "Could not verify sign-in.");
+        if (!active) return;
+        if (result && !result.error && result.data.user?.is_anonymous === false) {
+          setAccountReady(true);
+          setRecoveryCanRetry(!expired);
+          if (expired) discardAnonymousAccountTransfer();
+          setAuthError(expired
+            ? `${GUEST_RECOVERY_WINDOW_EXPIRED} Your account is still ready.`
+            : "Your account is signed in, but guest-game recovery needs another try.");
+          setAuthStatus(expired
+            ? "Guest games can only be recovered within one hour after requesting the confirmation email, from the same browser."
+            : "Retry recovery from the same browser where you played as a guest.");
+          return;
+        }
+      } catch {
+        // Leave the normal sign-in form available if verification fails.
+      } finally {
+        if (active) setIsHydrated(true);
+      }
+      if (!active) return;
+      setAuthStatus(expired
+        ? "The guest-game recovery window expired. Sign in to open your saved account games."
+        : "Guest-game recovery did not finish. Sign in from the browser where you played as a guest to try again.");
+    }
+    void checkRecoverySession();
+    return () => { active = false; };
   }, []);
 
   const callbackUrl = () =>
@@ -150,18 +169,21 @@ export default function SignInPage() {
           },
         }), "We could not confirm account creation. Check your email or try signing in.");
         if (error) throw error;
-        if (data.user && data.session) {
+        if (data.user?.is_anonymous === false && data.session) {
           await continueAfterAuthentication(transferToken);
         } else {
           setRecoveryPending(Boolean(transferToken));
           setEmailLinkSent("signup");
         }
       } else {
-        const { error } = await withTimeout(supabase.auth.signInWithPassword({
+        const { data, error } = await withTimeout(supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         }), "Sign-in timed out. Please try again.");
         if (error) throw error;
+        if (data.user?.is_anonymous !== false || !data.session) {
+          throw new Error("Sign-in could not be confirmed. Please try again.");
+        }
         await continueAfterAuthentication(transferToken);
       }
     } catch (error) {

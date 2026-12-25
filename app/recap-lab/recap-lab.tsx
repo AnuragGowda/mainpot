@@ -102,9 +102,9 @@ export default function RecapLab() {
             <RecapStoryCard ref={ref} data={fixture} privacy={privacy} mode="summary" featuredPlayerId="subject"/>
           </RecapReveal>
         </div>
-        <div className="mx-auto mt-4 flex max-w-[400px] gap-2">
-          <button onClick={() => exportCard(true)} disabled={busy} className="min-h-12 flex-1 rounded-xl bg-[#202421] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Preparing…' : 'Share card'}</button>
-          <button onClick={() => exportCard()} disabled={busy} className="min-h-12 rounded-xl border border-[#d9dcd5] bg-white px-5 text-sm font-semibold disabled:opacity-50">Download PNG</button>
+        <div className="mx-auto mt-4 flex max-w-[400px] flex-wrap gap-2">
+          <button onClick={() => exportCard(true)} disabled={busy} className="min-h-12 max-w-full grow rounded-xl bg-[#202421] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Preparing…' : 'Share card'}</button>
+          <button onClick={() => exportCard()} disabled={busy} className="min-h-12 max-w-full rounded-xl border border-[#d9dcd5] bg-white px-5 py-2 text-sm font-semibold disabled:opacity-50">Download PNG</button>
         </div>
         <p className="mx-auto mt-3 max-w-[400px] text-center text-[11px] text-gray-500" role="status">{notice || '2160 × 3840 · Ready for stories and group chats'}</p>
       </section>

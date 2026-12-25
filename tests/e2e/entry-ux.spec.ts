@@ -120,8 +120,12 @@ test.describe("entry and calculator safeguards", () => {
     await page.getByRole("button", { name: "Open private seat link" }).click();
     await expect(page).toHaveURL(`${origin}/game/ABC234#seat=${token}`);
     await page.goto("/join");
-    await page.getByLabel("Room code").fill(`https://example.invalid/game/ABC234#seat=${token}`);
-    await expect(page.getByRole("alert").filter({ hasText: "This seat link is invalid here." })).toBeVisible();
+    const room = page.getByLabel("Room code");
+    await room.fill(`https://example.invalid/game/ABC234#seat=${token}`);
+    await expect(room).toHaveAccessibleDescription(/This seat link is invalid here/);
+    await room.press("Enter");
+    await expect(room).toBeFocused();
+    await expect(room).toHaveAccessibleDescription(/This seat link is invalid here/);
     await expect(page.getByRole("button", { name: "Open private seat link" })).toHaveCount(0);
   });
 
@@ -169,6 +173,7 @@ test.describe("entry and calculator safeguards", () => {
     await page.keyboard.insertText(`${new URL(page.url()).origin}/01`);
     await expect(room).toHaveValue("");
     await expect(room).toBeFocused();
+    await expect(room).toHaveAttribute("aria-invalid", "true");
     await expect(room).toHaveAccessibleDescription(/That link has no room code/);
     await room.press("Enter");
     await expect(room).toBeFocused();
@@ -189,6 +194,7 @@ test.describe("entry and calculator safeguards", () => {
     await expect(room).toHaveValue(code);
     await room.press("Enter");
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeFocused();
+    if (!local) expect(lookups).toEqual([code, code]);
   });
 
   test("puts Resume first and opens a fresh table deliberately without losing its draft", async ({ page }) => {
