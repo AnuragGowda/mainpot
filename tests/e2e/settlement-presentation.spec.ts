@@ -336,6 +336,12 @@ test.describe("exact discrepancy at 320px", () => {
     const reconciliation = page.locator("dl");
     await expect(reconciliation.locator("dd")).toHaveText([total, "$0.00", total]);
     await expect(page.getByRole("button", { name: "Review settlement" })).toBeDisabled();
+    await reconciliation.evaluate((panel) => panel.scrollIntoView({ block: "start", behavior: "instant" }));
+    await expect.poll(() => reconciliation.locator("dd").last().evaluate((amount) => {
+      const bounds = amount.getBoundingClientRect();
+      const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      return amount.contains(hit);
+    })).toBe(true);
     await reconciliation.screenshot({ path: info.outputPath("partial-discrepancy-200.png"), animations: "disabled", scale: "css" });
 
     const cashOuts = page.getByRole("region", { name: "Cash-outs", exact: true });
