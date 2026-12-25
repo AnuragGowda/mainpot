@@ -42,6 +42,7 @@ import PaymentStatusNotice from "./PaymentStatusNotice";
 import PlayerSettlementSummary from "./PlayerSettlementSummary";
 import ReconciliationBar from "./ReconciliationBar";
 import SettlementSummary from "./SettlementSummary";
+import SettlementReviewPayments, { paymentRecordStatus, missingEarlyPaymentDetails } from "./SettlementReviewPayments";
 import TransferList from "./TransferList";
 import styles from "./Settlement.module.css";
 import { trackProductOpsEvent } from "@/lib/product-ops";
@@ -295,6 +296,13 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     return transfer ? [{ earlyCashOut, transfer }] : [];
   });
   const earlyCashOutTransfers = earlyCashOutPayments.map(({ transfer }) => transfer);
+  const identifiedEarlyCashOutIds = new Set(earlyCashOutPayments.map(({ earlyCashOut }) => earlyCashOut.id));
+  const hasMissingEarlyDetails = lockedEarlyCashOuts.some((earlyCashOut) =>
+    !identifiedEarlyCashOutIds.has(earlyCashOut.id) && earlyCashOut.net_amount !== 0
+  );
+  const isEnded = snapshot.game.status === "ended";
+  const reviewing = isHost && snapshot.game.status === "settling";
+  const reviewingEarlyPayments = reviewing && mode === "results" && earlyCashOutPayments.length > 0;
   const personalPayments: SettlementPaymentTransfer[] = [
     ...earlyCashOutPayments.map(({ earlyCashOut, transfer }) => ({
       mode: "early_exit" as const,
@@ -305,7 +313,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   ];
   const paymentStatus = useSettlementPaymentStatus(
     snapshot.game.id,
-    snapshot.game.status === "ended",
+    isEnded || reviewingEarlyPayments,
   );
   const settledPlanPaymentCount = activeTabTransfers.filter((transfer) =>
     paymentStatus.settledKeys.has(settlementPaymentKey(displayedTab, transfer))
@@ -315,8 +323,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   ).length;
   const paymentCount = activeTabTransfers.length + earlyCashOutPayments.length;
   const settledPaymentCount = settledPlanPaymentCount + settledEarlyCashOutPaymentCount;
-  const isEnded = snapshot.game.status === "ended";
-  const reviewing = isHost && snapshot.game.status === "settling";
   const status = statusMeta[snapshot.game.status];
   const guestExpiry = snapshot.game.host_is_anonymous && snapshot.game.expires_at
     ? new Date(snapshot.game.expires_at)
@@ -441,7 +447,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         snapshot={snapshot}
         currentPlayerId={currentPlayerId ?? ""}
         isHost={isHost}
-        paymentStatus={isEnded ? paymentStatus : undefined}
+        paymentStatus={isEnded || reviewingEarlyPayments ? paymentStatus : undefined}
       />
     </RoomSectionBoundary>
   ) : null;
@@ -464,6 +470,13 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         totalBoughtIn={totalBoughtIn}
         finalized={isEnded}
         presentation="record"
+        earlyPaymentStatuses={earlyCashOutTransfers.map((transfer) =>
+          paymentRecordStatus(paymentStatus, settlementPaymentKey("early_exit", transfer))
+        )}
+        finalPaymentStatuses={activeTabTransfers.map((transfer) => isEnded
+          ? paymentRecordStatus(paymentStatus, settlementPaymentKey(displayedTab, transfer))
+          : "Proposed")}
+        earlyPaymentDetailsNotice={hasMissingEarlyDetails ? missingEarlyPaymentDetails : undefined}
         discrepancyAllocation={allocation}
         discrepancyAmount={balanced ? 0 : Math.abs(difference)}
         beforeDiscrepancyNets={rawNets}
@@ -649,23 +662,34 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       ) : (
         <div className="mt-6 space-y-6">
           {reviewing ? (
-            <section aria-labelledby="proposed-payments-heading" className="space-y-3">
-              <div>
-                <h2 id="proposed-payments-heading" ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
-                  Review who pays whom
-                </h2>
-                <p className="mt-1 text-sm text-gray-600">
-                  {activeTabTransfers.length} {activeTabTransfers.length === 1 ? "payment" : "payments"} · {displayedTab === "bank" ? `Through ${bankPlayer?.name ?? "one player"}` : "Direct payments"}
-                </p>
-              </div>
-              <TransferList
-                transfers={activeTabTransfers}
-                gameId={snapshot.game.id}
-                mode={displayedTab}
-                currentPlayerId={currentPlayerId}
-                isHost
-                actionsEnabled={false}
+            <section aria-labelledby="proposed-payments-heading" className="space-y-4">
+              <h2 id="proposed-payments-heading" ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
+                Review who pays whom
+              </h2>
+              <SettlementReviewPayments
+                payments={earlyCashOutTransfers.map((transfer) => ({
+                  key: settlementPaymentKey("early_exit", transfer),
+                  transfer,
+                }))}
+                status={paymentStatus}
+                hasMissingDetails={hasMissingEarlyDetails}
               />
+              <section aria-labelledby="final-review-heading" className="space-y-2">
+                <h3 id="final-review-heading" className="text-sm font-semibold text-gray-950">Final cash-out payments</h3>
+                {activeTabTransfers.length > 0 ? (
+                  <>
+                    <p className="text-sm text-gray-600">
+                      {activeTabTransfers.length} proposed {activeTabTransfers.length === 1 ? "payment" : "payments"} · {displayedTab === "bank" ? `Through ${bankPlayer?.name ?? "one player"}` : "Direct payments"}
+                    </p>
+                    <TransferList
+                      transfers={activeTabTransfers}
+                      gameId={snapshot.game.id}
+                      mode={displayedTab}
+                      actionsEnabled={false}
+                    />
+                  </>
+                ) : <p className="text-sm text-gray-600">No new transfers from final cash-outs.</p>}
+              </section>
             </section>
           ) : (
             <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
@@ -802,6 +826,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                     isHost={isHost}
                     actionsEnabled
                     paymentStatus={paymentStatus}
+                    emptyMessage="No new transfers from final cash-outs."
                   />
                 </section>
                 {isHost && allocation ? (

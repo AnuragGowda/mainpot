@@ -26,6 +26,7 @@ import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-
 
 export interface TransferListProps {
   transfers: Transfer[];
+  emptyMessage?: string;
   gameId: string;
   mode: SettlementMode;
   currentPlayerId?: string | null;
@@ -148,6 +149,7 @@ function PaymentDetailsDialog({ details, onClose }: { details: PaymentDetails; o
 
 export default function TransferList({
   transfers,
+  emptyMessage = "No transfers needed — everyone is square.",
   gameId,
   mode,
   currentPlayerId = null,
@@ -190,7 +192,7 @@ export default function TransferList({
     return () => { cancelled = true; };
   }, [canLoadPaymentHandles, recipientKey]);
 
-  if (!transfers.length) return <p className="text-sm text-gray-500">No transfers needed — everyone is square.</p>;
+  if (!transfers.length) return <p className="text-sm text-gray-500">{emptyMessage}</p>;
 
   return (
     <Card padding="none">

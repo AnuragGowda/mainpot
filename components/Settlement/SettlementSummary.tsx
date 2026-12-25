@@ -24,6 +24,9 @@ export interface SettlementSummaryProps {
   game: Game;
   transfers: Transfer[];
   earlyCashOutTransfers?: Transfer[];
+  earlyPaymentStatuses?: string[];
+  finalPaymentStatuses?: string[];
+  earlyPaymentDetailsNotice?: string;
   nets: PlayerNet[];
   mode: "min" | "bank";
   bankName?: string;
@@ -43,6 +46,9 @@ function SettlementSummaryContents({
   game,
   transfers,
   earlyCashOutTransfers = [],
+  earlyPaymentStatuses,
+  finalPaymentStatuses,
+  earlyPaymentDetailsNotice,
   nets,
   mode,
   bankName,
@@ -61,6 +67,9 @@ function SettlementSummaryContents({
     game,
     transfers,
     earlyCashOutTransfers,
+    earlyPaymentStatuses,
+    finalPaymentStatuses,
+    earlyPaymentDetailsNotice,
     nets,
     mode,
     bankName,

@@ -178,7 +178,7 @@ for (const width of [320, 390, 1440]) {
       const preview = page.getByRole("region", { name: "Review who pays whom" });
       const methodDisclosure = page.locator("summary").filter({ hasText: "Change payment method" });
       const bankMethod = page.getByRole("radio", { name: /Payments through one player/ });
-      await expect(preview).toContainText("6 payments · Direct payments");
+      await expect(preview).toContainText("6 proposed payments · Direct payments");
       await expect(preview.getByText(maxAmount, { exact: true })).toHaveCount(6);
       await expect(bankMethod).toBeHidden();
       await expect(page.getByRole("button", { name: "Start another table" })).toHaveCount(0);
@@ -376,4 +376,137 @@ test.describe("recap landscape reflow", () => {
     await close.click();
     await expect(dialog).toBeHidden();
   });
+});
+
+function earlyReviewGame(stacks: number[], earlyCount: number): GameSnapshot {
+  const fixture = stressGame();
+  fixture.game.buy_in_amount = 20;
+  fixture.players = fixture.players.slice(0, stacks.length).map((player, index) => ({
+    ...player,
+    left_at: index > 0 && index <= earlyCount ? player.joined_at : null,
+  }));
+  fixture.buyIns = fixture.buyIns.slice(0, stacks.length).map((buyIn) => ({ ...buyIn, amount: 20 }));
+  fixture.cashOuts = fixture.cashOuts.slice(0, stacks.length).map((cashOut, index) => ({
+    ...cashOut,
+    amount: stacks[index],
+  }));
+  fixture.earlyCashOuts = fixture.players.slice(1, earlyCount + 1).map((player, index) => ({
+    id: `exit-${player.id}`,
+    game_id: gameId,
+    player_id: player.id,
+    bank_player_id: fixture.players[0].id,
+    cash_out_amount: stacks[index + 1],
+    verified_buy_in_amount: 20,
+    funding_adjustment: 0,
+    net_amount: stacks[index + 1] - 20,
+    status: "locked",
+    requested_at: player.joined_at,
+    locked_at: player.left_at,
+    cancelled_at: null,
+    updated_at: player.joined_at,
+  }));
+  return fixture;
+}
+
+test.describe("early payment review", () => {
+  const reviewHeading = "Review who pays whom";
+  const earlyHeading = "Locked early cash-outs";
+  const noFinal = "No new transfers from final cash-outs.";
+  const paymentKey = `ante_settlement_payments_${gameId}`;
+
+  test("keeps the unpaid $15 in review, ledger and copied record", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: (text: string) => Promise.resolve(sessionStorage.setItem("copied-payment-record", text)) },
+      });
+    });
+    await seed(page, earlyReviewGame([35, 5], 1));
+    await page.getByRole("button", { name: "Review settlement" }).press("Enter");
+    const review = page.getByRole("region", { name: reviewHeading });
+    const early = review.getByRole("region", { name: earlyHeading });
+    await expect(early.getByRole("listitem")).toHaveText(/Player 2 OberhauserWettsten pays Aleksandra Wiśniewska-Kowalczyk.*\$15\.00.*Unpaid/);
+    await expect(review).toContainText(noFinal);
+    await expect(review.getByRole("checkbox")).toHaveCount(0);
+    const details = page.getByTestId("full-settlement-plan");
+    await details.locator(":scope > summary").press("Enter");
+    await details.getByRole("button", { name: "Copy results" }).press("Enter");
+    const previewCopy = await page.evaluate(() => sessionStorage.getItem("copied-payment-record"));
+    expect(previewCopy?.match(/ pays /g)).toHaveLength(1);
+    expect(previewCopy).toContain(`pays ${hostName} $15.00 · Unpaid`);
+    expect(previewCopy).toContain(noFinal);
+
+    await lockSettlement(page);
+    const ledger = page.getByTestId("payment-ledger");
+    await ledger.locator(":scope > summary").press("Enter");
+    await expect(ledger).toContainText("0 of 1 payment marked sent");
+    await expect(ledger).toContainText(noFinal);
+    await ledger.getByRole("button", { name: "Copy payment record" }).press("Enter");
+    const copied = await page.evaluate(() => sessionStorage.getItem("copied-payment-record"));
+    expect(copied?.match(/ pays /g)).toHaveLength(1);
+    expect(copied).toContain(`pays ${hostName} $15.00 · Unpaid`);
+    expect(copied).toContain(noFinal);
+
+    await ledger.getByRole("checkbox", { name: /Mark sent: \$15\.00/ }).press("Space");
+    await expect(ledger).toContainText("1 of 1 payment marked sent");
+    await ledger.getByRole("button", { name: "Copy payment record" }).press("Enter");
+    expect(await page.evaluate(() => sessionStorage.getItem("copied-payment-record")))
+      .toContain(`pays ${hostName} $15.00 · Marked sent`);
+  });
+
+  test("preserves multiple early transfers and cents when switching final payment methods", async ({ page }) => {
+    await seed(page, earlyReviewGame([29.75, 4.75, 25.5, 20, 12.87, 27.13], 3));
+    await page.evaluate((key) => {
+      localStorage.setItem(key, JSON.stringify([{ key: "early_exit:seat-1:seat-3:5.50", settled: true }]));
+    }, paymentKey);
+    await page.getByRole("button", { name: "Review settlement" }).click();
+
+    const early = page.getByRole("region", { name: earlyHeading });
+    const finals = page.getByRole("region", { name: "Final cash-out payments" });
+    await expect(early.getByRole("listitem")).toHaveCount(2);
+    await expect(early.getByRole("listitem").nth(0)).toHaveText(/Player 2 .* pays Aleksandra .*\$15\.25.*Unpaid/);
+    await expect(early.getByRole("listitem").nth(1)).toHaveText(/Aleksandra .* pays Player 3 .*\$5\.50.*Marked sent/);
+    await expect(finals.getByRole("listitem")).toHaveText(/Player 5 .*→ Player 6 .*\$7\.13/);
+
+    await page.locator("summary").filter({ hasText: "Change payment method" }).press("Enter");
+    await page.getByRole("radio", { name: /Payments through one player/ }).check();
+    await expect(finals.getByRole("listitem")).toHaveText([
+      /Player 5 .*→ Aleksandra .*\$7\.13/,
+      /Aleksandra .*→ Player 6 .*\$7\.13/,
+    ]);
+    await expect(early.getByRole("listitem")).toHaveCount(2);
+    await expect(early).toContainText("Marked sent");
+    await lockSettlement(page);
+    await expect(page.getByTestId("payment-ledger")).toContainText("1 of 4 payments marked sent");
+  });
+
+  for (const status of ["paid", "zero", "unavailable", "missing details"] as const) {
+    test(`shows the ${status} early-payment state without inventing new payments`, async ({ page }) => {
+      const fixture = earlyReviewGame(status === "zero" || status === "missing details" ? [20, 20] : [35, 5], 1);
+      if (status === "missing details") fixture.earlyCashOuts[0].net_amount = null;
+      await seed(page, fixture);
+      await page.evaluate(({ key, status }) => {
+        if (status === "paid") localStorage.setItem(key, JSON.stringify([{ key: "early_exit:seat-2:seat-1:15.00", settled: true }]));
+        if (status === "unavailable") localStorage.setItem(key, "unreadable");
+      }, { key: paymentKey, status });
+
+      await page.getByRole("button", { name: "Review settlement" }).click();
+      const review = page.getByRole("region", { name: reviewHeading });
+      const early = review.getByRole("region", { name: earlyHeading });
+      await expect(review).toContainText(noFinal);
+      if (status === "zero") {
+        await expect(early).toHaveCount(0);
+      } else if (status === "paid") {
+        await expect(early).toContainText("Marked sent");
+      } else if (status === "unavailable") {
+        await expect(early.getByRole("alert")).toContainText("Payment status unavailable");
+        await expect(early.getByRole("listitem")).toContainText("Status unavailable");
+        await page.evaluate((key) => localStorage.removeItem(key), paymentKey);
+        await early.getByRole("button", { name: "Retry payment status" }).click();
+        await expect(early.getByRole("listitem")).toContainText("Unpaid");
+      } else {
+        await expect(early).toContainText("Some locked early cash-out payment details are unavailable.");
+        await expect(early.getByRole("listitem")).toHaveCount(0);
+      }
+    });
+  }
 });
