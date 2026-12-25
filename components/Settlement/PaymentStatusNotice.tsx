@@ -28,7 +28,7 @@ export default function PaymentStatusNotice({
       {headingId ? <h2 id={headingId} className="font-semibold">{title}</h2> : <p className="font-semibold">{title}</p>}
       <p className="mt-1 leading-5">{copy}</p>
       {status.phase !== "loading" ? (
-        <Button variant="secondary" size="sm" className="mt-3 h-auto! max-w-full wrap-anywhere whitespace-normal py-1.5" onClick={status.retry}>
+        <Button variant="secondary" size="sm" className="mt-3 h-auto! min-h-11 max-w-full wrap-anywhere whitespace-normal py-1.5" onClick={status.retry}>
           Retry payment status
         </Button>
       ) : null}

@@ -161,7 +161,7 @@ export default function GameNotifications({
     );
   }
 
-  const setupActionClass = "h-auto! max-w-full wrap-anywhere whitespace-normal py-1.5";
+  const setupActionClass = "h-auto! min-h-11 max-w-full wrap-anywhere whitespace-normal py-1.5";
 
   return (
     <section
