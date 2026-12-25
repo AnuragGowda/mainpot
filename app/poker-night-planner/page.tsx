@@ -1,3 +1,4 @@
+import styles from "@/components/public-paper.module.css";
 import type { Metadata } from "next";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
@@ -28,12 +29,12 @@ export const metadata: Metadata = {
 
 export default function PokerNightPlannerPage() {
   return (
-    <>
-      <div className="contents print:hidden"><SiteNav /></div>
+    <div className={styles.page}>
+      <div className="contents print:hidden"><SiteNav paper /></div>
       <main id="main-content" tabIndex={-1}>
         <Planner />
       </main>
       <div className="print:hidden"><SiteFooter /></div>
-    </>
+    </div>
   );
 }

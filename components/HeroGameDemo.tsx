@@ -1,55 +1,63 @@
 "use client";
 
-import { ArrowRight, Check, Pause, Play, RotateCcw } from "lucide-react";
+import Image from "next/image";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { calculateMinTransfers } from "@/lib/settlement";
+import styles from "./public-paper.module.css";
 
 const players = [
-  { initials: "AP", name: "Alex", totalIn: "$80", cashOut: "$40" },
-  { initials: "MK", name: "Morgan", totalIn: "$120", cashOut: "$160" },
-  { initials: "SR", name: "Sam", totalIn: "$80", cashOut: "$120" },
-  { initials: "JT", name: "Jordan", totalIn: "$80", cashOut: "$40" },
-] as const;
+  { name: "Alex", totalIn: 40, cashOut: 20 },
+  { name: "Morgan", totalIn: 40, cashOut: 60 },
+  { name: "Sam", totalIn: 40, cashOut: 25 },
+  { name: "Jordan", totalIn: 40, cashOut: 50 },
+];
 
-type Phase = "live" | "settling" | "balancing" | "settled";
+const correction = { name: "Sam", amount: 5 };
+const corrected = players.map(player => ({
+  ...player,
+  cashOut: player.cashOut + (player.name === correction.name ? correction.amount : 0),
+}));
+const totalIn = players.reduce((sum, player) => sum + player.totalIn, 0);
+const counted = players.reduce((sum, player) => sum + player.cashOut, 0);
+const balanced = corrected.reduce((sum, player) => sum + player.cashOut, 0);
+const transfers = calculateMinTransfers(corrected.map(({ name, totalIn, cashOut }) => ({
+  playerId: name, name, net: cashOut - totalIn,
+})));
 
-const phaseInfo = {
-  live: { label: "Live", next: "settling", duration: 3600 },
-  settling: { label: "Settling", next: "balancing", duration: 2500 },
-  balancing: { label: "Balancing", next: "settled", duration: 1200 },
-  settled: { label: "Settled", next: null, duration: 0 },
-} as const satisfies Record<Phase, { label: string; next: Phase | null; duration: number }>;
+const phases = {
+  live: { next: "settling", duration: 3600 },
+  settling: { next: "balancing", duration: 2500 },
+  balancing: { next: "settled", duration: 1200 },
+  settled: { next: null, duration: 0 },
+} as const;
 
-const statusStyles = {
-  live: "bg-white/10 text-gray-200",
-  settling: "bg-amber-400/15 text-amber-100",
-  balancing: "bg-amber-400/15 text-amber-100",
-  settled: "bg-emerald-400/15 text-emerald-200",
-};
+type Phase = keyof typeof phases;
 
 export default function HeroGameDemo() {
   const [phase, setPhase] = useState<Phase>("live");
   const [playing, setPlaying] = useState(false);
   const [isInView, setIsInView] = useState(false);
-  const demoRef = useRef<HTMLElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const remaining = useRef<number>(phaseInfo.live.duration);
+  const ticket = useRef<HTMLDivElement>(null);
+  const remaining = useRef<{ phase: Phase; duration: number }>({ phase: "live", duration: phases.live.duration });
   const titleId = useId();
   const stageId = useId();
   const advancing = playing && isInView;
+  const reconciled = phase === "balancing" || phase === "settled";
+  const playLabel = playing ? "Pause" : phase === "settled" ? "Replay" : "Play";
+  const PlayIcon = playing ? Pause : phase === "settled" ? RotateCcw : Play;
 
   useEffect(() => {
-    const demo = demoRef.current;
-    if (!demo) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     function handleMotionChange(event: MediaQueryListEvent) {
       if (event.matches) setPlaying(false);
     }
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     motion.addEventListener("change", handleMotionChange);
     const observer = new IntersectionObserver(
       ([entry]) => setIsInView(entry.intersectionRatio >= 0.15),
       { threshold: 0.15 },
     );
-    observer.observe(demo);
+    if (ticket.current) observer.observe(ticket.current);
     return () => {
       observer.disconnect();
       motion.removeEventListener("change", handleMotionChange);
@@ -57,131 +65,99 @@ export default function HeroGameDemo() {
   }, []);
 
   useEffect(() => {
-    const next = phaseInfo[phase].next;
+    const next = phases[phase].next;
     if (!advancing || !next) return;
 
     const started = performance.now();
     let advanced = false;
     const timer = window.setTimeout(() => {
       advanced = true;
-      remaining.current = phaseInfo[next].duration;
+      remaining.current = { phase: next, duration: phases[next].duration };
       setPhase(next);
       if (next === "settled") setPlaying(false);
-    }, remaining.current);
+    }, remaining.current.duration);
     return () => {
       window.clearTimeout(timer);
-      if (!advanced) remaining.current = Math.max(0, remaining.current - (performance.now() - started));
+      if (!advanced && remaining.current.phase === phase) {
+        remaining.current.duration = Math.max(0, remaining.current.duration - (performance.now() - started));
+      }
     };
   }, [advancing, phase]);
 
+  function goToPhase(next: Phase) {
+    remaining.current = { phase: next, duration: phases[next].duration };
+    setPhase(next);
+  }
+
   function togglePlayback() {
-    resetTilt();
-    if (phase === "settled") {
-      remaining.current = phaseInfo.live.duration;
-      setPhase("live");
-    }
+    if (phase === "settled") goToPhase("live");
     setPlaying(!playing);
   }
 
-  function tilt(event: React.PointerEvent<HTMLElement>) {
-    if (!advancing || event.pointerType !== "mouse" || !cardRef.current) return;
-    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-    cardRef.current.style.setProperty("--ante-tilt-x", `${((event.clientX - left) / width - 0.5) * 3}deg`);
-    cardRef.current.style.setProperty("--ante-tilt-y", `${((event.clientY - top) / height - 0.5) * -3}deg`);
+  function advanceManually() {
+    setPlaying(false);
+    goToPhase(phases[phase].next ?? "live");
   }
-
-  function resetTilt() {
-    cardRef.current?.style.removeProperty("--ante-tilt-x");
-    cardRef.current?.style.removeProperty("--ante-tilt-y");
-  }
-
-  const control = playing ? "Pause" : phase === "settled" ? "Replay" : "Play";
-  const ControlIcon = playing ? Pause : phase === "settled" ? RotateCcw : Play;
 
   return (
-    <section
-      ref={demoRef}
-      aria-labelledby={titleId}
-      className={`mx-auto w-full max-w-lg ${advancing ? "ante-demo-playing" : ""}`}
-      onPointerMove={tilt}
-      onPointerLeave={resetTilt}
-    >
-      <div ref={cardRef} className="ante-demo-card rounded-2xl bg-[#0b0c0e] p-4 text-white shadow-xl shadow-gray-950/15 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h2 id={titleId} className="text-lg font-semibold tracking-tight">Example game</h2>
-          <button
-            type="button"
-            aria-label={`${control} demo`}
-            aria-controls={stageId}
-            className="app-touch-row inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/35 bg-white/10 px-3 text-sm font-medium hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            onClick={togglePlayback}
-          >
-            <ControlIcon aria-hidden="true" className="size-4 shrink-0" />
-            {control}
-          </button>
-        </div>
-
-        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-y border-white/15 py-3 sm:gap-x-7">
-          <div className="min-w-0"><dt className="text-sm text-gray-300">Total in</dt><dd className="text-lg font-semibold tabular-nums wrap-anywhere">$360</dd></div>
-          <div className="min-w-0"><dt className="text-sm text-gray-300">Opening buy-in</dt><dd className="text-lg font-semibold tabular-nums wrap-anywhere">$40</dd></div>
-          <div className="min-w-0"><dt className="text-sm text-gray-300">Players</dt><dd className="text-lg font-semibold tabular-nums wrap-anywhere">4</dd></div>
-        </dl>
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <p className="text-sm font-medium text-gray-300">The Basement Game</p>
-          <p role="status" className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[phase]}`}>
-            {phaseInfo[phase].label}
+    <section aria-labelledby={titleId} className={styles.scene}>
+      <Image className={styles.ace} src="/illustrations/mainpot-ace.svg" alt="" width={745} height={563} unoptimized preload />
+      <div ref={ticket} className={styles.ticket}>
+        <div className={styles.ticketHeading}>
+          <h2 id={titleId}>Example game</h2>
+          <p role="status" className={reconciled ? styles.balanced : styles.short}>
+            {reconciled ? "Balanced" : `$${totalIn - counted} short`}
+            {!reconciled && <svg aria-hidden="true" viewBox="0 0 100 40" preserveAspectRatio="none" fill="none">
+              <path d="M62 4 C42 3 2 10 2 24 C2 39 61 39 86 28 C106 19 99 3 72 3 C54 3 32 8 25 11" stroke="currentColor" strokeLinecap="round" strokeWidth="1.65" />
+            </svg>}
           </p>
         </div>
 
-        <div id={stageId} className="ante-demo-stage mt-2 flex flex-col rounded-xl text-gray-900">
-          {phase === "live" || phase === "settling" ? (
+        <dl className={styles.totals}>
+          <div><dt>Buy-ins</dt><dd>${totalIn}</dd></div>
+          <div><dt>Cash-outs</dt><dd>${reconciled ? balanced : counted}</dd></div>
+        </dl>
+
+        <div id={stageId} aria-live="polite" className={styles.stage}>
+          {phase === "live" && <p>Payments on hold until the totals match.</p>}
+          {phase === "settling" && <p>Sam found a $5 chip. His cash-out goes from $25 to $30.</p>}
+          {phase === "balancing" && <p>Both totals are $160. The table can settle up.</p>}
+          {phase === "settled" && (
             <>
-              <p className="border-b border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 sm:px-4">
-                {phase === "live" ? "Host-confirmed buy-ins" : "Cash-outs · 4 of 4 entered"}
-              </p>
-              <ul className="flex flex-1 flex-col divide-y divide-gray-200">
-                {players.map(({ initials, name, totalIn, cashOut }) => (
-                  <li key={name} className="flex min-h-10 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 px-[12px] py-1.5 text-sm sm:px-4">
-                    <span aria-hidden="true" className="grid size-[28px] shrink-0 place-items-center rounded-full bg-white text-[12px] font-semibold text-gray-700">{initials}</span>
-                    <span className="font-medium wrap-anywhere">{name}</span>
-                    <span className="ml-auto font-semibold tabular-nums">{phase === "live" ? totalIn : cashOut}</span>
-                  </li>
+              <ul aria-label="Suggested payments" className={styles.transfers}>
+                {transfers.map(({ from, to, amount }) => (
+                  <li key={from}><span>{from} pays {to}</span><strong>${amount}</strong></li>
                 ))}
               </ul>
-            </>
-          ) : phase === "balancing" ? (
-            <div className="flex flex-1 flex-col items-center justify-center p-4 text-center">
-              <span className="grid size-9 place-items-center rounded-full bg-emerald-100 text-emerald-800"><Check aria-hidden="true" className="size-5" /></span>
-              <p className="mt-2 text-lg font-semibold">Totals match</p>
-              <p className="mt-1 text-sm text-gray-700">Preparing the payment list</p>
-              <div aria-hidden="true" className="mt-4 h-1.5 w-full max-w-40 overflow-hidden rounded-full bg-gray-200">
-                <span className="ante-balance-progress block h-full rounded-full bg-emerald-700" />
-              </div>
-            </div>
-          ) : (
-            <>
-              <p className="rounded-t-xl border-b border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 sm:px-4">Two payments settle the table</p>
-              <ul className="flex flex-1 flex-col justify-center gap-2 p-2 sm:p-3">
-                {[["A", "Alex", "M", "Morgan"], ["J", "Jordan", "S", "Sam"]].map(([fromInitial, from, toInitial, to]) => (
-                  <li key={from} className="ante-settlement-payment text-sm font-medium">
-                    <span className="inline-flex min-w-0 items-center gap-1 sm:gap-1.5">
-                      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-gray-200 text-xs text-gray-800">{fromInitial}</span>
-                      <span className="wrap-anywhere">{from}</span>
-                    </span>
-                    <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-gray-600" />
-                    <span className="sr-only">pays</span>
-                    <span className="inline-flex min-w-0 items-center gap-1 sm:gap-1.5">
-                      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-violet-100 text-xs text-violet-800">{toInitial}</span>
-                      <span className="wrap-anywhere">{to}</span>
-                    </span>
-                    <span className="ml-auto shrink-0 rounded-md bg-emerald-100 px-1.5 py-1 font-semibold tabular-nums text-emerald-800">$40</span>
-                  </li>
-                ))}
-              </ul>
+              <p>Players send these payments directly.</p>
             </>
           )}
         </div>
+        <div className={styles.demoControls}>
+          <button type="button" onClick={advanceManually} aria-controls={stageId} className={styles.demoNext}>
+            {{ live: "Recount the chips", settling: "Add $5", balancing: "See who pays whom", settled: "Reset example" }[phase]}
+          </button>
+          <button type="button" onClick={togglePlayback} aria-controls={stageId} aria-label={`${playLabel} demo`} className={styles.play}>
+            <PlayIcon aria-hidden="true" size={15} />
+            {playLabel}
+          </button>
+        </div>
+        {phase === "balancing" && (
+          <div aria-hidden="true" className={styles.progress}>
+            <span style={{ animationPlayState: advancing ? "running" : "paused" }} />
+          </div>
+        )}
+        <details className={styles.ledger}>
+          <summary>View player ledger</summary>
+          <table>
+            <thead><tr><th scope="col">Player</th><th scope="col">In</th><th scope="col">Out</th></tr></thead>
+            <tbody>
+              {(reconciled ? corrected : players).map(({ name, totalIn, cashOut }) => (
+                <tr key={name}><th scope="row">{name}</th><td>${totalIn}</td><td>${cashOut}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
       </div>
     </section>
   );

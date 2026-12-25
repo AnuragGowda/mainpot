@@ -64,7 +64,7 @@ test("keeps the home tools and hosting action usable with enlarged text", async 
   await expect(tools.getByRole("link", { name: "Settlement calculator" })).toHaveAttribute("href", "/poker-settlement-calculator");
   const footer = page.getByRole("contentinfo");
   await expect(footer.getByRole("link", { name: "Self-host" })).toHaveAttribute("href", "/self-host");
-  await expect(footer.getByRole("link", { name: "Open source" })).toHaveAttribute("href", /github\.com\//);
+  await expect(footer.getByRole("link", { name: "Source" })).toHaveAttribute("href", /github\.com\//);
   await expect(main.locator('a[href="/self-host"]')).toHaveCount(0);
   const question = main.locator("summary").filter({ hasText: "Who can change the ledger?" });
   await question.focus();
@@ -73,14 +73,14 @@ test("keeps the home tools and hosting action usable with enlarged text", async 
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   await expect(page.locator("html")).toHaveCSS("font-size", "32px");
   await page.evaluate(() => document.fonts.ready);
-  const closing = main.getByRole("region", { name: "Ready for your next poker night?" });
-  const steps = main.locator(".ante-steps");
+  const hero = main.getByRole("region", { name: "Settle up after poker night." });
+  const steps = main.getByRole("region", { name: "How a game works" });
   for (const width of [320, 768, 844]) {
     await page.setViewportSize({ width, height: 568 });
     await expectContentFits(steps.locator("h3, p"));
     await expectContentFits(tools.getByRole("link"));
-    await expectContentFits(closing.locator("h2, a"));
-    const host = closing.getByRole("link", { name: "Host a game" });
+    await expectContentFits(hero.locator("h1, a"));
+    const host = hero.getByRole("link", { name: "Host a game" });
     await host.scrollIntoViewIfNeeded();
     await host.click({ trial: true });
     const skip = page.getByRole("link", { name: "Skip to content" });
@@ -98,13 +98,41 @@ test("keeps the demo's dollar amounts and the feedback address readable at 320px
     await page.evaluate(() => document.fonts.ready);
     await expectContentFits(page.locator("main h1"));
     if (path === "/") {
-      const rows = page.locator(".ante-demo-stage li");
-      await expect(rows).toHaveCount(4);
+      await page.getByText("View player ledger").click();
+      const table = page.getByRole("table");
+      await expect(table).toHaveCSS("font-size", "28px");
+      const rows = table.getByRole("row");
+      await expect(rows).toHaveCount(5);
       await expectContentFits(rows);
-      await expectContentFits(rows.getByText("$120", { exact: true }));
+      const amount = rows.getByText("$60", { exact: true });
+      await expect(amount).toHaveCSS("white-space", "nowrap");
+      await expectContentFits(amount);
     } else if (path === "/feedback") {
       await expectContentFits(page.locator('main a[href^="mailto:"]'));
     }
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
   }
+});
+
+test("reconciles the example manually and only then reveals direct payments", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const demo = page.getByRole("region", { name: "Example game" });
+  const step = demo.getByRole("button", { name: "Recount the chips" });
+  await expect(demo.getByRole("status")).toHaveText("$5 short");
+  await expect(demo.getByText("$155", { exact: true })).toBeVisible();
+  await expect(demo.getByRole("list", { name: "Suggested payments" })).toHaveCount(0);
+  await step.focus();
+  await page.keyboard.press("Enter");
+  await expect(demo.getByText("Sam found a $5 chip.", { exact: false })).toBeVisible();
+  await expect(demo.getByRole("button", { name: "Add $5" })).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(demo.getByRole("status")).toHaveText("Balanced");
+  await expect(demo.getByText("$160", { exact: true })).toHaveCount(2);
+  await page.keyboard.press("Enter");
+  const transfers = demo.getByRole("list", { name: "Suggested payments" }).getByRole("listitem");
+  await expect(transfers).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
+  await expect(demo.getByRole("button", { name: "Reset example" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(demo.getByRole("status")).toHaveText("$5 short");
 });

@@ -2,6 +2,7 @@
 
 import { ChevronDown, Printer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import PublicHeading from "@/components/PublicHeading";
 import Button from "@/components/ui/Button";
 import { formatChipCount, formatValue, type GameFormat } from "@/lib/poker-night-planner";
 import { BlindInputs, BlindTable, blindExample, formatDuration, planBlinds } from "./blind-schedule";
@@ -40,8 +41,9 @@ export default function Planner() {
     <>
       <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-12 sm:gap-10 sm:px-6 sm:pb-16 print:hidden">
         <header className="border-b border-(--ante-border) pt-6 pb-2 sm:pt-10">
-          <h1 className="text-3xl leading-[1.08] font-semibold tracking-tight wrap-anywhere sm:text-5xl">Poker night planner</h1>
-          <p className="mt-2 max-w-xl text-base leading-7 text-gray-600">Split your chips into equal starting stacks and plan tournament blinds.</p>
+          <PublicHeading title="Poker night planner">
+            <p>Split your chips into equal starting stacks and plan tournament blinds.</p>
+          </PublicHeading>
           <nav aria-label="On this page" className="mt-1 flex flex-wrap gap-x-4 sm:mt-3 sm:gap-x-6">
             <a href="#chip-distribution" className={sectionLink}>Chip stacks</a>
             <a href="#tournament-blinds" className={sectionLink} onClick={openBlindSchedule}>Blind schedule</a>

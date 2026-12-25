@@ -106,8 +106,8 @@ for (const viewport of [...sizes, { width: 767, height: 844 }, { width: 768, hei
       const play = demo.getByRole("button", { name: "Play demo" });
       const pause = demo.getByRole("button", { name: "Pause demo" });
       const replay = demo.getByRole("button", { name: "Replay demo" });
-      const stage = demo.locator(".ante-demo-stage");
-      const stageLabels = ["Host-confirmed buy-ins", "Cash-outs · 4 of 4 entered", "Totals match", "Two payments settle the table"];
+      const stage = demo.locator(`[id="${await play.getAttribute("aria-controls")}"]`);
+      const stageLabels = ["Payments on hold until the totals match.", "Sam found a $5 chip. His cash-out goes from $25 to $30.", "Both totals are $160. The table can settle up.", "Players send these payments directly."];
 
       async function expectPhase(index: number, status: string) {
         await expect(demo.getByRole("status")).toHaveText(status);
@@ -118,48 +118,43 @@ for (const viewport of [...sizes, { width: 767, height: 844 }, { width: 768, hei
       }
 
       await expect(play).toHaveAttribute("aria-controls", (await stage.getAttribute("id"))!);
+      await play.scrollIntoViewIfNeeded();
       await expect(play).toBeInViewport();
       await page.clock.fastForward(4400);
-      await expectPhase(0, "Live");
+      await expectPhase(0, "$5 short");
       await play.focus();
       await page.keyboard.press("Enter");
       await expect(pause).toBeFocused();
       await page.clock.fastForward(3900);
-      await expectPhase(1, "Settling");
+      await expectPhase(1, "$5 short");
       await page.keyboard.press("Space");
       await expect(play).toBeFocused();
       await page.clock.fastForward(5000);
-      await expectPhase(1, "Settling");
+      await expectPhase(1, "$5 short");
       await page.keyboard.press("Enter");
       await expect(pause).toBeFocused();
       await page.clock.fastForward(2600);
-      await expectPhase(2, "Balancing");
-      const progress = stage.locator(".ante-balance-progress");
+      await expectPhase(2, "Balanced");
+      const progress = demo.locator("[style*=animation-play-state]");
       await expect(progress).toHaveCSS("animation-play-state", "running");
       await page.keyboard.press("Space");
       await expect(progress).toHaveCSS("animation-play-state", "paused");
       await page.clock.fastForward(1600);
-      await expectPhase(2, "Balancing");
+      await expectPhase(2, "Balanced");
       await page.keyboard.press("Enter");
       await expect(progress).toHaveCSS("animation-play-state", "running");
       await page.clock.fastForward(1300);
-      await expectPhase(3, "Settled");
+      await expectPhase(3, "Balanced");
       await expect(replay).toBeFocused();
 
       const rows = stage.getByRole("listitem");
       await expect(rows).toHaveCount(2);
-      for (const row of await rows.all()) {
-        const dimensions = await row.locator("span[aria-hidden], svg").evaluateAll((icons) =>
-          icons.map((icon) => [icon.getBoundingClientRect().width, icon.getBoundingClientRect().height].map(Math.round)),
-        );
-        expect(dimensions).toEqual([[28, 28], [20, 20], [28, 28]]);
-        await expect(row.getByText("$40")).toBeVisible();
-      }
+      await expect(rows).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
       await page.clock.fastForward(12_000);
-      await expectPhase(3, "Settled");
+      await expectPhase(3, "Balanced");
       await page.keyboard.press("Enter");
       await expect(pause).toBeFocused();
-      await expectPhase(0, "Live");
+      await expectPhase(0, "$5 short");
     } finally {
       await context.close();
     }

@@ -1,3 +1,5 @@
+import PublicHeading from "@/components/PublicHeading";
+import styles from "@/components/public-paper.module.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -105,19 +107,20 @@ const textLink = "font-semibold text-gray-900 underline decoration-gray-400 unde
 
 export default function PokerSettlementCalculatorPage() {
   return (
-    <div className="min-h-screen overflow-x-clip bg-[var(--ante-canvas)]">
+    <div className={styles.page}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <SiteNav />
+      <SiteNav paper />
       <main tabIndex={-1} id="main-content">
         <section className="px-4 pb-1 pt-6 sm:px-6 sm:pt-10">
           <div className="mx-auto w-full max-w-6xl">
-            <h1 className="text-3xl font-semibold tracking-tight wrap-anywhere text-gray-950 sm:text-5xl">{heading}</h1>
-            <p className="mt-3 max-w-3xl text-base leading-7 text-gray-700">
-              Enter each player’s buy-ins, rebuys, add-ons and final stack value to see who pays whom.
-            </p>
+            <PublicHeading title={heading}>
+              <p>
+                Enter each player’s buy-ins, rebuys, add-ons and final stack value to see who pays whom.
+              </p>
+            </PublicHeading>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-600">
               If the host already collected the buy-ins, see <a href="#cash-handling" className={textLink}>how to pay out from the cash bank</a>.
             </p>
