@@ -414,17 +414,24 @@ test.describe("early payment review", () => {
   const noFinal = "No new transfers from final cash-outs.";
   const paymentKey = `ante_settlement_payments_${gameId}`;
 
-  test("keeps the unpaid $15 in review, ledger and copied record", async ({ page }) => {
+  for (const [stacks, amount, direction] of [
+    [[35, 5], "$15.00", `pays ${hostName}`],
+    [[10, 30], "$10.00", "pays Player 2 OberhauserWettsten"],
+  ] as const) {
+  test(`keeps the unpaid ${amount} in review, ledger and copied record`, async ({ page }, info) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", {
         value: { writeText: (text: string) => Promise.resolve(sessionStorage.setItem("copied-payment-record", text)) },
       });
     });
-    await seed(page, earlyReviewGame([35, 5], 1));
+    await seed(page, earlyReviewGame([...stacks], 1));
     await page.getByRole("button", { name: "Review settlement" }).press("Enter");
     const review = page.getByRole("region", { name: reviewHeading });
     const early = review.getByRole("region", { name: earlyHeading });
-    await expect(early.getByRole("listitem")).toHaveText(/Player 2 OberhauserWettsten pays Aleksandra Wiśniewska-Kowalczyk.*\$15\.00.*Unpaid/);
+    await expect(early.getByRole("listitem")).toHaveCount(1);
+    await expect(early.getByRole("listitem")).toContainText(direction);
+    await expect(early.getByRole("listitem")).toContainText(amount);
+    await expect(early.getByRole("listitem")).toContainText("Unpaid");
     await expect(review).toContainText(noFinal);
     await expect(review.getByRole("checkbox")).toHaveCount(0);
     const details = page.getByTestId("full-settlement-plan");
@@ -432,8 +439,9 @@ test.describe("early payment review", () => {
     await details.getByRole("button", { name: "Copy results" }).press("Enter");
     const previewCopy = await page.evaluate(() => sessionStorage.getItem("copied-payment-record"));
     expect(previewCopy?.match(/ pays /g)).toHaveLength(1);
-    expect(previewCopy).toContain(`pays ${hostName} $15.00 · Unpaid`);
+    expect(previewCopy).toContain(`${direction} ${amount} · Unpaid`);
     expect(previewCopy).toContain(noFinal);
+    await page.screenshot({ path: info.outputPath("early-review.png"), fullPage: true });
 
     await lockSettlement(page);
     const ledger = page.getByTestId("payment-ledger");
@@ -443,15 +451,24 @@ test.describe("early payment review", () => {
     await ledger.getByRole("button", { name: "Copy payment record" }).press("Enter");
     const copied = await page.evaluate(() => sessionStorage.getItem("copied-payment-record"));
     expect(copied?.match(/ pays /g)).toHaveLength(1);
-    expect(copied).toContain(`pays ${hostName} $15.00 · Unpaid`);
+    expect(copied).toContain(`${direction} ${amount} · Unpaid`);
     expect(copied).toContain(noFinal);
+    await expect(ledger.getByRole("checkbox")).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath("locked-ledger.png"), fullPage: true });
 
-    await ledger.getByRole("checkbox", { name: /Mark sent: \$15\.00/ }).press("Space");
+    const payment = ledger.getByRole("checkbox", { name: `Mark sent: ${amount}`, exact: false });
+    await payment.press("Space");
     await expect(ledger).toContainText("1 of 1 payment marked sent");
     await ledger.getByRole("button", { name: "Copy payment record" }).press("Enter");
     expect(await page.evaluate(() => sessionStorage.getItem("copied-payment-record")))
-      .toContain(`pays ${hostName} $15.00 · Marked sent`);
+      .toContain(`${direction} ${amount} · Marked sent`);
+    await payment.press("Space");
+    await expect(ledger).toContainText("0 of 1 payment marked sent");
+    await ledger.getByRole("button", { name: "Copy payment record" }).press("Enter");
+    expect(await page.evaluate(() => sessionStorage.getItem("copied-payment-record")))
+      .toContain(`${direction} ${amount} · Unpaid`);
   });
+  }
 
   test("preserves multiple early transfers and cents when switching final payment methods", async ({ page }) => {
     await seed(page, earlyReviewGame([29.75, 4.75, 25.5, 20, 12.87, 27.13], 3));
@@ -476,7 +493,18 @@ test.describe("early payment review", () => {
     await expect(early.getByRole("listitem")).toHaveCount(2);
     await expect(early).toContainText("Marked sent");
     await lockSettlement(page);
-    await expect(page.getByTestId("payment-ledger")).toContainText("1 of 4 payments marked sent");
+    const ledger = page.getByTestId("payment-ledger");
+    await expect(ledger).toContainText("1 of 4 payments marked sent");
+    await ledger.locator(":scope > summary").press("Enter");
+    await ledger.getByText("View payment record", { exact: true }).press("Enter");
+    const record = ledger.locator("pre");
+    const lines = (await record.innerText()).split("\n").filter((line) => line.includes(" pays "));
+    expect(lines).toEqual([
+      `Player 2 OberhauserWettsten pays ${hostName} $15.25 · Unpaid`,
+      `${hostName} pays Player 3 OberhauserWettsten $5.50 · Marked sent`,
+      `Player 5 OberhauserWettsten pays ${hostName} $7.13 · Unpaid`,
+      `${hostName} pays Player 6 OberhauserWettsten $7.13 · Unpaid`,
+    ]);
   });
 
   for (const status of ["paid", "zero", "unavailable", "missing details"] as const) {
@@ -506,6 +534,11 @@ test.describe("early payment review", () => {
       } else {
         await expect(early).toContainText("Some locked early cash-out payment details are unavailable.");
         await expect(early.getByRole("listitem")).toHaveCount(0);
+        await lockSettlement(page);
+        const ledger = page.getByTestId("payment-ledger");
+        await ledger.locator(":scope > summary").press("Enter");
+        await expect(ledger.getByText("Locked early cash-out payment details are unavailable.", { exact: true })).toBeVisible();
+        await expect(ledger.getByText(/this player is even/i)).toHaveCount(0);
       }
     });
   }

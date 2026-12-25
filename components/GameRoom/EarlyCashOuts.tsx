@@ -249,7 +249,11 @@ export default function EarlyCashOuts({
                       paymentStatus={activePaymentStatus}
                     />
                   ) : (
-                    <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm font-medium text-gray-700">No payment needed — this player is even.</p>
+                    <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm font-medium text-gray-700">
+                      {earlyCashOut.net_amount === 0
+                        ? "No payment needed — this player is even."
+                        : "Locked early cash-out payment details are unavailable."}
+                    </p>
                   )}
                 </div>
               )}
