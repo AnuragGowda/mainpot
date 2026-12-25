@@ -10,6 +10,7 @@ const hostName = "Aleksandra Wiśniewska-Kowalczyk";
 const amount = MAX_CURRENCY_AMOUNT;
 const maxAmount = "$99,999,999.99";
 const total = "$599,999,999.94";
+const trackingHelp = "Mark sent records payments made outside Mainpot. Uncheck to undo.";
 
 type SharedCard = { dataUrl: string; caption: string };
 
@@ -194,6 +195,7 @@ for (const width of [320, 390, 1440]) {
       const ledger = page.locator("#payment-ledger");
       const mark = personal.getByRole("checkbox", { name: /^Mark(?:ed)? sent:/ });
       await expect(personal.getByText("Mark sent", { exact: true })).toBeVisible();
+      await expect(personal.getByText(trackingHelp, { exact: true })).toBeVisible();
       await expect(personal).toContainText(`Your net result: -${maxAmount}`);
       await mark.press("Space");
       await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
@@ -205,6 +207,7 @@ for (const width of [320, 390, 1440]) {
       await expect(mark).toBeChecked();
       await expect(ledger.getByRole("listitem").filter({ hasText: hostName }).filter({ hasText: "Marked sent" })).toHaveCount(1);
       await expect(ledger.getByRole("checkbox")).toHaveCount(5);
+      await expect(page.getByText(trackingHelp, { exact: true })).toHaveCount(1);
       await expect(page.getByTestId("full-settlement-plan")).toHaveCount(0);
       await noHorizontalScroll(page);
     });
@@ -791,6 +794,7 @@ test.describe("locked table payment hierarchy", () => {
     await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
     await expect(personal).toContainText("Your net result: +$6.00");
     await expect(summary).toContainText("2 of 2 payments marked sent");
+    await expect(personal.getByText(trackingHelp, { exact: true })).toBeVisible();
     await summary.press("Enter");
     await expect(ledger.getByRole("checkbox")).toHaveCount(0);
     await expect(ledger.getByText("Your payment", { exact: true })).toHaveCount(2);
@@ -804,6 +808,41 @@ test.describe("locked table payment hierarchy", () => {
     await expect(personal.getByText("Status unavailable", { exact: true })).toHaveCount(2);
     await expect(personal.getByRole("checkbox")).toHaveCount(0);
     await expect(summary).toContainText("Payment status unavailable");
+    await expect(page.getByText(trackingHelp, { exact: true })).toHaveCount(0);
     await noHorizontalScroll(page);
   });
 });
+
+for (const recipient of [false, true]) {
+  test(`shows tracking help once for the ${recipient ? "recipient bank" : "host with no personal payments"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const fixture = earlyReviewGame([20, 30, 10], 0);
+    fixture.game.status = "ended";
+    fixture.game.settlement_mode = "bank";
+    fixture.game.settlement_bank_player_id = "seat-2";
+    const session = recipient ? "bank-recipient" : hostSession;
+    fixture.players[1].session_id = "bank-recipient";
+    await seed(page, fixture, session);
+
+    const personal = page.getByRole("region", { name: "Your payments" });
+    const ledger = page.getByTestId("payment-ledger");
+    const help = page.getByText(trackingHelp, { exact: true });
+    if (recipient) {
+      await expect(personal.getByText(trackingHelp, { exact: true })).toBeVisible();
+    } else {
+      await expect(personal.getByText(trackingHelp, { exact: true })).toHaveCount(0);
+      await expect(help).toBeHidden();
+    }
+    await ledger.locator(":scope > summary").press("Enter");
+    await expect(help).toHaveCount(1);
+    await expect(help).toBeVisible();
+    const payment = (recipient ? personal : ledger).getByRole("checkbox", { name: /^Mark(?:ed)? sent:/ });
+    await payment.press("Space");
+    await expect(payment).toBeFocused();
+    await expect(payment).toHaveAccessibleName(/^Marked sent: \$10\.00 from Player 3/);
+    await expect(help).toBeVisible();
+    await payment.press("Space");
+    await expect(payment).toHaveAccessibleName(/^Mark sent: \$10\.00 from Player 3/);
+    await noHorizontalScroll(page);
+  });
+}
