@@ -8,10 +8,10 @@ import { formatChipCount, formatValue, type GameFormat } from "@/lib/poker-night
 import { BlindInputs, BlindTable, blindExample, formatDuration, planBlinds } from "./blind-schedule";
 import { ChipInputs, ChipTable, chipExample, planChips } from "./chip-distribution";
 import sheet from "@/components/paper-worksheet.module.css";
+import styles from "./planner.module.css";
 import { HostGuide, HostSheet } from "./host-guide";
 
-const sectionHeading = "text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl";
-const sectionLink = "inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-gray-700 underline decoration-gray-400 underline-offset-4 hover:text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950";
+const sectionLink = "inline-flex min-h-[44px] items-center rounded-sm py-[4px] text-sm leading-[1.25] font-medium text-gray-700 underline decoration-gray-400 underline-offset-4 hover:text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950";
 
 export default function Planner() {
   const [format, setFormat] = useState<GameFormat>("cash");
@@ -39,21 +39,19 @@ export default function Planner() {
 
   return (
     <>
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-12 sm:gap-10 sm:px-6 sm:pb-16 print:hidden">
-        <header className="border-b border-(--ante-border) pt-6 pb-2 sm:pt-10">
-          <PublicHeading title="Poker night planner">
-            <p>Split your chips into equal starting stacks and plan tournament blinds.</p>
-          </PublicHeading>
-          <nav aria-label="On this page" className="mt-1 flex flex-wrap gap-x-4 sm:mt-3 sm:gap-x-6">
+      <div className={`${styles.screen} mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] pb-12 sm:pb-16 print:hidden`}>
+        <header className={styles.intro}>
+          <PublicHeading title="Poker night planner" />
+          <nav aria-label="On this page" className="mt-2 flex flex-wrap gap-x-[clamp(12px,4vw,24px)]">
             <a href="#chip-distribution" className={sectionLink}>Chip stacks</a>
             <a href="#tournament-blinds" className={sectionLink} onClick={openBlindSchedule}>Blind schedule</a>
             <a href="#host-guide" className={sectionLink}>Host guide</a>
           </nav>
         </header>
 
-        <section id="chip-distribution" aria-labelledby="chip-distribution-title">
-          <h2 id="chip-distribution-title" className={sectionHeading}>Starting chip stacks</h2>
-          <div className={`mt-3 ${sheet.worksheet} ${sheet.grid}`}>
+        <section id="chip-distribution" tabIndex={-1} aria-labelledby="chip-distribution-title">
+          <h2 id="chip-distribution-title" className={styles.sectionHeading}>Starting chip stacks</h2>
+          <div className={`mt-[clamp(8px,2vw,12px)] ${sheet.worksheet} ${sheet.grid}`}>
             <div className={sheet.plannerPane}>
               <ChipInputs
                 draft={draft}
@@ -97,10 +95,10 @@ export default function Planner() {
           </div>
         </section>
 
-        <details id="tournament-blinds" key={format} ref={blindDisclosure} open={!cash} className="group border-t border-(--ante-border) pt-5 sm:pt-7">
-          <summary className="app-touch-row flex cursor-pointer list-none items-center justify-between gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950 [&::-webkit-details-marker]:hidden">
-            <h2 className={sectionHeading}>Tournament blind schedule</h2>
-            <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-gray-700 group-open:rotate-180" />
+        <details id="tournament-blinds" tabIndex={-1} key={format} ref={blindDisclosure} open={!cash} className="group border-t border-(--ante-border) pt-5 sm:pt-7">
+          <summary className="app-touch-row flex cursor-pointer list-none items-center justify-between gap-[12px] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950 [&::-webkit-details-marker]:hidden">
+            <h2 className={`${styles.sectionHeading} min-w-0`}>Tournament blind schedule</h2>
+            <ChevronDown aria-hidden="true" className="size-[20px] shrink-0 text-gray-700 group-open:rotate-180" />
           </summary>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">Use this schedule with your own tournament timer. Mainpot’s game rooms track cash games only.</p>
           <div className={`mt-4 ${sheet.worksheet} ${sheet.grid}`}>

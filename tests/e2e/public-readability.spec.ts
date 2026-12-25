@@ -272,3 +272,38 @@ test("Feedback leads with private email and separates public issue links", async
   await expect(page).toHaveURL(/\/join$/);
   await expect(page.getByLabel("Room code", { exact: true })).toBeVisible();
 });
+
+for (const width of [320, 390]) {
+  test(`tool titles keep whole words and the planner starts with controls at ${width}px and 200% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    for (const path of ["/poker-settlement-calculator", "/poker-night-planner"]) {
+      await page.goto(path);
+      const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+      const normalSize = await heading.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+      await expect.poll(() => heading.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThan(normalSize * 1.4);
+      const brokenWords = await heading.evaluate(element => {
+        const text = element.firstChild!;
+        return Array.from(text.textContent!.matchAll(/\p{L}+/gu), word => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return new Set(Array.from(range.getClientRects(), rect => rect.top)).size > 1 ? word[0] : null;
+        }).filter(Boolean);
+      });
+      expect(brokenWords).toEqual([]);
+      await expectContentFits(heading);
+      await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+    }
+
+    const navigation = page.getByRole("navigation", { name: "On this page" });
+    const chips = navigation.getByRole("link", { name: "Chip stacks" });
+    await expect(chips).toBeInViewport();
+    await expect(page.getByRole("radio", { name: "Cash game" })).toBeInViewport();
+    await chips.press("Enter");
+    await expect(page.locator("#chip-distribution")).toBeFocused();
+    await navigation.getByRole("link", { name: "Blind schedule" }).press("Enter");
+    await expect(page.locator("#tournament-blinds")).toHaveAttribute("open", "");
+  });
+}

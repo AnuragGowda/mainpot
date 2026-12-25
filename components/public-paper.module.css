@@ -40,7 +40,8 @@
 }
 
 .title {
-  font-size: clamp(2rem, 4.5vw, 3.65rem);
+  font-size: clamp(1.5rem, 1.1rem + 4vw, 3.65rem);
+  overflow-wrap: normal;
   text-wrap: pretty;
 }
 
@@ -380,9 +381,9 @@
 }
 
 .article {
-  width: min(100% - 2rem, 42rem);
+  width: min(100% - 32px, 42rem);
   margin-inline: auto;
-  padding-block: clamp(2rem, 6vw, 4rem);
+  padding-block: clamp(32px, 6vw, 4rem);
 }
 
 .articleRows {

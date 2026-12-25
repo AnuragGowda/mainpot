@@ -115,7 +115,7 @@ export default function PokerSettlementCalculatorPage() {
       />
       <div className="contents print:hidden"><SiteNav /></div>
       <main tabIndex={-1} id="main-content">
-        <section className="px-4 pb-1 pt-6 sm:px-6 sm:pt-10">
+        <section className="px-[clamp(16px,4vw,24px)] pb-1 pt-[clamp(18px,4vw,40px)]">
           <div className="mx-auto w-full max-w-6xl">
             <PublicHeading title={heading}>
               <p>

@@ -116,8 +116,7 @@ const structuredData = {
   ],
 };
 
-const sectionHeading =
-  "text-3xl font-semibold tracking-[-0.035em] text-gray-950 sm:text-4xl";
+const sectionHeading = hosting.sectionHeading;
 
 export default function SelfHostPage() {
   return (
