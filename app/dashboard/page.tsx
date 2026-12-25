@@ -21,7 +21,8 @@ import { cancelAccountDeletion, exportMyAccountData, getAccountDeletionRequest, 
 import { getCurrentUser } from "@/lib/auth-client";
 import { formatCurrency, formatSignedNet } from "@/lib/format";
 import { getProfileById, isUsernameTaken, updateProfile } from "@/lib/friends";
-import { getFriendsStats, getRecentPaymentProgress, getUnfinishedGames, getUserGames, getUserStats } from "@/lib/stats";
+import { computeUserStats, getFriendsStats, getRecentPaymentProgress, getUnfinishedGames, getUserGames } from "@/lib/stats";
+import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { friendLabel, getIncomingGameInvites, respondToGameInvite, type IncomingGameInviteMetadata } from "@/lib/invites";
 import { SUPPORT_EMAIL } from "@/lib/product";
 import type { AccountDeletionRequest } from "@/lib/account-data";
@@ -45,6 +46,22 @@ const emptyStats: UserStats = {
   biggestLoss: 0,
   winRate: 0,
 };
+
+async function getDashboardStats(userId: string): Promise<UserStats> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return emptyStats;
+
+  const { count, data, error } = await supabase
+    .from("game_participants")
+    .select("net_result", { count: "exact" })
+    .eq("user_id", userId);
+  if (error) throw new Error(`Failed to load user stats: ${error.message}`);
+
+  // The history shows up to eight games. An account total requires every result.
+  if (!data || data.length !== count) return emptyStats;
+  const nets = data.map(({ net_result }) => net_result == null ? NaN : Number(net_result));
+  return nets.every(Number.isFinite) ? computeUserStats(nets) : emptyStats;
+}
 
 function LoadingDashboard() {
   return (
@@ -122,7 +139,7 @@ export default function DashboardPage() {
       }
       const sections = ["Profile", "Statistics", "Recent games", "Friends", "Invitations", "Deletion status", "Unfinished games"];
       const results = await Promise.allSettled([
-        getProfileById(currentUser.id), getUserStats(currentUser.id), getUserGames(currentUser.id, 8),
+        getProfileById(currentUser.id), getDashboardStats(currentUser.id), getUserGames(currentUser.id, 8),
         getFriendsStats(currentUser.id), getIncomingGameInvites(), getAccountDeletionRequest(),
         getUnfinishedGames(currentUser.id),
       ].map((work, index) => withTimeout<unknown>(work, `${sections[index]} is taking too long. Check your connection and retry.`)));
@@ -333,12 +350,14 @@ export default function DashboardPage() {
 
   if (!user) return null;
 
-  const showStats = !sectionErrors.Statistics && stats.gamesPlayed >= 5;
+  const showStats = !sectionErrors.Statistics && stats.gamesPlayed >= 2;
   const tableStats = [
-    { label: "Total result", value: formatSignedNet(stats.totalPL), tone: resultClass(stats.totalPL) },
+    { label: stats.gamesPlayed >= 5 ? "Total result" : "Net result", value: formatSignedNet(stats.totalPL), tone: resultClass(stats.totalPL) },
     { label: "Games played", value: String(stats.gamesPlayed), tone: "text-gray-950" },
-    { label: "Win rate", value: `${stats.winRate}%`, tone: "text-gray-950" },
-    { label: "Average game", value: formatSignedNet(stats.avgPL), tone: resultClass(stats.avgPL) },
+    ...(stats.gamesPlayed >= 5 ? [
+      { label: "Win rate", value: `${stats.winRate}%`, tone: "text-gray-950" },
+      { label: "Average game", value: formatSignedNet(stats.avgPL), tone: resultClass(stats.avgPL) },
+    ] : []),
   ];
   const showHistory = games.length > 0 || Boolean(sectionErrors["Recent games"]) || stats.gamesPlayed > 0 || !unfinishedGames.length;
   const showFriendsCard = friendStats.length > 0 || Boolean(sectionErrors.Friends);
@@ -532,7 +551,7 @@ export default function DashboardPage() {
               {showStats ? (
                 <dl aria-label="Poker statistics" className="flex flex-wrap gap-x-6 gap-y-2 border-t border-(--ante-border) px-4 py-4 text-sm sm:px-5">
                   {tableStats.map((item) => (
-                    <div key={item.label} className="flex flex-wrap items-baseline gap-x-2">
+                    <div key={item.label} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                       <dt className="text-gray-600">{item.label}</dt>
                       <dd className={`font-semibold tabular-nums ${item.tone}`}>{item.value}</dd>
                     </div>
