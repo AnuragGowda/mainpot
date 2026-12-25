@@ -117,7 +117,9 @@ export default function EarlyCashOuts({
                 </div>
                 {earlyCashOut.status === "locked" ? (
                   <p className="text-sm text-gray-600">
-                    Locked result <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatSignedNet(earlyCashOut.net_amount ?? review.net)}</strong>
+                    Locked result <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">
+                      {earlyCashOut.net_amount == null ? "Unavailable" : formatSignedNet(earlyCashOut.net_amount)}
+                    </strong>
                   </p>
                 ) : null}
               </div>

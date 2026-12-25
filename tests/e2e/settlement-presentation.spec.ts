@@ -537,6 +537,7 @@ test.describe("early payment review", () => {
         await lockSettlement(page);
         const ledger = page.getByTestId("payment-ledger");
         await ledger.locator(":scope > summary").press("Enter");
+        await expect(ledger.getByText("Locked result Unavailable", { exact: true })).toBeVisible();
         await expect(ledger.getByText("Locked early cash-out payment details are unavailable.", { exact: true })).toBeVisible();
         await expect(ledger.getByText(/this player is even/i)).toHaveCount(0);
       }
