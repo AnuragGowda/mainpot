@@ -175,3 +175,66 @@ test("prints the edited calculator ledger and current result without worksheet c
   await expect(worksheet.getByRole("button", { name: "Add player" })).toBeHidden();
   await expect(page.getByRole("navigation", { name: "On this page" })).toBeHidden();
 });
+
+test("walks through the missing add-on using keyboard tabs at 320px and 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/poker-settlement-calculator");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const tabs = page.getByRole("tablist", { name: "Settlement walkthrough" });
+  await expect(page.getByRole("button", { name: "Play settlement walkthrough" })).toHaveCount(0);
+  await expect(tabs.getByRole("tab")).toHaveCount(4);
+  await expectContentFits(tabs.getByRole("tab"));
+  const record = tabs.getByRole("tab", { name: "Record" });
+  const cashOut = tabs.getByRole("tab", { name: "Cash out" });
+  const reconcile = tabs.getByRole("tab", { name: "Reconcile" });
+  const panel = page.getByRole("tabpanel");
+  await record.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(cashOut).toBeFocused();
+  await expect(panel.getByText("$300.00 in recorded buy-ins vs. $310.00 in final stacks")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(reconcile).toBeFocused();
+  await expect(reconcile).toHaveAttribute("aria-selected", "true");
+  await panel.getByRole("button", { name: "Next: Settle" }).press("Enter");
+  const settle = tabs.getByRole("tab", { name: "Settle" });
+  await expect(settle).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(record).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(settle).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(panel).toBeFocused();
+  await panel.getByRole("link", { name: "Back to worksheet" }).press("Enter");
+  await expect(page).toHaveURL(/#calculator$/);
+  await page.locator("#money-in-5").fill("40");
+  await page.getByRole("link", { name: "Review results" }).press("Enter");
+  const result = page.getByRole("complementary", { name: "Settlement results" });
+  await expect(result.getByRole("status")).toContainText("exceed total buy-ins by $10.00");
+  await result.getByRole("link", { name: "Review entries" }).press("Enter");
+  await expect(page.locator("#calculator-entries")).toBeFocused();
+  await page.locator("#money-in-5").fill("50");
+  await expect(result.getByRole("status")).toHaveText("Totals match");
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+});
+
+test("self-host commands wrap and copy exactly at 320px and 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } },
+    });
+  });
+  await page.goto("/self-host#quick-start");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const commands = page.getByRole("region", { name: "Local quick start commands" });
+  await expectContentFits(commands);
+  const source = await commands.textContent();
+  expect(source?.split("\n")).toHaveLength(4);
+  await page.getByRole("button", { name: "Copy commands" }).press("Enter");
+  await expect(page.locator("#quick-start").getByRole("status")).toHaveText("Commands copied.");
+  await expect(page.locator("html")).toHaveAttribute("data-copied", source!);
+  await expect(page.getByRole("list", { name: "Shared instance checklist" }).locator("code")).toHaveText("npx supabase db push");
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+});

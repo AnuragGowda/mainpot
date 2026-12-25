@@ -1,5 +1,6 @@
 import PublicHeading from "@/components/PublicHeading";
 import styles from "@/components/public-paper.module.css";
+import guide from "@/components/calculator-guide.module.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -100,8 +101,8 @@ const structuredData = {
   ],
 };
 
-const section = "space-y-4 scroll-mt-24 border-t border-gray-200 pt-8 sm:pt-10";
-const sectionHeading = "text-2xl font-semibold tracking-tight text-gray-950 sm:text-3xl";
+const section = guide.section;
+const sectionHeading = guide.heading;
 const prose = "text-base leading-7 text-gray-700";
 const textLink = "font-semibold text-gray-900 underline decoration-gray-400 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gray-950";
 
@@ -174,52 +175,55 @@ export default function PokerSettlementCalculatorPage() {
             <section id="example" className={section}>
               <h2 className={sectionHeading}>A missing $10.00 add-on</h2>
               <p className={prose}>
-                In a $0.25/$0.50 game, Alex and Sam each rebuy for $40.00, Jordan adds $20.00, and Casey adds $10.00. Casey’s add-on is missing from the ledger, so buy-ins show $300.00 while final stacks total $310.00.
+                In a $0.25/$0.50 game, Alex and Sam each rebuy for $40.00, Jordan adds $20.00, and Casey adds $10.00. The first count leaves Casey’s add-on off the sheet.
               </p>
+              <dl className={guide.comparison}>
+                <div><dt>Recorded buy-ins</dt><dd>$300.00</dd></div>
+                <div><dt>Missing add-on</dt><dd>+$10.00</dd></div>
+                <div><dt>Corrected buy-ins</dt><dd>$310.00</dd></div>
+                <div><dt>Final stacks</dt><dd>$310.00</dd></div>
+              </dl>
               <p className={prose}>
-                The host confirms Casey’s add-on and updates Casey’s buy-ins to $50.00. Both totals now match at $310.00. The worksheet starts with this corrected ledger. Change Casey’s Money in to $40.00 to see how the mismatch holds payments.
+                The host confirms the add-on and corrects Casey’s buy-ins from $40.00 to $50.00. The worksheet loads the corrected ledger. Change Casey’s Money in to $40.00 to see the $10.00 mismatch.
               </p>
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                <p className="border-b border-gray-200 px-4 py-3 text-sm text-gray-600 sm:hidden">Scroll sideways to see all amounts.</p>
-                <div role="region" aria-label="Corrected game ledger" tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-950">
-                  <table className="w-full min-w-[32rem] text-left text-sm tabular-nums">
-                    <caption className="sr-only">Corrected game ledger</caption>
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th scope="col" className="p-3">Player</th>
-                        <th scope="col" className="p-3">Purchases</th>
-                        <th scope="col" className="p-3 text-right">Total in</th>
-                        <th scope="col" className="p-3 text-right">Cash-out</th>
-                        <th scope="col" className="p-3 text-right">Net</th>
+              <div className={guide.tableWrap}>
+                <table role="table" className={guide.ledger}>
+                  <caption className="pb-2 text-left text-sm font-semibold">Corrected game ledger</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Player</th>
+                      <th scope="col">Purchases</th>
+                      <th scope="col">Total in</th>
+                      <th scope="col">Cash-out</th>
+                      <th scope="col">Net</th>
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {settlementExample.map(({ playerId, name, purchases, moneyIn, cashOut, net }) => (
+                      <tr key={playerId} role="row">
+                        <th scope="row">{name}</th>
+                        <td><span data-cell-label aria-hidden="true">Purchases</span>{purchases.map(formatCurrency).join(" + ")}</td>
+                        <td><span data-cell-label aria-hidden="true">Total in</span>{formatCurrency(moneyIn)}</td>
+                        <td><span data-cell-label aria-hidden="true">Cash-out</span>{formatCurrency(cashOut)}</td>
+                        <td><span data-cell-label aria-hidden="true">Net</span>{formatSignedNet(net)}</td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {settlementExample.map(({ playerId, name, purchases, moneyIn, cashOut, net }) => (
-                        <tr key={playerId}>
-                          <th scope="row" className="p-3 font-semibold">{name}</th>
-                          <td className="whitespace-nowrap p-3 text-gray-700">{purchases.map(formatCurrency).join(" + ")}</td>
-                          <td className="p-3 text-right">{formatCurrency(moneyIn)}</td>
-                          <td className="p-3 text-right">{formatCurrency(cashOut)}</td>
-                          <td className="p-3 text-right font-semibold">{formatSignedNet(net)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot className="border-t border-gray-200 bg-gray-50">
-                      <tr>
-                        <th scope="row" colSpan={2} className="p-3">Totals</th>
-                        <td className="p-3 text-right">$310.00</td>
-                        <td className="p-3 text-right">$310.00</td>
-                        <td className="p-3 text-right">$0.00</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                  <tfoot role="rowgroup">
+                    <tr role="row">
+                      <th scope="row" colSpan={2}>Totals</th>
+                      <td><span data-cell-label aria-hidden="true">Total in</span>$310.00</td>
+                      <td><span data-cell-label aria-hidden="true">Cash-out</span>$310.00</td>
+                      <td><span data-cell-label aria-hidden="true">Net</span>$0.00</td>
+                    </tr>
+                  </tfoot>
+                </table>
               </div>
             </section>
 
             <section id="net-results" className={section}>
               <h2 className={sectionHeading}>Calculate each player’s net result</h2>
-              <p className="rounded-xl border border-gray-200 bg-white p-4 font-mono text-sm font-semibold sm:text-base">Final cash-out − total buy-ins = net result</p>
+              <p className={guide.formula}>Final cash-out − total buy-ins = net result</p>
               <p className={prose}>
                 Positive balances receive money, negative balances owe money, and zero balances are settled. Morgan’s $132.25 cash-out minus $40.00 in buy-ins gives a $92.25 win.
               </p>
@@ -228,13 +232,13 @@ export default function PokerSettlementCalculatorPage() {
             <section id="payments" className={section}>
               <h2 className={sectionHeading}>Four payments settle this example</h2>
               <p className={prose}>Alex, Casey and Sam pay the two winners a combined $132.75. Each balance reaches zero after the four transfers.</p>
-              <ol className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white px-4">
+              <ol className={guide.rows}>
                 {examplePayments.map(({ from, to, amount, fromPlayerId, toPlayerId }) => (
-                  <li key={`${fromPlayerId}-${toPlayerId}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3.5 text-sm">
+                  <li key={`${fromPlayerId}-${toPlayerId}`}>
                     <span className="flex items-center gap-2 font-semibold">
                       {from}<ArrowRight aria-hidden className="h-4 w-4 text-gray-500" /><span className="sr-only"> pays </span>{to}
                     </span>
-                    <span className="font-semibold tabular-nums">{formatCurrency(amount)}</span>
+                    <span className={guide.amount}>{formatCurrency(amount)}</span>
                   </li>
                 ))}
               </ol>
@@ -250,7 +254,7 @@ export default function PokerSettlementCalculatorPage() {
 
             <section id="faq" className={section}>
               <h2 className={sectionHeading}>Poker settlement questions</h2>
-              <div className="divide-y divide-gray-200 border-y border-gray-200">
+              <div className={styles.questions}>
                 {faqs.map(({ question, answer }) => (
                   <details key={question} className="group">
                     <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950">
@@ -263,15 +267,9 @@ export default function PokerSettlementCalculatorPage() {
               </div>
             </section>
 
-            <section className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-              <div>
-                <h2 className="text-xl font-semibold text-gray-950">Keep a ledger for your next game</h2>
-                <p className="mt-2 text-sm leading-6 text-gray-700">Host as a guest and record buy-ins as they happen.</p>
-              </div>
-              <Link href="/create" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-gray-950 px-5 text-sm font-semibold text-white hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950">
-                Start a game
-              </Link>
-            </section>
+            <p className={guide.section}>
+              <span><Link href="/create" className={textLink}>Host a game as a guest</Link> to record buy-ins as they happen.</span>
+            </p>
           </article>
         </div>
       </main>

@@ -253,7 +253,7 @@ export default function SettlementCalculator() {
           </div>
         </header>
         <div className={sheet.grid}>
-          <div className={sheet.entries}>
+          <div id="calculator-entries" tabIndex={-1} className={`${sheet.entries} scroll-mt-24`}>
             <div className={sheet.entryHeader}>
               <span>Player</span>
               <span>Money in</span>
@@ -411,7 +411,7 @@ export default function SettlementCalculator() {
                   </div>
                 </div>
                 <p className="mt-2 text-sm leading-6 text-gray-700">Check for missing buy-ins or miscounted stacks first.</p>
-                <a href="#calculator" className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-gray-900 underline decoration-gray-400 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950">Back to worksheet</a>
+                <a href="#calculator-entries" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Review entries</a>
 
                 <details ref={adjustmentDisclosure} className="group mt-1 border-t border-gray-300">
                   <summary className="app-touch-row flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950 [&::-webkit-details-marker]:hidden">

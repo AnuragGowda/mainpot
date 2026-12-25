@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  Check,
-} from "lucide-react";
+import { AlertTriangle } from "lucide-react";
+import QuickStartCommands from "./quick-start";
+import hosting from "./self-host.module.css";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
 import PublicHeading from "@/components/PublicHeading";
@@ -57,7 +56,7 @@ const deploymentModels = [
     description:
       "Host the Next.js application and connect it to a Supabase project you control for accounts, shared rooms, and live multi-device updates.",
     needs: "A Node host and Supabase",
-    command: "Follow the production guide",
+    command: null,
   },
 ] as const;
 
@@ -168,7 +167,7 @@ export default function SelfHostPage() {
                   </div>
                   <div className="mt-3 flex flex-wrap justify-between gap-x-4">
                     <dt className="text-gray-500">Start with</dt>
-                    <dd className="text-right font-mono text-xs font-semibold text-gray-900">{model.command}</dd>
+                    <dd className="text-right text-sm font-semibold text-gray-900">{model.command ? <code>{model.command}</code> : "Follow the production guide"}</dd>
                   </div>
                 </dl>
               </article>
@@ -190,10 +189,10 @@ export default function SelfHostPage() {
             <p className="mt-5 text-base leading-8 text-gray-600">
               The default development command starts both the application and its local Supabase services. The first run downloads the required container images and applies the database migrations.
             </p>
-            <pre tabIndex={0} role="region" aria-label="Local quick start commands" className="mt-7 max-w-full overflow-x-auto rounded-2xl bg-gray-950 p-5 text-sm leading-7 text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"><code>{`git clone ${GITHUB_URL}.git
+            <QuickStartCommands commands={`git clone ${GITHUB_URL}.git
 cd mainpot
 npm install
-npm run dev`}</code></pre>
+npm run dev`} />
             <p className="mt-4 text-sm leading-7 text-gray-500">
               On macOS, the project uses OrbStack. Other platforms can use a compatible Docker runtime. No hosted Supabase account is required for the local stack.
             </p>
@@ -201,21 +200,14 @@ npm run dev`}</code></pre>
 
           <div className="min-w-0">
             <h2 className={`mt-3 ${sectionHeading}`}>Running a shared instance</h2>
-            <div className="mt-7 space-y-3">
-              {[
-                "Use a production Supabase project or a hardened PostgreSQL and Supabase deployment.",
-                "Link the production Supabase project, run `npx supabase db push`, then verify row-level security policies.",
-                "Serve the application over HTTPS and configure authentication redirects for its real domain.",
-                "Back up the database, monitor the health endpoint, and plan how updates will be applied.",
-                "Keep service-role credentials out of the browser and separate production from development.",
-              ].map((item) => (
-                <div key={item} className="flex min-w-0 gap-3 rounded-xl border border-gray-200 bg-white p-4">
-                  <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <p className="min-w-0 text-sm leading-6 text-gray-700">{item}</p>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 flex min-w-0 gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <ul className={hosting.checklist} aria-label="Shared instance checklist">
+              <li>Use a production Supabase project or a hardened PostgreSQL and Supabase deployment.</li>
+              <li>Link the production Supabase project, run <code className="font-semibold text-gray-950">npx supabase db push</code>, then verify row-level security policies.</li>
+              <li>Serve the application over HTTPS and configure authentication redirects for its real domain.</li>
+              <li>Back up the database, monitor the health endpoint, and plan how updates will be applied.</li>
+              <li>Keep service-role credentials out of the browser and separate production from development.</li>
+            </ul>
+            <div className="mt-4 flex min-w-0 gap-3 border-s-2 border-amber-700 bg-amber-50 px-3 py-2">
               <AlertTriangle aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
               <p className="min-w-0 text-sm leading-6 text-amber-950">
                 Do not expose the bundled local Supabase development stack directly to the public internet.
