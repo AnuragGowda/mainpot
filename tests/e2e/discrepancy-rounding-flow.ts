@@ -65,16 +65,16 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
   const ledger = page.locator('[data-testid="payment-ledger"]');
-  const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
+  const personal = page.getByRole("region", { name: "Your payments" });
   await ledger.locator(":scope > summary").click();
   for (const [i, name] of names.slice(0, 4).entries()) {
-    const checkbox = (i === 0 ? personal : ledger).getByRole("checkbox", {
-      name: `Mark sent: $${i < 2 ? "0.99" : "1.00"} from ${name} to Elliot`, exact: true,
-    });
+    const group = i === 0 ? personal : ledger;
+    const amountAndDirection = `$${i < 2 ? "0.99" : "1.00"} from ${name} to Elliot`;
+    const checkbox = group.getByRole("checkbox", { name: `Mark sent: ${amountAndDirection}`, exact: true });
     await expect(checkbox).toBeEnabled();
     // Click the visible label, which owns the custom checkbox hit target.
     await checkbox.locator("..").click();
-    await expect(checkbox).toBeChecked();
+    await expect(group.getByRole("checkbox", { name: `Marked sent: ${amountAndDirection}`, exact: true })).toBeChecked();
   }
   await expect(ledger.locator(":scope > summary")).toContainText("4 of 4 payments marked sent");
   await page.reload();
@@ -82,5 +82,7 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   await ledger.locator(":scope > summary").click();
   await expect(personal.getByRole("checkbox", { checked: true })).toHaveCount(1);
   await expect(ledger.getByRole("checkbox", { checked: true })).toHaveCount(3);
-  await expect(ledger.getByRole("listitem").filter({ hasText: "Casey pays Elliot" })).toContainText("Marked sent");
+  const hostPayment = ledger.getByRole("listitem").filter({ hasText: "Casey pays Elliot" });
+  await expect(hostPayment).toContainText("Marked sent");
+  await expect(hostPayment.getByRole("checkbox")).toHaveCount(0);
 }

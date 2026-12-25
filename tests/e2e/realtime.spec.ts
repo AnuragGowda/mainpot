@@ -227,16 +227,20 @@ test("locks an early cash-out against the host and carries it out of final settl
 
     const paymentLedger = host.locator('[data-testid="payment-ledger"]');
     await expect(paymentLedger.locator(":scope > summary")).toContainText("0 of 1 payment marked sent · includes early cash-outs");
-    const personal = host.locator('section[aria-labelledby="your-settlement-heading"]');
-    await expect(personal.getByRole("heading")).toHaveText("You owe $10.00.");
+    const personal = host.getByRole("region", { name: "Your payments" });
     await expect(personal).toContainText("Your net result: -$10.00");
+    const payment = personal.getByRole("listitem").filter({ hasText: "Casey pays Jordan" });
+    await expect(payment.getByText("$10.00", { exact: true })).toBeVisible();
+    await expect(personal.getByRole("checkbox")).toHaveCount(1);
     await personal.getByTitle("Mark sent").click();
-    await expect(personal.getByRole("heading")).toHaveText("All your payments are marked sent.");
+    await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
     await expect(paymentLedger.locator(":scope > summary")).toContainText("1 of 1 payment marked sent · includes early cash-outs");
     await expect(paymentLedger.getByRole("region", { name: "Early cash-outs" })).toBeHidden();
     await paymentLedger.locator(":scope > summary").click();
     await expect(paymentLedger.getByRole("region", { name: "Early cash-outs" })).toBeVisible();
-    await expect(paymentLedger).toContainText("Casey → Jordan");
+    const recordedEarlyPayment = paymentLedger.getByRole("listitem").filter({ hasText: "Casey pays Jordan" });
+    await expect(recordedEarlyPayment).toContainText("Marked sent");
+    await expect(recordedEarlyPayment.getByRole("checkbox")).toHaveCount(0);
     await expect(paymentLedger.getByRole("heading", { name: "Final settlement", exact: true })).toBeVisible();
   } finally {
     await guestContext.close().catch(() => undefined);
@@ -710,38 +714,36 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
 
     await host.getByRole("button", { name: "Lock settlement" }).click();
     await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
-    const hostSettlement = host.getByRole("region", { name: "$10.00 coming to you." });
-    await expect(hostSettlement).toBeVisible();
-    await expect(hostSettlement.getByText("Payments coming to you", { exact: true })).toBeVisible();
-    await expect(hostSettlement.getByRole("listitem")).toContainText("From Jordan");
-    const guestSettlement = guest.getByRole("region", { name: "You owe $10.00." });
-    await expect(guestSettlement).toBeVisible();
-    await expect(guestSettlement.getByRole("listitem")).toContainText("Casey");
+    const hostSettlement = host.getByRole("region", { name: "Your payments" });
+    await expect(hostSettlement).toContainText("Your net result: +$10.00");
+    await expect(hostSettlement.getByRole("listitem").filter({ hasText: "Jordan pays Casey" }).getByText("$10.00", { exact: true })).toBeVisible();
+    const guestSettlement = guest.getByRole("region", { name: "Your payments" });
+    await expect(guestSettlement).toContainText("Your net result: -$10.00");
+    await expect(guestSettlement.getByRole("listitem").filter({ hasText: "Jordan pays Casey" }).getByText("$10.00", { exact: true })).toBeVisible();
     await expect(guest.locator('[data-testid="full-settlement-plan"]')).toHaveCount(0);
     const guestLedger = guest.locator('[data-testid="payment-ledger"]');
     await expect(guestLedger.locator(":scope > summary")).toContainText("0 of 1 payment marked sent");
     await guestLedger.locator(":scope > summary").click();
     await expect(guestLedger.getByRole("listitem")).toContainText("Jordan pays Casey");
-    const markSent = guest.getByRole("checkbox", { name: /^Mark sent:/ }).first();
-    const markSentControl = guest.getByTitle("Mark sent").first();
+    const markSent = guestSettlement.getByRole("checkbox", { name: "Mark sent: $10.00 from Jordan to Casey", exact: true });
     const [paymentWrite] = await Promise.all([
       guest.waitForResponse((response) =>
         response.url().includes("/rest/v1/rpc/set_settlement_payment_status_guarded"),
         { timeout: 15_000 },
       ),
-      markSentControl.click(),
+      markSent.locator("..").click(),
     ]);
     expect(paymentWrite.ok()).toBe(true);
-    await expect(markSent).toBeChecked();
+    await expect(guestSettlement.getByRole("checkbox", { name: "Marked sent: $10.00 from Jordan to Casey", exact: true })).toBeChecked();
     await expect(guest.getByText("Payment marked sent", { exact: true })).toBeVisible();
-    await expect(guest.getByRole("heading", { name: "All your payments are marked sent." })).toBeVisible();
-    await expect(host.getByRole("heading", { name: "All payments to you are marked sent." })).toBeVisible();
+    await expect(guestSettlement.getByRole("status")).toHaveText("All your payments are marked sent.");
+    await expect(hostSettlement.getByRole("status")).toHaveText("All payments to you are marked sent.");
     await expect(guestLedger.locator(":scope > summary")).toContainText("1 of 1 payment marked sent", { timeout: 15_000 });
     await expect(host.locator('[data-testid="payment-ledger"] > summary')).toContainText("1 of 1 payment marked sent", { timeout: 15_000 });
     await expect(hostPlan).toHaveCount(0);
     const hostLedger = host.getByTestId("payment-ledger");
     await hostLedger.locator(":scope > summary").click();
-    await expect(hostLedger.getByRole("checkbox", { name: /^Mark sent:/ })).toHaveCount(0);
+    await expect(hostLedger.getByRole("checkbox")).toHaveCount(0);
     await expect(hostLedger.getByRole("listitem").filter({ hasText: "Jordan pays Casey" })).toContainText("Marked sent");
   } finally {
     await guestContext.close();

@@ -113,7 +113,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await resumed.getByRole("button", { name: "Review settlement" }).click();
     await resumed.getByRole("button", { name: "Lock settlement", exact: true }).click();
     await resumed.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
-    await expect(resumed.getByRole("heading", { name: "You're even.", exact: true })).toBeVisible();
+    await expect(resumed.getByRole("region", { name: "Your payments" }).getByRole("status")).toHaveText("No payment needed.");
     await resumed.goto("/dashboard");
     await expect(resumed.getByRole("region", { name: "Your unfinished games" })).toHaveCount(0);
     // An optional endpoint failure must not hide history or the user's profile.
@@ -129,7 +129,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await resumed.getByRole("button", { name: "Retry dashboard" }).click();
     await expect(resumed.getByText("Some dashboard sections are unavailable")).toHaveCount(0);
     await resumed.getByRole("link", { name: "Recovery regression", exact: true }).click();
-    await expect(resumed.getByRole("heading", { name: "You're even.", exact: true })).toBeVisible();
+    await expect(resumed.getByRole("region", { name: "Your payments" }).getByRole("status")).toHaveText("No payment needed.");
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
     await resumed.goto("/dashboard");
     await resumed.getByText("Account data and deletion", { exact: true }).click();

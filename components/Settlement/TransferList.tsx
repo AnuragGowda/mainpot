@@ -24,7 +24,7 @@ import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-
 import { paymentRecordStatus } from "./SettlementReviewPayments";
 
 export const markSentInstruction = "After a payment is made outside Mainpot, mark it as sent. Uncheck it to undo.";
-export const lockedPaymentTrackingInstruction = "Mark sent records payments made outside Mainpot. Uncheck to undo.";
+export const lockedPaymentTrackingInstruction = "“Mark sent” records payments made outside Mainpot. Uncheck to undo.";
 
 export interface TransferListProps {
   transfers: Transfer[];

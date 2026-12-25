@@ -42,22 +42,28 @@ export async function runSettlementUxFlow(page: Page) {
   await lock.click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
 
-  const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
+  const personal = page.getByRole("region", { name: "Your payments" });
+  const progress = personal.getByRole("status");
   const ledger = page.locator('[data-testid="payment-ledger"]');
   await ledger.locator(":scope > summary").click();
-  await expect(personal.getByRole("heading")).toHaveText("You owe $20.00.");
+  await expect(personal).toContainText("Your net result: -$20.00");
+  for (const recipient of ["Jordan", "Taylor"]) {
+    const payment = personal.getByRole("listitem").filter({ hasText: `Casey pays ${recipient}` });
+    await expect(payment.getByText("$10.00", { exact: true })).toBeVisible();
+    await expect(payment.getByRole("checkbox")).not.toBeChecked();
+  }
   await personal.getByTitle("Mark sent").first().click();
-  await expect(personal.getByRole("heading")).toHaveText("You owe $10.00.");
+  await expect(progress).toHaveText("You owe $10.00.");
   await expect(ledger.locator(":scope > summary")).toContainText("1 of 2 payments marked sent");
   await expect(ledger.getByRole("checkbox")).toHaveCount(0);
   await expect(ledger.getByRole("listitem").filter({ hasText: "Marked sent" })).toHaveCount(1);
   await personal.getByTitle("Mark sent").click();
-  await expect(personal.getByRole("heading")).toHaveText("All your payments are marked sent.");
+  await expect(progress).toHaveText("All your payments are marked sent.");
   await expect(personal).toContainText("Your net result: -$20.00");
   await expect(ledger.locator(":scope > summary")).toContainText("2 of 2 payments marked sent");
   await page.reload();
-  await expect(personal.getByRole("heading")).toHaveText("All your payments are marked sent.");
+  await expect(progress).toHaveText("All your payments are marked sent.");
   await personal.getByTitle("Reopen payment").first().click();
-  await expect(personal.getByRole("heading")).toHaveText("You owe $10.00.");
+  await expect(progress).toHaveText("You owe $10.00.");
   await expect(ledger.locator(":scope > summary")).toContainText("1 of 2 payments marked sent");
 }

@@ -312,7 +312,7 @@ test.describe("public local-mode experience", () => {
     await expect(fullPlan).toHaveJSProperty("open", false);
     await expect(page.getByText("Locking makes cash-outs final and opens payment tracking.")).toBeVisible();
     await expect(editCashOutsButton).toBeVisible();
-    await expect(page.getByRole("region", { name: "You're even." })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Your payments" })).toHaveCount(0);
     await fullPlanSummary.click();
     await expect(fullPlan.getByRole("heading", { name: "Net results" })).toBeVisible();
     await fullPlanSummary.click();
@@ -332,7 +332,9 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByRole("alertdialog", { name: "Lock the final settlement?" })).toBeVisible();
     await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
     await expect(page.getByText("Ended", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "You're even." })).toBeVisible();
+    const personalPayments = page.getByRole("region", { name: "Your payments" });
+    await expect(personalPayments).toContainText("Your net result: $0.00");
+    await expect(personalPayments.getByRole("status")).toHaveText("No payment needed.");
     const gameCardButton = page.getByRole("button", { name: "Customize and share your game card" });
     await expect(gameCardButton).toBeVisible();
     await expect(gameCardButton.locator("svg[viewBox='0 0 1080 1920']")).toBeVisible();
@@ -340,7 +342,7 @@ test.describe("public local-mode experience", () => {
     await expect(page.locator('[data-recap-reveal]')).toHaveCount(0);
     const ledger = page.getByTestId("payment-ledger");
     const ledgerSummary = ledger.locator(":scope > summary");
-    await expect(ledgerSummary).toContainText("Payment ledger");
+    await expect(ledgerSummary).toContainText("All table payments");
     await expect(ledger).toHaveJSProperty("open", false);
     await expect(page.getByRole("radio", { name: /Payments through one player/ })).toHaveCount(0);
     await ledgerSummary.click();
@@ -505,7 +507,9 @@ test.describe("public local-mode experience", () => {
     await expect(fullPlan).toHaveJSProperty("open", false);
     await page.getByRole("button", { name: "Lock settlement" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
-    await expect(page.getByRole("heading", { name: "You're even." })).toBeVisible();
+    const personalPayments = page.getByRole("region", { name: "Your payments" });
+    await expect(personalPayments).toContainText("Your net result: $0.00");
+    await expect(personalPayments.getByRole("status")).toHaveText("No payment needed.");
     await expect(page.getByText("+$1.00 discrepancy adjustment · was -$1.00", { exact: true })).toBeVisible();
 
     const ledger = page.getByTestId("payment-ledger");

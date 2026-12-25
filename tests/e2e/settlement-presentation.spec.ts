@@ -10,7 +10,7 @@ const hostName = "Aleksandra Wiśniewska-Kowalczyk";
 const amount = MAX_CURRENCY_AMOUNT;
 const maxAmount = "$99,999,999.99";
 const total = "$599,999,999.94";
-const trackingHelp = "Mark sent records payments made outside Mainpot. Uncheck to undo.";
+const trackingHelp = "“Mark sent” records payments made outside Mainpot. Uncheck to undo.";
 
 type SharedCard = { dataUrl: string; caption: string };
 

@@ -127,12 +127,14 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
 
     phase = "verify bank plan";
-    const personal = banker.locator('section[aria-labelledby="your-settlement-heading"]');
-    await expect(personal.getByRole("heading")).toHaveText("Send $40.00 · collect $20.00.");
-    await expect(personal).toContainText("From Casey");
-    await expect(personal).toContainText("Jordan");
-    await expect(personal).toContainText("Riley");
-    await expect(winner.locator('section[aria-labelledby="your-settlement-heading"]')).toContainText("From Taylor");
+    const personal = banker.getByRole("region", { name: "Your payments" });
+    const winnerPayments = winner.getByRole("region", { name: "Your payments" });
+    await expect(personal.getByRole("status")).toHaveText("Send $40.00 · collect $20.00.");
+    for (const direction of ["Casey pays Taylor", "Taylor pays Jordan", "Taylor pays Riley"]) {
+      const row = personal.getByRole("listitem").filter({ hasText: direction });
+      await expect(row.getByText("$20.00", { exact: true })).toBeVisible();
+    }
+    await expect(winnerPayments.getByRole("listitem").filter({ hasText: "Taylor pays Jordan" }).getByText("$20.00", { exact: true })).toBeVisible();
     expect(await banker.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(banker.viewportSize()!.width);
     await expect(banker.getByRole("status").filter({ hasText: "Final settlement is ready to review." })).toHaveCount(0);
     await banker.screenshot({ path: `${evidencePrefix}-${banker.viewportSize()!.width}.png`, fullPage: true });
@@ -178,15 +180,15 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
       banker.off("response", observeWrite);
       await banker.unroute("**/rest/v1/settlement_payments*", holdStatusRead);
     }
-    await expect(personal.getByRole("heading")).toHaveText("$20.00 coming to you.");
-    await expect(personal).toContainText("From Casey");
+    await expect(personal.getByRole("status")).toHaveText("$20.00 coming to you.");
+    await expect(personal.getByRole("listitem").filter({ hasText: "Casey pays Taylor" }).getByText("$20.00", { exact: true })).toBeVisible();
     await banker.reload();
-    await expect(personal.getByRole("heading")).toHaveText("$20.00 coming to you.");
+    await expect(personal.getByRole("status")).toHaveText("$20.00 coming to you.");
     await expect(banker.locator('[data-testid="payment-ledger"]')).toContainText("2 of 3 payments marked sent");
-    await host.locator('section[aria-labelledby="your-settlement-heading"]').getByTitle("Mark sent").click();
-    await expect(personal.getByRole("heading")).toHaveText("All your payments are marked sent.");
+    await host.getByRole("region", { name: "Your payments" }).getByTitle("Mark sent").click();
+    await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
     await winner.reload();
-    await expect(winner.locator('section[aria-labelledby="your-settlement-heading"]')).toContainText("All payments to you are marked sent.");
+    await expect(winnerPayments.getByRole("status")).toHaveText("All payments to you are marked sent.");
     await expect(winner.locator('[data-testid="payment-ledger"]')).toContainText("3 of 3 payments marked sent");
   } catch (error) {
     primaryError = error;
