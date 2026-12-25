@@ -71,10 +71,14 @@ export default function HostLeaveButton({
   }, [leaving, open]);
 
   if (!candidates.length) {
+    const reason = "Another active player must be able to take over as host.";
     return (
-      <Button variant="ghost" className="flex-none text-red-800! hover:bg-red-50" disabled>
-        Leave
-      </Button>
+      <>
+        <Button variant="ghost" className="flex-none text-gray-700! disabled:opacity-80!" aria-describedby={descriptionId} title={reason} disabled>
+          Leave
+        </Button>
+        <span id={descriptionId} className="sr-only">{reason}</span>
+      </>
     );
   }
 

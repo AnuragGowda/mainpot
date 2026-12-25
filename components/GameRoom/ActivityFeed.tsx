@@ -12,6 +12,7 @@ import RoomAmountInput from "./RoomAmountInput";
 export interface ActivityFeedProps {
   snapshot: GameSnapshot;
   isHost: boolean;
+  requestEvidence: { requestedIds: ReadonlySet<string>; declinedEventIds: ReadonlySet<string> };
   onEdit: (buyInId: string, amount: number, operationKey: string) => Promise<void>;
   onRemoveBuyIn: (buyInId: string) => void;
   onRemovePlayer: (playerId: string) => void;
@@ -55,7 +56,7 @@ function legacyEvents(snapshot: GameSnapshot): GameEvent[] {
   return events.sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 
-function eventText(event: GameEvent, actorName: string | null): string {
+function eventText(event: GameEvent, actorName: string | null, requested: boolean, declined: boolean): string {
   const playerName = event.metadata.player_name ?? "A player";
   const amount = event.amount == null ? null : formatCurrency(event.amount);
   const actor = actorName ?? "The host";
@@ -68,15 +69,17 @@ function eventText(event: GameEvent, actorName: string | null): string {
     case "player_joined":
       return event.metadata.added_by_host ? `${actor} added ${playerName} to the table` : `${playerName} joined`;
     case "buy_in_added":
-      return `${playerName} recorded a ${event.metadata.buy_in_type === "rebuy" ? "rebuy" : "buy-in"} for ${amount}${event.metadata.fronted_by_name ? ` — ${event.metadata.fronted_by_name} advanced the cash and is still owed` : ""}`;
+      return `${playerName} ${requested ? "requested" : "recorded"} a ${entryType} for ${amount}${event.metadata.fronted_by_name ? ` — ${event.metadata.fronted_by_name} advanced the cash and is still owed` : ""}`;
     case "buy_in_advance_repaid":
       return `${actor} marked ${playerName}’s ${amount} advance from ${event.metadata.fronted_by_name ?? "another player"} repaid`;
     case "buy_in_updated":
-      return `${actor} edited ${possession} ${entryType} from ${formatCurrency(Number(event.metadata.previous_amount ?? 0))} to ${amount}`;
+      return `${actor} edited ${possession} ${entryType} from ${formatCurrency(Number(event.metadata.previous_amount ?? 0))} to ${amount}${event.metadata.verified_by_correction === true ? " and confirmed it" : ""}`;
     case "buy_in_removed":
-      return `${actor} removed ${possession} ${amount} ${entryType}`;
+      return declined
+        ? `${actor} declined ${possession} ${amount} ${entryType} request`
+        : `${actor} removed ${possession} ${amount} ${entryType}`;
     case "buy_in_verified":
-      return `${actor} verified ${possession} ${amount} ${entryType}`;
+      return `${actor} approved ${possession} ${amount} ${entryType}`;
     case "player_left":
       return `${playerName} left the table`;
     case "player_removed":
@@ -134,6 +137,7 @@ function EventMark({ type }: { type: GameEvent["event_type"] }) {
 export default function ActivityFeed({
   snapshot,
   isHost,
+  requestEvidence,
   onEdit,
   onRemoveBuyIn,
   onRemovePlayer,
@@ -206,6 +210,9 @@ export default function ActivityFeed({
             const subject = snapshot.players.find((player) => player.id === event.subject_player_id);
             const buyInId = event.metadata.buy_in_id;
             const buyIn = buyInId ? snapshot.buyIns.find((item) => item.id === buyInId) : null;
+            const description = eventText(event, actor?.name ?? null,
+              Boolean(buyInId && (buyIn?.verified === false || requestEvidence.requestedIds.has(buyInId))),
+              requestEvidence.declinedEventIds.has(event.id));
             const canManageBuyIn = Boolean(
               isHost && buyIn?.verified && buyInId && latestByBuyIn.get(buyInId) === event.id
             );
@@ -224,7 +231,7 @@ export default function ActivityFeed({
                   <EventMark type={event.event_type} />
                   <div className="min-w-0 flex-1">
                     <p className="wrap-anywhere text-sm leading-6 text-gray-800">
-                      {eventText(event, actor?.name ?? null)}
+                      {description}
                     </p>
                     <time dateTime={event.created_at} className="mt-0.5 block text-xs text-gray-600">
                       {new Date(event.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
@@ -233,7 +240,7 @@ export default function ActivityFeed({
                   {showMenu ? (
                     <button
                       type="button"
-                      aria-label={`Actions for ${eventText(event, actor?.name ?? null)}`}
+                      aria-label={`Actions for ${description}`}
                       aria-expanded={openEventId === event.id}
                       onClick={() => setOpenEventId((current) => current === event.id ? null : event.id)}
                       className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-lg leading-none text-gray-600 transition hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"

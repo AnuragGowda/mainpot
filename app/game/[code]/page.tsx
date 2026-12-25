@@ -21,6 +21,7 @@ import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import EarlyCashOuts from "@/components/GameRoom/EarlyCashOuts";
 import AcquisitionPrompt from "@/components/GameRoom/AcquisitionPrompt";
 import GameNotifications from "@/components/GameRoom/GameNotifications";
+import { useRoomRequestFeedback } from "@/components/GameRoom/use-room-request-feedback";
 import PwaInstallCard from "@/components/PwaInstallCard";
 import SettlementScreen from "@/components/Settlement/SettlementScreen";
 import {
@@ -346,6 +347,7 @@ function GameRoom({ code }: { code: string }) {
     ? resolveCurrentPlayer(snapshot.players, sessionId, userId)
     : null;
   const isHost = currentPlayer?.is_host === true;
+  const requestEvidence = useRoomRequestFeedback(snapshot, currentPlayer?.id, isHost);
   const leftGame = currentPlayer?.left_at != null;
   const currentEarlyCashOut = currentPlayer
     ? snapshot?.earlyCashOuts.find(
@@ -433,7 +435,7 @@ function GameRoom({ code }: { code: string }) {
     ledgerActionInFlight.current = true;
     setLedgerAction("buy-in");
     try {
-      await addBuyIn(
+      const entry = await addBuyIn(
         snapshot.game.id,
         currentPlayer.id,
         snapshot.game.buy_in_amount,
@@ -442,8 +444,10 @@ function GameRoom({ code }: { code: string }) {
         operationKey,
       );
       toast(
-        frontedByPlayerId ? "Buy-in and outstanding advance added" : "Buy-in added",
-        "success",
+        entry.verified
+          ? (entry.fronted_by_player_id ? "Buy-in and outstanding advance added" : "Buy-in added")
+          : "Buy-in requested. Waiting for the host.",
+        entry.verified ? "success" : "info",
       );
       return true;
     } catch (err) {
@@ -470,7 +474,7 @@ function GameRoom({ code }: { code: string }) {
     ledgerActionInFlight.current = true;
     setLedgerAction("rebuy");
     try {
-      await addBuyIn(
+      const entry = await addBuyIn(
         snapshot.game.id,
         currentPlayer.id,
         amount,
@@ -479,8 +483,10 @@ function GameRoom({ code }: { code: string }) {
         operationKey,
       );
       toast(
-        frontedByPlayerId ? "Rebuy and outstanding advance added" : "Rebuy added",
-        "success",
+        entry.verified
+          ? (entry.fronted_by_player_id ? "Rebuy and outstanding advance added" : "Rebuy added")
+          : "Rebuy requested. Waiting for the host.",
+        entry.verified ? "success" : "info",
       );
       return true;
     } catch (err) {
@@ -586,10 +592,11 @@ function GameRoom({ code }: { code: string }) {
   }
 
   async function handleVerify(buyInId: string) {
+    const entry = snapshot?.buyIns.find(item => item.id === buyInId);
     try {
       await verifyBuyIn(buyInId);
       showVerifiedBuyIns(new Set([buyInId]));
-      toast("Buy-in verified", "success");
+      toast(entry?.type === "rebuy" ? "Rebuy approved" : "Buy-in approved", "success");
     } catch (err) {
       toast(
         err instanceof Error ? err.message : "Failed to verify buy-in.",
@@ -643,7 +650,7 @@ function GameRoom({ code }: { code: string }) {
     }
     showVerifiedBuyIns(approved);
     if (!remainingIds.length && approved.size) {
-      toast(`${approved.size} ${approved.size === 1 ? "entry" : "entries"} verified`, "success");
+      toast(`${approved.size} ${approved.size === 1 ? "request" : "requests"} approved`, "success");
     }
     return { approvedIds: [...approved], remainingIds, failedId: failedId && remainingIds.includes(failedId) ? failedId : null };
   }
@@ -674,9 +681,11 @@ function GameRoom({ code }: { code: string }) {
   }
 
   async function handleRemoveBuyIn(buyInId: string) {
+    const entry = snapshot?.buyIns.find(item => item.id === buyInId);
+    const label = entry?.type === "rebuy" ? "Rebuy" : "Buy-in";
     try {
       await removeBuyIn(buyInId);
-      toast("Buy-in removed");
+      toast(entry?.verified === false ? `${label} request declined` : `${label} removed`);
     } catch (err) {
       toast(
         err instanceof Error ? err.message : "Failed to remove buy-in.",
@@ -855,6 +864,7 @@ function GameRoom({ code }: { code: string }) {
               game={snapshot.game}
               players={snapshot.players}
               currentPlayerId={currentPlayer.id}
+              isHost={isHost}
               hasBuyIn={snapshot.buyIns.some(
                 (buyIn) => buyIn.player_id === currentPlayer.id,
               )}
@@ -903,6 +913,7 @@ function GameRoom({ code }: { code: string }) {
           <ActivityFeed
             snapshot={snapshot}
             isHost={isHost}
+            requestEvidence={requestEvidence}
             onEdit={handleEdit}
             onRemoveBuyIn={handleRemoveBuyIn}
             onRemovePlayer={handleRemovePlayer}

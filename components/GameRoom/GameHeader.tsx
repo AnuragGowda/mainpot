@@ -171,11 +171,12 @@ export default function GameHeader({
               setInviteNotice("");
               setInviteOpen(true);
             }}
-            aria-label="Invite players"
+            aria-label={isLocalMode ? undefined : "Invite players"}
             aria-haspopup="dialog"
-            leftIcon={isLocalMode ? <Info aria-hidden size={18} /> : <QrCode aria-hidden size={18} />}
+            className={isLocalMode ? "h-auto min-h-11 max-w-full py-2" : undefined}
+            leftIcon={isLocalMode ? <Info aria-hidden size={18} className="shrink-0" /> : <QrCode aria-hidden size={18} />}
           >
-            Invite
+            {isLocalMode ? "On this device" : "Invite"}
           </Button>
           {isHost && pendingApprovalCount > 0 ? (
             <Button variant="ghost" size="sm" onClick={onReview} aria-describedby="end-game-blocked">
@@ -279,7 +280,7 @@ export default function GameHeader({
             </h2>
             <button
               type="button"
-              aria-label="Close invite"
+              aria-label={isLocalMode ? "Close table details" : "Close invite"}
               autoFocus
               onClick={() => setInviteOpen(false)}
               className="grid size-[44px] shrink-0 place-items-center rounded-lg text-gray-600 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
@@ -289,12 +290,10 @@ export default function GameHeader({
           </div>
 
           {isLocalMode ? (
-            <div className="mt-6 space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-gray-800">
-              <p>
-                This table is saved only in this browser. A QR code or shared link cannot open it on another device.
-              </p>
+            <div className="mt-3 space-y-4 text-sm leading-6 text-gray-800">
+              <p>Player seats and the ledger are saved here. Use this device to play.</p>
               {isHost && onAddLocalPlayer ? (
-                <Button onClick={() => {
+                <Button className="h-auto min-h-11 py-2" onClick={() => {
                   afterInviteClose.current = onAddLocalPlayer;
                   setInviteOpen(false);
                 }}>Add player</Button>

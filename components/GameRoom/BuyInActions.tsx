@@ -15,6 +15,7 @@ export interface BuyInActionsProps {
   game: Game;
   players: Player[];
   currentPlayerId: string;
+  isHost: boolean;
   hasBuyIn: boolean;
   onBuyIn: (frontedByPlayerId: string | null, operationKey: string) => Promise<boolean>;
   onRebuy: (amount: number, frontedByPlayerId: string | null, operationKey: string) => Promise<boolean>;
@@ -107,6 +108,7 @@ export default function BuyInActions({
   game,
   players,
   currentPlayerId,
+  isHost,
   hasBuyIn,
   onBuyIn,
   onRebuy,
@@ -127,6 +129,8 @@ export default function BuyInActions({
   const rebuyOperationKey = useRef<string | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const submitting = ledgerAction !== null;
+  const rebuyAction = isHost ? "Add a rebuy" : "Request a rebuy";
+  const submitRebuyLabel = isHost ? "Add rebuy" : "Request rebuy";
 
   useEffect(() => {
     if (!rebuyOpen) return;
@@ -204,13 +208,13 @@ export default function BuyInActions({
         <div
           id="rebuy-panel"
           role="dialog"
-          aria-label="Add a rebuy"
+          aria-label={rebuyAction}
           className="fixed inset-x-0 bottom-0 z-40 grid max-h-[min(80dvh,32rem)] grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl shadow-gray-950/20 sm:static sm:mb-3 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:p-3 sm:shadow-lg sm:shadow-gray-950/5"
         >
           <div>
-            <p className="text-base font-semibold text-gray-950">Add a rebuy</p>
+            <p className="text-base font-semibold text-gray-950">{rebuyAction}</p>
             <p className="mt-1 text-sm leading-5 text-gray-500">
-              Record new chips received from the table&apos;s bank.
+              {isHost ? "Record new chips received from the table’s bank." : "The host approves this request before it counts toward the pot."}
             </p>
           </div>
           <label className="min-w-0 flex-1">
@@ -241,8 +245,8 @@ export default function BuyInActions({
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="md" onClick={submitRebuy} aria-label="Add rebuy" loading={ledgerAction === "rebuy"} disabled={submitting || (rebuyAdvance && !rebuyFrontedByPlayerId)}>
-              {ledgerAction === "rebuy" ? "Adding…" : "Add rebuy"}
+            <Button size="md" className="h-auto min-h-11 max-w-full py-2" onClick={submitRebuy} aria-label={submitRebuyLabel} loading={ledgerAction === "rebuy"} disabled={submitting || (rebuyAdvance && !rebuyFrontedByPlayerId)}>
+              {ledgerAction === "rebuy" ? "Sending…" : submitRebuyLabel}
             </Button>
             <Button variant="ghost" onClick={closeRebuy} aria-label="Cancel rebuy" disabled={submitting}>Cancel</Button>
           </div>
@@ -253,23 +257,23 @@ export default function BuyInActions({
         {hasBuyIn ? (
           <Button
             variant={quiet ? "secondary" : "primary"}
-            className={quiet ? "" : "flex-1"}
+            className={`h-auto min-h-11 max-w-full py-2 ${quiet ? "" : "flex-1"}`}
             onClick={() => (rebuyOpen ? closeRebuy() : openRebuy())}
             aria-expanded={rebuyOpen}
             aria-controls="rebuy-panel"
             disabled={submitting}
           >
-            {rebuyOpen ? "Close rebuy" : "Add a rebuy"}
+            {rebuyOpen ? "Close rebuy" : rebuyAction}
           </Button>
         ) : (
           <ConfirmButton
             variant={quiet ? "secondary" : "primary"}
             confirmVariant="primary"
             className={`h-auto min-h-11 min-w-0 flex-wrap py-2 ${quiet ? "" : "flex-1"}`}
-            confirmationTitle={`Add your ${formatCurrency(game.buy_in_amount)} buy-in?`}
+            confirmationTitle={`${isHost ? "Add" : "Request"} your ${formatCurrency(game.buy_in_amount)} buy-in?`}
             confirmationDescription={(
               <div className="space-y-3">
-                <p>This adds the opening buy-in to the shared ledger for the host to review.</p>
+                <p>{isHost ? "This records your opening buy-in in the pot." : "The host approves this request before it counts toward the pot."}</p>
                 <AdvanceFields
                   players={players}
                   currentPlayerId={currentPlayerId}
@@ -282,13 +286,13 @@ export default function BuyInActions({
                 />
               </div>
             )}
-            confirmLabel="Add buy-in"
+            confirmLabel={isHost ? "Add buy-in" : "Request buy-in"}
             confirmDisabled={buyInAdvance && !buyInFrontedByPlayerId}
             onConfirm={submitBuyIn}
             loading={ledgerAction === "buy-in"}
             disabled={submitting}
           >
-            {ledgerAction === "buy-in" ? "Adding buy-in…" : <>Buy in <span className="whitespace-nowrap tabular-nums">· {formatCurrency(game.buy_in_amount)}</span></>}
+            {ledgerAction === "buy-in" ? "Sending…" : <>{isHost ? "Buy in" : "Request buy-in"} <span className="whitespace-nowrap tabular-nums">· {formatCurrency(game.buy_in_amount)}</span></>}
           </ConfirmButton>
         )}
         {leaveAction ?? <ConfirmButton

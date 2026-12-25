@@ -202,17 +202,17 @@ export default function PendingApprovals({
                       size="sm"
                       variant="ghost"
                       className="w-11 px-0 sm:w-9 sm:px-0"
-                      confirmationTitle="Remove this pending entry?"
+                      confirmationTitle="Decline this request?"
                       confirmationDescription={(
                         <p>
-                          Remove the {buyIn.type === "rebuy" ? "rebuy" : "buy-in"} of{" "}
+                          Decline the {buyIn.type === "rebuy" ? "rebuy" : "buy-in"} request of{" "}
                           <strong className="whitespace-nowrap tabular-nums text-gray-950">{formatCurrency(buyIn.amount)}</strong>{" "}
                           for <bdi>{player?.name ?? "this player"}</bdi>.
                         </p>
                       )}
-                      confirmLabel="Remove entry"
-                      aria-label={`Remove ${player?.name ?? "player"} ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} of ${formatCurrency(buyIn.amount)}`}
-                      title="Remove entry"
+                      confirmLabel="Decline request"
+                      aria-label={`Decline ${player?.name ?? "player"} ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} request of ${formatCurrency(buyIn.amount)}`}
+                      title="Decline request"
                       disabled={actionsBusy}
                       onConfirm={() => onRemove(buyIn.id)}
                     >
