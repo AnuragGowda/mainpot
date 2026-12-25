@@ -163,6 +163,18 @@ test("keyboard approval restores focus as pending rows disappear", async ({ page
   await expect(page.getByRole("heading", { name: "MidsummerChampionshipInvitationalXXVIII" })).toBeFocused();
 });
 
+test("entering settlement clears the previous phase's success toast", async ({ page }) => {
+  await openRoom(page);
+  await page.getByRole("button", { name: "Review payment" }).click();
+  await page.getByRole("button", { name: "Confirm & lock" }).click();
+  const toast = page.locator(".app-toast").getByText("Early cash-out locked — payment is ready");
+  await expect(toast).toBeVisible();
+  await page.getByRole("button", { name: "End game", exact: true }).click();
+  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await expect(page.getByRole("region", { name: "Cash-outs", exact: true })).toBeVisible();
+  await expect(toast).toHaveCount(0, { timeout: 500 });
+});
+
 test("retrying an interrupted approval batch only writes its remaining entries", async ({ page }) => {
   await openRoom(page, { pending: true });
   const queue = page.getByRole("region", { name: "Needs approval" });

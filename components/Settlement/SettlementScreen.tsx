@@ -81,7 +81,7 @@ function defaultBankId(players: GameSnapshot["players"]): string {
  * Self-contained — the current player is derived from the account and browser session.
  */
 export default function SettlementScreen({ snapshot, onRefresh }: SettlementScreenProps) {
-  const { toast } = useToast();
+  const { toast, clearSuccess } = useToast();
 
   const { sessionId, userId } = usePlayerIdentity();
   const [mode, setMode] = useState<SettlementMode>(() =>
@@ -129,16 +129,18 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     const currentStage = { mode, status: snapshot.game.status };
     const previousStage = previousStageRef.current;
     previousStageRef.current = currentStage;
-    if (!previousStage || (previousStage.mode === mode && previousStage.status === snapshot.game.status)) {
+    if (previousStage?.mode === mode && previousStage.status === snapshot.game.status) {
       return;
     }
+    clearSuccess();
+    if (!previousStage) return;
 
     const heading = stageHeadingRef.current;
     if (!heading) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
-  }, [mode, snapshot.game.status]);
+  }, [mode, snapshot.game.status, clearSuccess]);
 
   useEffect(() => {
     const saved = snapshot.game.discrepancy_allocation;
@@ -566,10 +568,11 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           <Card padding="md" className="border-gray-300 bg-white">
             <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">Resolve the {formatCurrency(Math.abs(difference))} difference</h2>
             <p className="mt-2 text-sm leading-6 text-gray-700">
-              {difference < 0
-                ? "Cash-outs exceed buy-ins. This adjustment reduces winnings."
-                : "Cash-outs are short of buy-ins. This adjustment reduces losses."} Agree with the table before continuing.
+              {difference < 0 ? "Cash-outs exceed buy-ins." : "Cash-outs are short of buy-ins."} Recheck the entries or agree with the table on an adjustment.
             </p>
+            <Button variant="secondary" size="sm" className="mt-3 h-auto min-h-11 max-w-full py-2" onClick={() => setMode("entry")}>
+              Back to cash-outs
+            </Button>
 
             <fieldset className="mt-5 space-y-3">
               <legend className="text-sm font-semibold text-gray-900">How should the difference be split?</legend>
@@ -653,7 +656,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
 
             <div className="mt-6 flex flex-col gap-2 sm:flex-row">
               <Button size="md" className="sm:order-2" onClick={handleAllocationContinue} disabled={!allocationValid} loading={allocationSaving}>Review adjusted settlement</Button>
-              <Button variant="secondary" size="md" className="sm:order-1" onClick={() => setMode("entry")}>Back to cash-outs</Button>
             </div>
           </Card>
         </div>
@@ -688,6 +690,17 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   </>
                 ) : <p className="text-sm text-gray-600">No new transfers from final cash-outs.</p>}
               </section>
+              {savedAllocation && allocation ? (
+                <section aria-labelledby="agreed-adjustment-heading" className="rounded-xl border border-(--ante-border) bg-(--ante-surface) p-4">
+                  <h3 id="agreed-adjustment-heading" className="text-sm font-semibold text-gray-950">Agreed adjustment</h3>
+                  <DiscrepancyImpact
+                    amount={Math.abs(difference)}
+                    allocation={allocation}
+                    beforeNets={rawNets}
+                    finalNets={fullNightNets}
+                  />
+                </section>
+              ) : null}
             </section>
           ) : (
             <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
@@ -702,14 +715,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   <p role="status" className="mt-1 text-sm leading-6 text-gray-700">
                     Locking makes cash-outs final and opens payment tracking. Players send payments separately.
                   </p>
-                  {allocation ? (
-                    <DiscrepancyImpact
-                      amount={Math.abs(difference)}
-                      allocation={allocation}
-                      beforeNets={rawNets}
-                      finalNets={fullNightNets}
-                    />
-                  ) : null}
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <ConfirmButton

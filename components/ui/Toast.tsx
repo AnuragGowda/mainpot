@@ -21,6 +21,7 @@ interface ToastItem {
 
 interface ToastContextValue {
   toast: (message: string, type?: ToastType) => void;
+  clearSuccess: () => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -105,7 +106,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setNotice((current) => current?.type === "error" && type !== "error" ? current : item);
   }, []);
 
-  const value = useMemo<ToastContextValue>(() => ({ toast }), [toast]);
+  const clearSuccess = useCallback(() => {
+    setNotice((current) => current?.type === "success" ? null : current);
+  }, []);
+
+  const value = useMemo<ToastContextValue>(() => ({ toast, clearSuccess }), [toast, clearSuccess]);
 
   return (
     <ToastContext.Provider value={value}>

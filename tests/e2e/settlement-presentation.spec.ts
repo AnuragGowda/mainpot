@@ -696,3 +696,55 @@ test("wraps feedback scores and exposes every choice to the keyboard at 320px an
     expect(box.x + box.width).toBeLessThanOrEqual(320);
   }
 });
+
+for (const path of ["correct", "agree"] as const) {
+  test(`shows only applied discrepancies in the pre-lock review after choosing to ${path}`, async ({ page }, info) => {
+    if (path === "correct") await page.setViewportSize({ width: 390, height: 844 });
+    const fixture = earlyReviewGame([35, 15, 9], 1);
+    fixture.players[1].name = "Taylor";
+    fixture.players[2].name = "Jordan";
+    fixture.cashOuts.pop();
+    await seed(page, fixture);
+    await expect(page.getByRole("button", { name: "Review settlement", exact: true })).toBeDisabled();
+    const jordan = page.getByRole("spinbutton", { name: "Cash-out amount for Jordan" });
+    await jordan.fill("9");
+    await jordan.blur();
+    const resolve = page.getByRole("button", { name: "Resolve $1.00 difference" });
+    await expect(resolve).toBeEnabled();
+    await expect(resolve).toHaveCSS("opacity", "1");
+    await resolve.click();
+    const back = page.getByRole("button", { name: "Back to cash-outs" });
+    await expect(back).toBeInViewport();
+    const adjustment = { name: "Jordan: -$11.00 before, +$1.00 adjustment, -$10.00 final" };
+    await expect(page.getByRole("listitem", adjustment)).toBeVisible();
+    await page.screenshot({ path: info.outputPath("allocation.png"), scale: "css", fullPage: true });
+
+    if (path === "correct") {
+      await back.press("Enter");
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!).games[0].discrepancy_allocation)).toBeFalsy();
+      await jordan.fill("10");
+      await jordan.blur();
+      await expect(page.getByText("Totals match", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Review settlement", exact: true }).press("Enter");
+    } else {
+      await page.getByRole("button", { name: "Review adjusted settlement" }).press("Enter");
+    }
+    const review = page.getByRole("region", { name: "Review who pays whom" });
+    await expect(review.getByRole("region", { name: "Locked early cash-outs" })).toContainText("$5.00");
+    await expect(review.getByRole("region", { name: "Final cash-out payments" })).toContainText("$10.00");
+    const agreed = review.getByRole("region", { name: "Agreed adjustment" });
+    if (path === "agree") {
+      await expect(agreed.getByRole("listitem", adjustment)).toBeVisible();
+    } else {
+      await expect(agreed).toHaveCount(0);
+    }
+    const lock = page.getByRole("button", { name: "Lock settlement", exact: true });
+    await lock.press("Enter");
+    await expect(page.getByRole("alertdialog", { name: "Lock the final settlement?" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(lock).toBeFocused();
+    await expect(page.getByTestId("payment-ledger")).toHaveCount(0);
+    await expect(agreed).toHaveCount(path === "agree" ? 1 : 0);
+    await page.screenshot({ path: info.outputPath("pre-lock-review.png"), scale: "css", fullPage: true });
+  });
+}
