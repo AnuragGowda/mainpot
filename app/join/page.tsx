@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import GameSetupShell from "@/components/GameSetupShell";
 import { JoinTableActions, JoinTableDetails } from "@/components/GameRoom/JoinPrompt";
@@ -195,7 +194,7 @@ export default function JoinGamePage() {
   return (
     <GameSetupShell
       title={preview ? "Confirm your table" : "Join a table"}
-      description={preview ? undefined : "Enter your name and a room code or invite link."}
+      description={preview ? undefined : "Enter the room code from your host, or paste their invite link."}
     >
       {preview ? (
         <section aria-label="Confirm table details" className="space-y-3 border-t border-(--ante-border) py-4 sm:py-6">
@@ -214,25 +213,23 @@ export default function JoinGamePage() {
           </div>
         </section>
       ) : (
-        <Card padding="none" className="px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
-          <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="space-y-3">
-            {nameField}
-            <RoomCodeField
-              disabled={!ready || loading}
-              id="join-code"
-              required
-              value={code}
-              onChange={(event) => handleCodeChange(event.target.value)}
-              error={errors.code}
-              aria-describedby={joinError ? "join-attempt-error" : undefined}
-            />
-            {errorMessage}
-            {localScope}
-            <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-11 py-2">
-              {!ready ? "Loading join form…" : seatClaimPath ? "Open private seat link" : "View table details"}
-            </Button>
-          </form>
-        </Card>
+        <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="space-y-3 border-t border-(--ante-border) py-4 sm:py-6">
+          {nameField}
+          <RoomCodeField
+            disabled={!ready || loading}
+            id="join-code"
+            required
+            value={code}
+            onChange={(event) => handleCodeChange(event.target.value)}
+            error={errors.code}
+            aria-describedby={joinError ? "join-attempt-error" : undefined}
+          />
+          {errorMessage}
+          {localScope}
+          <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-11 py-2">
+            {!ready ? "Loading join form…" : seatClaimPath ? "Open private seat link" : "View table details"}
+          </Button>
+        </form>
       )}
     </GameSetupShell>
   );
