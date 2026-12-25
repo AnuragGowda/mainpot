@@ -10,7 +10,7 @@ import { isSupabaseConfigured } from "@/lib/supabase";
 import BrandHomeLink from "@/components/BrandHomeLink";
 
 const navLink =
-  "min-h-[44px] items-center justify-center rounded-md px-[8px] py-[8px] text-sm font-medium text-gray-600 transition hover:bg-(--ante-brand-tint) hover:text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)";
+  "min-h-[44px] items-center justify-center rounded-md px-[8px] py-[8px] text-sm leading-tight font-medium text-gray-600 transition hover:bg-(--ante-brand-tint) hover:text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)";
 
 const activeLink = "bg-(--ante-brand-tint) text-gray-950";
 
@@ -84,8 +84,8 @@ export default function SiteNav() {
     : { href: "/create", desktop: "Start a game", mobile: "Start game" };
 
   return (
-    <header data-focus-obstacle="top" className="app-site-nav z-30 border-b sm:sticky">
-      <div className="@container mx-auto flex min-h-[64px] w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[16px] py-[8px] sm:px-[24px]">
+    <header className="app-site-nav relative top-0! z-30 border-b">
+      <div className="@container mx-auto flex min-h-[64px] w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[16px] py-[4px] sm:px-[24px]">
         <BrandHomeLink />
 
         {hasAccount ? (
@@ -113,9 +113,9 @@ export default function SiteNav() {
               </button>
             </div>
           </div>
-        ) : ready ? (
+        ) : pathname === "/signin" ? null : ready ? (
           <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-1">
-            {!home && pathname !== "/signin" && (
+            {!home && (
               <Link
                 href={publicAction.href}
                 className={`${navLink} ${entry ? "inline-flex" : "hidden @min-[17rem]:inline-flex"}`}
@@ -124,7 +124,7 @@ export default function SiteNav() {
                 <span className="@min-[36rem]:hidden">{publicAction.mobile}</span>
               </Link>
             )}
-            <Link href="/signin" aria-current={pathname === "/signin" ? "page" : undefined} className={`${navLink} inline-flex ${pathname === "/signin" ? activeLink : ""}`}>
+            <Link href="/signin" className={`${navLink} inline-flex`}>
               Sign in
             </Link>
           </nav>

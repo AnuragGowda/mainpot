@@ -26,6 +26,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await signInLink.press("Enter");
     await expect(page).toHaveURL(/\/signin$/);
     await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(page.locator("header.app-site-nav").getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
     if (initialViewport) await page.setViewportSize(initialViewport);
     await page.getByRole("button", { name: "Create an account", exact: true }).click();
     await page.getByLabel("Display name", { exact: true }).fill("Account Casey");
@@ -80,6 +81,9 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     expect(await gameTitle.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
+    const accountHeader = page.locator("header.app-site-nav");
+    await expect(accountHeader).toHaveCSS("position", "relative");
+    await accountHeader.scrollIntoViewIfNeeded();
     const accountNav = page.getByRole("navigation", { name: "Main navigation" });
     await expect(accountNav.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(accountNav.getByRole("link", { name: "Friends", exact: true }).getByText("Friends", { exact: true })).toBeInViewport();
@@ -89,6 +93,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.getByText(/Best win/)).toHaveCount(0);
     await page.getByRole("button", { name: "Edit profile" }).click();
     await expect(page.locator("#profile-display-name")).toBeFocused();
+    await expect(page.locator("#profile-zelle")).toHaveAccessibleDescription(/555-1234/);
     await page.locator("#profile-display-name").fill("Aleksandra Wiśniewska-Kowalczyk");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     await page.getByRole("button", { name: "Save profile" }).click({ trial: true });

@@ -193,7 +193,7 @@ export default function FriendsPage() {
 
         <div className="mt-6 border-y border-(--ante-border) py-4">
           <form onSubmit={handleSearch} className="flex flex-wrap items-end gap-3 [&>div]:min-w-0 [&>div]:flex-[1_1_14rem]">
-            <Input label="Find a player" value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Name or @username" />
+            <Input label="Find a player by name or username" value={query} onChange={(event) => changeQuery(event.target.value)} />
             <Button type="submit" loading={searching}>Search</Button>
           </form>
           {submittedQuery ? <p className="mt-4 text-sm text-gray-500">Search results for <span className="font-medium text-gray-700">{submittedQuery}</span></p> : null}

@@ -8,8 +8,9 @@ import type { User } from "@supabase/supabase-js";
 import { ArrowRight, X } from "lucide-react";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import SiteNav from "@/components/SiteNav";
-import { ResumeGameCard } from "@/components/ResumeBanner";
+import resumeStyles from "@/components/public-paper.module.css";
 import { withTimeout } from "@/lib/request-timeout";
+import { navigateToFreshAppPage } from "@/lib/navigation";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -382,9 +383,18 @@ export default function DashboardPage() {
         ) : null}
         {!editing && unfinishedGames.length ? (
           <section aria-label="Your unfinished games" className="mt-7">
-            <h2 className="text-lg font-semibold text-gray-950">Resume a table</h2>
-            <div className="mt-3 grid grid-cols-1 gap-3 @min-[38rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
-              {unfinishedGames.map((game) => <ResumeGameCard key={game.id} game={{ code: game.code, name: game.name, status: game.status === "settling" ? "settling" : "active" }} />)}
+            <div className={`${resumeStyles.savedGames} [--ink:var(--ante-ink)] [--rule:var(--ante-border)] [--sheet:var(--ante-surface)]`}>
+              {unfinishedGames.map((game, index) => (
+                <button
+                  key={game.id}
+                  type="button"
+                  className={`${index === 0 ? resumeStyles.resumePrimary : resumeStyles.resumeOther} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)`}
+                  onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}
+                >
+                  <span>{game.status === "settling" ? "Finish cash-outs" : "Resume game"}</span>
+                  <strong>{game.name}</strong>
+                </button>
+              ))}
             </div>
             <div className="mt-3">{tableActions}</div>
           </section>
@@ -397,7 +407,7 @@ export default function DashboardPage() {
               <Input id="profile-display-name" error={profileErrors.displayName} label="Display name" value={form.display_name} onChange={(event) => setForm({ ...form, display_name: event.target.value })} maxLength={PLAYER_NAME_MAX_LENGTH} />
               <Input id="profile-username" error={profileErrors.username} label="Username" prefix="@" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value.replace(/^@/, "") })} placeholder="pocketaces" maxLength={USERNAME_MAX_LENGTH} autoCapitalize="none" spellCheck={false} />
               <Input label="Venmo" prefix="@" value={form.venmo_handle} onChange={(event) => setForm({ ...form, venmo_handle: event.target.value.replace(/^@/, "") })} placeholder="your-handle" />
-              <Input id="profile-zelle" error={profileErrors.zelle} label="Zelle email or U.S. mobile number" value={form.zelle_handle} onChange={(event) => setForm({ ...form, zelle_handle: event.target.value })} placeholder="you@example.com or (312) 555-1234" />
+              <Input id="profile-zelle" error={profileErrors.zelle} label="Zelle email or U.S. mobile number" value={form.zelle_handle} onChange={(event) => setForm({ ...form, zelle_handle: event.target.value })} hint="For a mobile number, use a format like (312) 555-1234." />
               <p className="col-span-full -mt-2 text-xs leading-5 text-gray-500">
                 Venmo and Zelle are optional. You review and send each payment yourself.
               </p>
@@ -450,7 +460,7 @@ export default function DashboardPage() {
         ) : null}
 
         <div className={`mt-8 grid grid-cols-1 items-start gap-8 ${showHistory && showFriendsCard ? "@min-[52rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : ""}`}>
-          {showHistory ? <section aria-labelledby="history-title" className="min-w-0">
+          {showHistory ? <section aria-labelledby="history-title" className="w-full min-w-0 max-w-[576px]">
             <h2 id="history-title" className="app-display-title mb-4 text-xl @min-[18rem]:text-2xl">Game history</h2>
             <div className="border-y border-(--ante-border) bg-(--ante-surface)">
               {sectionErrors["Recent games"] ? <p className="px-5 py-8 text-sm text-gray-600">Game history is unavailable. Use Retry dashboard to load your results.</p> : games.length ? (
@@ -468,9 +478,12 @@ export default function DashboardPage() {
                           {formatSignedNet(game.netResult)}
                         </p>
                       </div>
-                      <p className="flex flex-wrap gap-x-2 gap-y-1 text-sm tabular-nums text-gray-600">
+                      <p className="text-xs tabular-nums text-gray-600 @min-[24rem]:text-sm">
                         <time dateTime={game.date.toISOString()}>{game.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>
-                        <span>{game.playerCount} {game.playerCount === 1 ? "seat" : "seats"} · {formatCurrency(game.buyInAmount)} buy-in</span>
+                        <span aria-hidden="true"> · </span>
+                        {game.playerCount} {game.playerCount === 1 ? "seat" : "seats"}
+                        <span aria-hidden="true"> · </span>
+                        {formatCurrency(game.buyInAmount)} buy-in
                       </p>
                       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
                         <div tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-xs text-gray-700 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
@@ -500,7 +513,7 @@ export default function DashboardPage() {
                         <Link
                           href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}&rematch=${encodeURIComponent(game.gameCode)}`}
                           aria-label={`Play ${game.gameName} again`}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 text-xs font-semibold text-gray-600 transition hover:text-gray-950 hover:underline"
+                          className="-mr-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 text-xs font-semibold text-gray-600 underline-offset-4 transition-colors hover:text-gray-950 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)"
                         >
                           Rematch
                         </Link>
@@ -555,7 +568,7 @@ export default function DashboardPage() {
           </section> : null}
         </div>
 
-        <details className="mt-8 border-t border-(--ante-border) pb-0 open:pb-4">
+        <details className="mt-8 max-w-[576px] border-t border-(--ante-border) pb-0 open:pb-4">
           <summary className="app-touch-row cursor-pointer py-2 text-sm font-medium text-gray-800">Account data and deletion</summary>
           <p className="mt-3 text-sm leading-6 text-gray-600">Export your profile, templates, hosted game details, final results, friendships, invitations, and feedback.</p>
           <p className="mt-2 text-sm leading-6 text-gray-600">The export does not include detailed buy-in, cash-out, or payment ledgers. Support handles account deletion requests; deletion is not immediate.</p>
