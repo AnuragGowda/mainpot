@@ -56,6 +56,39 @@ function legacyEvents(snapshot: GameSnapshot): GameEvent[] {
   return events.sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 
+function approvedGuestRequestIds(newestFirst: GameEvent[]) {
+  const approvals = new Map<string, GameEvent>();
+  const transferTimes = new Set<string>();
+  for (const event of newestFirst) {
+    if (event.event_type === "host_transferred") transferTimes.add(event.created_at);
+    const id = event.metadata.buy_in_id;
+    if (id && !approvals.has(id) && (event.event_type === "buy_in_verified"
+      || (event.event_type === "buy_in_updated" && event.metadata.verified_by_correction === true))) {
+      approvals.set(id, event);
+    }
+  }
+
+  const requestedIds = new Set<string>();
+  let hostAtEntry: string | null = null;
+  for (const event of newestFirst.slice().reverse()) {
+    if (event.event_type === "game_created" || event.event_type === "host_transferred") {
+      hostAtEntry = event.subject_player_id;
+    }
+    const id = event.metadata.buy_in_id;
+    // A host can edit a verified entry too. Match the exact approval and
+    // establish who held the host role when the player submitted the entry.
+    if (event.event_type !== "buy_in_added" || !id || !hostAtEntry || !event.actor_player_id
+      || event.actor_player_id !== event.subject_player_id || event.actor_player_id === hostAtEntry
+      || transferTimes.has(event.created_at)) continue;
+
+    const approval = approvals.get(id);
+    if (approval?.subject_player_id === event.subject_player_id && approval.created_at >= event.created_at) {
+      requestedIds.add(id);
+    }
+  }
+  return requestedIds;
+}
+
 function eventText(event: GameEvent, actorName: string | null, requested: boolean, declined: boolean): string {
   const playerName = event.metadata.player_name ?? "A player";
   const amount = event.amount == null ? null : formatCurrency(event.amount);
@@ -168,6 +201,7 @@ export default function ActivityFeed({
     }
     return map;
   }, [events]);
+  const historicalRequests = useMemo(() => approvedGuestRequestIds(events), [events]);
 
   function startEdit(eventId: string, amount: number) {
     setEditingId(eventId);
@@ -211,7 +245,8 @@ export default function ActivityFeed({
             const buyInId = event.metadata.buy_in_id;
             const buyIn = buyInId ? snapshot.buyIns.find((item) => item.id === buyInId) : null;
             const description = eventText(event, actor?.name ?? null,
-              Boolean(buyInId && (buyIn?.verified === false || requestEvidence.requestedIds.has(buyInId))),
+              Boolean(buyInId && (buyIn?.verified === false || requestEvidence.requestedIds.has(buyInId)
+                || historicalRequests.has(buyInId))),
               requestEvidence.declinedEventIds.has(event.id));
             const canManageBuyIn = Boolean(
               isHost && buyIn?.verified && buyInId && latestByBuyIn.get(buyInId) === event.id

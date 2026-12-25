@@ -135,7 +135,7 @@ export default function PwaInstallCard({ gameCode }: { gameCode: string }) {
           </div>
         ) : null}
       </div>
-      <div className="mt-4 flex shrink-0 gap-2 sm:mt-0">
+      <div className="mt-4 flex shrink-0 flex-wrap gap-2 sm:mt-0">
         {showSteps ? (
           <Button size="sm" onClick={dismiss}>Got it</Button>
         ) : (

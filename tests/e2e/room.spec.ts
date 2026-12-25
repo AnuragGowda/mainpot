@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { BuyIn, EarlyCashOut, Game, Player } from "../../lib/types";
+import type { BuyIn, EarlyCashOut, Game, GameEvent, Player } from "../../lib/types";
+import { POST_GAME_ENTRY_KEY } from "../../lib/push-client";
 
 const code = "CHK234";
 const gameId = "room-test";
@@ -8,8 +9,14 @@ const player = "KonstantinOberhauserWettstenWren";
 const lender = "KonstantinOberhauserWettstenWolf";
 const timestamp = "2026-12-23T12:00:00.000Z";
 const earlyId = "early-request";
+const gameCreated: GameEvent = {
+  id: "created", game_id: gameId, event_type: "game_created", actor_player_id: "0",
+  subject_player_id: "0", amount: null, metadata: { player_name: host }, created_at: timestamp,
+};
 
-async function openRoom(page: Page, { pending = false, guest = false, early = true, guestOpening = true, successor = true } = {}) {
+async function openRoom(page: Page, {
+  pending = false, guest = false, early = true, guestOpening = true, successor = true, events = [] as GameEvent[],
+} = {}) {
   const game: Game = {
     id: gameId, code, name: "MidsummerChampionshipInvitationalXXVIII", host_name: host,
     host_session_id: "host-session", host_user_id: null, host_is_anonymous: false,
@@ -37,7 +44,7 @@ async function openRoom(page: Page, { pending = false, guest = false, early = tr
       localStorage.setItem("ante_session_id", sessionId);
     }
   }, {
-    store: { games: [game], players, buyIns, earlyCashOuts, cashOuts: [], events: [], feedback: [] },
+    store: { games: [game], players, buyIns, earlyCashOuts, cashOuts: [], events, feedback: [] },
     sessionId: guest ? "guest-1" : "host-session",
   });
   await page.goto(`/game/${code}`);
@@ -90,7 +97,7 @@ test("on-device details offer no host actions to a guest", async ({ page }) => {
 });
 
 test("guest requests stay outside the pot until approved and can be declined", async ({ page }) => {
-  await openRoom(page, { guest: true, guestOpening: false, early: false });
+  await openRoom(page, { guest: true, guestOpening: false, early: false, events: [gameCreated] });
   const activity = page.getByRole("region", { name: "Activity" });
   const pot = page.getByText("Pot", { exact: true }).locator("..");
   const toast = page.locator(".app-toast");
@@ -115,25 +122,74 @@ test("guest requests stay outside the pot until approved and can be declined", a
   await expect(page.locator("#active-table-heading")).toBeFocused();
 
   await become("guest-1");
-  await page.getByRole("button", { name: "Request a rebuy" }).click();
+  await expect(activity).toContainText(`${player} requested a buy-in for $20.00`);
   const rebuy = page.getByRole("dialog", { name: "Request a rebuy" });
-  await rebuy.getByRole("spinbutton", { name: "Rebuy amount" }).fill("15");
-  await rebuy.getByRole("button", { name: "Request rebuy" }).click();
+  const requestRebuy = async () => {
+    await page.getByRole("button", { name: "Request a rebuy" }).click();
+    await rebuy.getByRole("spinbutton", { name: "Rebuy amount" }).fill("15");
+    await rebuy.getByRole("button", { name: "Request rebuy" }).click();
+  };
+  await requestRebuy();
   await expect(toast).toContainText("Rebuy requested. Waiting for the host.");
   await expect(activity).toContainText(`${player} requested a rebuy for $15.00`);
   await expect(pot).toContainText("$60.00");
   await expect(pot).toContainText("+$15.00 pending");
+  await requestRebuy();
+  await expect(pot).toContainText("+$30.00 pending");
 
   await become("host-session");
+  await queue.getByRole("button", { name: "Approve", exact: true }).first().press("Enter");
+  await expect(queue.getByRole("button", { name: "Approve", exact: true })).toHaveCount(1);
   await queue.getByRole("button", { name: /^Decline / }).click();
   await page.getByRole("alertdialog", { name: "Decline this request?" }).getByRole("button", { name: "Decline request" }).click();
   await expect(toast).toContainText("Rebuy request declined");
   await expect(activity).toContainText(`${host} declined ${player}’s $15.00 rebuy request`);
-  await expect(pot).toHaveText("Pot$60.00");
+  await expect(pot).toHaveText("Pot$75.00");
 
-  await page.reload();
+  await become("guest-1");
+  await expect(activity.getByText(`${player} requested a rebuy for $15.00`, { exact: true })).toHaveCount(1);
+  await expect(activity.getByText(`${player} recorded a rebuy for $15.00`, { exact: true })).toHaveCount(1);
+  await expect(activity).toContainText(`${host} approved ${player}’s $15.00 rebuy`);
   await expect(activity).toContainText(`${host} removed ${player}’s $15.00 rebuy`);
   await expect(activity).toContainText(`${host} approved ${player}’s $20.00 buy-in`);
+});
+
+test("historical request wording follows exact approvals and the host at submission", async ({ page }) => {
+  function ledgerEvent(
+    id: string, type: GameEvent["event_type"], actor: string | null, subject: string,
+    minute: number, buyInId?: string,
+  ): GameEvent {
+    return {
+      id, event_type: type, game_id: gameId, actor_player_id: actor, subject_player_id: subject, amount: 15,
+      metadata: {
+        player_name: subject === "0" ? host : player, buy_in_id: buyInId, buy_in_type: "rebuy",
+        previous_amount: 10, verified_by_correction: type === "buy_in_updated",
+      },
+      created_at: new Date(Date.parse(timestamp) + minute * 60_000).toISOString(),
+    };
+  }
+  await openRoom(page, { early: false, events: [
+    gameCreated,
+    ledgerEvent("host-added", "buy_in_added", "0", "0", 1, "host"),
+    ledgerEvent("managed-added", "buy_in_added", "0", "1", 2, "managed"),
+    ledgerEvent("guest-added", "buy_in_added", "1", "1", 3, "request"),
+    ledgerEvent("older-added", "buy_in_added", "1", "1", 4),
+    ledgerEvent("guest-corrected", "buy_in_updated", "0", "1", 5, "request"),
+    ledgerEvent("transfer", "host_transferred", "0", "1", 6),
+    ledgerEvent("host-corrected", "buy_in_updated", "1", "0", 7, "host"),
+    ledgerEvent("managed-corrected", "buy_in_updated", "1", "1", 8, "managed"),
+    ledgerEvent("guest-removed", "buy_in_removed", "1", "1", 9, "request"),
+    ledgerEvent("new-host-added", "buy_in_added", "1", "1", 10, "new-host"),
+    ledgerEvent("transfer-back", "host_transferred", "1", "0", 11),
+    ledgerEvent("new-host-corrected", "buy_in_updated", "0", "1", 12, "new-host"),
+  ] });
+
+  const activity = page.getByRole("region", { name: "Activity" });
+  await expect(activity.getByText(`${player} requested a rebuy for $15.00`, { exact: true })).toHaveCount(1);
+  await expect(activity.getByText(`${player} recorded a rebuy for $15.00`, { exact: true })).toHaveCount(3);
+  await expect(activity.getByText(`${host} recorded a rebuy for $15.00`, { exact: true })).toBeVisible();
+  await expect(activity).toContainText("removed their $15.00 rebuy");
+  await expect(activity).not.toContainText("declined");
 });
 
 test("host Leave remains natively disabled without a successor", async ({ page }) => {
@@ -146,6 +202,10 @@ test("host Leave remains natively disabled without a successor", async ({ page }
 
 test("host can reach the approval queue and see complete names and currency at large text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(({ code, key }) => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" });
+    sessionStorage.setItem(key, code);
+  }, { code, key: POST_GAME_ENTRY_KEY });
   await openRoom(page, { pending: true });
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await expect(page.locator("html")).toHaveCSS("font-size", "32px");
@@ -157,6 +217,13 @@ test("host can reach the approval queue and see complete names and currency at l
   await expect(heading).toBeFocused();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.locator("[data-focus-obstacle=bottom]")).toHaveCount(0);
+  const install = page.getByRole("region", { name: "Keep Mainpot one tap away." });
+  await expect(install).toBeVisible();
+  const installButtons = await install.getByRole("button").evaluateAll((buttons, viewportWidth) => buttons.map(button => {
+    const bounds = button.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= viewportWidth && getComputedStyle(button).fontSize === "28px";
+  }), 320);
+  expect(installButtons).toEqual([true, true]);
   const row = approvals.getByRole("listitem").filter({ hasText: player });
   await expect(row.locator('[id^="approval-amount-"]')).toHaveCSS("font-size", "32px");
   await expect(row.getByRole("button", { name: "Approve", exact: true })).toHaveAccessibleDescription(`${player} Buy-in $99,999,999.99`);
