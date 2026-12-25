@@ -1,137 +1,206 @@
 import { useId } from 'react';
 import type { CharacterDirection, CharacterKind } from '@/lib/recap-characters';
 
-const ink = '#202421';
-const lilac = '#dce0f6';
+const ink = '#202923';
+const paper = '#fff9ec';
+const orange = '#be5635';
+const buff = '#e8d8b8';
 export const CHARACTER_SPADE = 'M12 2C9.95 5.6 4 9.02 4 14.13A4.12 4.12 0 0 0 8.12 18.25c1.14 0 2.18-.47 2.94-1.23-.23 1.82-.97 3.23-2.31 4.98h6.5c-1.34-1.75-2.08-3.16-2.31-4.98a4.15 4.15 0 0 0 7.06-2.89C20 9.02 14.05 5.6 12 2Z';
 const heart = 'M12 21.25 10.48 19.87C5.08 15 1.5 11.77 1.5 7.8A5.3 5.3 0 0 1 6.85 2.5 5.8 5.8 0 0 1 12 5.48 5.8 5.8 0 0 1 17.15 2.5 5.3 5.3 0 0 1 22.5 7.8c0 3.97-3.58 7.2-8.98 12.08L12 21.25Z';
+const card = 'M-145-151Q-147-182-112-183L111-186Q145-187 146-154C151-59 141 56 150 150Q153 181 121 185L-113 190Q-151 191-150 155C-147 52-139-50-145-151Z';
 
-export function LittleChip({ x, y, angle = 0, dark = false, scale = 1 }: {x:number; y:number; angle?:number; dark?:boolean; scale?:number}) {
-  return <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${scale})`}>
-    <circle cy="5" r="48" fill={ink} opacity=".08"/><circle r="48" fill={dark ? ink : lilac}/>
-    <circle r="39" fill="none" stroke="white" strokeWidth="7" strokeDasharray="13 12"/>
-    <circle r="29" fill="none" stroke="white" strokeWidth="1.5" opacity=".65"/>
-    <path d={CHARACTER_SPADE} transform="translate(-15 -16) scale(1.3)" fill={dark ? 'white' : ink}/>
+type Placement = [x: number, y: number, rotation: number];
+const poses: Record<CharacterKind, {
+  tilt: number; arms: string; legs: string; left: Placement; right: Placement;
+}> = {
+  mayor: { tilt: -8, arms: 'M-128-8Q-178 26-211-24M132 36Q183 104 211 57', legs: 'M328 454Q309 511 303 546M457 461Q482 507 485 546', left: [303,546,-2], right: [485,546,2] },
+  sponsor: { tilt: 8, arms: 'M-132 19Q-207 64-231 13M128 80Q194 117 188 60', legs: 'M331 464Q315 516 290 546M456 464Q475 512 480 546', left: [290,546,0], right: [480,546,0] },
+  baron: { tilt: 0, arms: 'M-131 13Q-184 55-217 4M131 13Q184 55 217 4', legs: 'M329 468Q333 514 350 546M470 468Q461 514 450 546', left: [350,546,0], right: [450,546,0] },
+  social: { tilt: -13, arms: 'M-127-7Q-199 11-220-73M130 13Q198 58 189 106', legs: 'M329 451Q329 519 347 546M457 456Q495 513 534 544', left: [347,546,0], right: [534,544,-4] },
+  encore: { tilt: 10, arms: 'M-135 0Q-214 35-239-2M127 10Q188 46 224-28', legs: 'M329 462Q310 507 252 503M460 465Q453 522 458 546', left: [252,503,14], right: [458,546,0] },
+  marathoner: { tilt: 15, arms: 'M-129-22Q-197-51-189 18M129-27Q188 10 207-57', legs: 'M334 450Q270 484 240 515M450 463Q517 473 487 538', left: [240,515,-20], right: [487,538,-12] },
+  correspondent: { tilt: -5, arms: 'M-131-3Q-189-20-197-111M128 62Q177 96 208 59', legs: 'M331 456Q324 510 319 546M466 463Q473 505 496 546', left: [319,546,0], right: [496,546,0] },
+};
+
+function Shoe({ at: [x,y,angle], left }: { at: Placement; left?: boolean }) {
+  return <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${left ? -1 : 1} 1)`}>
+    <path d="M-16-17Q-4-25 14-19L18-10Q47-19 55 7L54 15Q16 23-22 16L-22 1Z" fill={ink}/>
+    <path d="M-15 10Q17 16 48 10M20-8l4 6m6-8 4 5" fill="none" stroke={paper} strokeWidth="3"/>
+    <path d="M-16-12h8V3h-8Z" fill={orange}/>
   </g>;
 }
 
-/** Hands are drawn around a shared wrist so poses and props stay connected. */
-function Glove({ x, y, grip = false, angle = 0 }: { x: number; y: number; grip?: boolean; angle?: number }) {
-  return <g transform={`translate(${x} ${y}) rotate(${angle})`} fill="white" stroke={ink} strokeWidth="4">
-    {grip ? <>
-      <path d="M-10 3C-20-4-20-20-11-25H8C20-25 22-12 15-3L9 3Z"/>
-      <path d="M-10-15H4C12-15 12-5 5-4H-2" fill="none"/>
-    </> : <>
-      <path d="M-11 2C-25-7-34-21-28-27C-23-32-17-26-12-20L-17-41C-19-51-7-54-4-43L1-25L5-45C7-54 19-51 17-41L13-21C20-31 29-28 27-20C24-9 17-2 10 2Z"/>
-      <path d="M-7-13Q1-18 8-12" fill="none" strokeWidth="3"/>
+/** Glove wraps the object with a rear palm, then overlapping fingers. */
+function Grip({ at: [x,y,angle], children }: { at: Placement; children: React.ReactNode }) {
+  return <g transform={`translate(${x} ${y}) rotate(${angle})`} fill={paper} stroke={ink} strokeWidth="5">
+    <path d="M-16 4Q-26-9-20-27L-10-43Q2-53 13-39L29-21 17 1 9 9Z"/>
+    <path d="M-17 1Q-3-2 12 6L9 17Q-7 17-20 11Z"/>
+    {children}
+    <path d="M-16-15Q-24-29-14-34Q-10-36-5-31L4-24Q11-17 5-13Q0-10-6-14L-10-17"/>
+    <path d="M20-33Q34-35 33-24Q39-19 32-14Q33-5 22-5L13-8Q5-12 12-18Q4-25 12-30Z"/>
+    <path d="M12-18l13 2m-13-9 12 1" fill="none" strokeWidth="3"/>
+  </g>;
+}
+
+function Hand({ at: [x,y,angle], wave = false }: { at: Placement; wave?: boolean }) {
+  return <g transform={`translate(${x} ${y}) rotate(${angle})`} fill={paper} stroke={ink} strokeWidth="5">
+    {wave
+      ? <path d="M-13 4Q-32-8-36-24Q-39-34-30-33L-18-22-23-48Q-25-60-16-61Q-8-62-6-52L-1-33 4-58Q8-68 16-64Q23-60 20-50L17-30Q28-46 36-39Q43-33 31-16Q23-1 12 5Z"/>
+      : <path d="M-16 4Q-28-9-18-25Q-11-35 0-29Q11-37 21-28Q32-17 21-1L10 8Z"/>}
+    <path d="M-10-13Q0-21 11-13" fill="none" strokeWidth="3"/>
+    <path d="M-15 2Q-1 0 13 4L12 13Q-3 14-17 10Z"/>
+  </g>;
+}
+
+function PropsAndHands({ kind }: { kind: CharacterKind }) {
+  switch (kind) {
+    case 'mayor': return <>
+      <Grip at={[-211,-24,-33]}>
+        <circle cx="5" cy="-62" r="42" fill={ink}/>
+        <circle cx="9" cy="-67" r="41" fill={orange}/>
+        <circle cx="9" cy="-67" r="33" fill="none" stroke={paper} strokeWidth="7" strokeDasharray="12 14"/>
+        <circle cx="9" cy="-67" r="25" fill={paper} strokeWidth="3"/>
+        <path d={CHARACTER_SPADE} transform="translate(-9 -85) scale(1.5)" fill={ink} stroke="none"/>
+      </Grip>
+      <Hand at={[211,57,55]}/>
+    </>;
+    case 'sponsor': return <>
+      <g transform="translate(-231 13) rotate(-8)" stroke={ink} strokeWidth="5" fill={paper}>
+        <path d="M-15 7Q-22-7-13-22L4-37Q12-40 16-31L10-23 37-26Q49-26 47-16Q46-11 37-9L14-3 6 9Z"/>
+        <path d="M-17 2 9 6 6 15-19 12Z"/>
+        <path d="M-69-30Q0-27 74-30L65-19Q-4-13-60-19Z" fill={buff}/>
+        {[0,1,2,3].map(i => <g key={i} transform={`translate(${i * -2} ${-37-i*12})`}>
+          <path d="M-31 0Q-30-8 0-8Q30-8 31 0V6Q28 12 0 12Q-28 12-31 6Z" fill={i % 2 ? buff : orange} strokeWidth="3"/>
+          <path d="M-20 2v5m19-5v6m20-7v5" stroke={paper} strokeWidth="3"/>
+        </g>)}
+        <path d="M-18-24Q-15-36-5-38Q4-38 4-30L1-22" fill={paper}/>
+      </g>
+      <Hand at={[188,60,12]}/>
+    </>;
+    case 'baron': return <>
+      <Hand at={[-217,4,-47]} wave/>
+      <Hand at={[217,4,47]} wave/>
+    </>;
+    case 'social': return <>
+      <Hand at={[-220,-73,-19]} wave/>
+      <Hand at={[189,106,150]}/>
+    </>;
+    case 'encore': return <>
+      <Hand at={[-239,-2,-91]} wave/>
+      <Grip at={[224,-28,27]}>
+        <path d="M-4-164H12V61H-4Z" fill={ink}/>
+        <path d="M-4-164Q4-173 12-164V-130H-4Z" fill={orange}/>
+        <path d="M-4 45H12V61H-4Z" fill={buff}/>
+      </Grip>
+    </>;
+    case 'marathoner': return <>
+      <Hand at={[-189,18,132]}/>
+      <Grip at={[207,-57,-10]}>
+        <path d="M3-112h16v19H3Z" fill={orange}/>
+        <circle cx="11" cy="-62" r="35" fill={paper}/>
+        <path d="M11-83v23l15 7" fill="none"/>
+        <path d="M-13-46l6 4m39-35 5 5" strokeWidth="3"/>
+      </Grip>
+    </>;
+    case 'correspondent': return <>
+      <Grip at={[-197,-111,-17]}>
+        <rect x="-27" y="-122" width="74" height="111" rx="13" fill={ink}/>
+        <rect x="-19" y="-111" width="58" height="76" rx="6" fill={buff} strokeWidth="2"/>
+        <path d="M-10-83H30V-65H10L2-57V-65H-10Z" fill={paper} strokeWidth="3"/>
+        <path d="M-2-73h22" stroke={orange} strokeWidth="4"/>
+      </Grip>
+      <Hand at={[208,59,77]}/>
+    </>;
+  }
+}
+
+function Headwear({ kind, pocket }: { kind: CharacterKind; pocket: boolean }) {
+  const y = pocket ? (kind === 'baron' ? 19 : 27) : 0;
+  return <g transform={`translate(0 ${y})`} stroke={ink} strokeWidth="5">
+    {kind === 'mayor' && <>
+      <path d="M-114-179l12-80q81-15 178 0l23 78Z" fill={ink}/>
+      <path d="M-109-204q105-15 197 1l7 24h-207Z" fill={orange}/>
+      <path d="M-144-179q133-25 276-4" fill="none" strokeWidth="15"/>
     </>}
-    <rect x="-12" y="0" width="24" height="10" rx="4"/>
+    {kind === 'baron' && <>
+      <path d="M-86-174-104-228-52-209 0-249 52-209 104-228 86-174Z" fill={buff}/>
+      <path d="M-84-187H84" fill="none"/>
+      <path d="M0-229l10 13-10 13-10-13Z" fill={orange} strokeWidth="3"/>
+    </>}
+    {kind === 'social' && <>
+      <path d="M-100-178Q-84-245-10-245Q61-246 82-183Z" fill={orange}/>
+      <path d="M-41-182Q28-207 127-190Q99-163-41-182Z" fill={ink}/>
+      <path d="M-7-243Q21-221 20-198" fill="none" strokeWidth="3"/>
+    </>}
+    {kind === 'correspondent' && <>
+      <path d="M-112-181q9-68 112-62q94 5 108 66Z" fill={buff}/>
+      <path d="M-132-177q124-24 254-1" fill="none" strokeWidth="9"/>
+      <path d="M-39-222l74-2 2 40-74 2Z" fill={paper}/>
+      <path d="M-21-209h38m-38 13H6" strokeWidth="3"/>
+    </>}
   </g>;
 }
 
-/** Original vector family, drawn in a shared 800 x 620 illustration space. */
+/** One paper body, seven silhouettes. Legs and contact shadows stay on the table plane. */
 export default function RecapCharacterArt({kind, direction}: {kind:CharacterKind; direction:CharacterDirection}) {
   const pocket = direction === 'pocket';
-  const bodyClip = `recap-body-${useId().replace(/:/g, '')}`;
-  const holding = kind === 'encore' || kind === 'marathoner' || kind === 'correspondent';
+  const id = useId();
+  const pose = poses[kind];
   return <g strokeLinecap="round" strokeLinejoin="round">
-    <ellipse cx="400" cy="568" rx="219" ry="23" fill={ink} opacity=".06"/>
-    <circle cx="400" cy="300" r="255" fill={lilac} opacity={pocket ? '.38' : '.5'}/>
-    <circle cx="400" cy="300" r="283" fill="none" stroke={ink} strokeOpacity=".07" strokeDasharray={pocket ? '3 16' : undefined}/>
-    <g transform={`translate(400 308) rotate(${kind === 'sponsor' ? 7 : -7})`}>
-      <defs><clipPath id={bodyClip}>
-        {pocket ? <circle r="171"/> : <rect x="-143" y="-181" width="286" height="370" rx="35"/>}
-      </clipPath></defs>
-      {/* Arms end at the wrist; feet and props share the same attachment points. */}
-      <g fill="none" stroke={ink} strokeWidth="13">
-        <path d="M-68 157q-18 45-9 81M64 157q13 45 3 81"/>
-        <path d={kind === 'sponsor' ? 'M-133 0Q-212 32-222-32' : 'M-133 0Q-218 28-222-62'}/>
-        <path d="M133 0Q202 51 224 8"/>
-      </g>
-      <path d="M-81 222q-42 2-48 25q24 15 68 0l-1-25M64 222q44 0 51 24q-24 16-68 0l-1-24" fill={ink}/>
-      {kind !== 'sponsor' && <Glove x={-222} y={-62} angle={-12}/>}
-      {!holding && <Glove x={224} y={8} angle={18}/>}
+    <defs>
+      <clipPath id={`${id}-body`}>{pocket ? <circle r="167"/> : <path d={card}/>}</clipPath>
+      <pattern id={`${id}-ink`} width="8" height="8" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1.2" fill={ink}/><circle cx="6" cy="6" r="1.2" fill={ink}/>
+      </pattern>
+    </defs>
+    <ellipse cx="399" cy="565" rx={kind === 'marathoner' ? 216 : 191} ry="17" fill={ink} opacity=".07"/>
+    {[pose.left, pose.right].map(([x,y], index) => y >= 538 &&
+      <ellipse key={x} cx={x + (index === 0 ? -14 : 14)} cy={y + 19} rx="49" ry="8" fill={`url(#${id}-ink)`} opacity=".52"/>)}
+    <path d={pose.legs} fill="none" stroke={ink} strokeWidth="13"/>
+    <Shoe at={pose.left} left/><Shoe at={pose.right}/>
+    <g transform={`translate(400 303) rotate(${pose.tilt})`}>
+      <path d={pose.arms} fill="none" stroke={ink} strokeWidth="12"/>
       {pocket ? <>
-        <circle cy="8" r="174" fill={ink}/><circle r="174" fill={lilac} stroke={ink} strokeWidth="5"/>
-        <circle r="151" fill="none" stroke="white" strokeWidth="19" strokeDasharray="31 28"/>
-        <circle r="128" fill="#f7f8f6" stroke={ink} strokeWidth="3"/>
+        <circle cx="-3" cy="7" r="171" fill={ink}/>
+        <circle r="167" fill={buff} stroke={ink} strokeWidth="5"/>
+        <circle r="150" fill="none" stroke={paper} strokeWidth="17" strokeDasharray="32 27"/>
+        <circle r="126" fill={paper} stroke={ink} strokeWidth="3"/>
       </> : <>
-        <rect x="-140" y="-174" width="292" height="376" rx="38" fill={ink} opacity=".12"/>
-        <rect x="-146" y="-184" width="292" height="376" rx="38" fill="white" stroke={ink} strokeWidth="5"/>
-        <text x="-116" y="-130" fontSize="40" fontWeight="600" fill={ink}>A</text>
-        <g transform="rotate(180)"><text x="-116" y="-130" fontSize="40" fontWeight="600" fill={ink}>A</text></g>
+        <path d={card} transform="translate(-4 7)" fill={ink}/>
+        <path d={card} fill={paper} stroke={ink} strokeWidth="5"/>
+        <path d="M-137 62Q-134 154 91 178L-111 187Q-147 188-147 152Z" fill={`url(#${id}-ink)`} opacity=".48"/>
+        <text x="-122" y="-123" fontFamily="Georgia,serif" fontSize="46" fontWeight="700" fill={ink}>A</text>
+        <g transform="rotate(180)"><text x="-122" y="-125" fontFamily="Georgia,serif" fontSize="42" fontWeight="700" fill={ink}>A</text></g>
+        <path d={kind === 'sponsor' ? heart : CHARACTER_SPADE} transform="translate(-119 -115) scale(1.15)" fill={ink}/>
       </>}
-      {/* One suit per playing card; the face sits above, never replaces the suit. */}
-      <path d={kind === 'sponsor' ? heart : CHARACTER_SPADE} fill={kind === 'sponsor' ? '#ad6170' : ink} transform="translate(-40 18) scale(3.35)"/>
-      <g fill={ink} visibility={kind === 'social' ? 'hidden' : undefined}>
-        {kind === 'encore' ? <path d="M-54-57q16-19 32 0" fill="none" stroke={ink} strokeWidth="6"/> : <ellipse cx="-38" cy="-60" rx="10" ry="21"/>}<ellipse cx="38" cy="-60" rx="10" ry="21"/>
+      <g clipPath={`url(#${id}-body)`}>
+        {kind === 'mayor' && <>
+          <path d="m-170 67 338 91-9 33-338-92Z" fill={orange}/>
+          <circle cx="-89" cy="104" r="15" fill={paper} stroke={ink} strokeWidth="3"/>
+          <path d="m-96 104 5 5 9-11" fill="none" stroke={ink} strokeWidth="3"/>
+        </>}
+        {kind === 'encore' && <>
+          <path d="M-168 114Q0 172 168 114V185Q0 232-168 185Z" fill={ink}/>
+          <path d="M-4 149-27 135v29l23-10m8-5 23-14v29L4 154" fill={buff}/>
+          <circle cy="151" r="7" fill={orange}/>
+        </>}
+        {(kind === 'encore' || kind === 'marathoner') &&
+          <path d={pocket ? 'M-160-111Q0-208 160-111v-32Q0-237-160-143Z' : 'M-145-146Q0-180 146-149v-29Q0-213-145-175Z'} fill={kind === 'encore' ? ink : orange} stroke={ink} strokeWidth="4"/>}
       </g>
-      <path d={kind === 'baron' ? 'M-20-22h40' : 'M-24-30q24 25 48 0'} fill="none" stroke={ink} strokeWidth="5"/>
-      {kind === 'mayor' && <>
-        <path d="M-114-173l14-90h180l21 90Z" fill={ink}/><path d="M-142-172q135-28 262 0" stroke={ink} strokeWidth="19"/>
-        <path d="M-104-204h193" stroke={lilac} strokeWidth="21"/>
-        <g clipPath={`url(#${bodyClip})`}>
-          <path d="M-174 44 154 171 135 205-190 79Z" fill={lilac}/>
-          <circle cx="-94" cy="94" r="18" fill={ink}/><path d="m-101 94 5 5 9-11" fill="none" stroke="white" strokeWidth="3"/>
-        </g>
+      <path d={kind === 'sponsor' ? heart : CHARACTER_SPADE} fill={kind === 'sponsor' ? orange : ink} transform="translate(-50 19) scale(4.15)"/>
+      {kind === 'sponsor' && <path d="M-37-143v40l37-17 37 17v-40L0-127Z" fill={ink}/>}
+      {kind === 'marathoner' && <g transform={pocket ? 'translate(101 -124)' : 'translate(141 -161)'} fill={orange} stroke={ink} strokeWidth="4">
+        <path d="M0 0Q31-28 65-22L40-3Z"/><path d="M0 0Q32-4 61 15L38 35Z"/>
+      </g>}
+      <Headwear kind={kind} pocket={pocket}/>
+      {kind === 'social' ? <path d="M-84-82Q-48-91-10-78L-17-46Q-50-31-73-49ZM10-78Q47-91 84-82L73-49Q50-31 17-46ZM-12-77h24v8h-24Z" fill={ink}/> : <>
+        {kind === 'encore' ? <path d="M-59-56q15-20 33 0" fill="none" stroke={ink} strokeWidth="6"/> : <ellipse cx={kind === 'correspondent' ? -48 : -40} cy="-58" rx="10" ry="21" fill={ink}/>}
+        <ellipse cx={kind === 'correspondent' ? 31 : 40} cy="-60" rx="10" ry="21" fill={ink}/>
       </>}
-      {kind === 'sponsor' && <>
-        <path d="M-38-122v-38l38 19 38-19v38l-38-18Z" fill={ink}/><circle cy="-141" r="10" fill={lilac}/>
-        <g transform="translate(-222 -32)">
-          <path d="M-11 6Q-18-10-7-17L21-24Q30-23 25-15L8-6H-5" fill="white" stroke={ink} strokeWidth="4"/>
-          <rect x="-13" y="2" width="24" height="10" rx="4" fill="white" stroke={ink} strokeWidth="4"/>
-          <path d="M-48-29H58" stroke={ink} strokeWidth="7"/>
-          {[0, 1, 2].map(i => <rect key={i} x="-21" y={-43-i*12} width="51" height="12" rx="5" fill={i === 1 ? 'white' : lilac} stroke={ink} strokeWidth="3"/>)}
-        </g>
-      </>}
-      {kind === 'baron' && <>
-        <circle cx="38" cy="-60" r="31" fill="none" stroke={ink} strokeWidth="4"/>
-        <path d="M68-52q55 102 28 163" fill="none" stroke={ink} strokeWidth="3"/>
-        <path d="M-85-169-99-220-51-201 0-241 51-201 99-220 85-169Z" fill={lilac} stroke={ink} strokeWidth="5"/>
-      </>}
-      {kind === 'encore' && <>
-        <g clipPath={`url(#${bodyClip})`}>
-          <path d={pocket ? 'M-150-113Q0-205 150-113L150-142Q0-226-150-142Z' : 'M-146-148Q0-180 146-148V-179Q0-211-146-179Z'} fill={lilac} stroke={ink} strokeWidth="4"/>
-          <path d="M-174 110Q0 183 174 110V172Q0 224-174 172Z" fill={ink}/>
-          <path d="M-5 148-31 131V165L-5 152M5 148 31 131V165L5 152" fill={lilac}/><circle cy="150" r="7" fill={lilac}/>
-        </g>
-        <g transform="translate(224 8) rotate(18)">
-          <rect x="-6" y="-78" width="12" height="132" rx="4" fill={ink}/><rect x="-6" y="-78" width="12" height="24" rx="3" fill={lilac} stroke={ink} strokeWidth="2"/>
-        </g>
-      </>}
-      {kind === 'marathoner' && <>
-        <g clipPath={`url(#${bodyClip})`}>
-          <path d={pocket ? 'M-150-120Q0-210 150-120L150-148Q0-231-150-148Z' : 'M-146-145Q0-180 146-145V-173Q0-208-146-173Z'} fill={lilac} stroke={ink} strokeWidth="3"/>
-          <path d={pocket ? 'M-150-136Q0-222 150-136' : 'M-146-159Q0-194 146-159'} fill="none" stroke="white" strokeWidth="5"/>
-        </g>
-        <g transform={pocket ? 'translate(113 -119)' : 'translate(140 -159)'} fill={lilac} stroke={ink} strokeWidth="3">
-          <path d="M0 0 42-12 31 12Z"/><path d="M0 0 30 36 10 40Z"/>
-        </g>
-        <g transform="translate(224 57)">
-          <path d="M-8-38V-48H8V-38M-8-49H8" stroke={ink} strokeWidth="5" fill="none"/>
-          <circle r="29" fill="white" stroke={ink} strokeWidth="5"/><path d="M0-16v17l13 7" stroke={ink} strokeWidth="4" fill="none"/>
-        </g>
-        <path d="m-110 238 26-4m144 3 24 3" stroke={lilac} strokeWidth="7"/>
-      </>}
-      {kind === 'correspondent' && <>
-        <path d="M-112-179q13-67 107-59q95 9 104 61Z" fill={lilac} stroke={ink} strokeWidth="5"/>
-        <path d="M-132-178q155-27 258 5" fill="none" stroke={ink} strokeWidth="10"/>
-        <rect x="-39" y="-221" width="74" height="40" rx="5" fill="white" stroke={ink} strokeWidth="3"/>
-        <path d="M-21-206H17m-38 12H6" stroke={ink} strokeWidth="4"/>
-        <g fill="none" stroke={ink} strokeWidth="4"><circle cx="-38" cy="-60" r="28"/><circle cx="38" cy="-60" r="28"/><path d="M-10-62h20"/></g>
-        <g transform="translate(224 8) rotate(8)"><rect x="-30" y="-28" width="69" height="108" rx="8" fill={lilac} stroke={ink} strokeWidth="4"/><path d="M-16 17h39m-39 15h30m-30 15h36" stroke={ink} strokeWidth="3"/><path d="m26-17 7-7 8 7-21 35-9 4 1-10Z" fill="white" stroke={ink} strokeWidth="3"/></g>
-      </>}
-      {kind === 'social' && <>
-        <path d="M-72-78h56l-7 36h-40ZM16-78h56l-9 36H23Z" fill={ink}/><path d="M-16-67h32" stroke={ink} strokeWidth="5"/>
-        <path d="M-92-165Q-67-230 7-222Q64-217 88-166Z" fill={lilac} stroke={ink} strokeWidth="5"/>
-        <path d="M-2-168Q69-189 126-163Q70-149-2-168Z" fill={ink}/>
-        <path d="M7-221Q27-202 27-183" fill="none" stroke={ink} strokeWidth="3"/>
-      </>}
-      {holding && <Glove x={224} y={8} grip angle={kind === 'encore' ? 18 : 0}/>}
+      {kind === 'correspondent' && <path d="M-10-61a30 30 0 1 0-60 0 30 30 0 1 0 60 0m20 0a30 30 0 1 0 60 0 30 30 0 1 0-60 0m-20 0q10-8 20 0" fill="none" stroke={ink} strokeWidth="5"/>}
+      {kind === 'baron' && <g fill="none" stroke={ink}><circle cx="40" cy="-60" r="30" strokeWidth="5"/><path d="M68-50q45 65 34 134" strokeWidth="3"/></g>}
+      <path d={kind === 'baron' ? 'M-20-19q20 5 40 0' : kind === 'correspondent' ? 'M-14-17q-5-14 8-17q13 2 9 17q-7 8-17 0Z' : 'M-26-30Q-1-9 26-31Q17 2-6-2Q-19-5-26-30Z'} fill={kind === 'baron' ? 'none' : ink} stroke={ink} strokeWidth="4"/>
+      <PropsAndHands kind={kind}/>
     </g>
-    <LittleChip x={134} y={470} angle={-29} dark scale={1.15}/>
-    <LittleChip x={674} y={467} angle={24} scale={.88}/>
-    <g fill="none" stroke={ink} strokeWidth="3"><path d="M119 172v30m-15-15h30M678 234v24m-12-12h24m-55-139 10-17 10 17-10 17Z"/></g>
-    <circle cx="188" cy="299" r="4" fill={ink}/><circle cx="638" cy="122" r="4" fill={ink}/>
   </g>;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Share2, X } from "lucide-react";
 import { renderRecapPng } from "@/lib/recap-image";
-import { getRecapCharacter, getRecapSubject } from "@/lib/recap-characters";
+import { getRecapCharacter, getRecapSubject, recapCaption } from "@/lib/recap-characters";
 import Button from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -14,6 +14,7 @@ import type { PlayerNet, Transfer } from "@/lib/settlement";
 import type { GameSnapshot } from "@/lib/types";
 import RecapStoryCard from "./RecapStoryCard";
 import styles from "./Settlement.module.css";
+import recapStyles from "./GameRecapDialog.module.css";
 import { readRecapPrivacy, recapSessionKey, rememberRecapPrivacy } from "@/lib/recap-session";
 
 interface GameRecapDialogProps {
@@ -55,7 +56,7 @@ function GameRecapEditor({
   const exportLock = useRef(false);
   const [exporting, setExporting] = useState(false);
   const character = getRecapCharacter(data, privacy, subjectId);
-  const caption = { title: character.title.join(" "), line: character.line };
+  const caption = recapCaption(character);
 
   useEffect(() => {
     const previouslyFocused = document.activeElement instanceof HTMLElement
@@ -121,7 +122,7 @@ function GameRecapEditor({
         try {
           await navigator.share({
             title: "Poker night recap · Mainpot",
-            text: `Tonight, I was ${caption.title}. ${caption.line} Get your poker alter ego at mainpot.app.`,
+            text: caption,
             files: [file],
           });
           return;
@@ -167,7 +168,7 @@ function GameRecapEditor({
         aria-modal="true"
         aria-labelledby="game-recap-title"
         aria-describedby="game-recap-description"
-        className={`${styles.recapSheet} mx-auto flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-[#f7f8f6] shadow-2xl focus:outline-none sm:h-[min(100dvh-2rem,820px)] sm:rounded-2xl`}
+        className={`${styles.recapSheet} mx-auto flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-[#f7f4ed] shadow-2xl focus:outline-none sm:h-[min(100dvh-2rem,820px)] sm:rounded-2xl`}
       >
         <header className="flex shrink-0 items-center justify-between gap-[8px] border-b border-gray-200 bg-white px-[16px] py-[8px] pt-[max(8px,env(safe-area-inset-top))] sm:px-6">
           <h2 id="game-recap-title" className="text-lg leading-tight font-semibold tracking-tight text-gray-950">Your game card</h2>
@@ -176,8 +177,8 @@ function GameRecapEditor({
           </button>
         </header>
 
-        <div className={`${styles.recapBody} min-h-0 flex-1 overflow-y-auto overscroll-contain lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(18rem,40%)]`}>
-          <figure className="mx-auto w-full max-w-[346px] px-[16px] py-[12px] lg:max-w-[386px] lg:self-start">
+        <div className={`${styles.recapBody} ${recapStyles.body} min-h-0 flex-1 overflow-y-auto overscroll-contain lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(18rem,40%)]`}>
+          <figure className={`${recapStyles.preview} mx-auto w-full max-w-[346px] px-[16px] py-[12px] lg:self-start`}>
             <RecapStoryCard
               ref={svgRef}
               data={data}
@@ -191,7 +192,7 @@ function GameRecapEditor({
           <div className="min-w-0 border-t border-gray-200 bg-white px-[16px] py-2 lg:border-l lg:border-t-0 lg:px-6 lg:py-4">
             <details className="group">
               <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
-                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none group-open:rotate-90" />
                 Customize stats
               </summary>
               <fieldset disabled={exporting} className="min-w-0">

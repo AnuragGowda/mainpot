@@ -6,7 +6,6 @@ export interface RecapCharacter {
   kind: CharacterKind;
   title: string[];
   line: string;
-  evidence: string;
   result?: number;
 }
 
@@ -61,36 +60,44 @@ export function getRecapCharacter(data: RecapData, privacy: RecapPrivacy, player
   if (privacy.showDuration !== false && duration !== undefined && duration >= 240) kinds.push('marathoner');
   const seed = JSON.stringify(['felt-society-v1', data.gameId, playerId ?? player?.id ?? null]);
   const kind = kinds.sort((a, b) => stableScore(seed + a) - stableScore(seed + b) || (a < b ? -1 : a > b ? 1 : 0))[0];
+  const playerCount = privacy.showPlayerCount !== false && Number.isSafeInteger(data.playerCount)
+    ? data.playerCount
+    : 0;
+  const tableLine = playerCount > 0
+    ? `${playerCount} ${playerCount === 1 ? 'player' : 'players'} at the table.`
+    : '';
   switch (kind) {
-    case 'encore': return {
-      kind, title: ['The Encore', 'Artist'], line: 'Made a second entrance.',
-      evidence: 'A recorded rebuy in this game.', result,
-    };
+    case 'encore': {
+      const rebuys = player!.rebuyCount;
+      return {
+        kind, title: ['The Encore', 'Artist'],
+        line: `Back in for ${rebuys} ${rebuys === 1 ? 'rebuy' : 'rebuys'}.`, result,
+      };
+    }
     case 'marathoner': return {
-      kind, title: ['The Felt', 'Marathoner'], line: 'This meeting could not have been an email.',
-      evidence: `Game lasted ${formatDuration(duration!)}. A full-length feature.`, result,
+      kind, title: ['The Felt', 'Marathoner'],
+      line: `${formatDuration(duration!)} at the table.`, result,
     };
     case 'correspondent': return {
-      kind, title: ['The Group Chat', 'Correspondent'], line: 'The recap is going to need a voice note.',
-      evidence: 'Names withheld. Story developing.', result,
+      kind, title: ['The Group Chat', 'Correspondent'], line: tableLine, result,
     };
     case 'social': return {
-      kind, title: ['The Table', 'Celebrity'], line: 'My poker face has a fan club.',
-      evidence: 'A little mystery looks good on me.', result,
+      kind, title: ['The Table', 'Celebrity'], line: tableLine, result,
     };
     case 'baron': return {
-      kind, title: ['The Break-Even', 'Baron'], line: 'A round trip for my money.',
-      evidence: 'Same bottom line, to the cent.', result,
+      kind, title: ['The Break-Even', 'Baron'], line: 'Even to the cent.', result,
     };
     case 'mayor': return {
-      kind, title: ['Mayor of', 'Value Town'], line: 'My chips have a new zip code.',
-      evidence: 'Clocked out with more than I clocked in.', result,
+      kind, title: ['Mayor of', 'Value Town'], line: 'Cashed out ahead.', result,
     };
     case 'sponsor': return {
-      kind, title: ['The Table', 'Sponsor'], line: 'Apparently, this was a funded event.',
-      evidence: 'Left a little of my buy-in with the table.', result,
+      kind, title: ['The Table', 'Sponsor'], line: 'Finished the game down.', result,
     };
   }
+}
+
+export function recapCaption(character: RecapCharacter) {
+  return [`${character.title.join(' ')}.`, character.line, 'mainpot.app'].filter(Boolean).join(' ');
 }
 
 export function characterMoney(value: number, signed = false) {

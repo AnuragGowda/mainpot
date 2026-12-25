@@ -1,67 +1,93 @@
 import { forwardRef } from 'react';
-import { recapFontFace, RECAP_FONT_FAMILY } from '@/lib/recap-image';
+import { recapFontFace, RECAP_FONT_FAMILY, RECAP_HEIGHT, RECAP_WIDTH } from '@/lib/recap-image';
 import { formatDuration, type RecapData, type RecapPrivacy } from '@/lib/recap';
-import { getRecapCharacter, characterMoney, recordedDuration, type CharacterDirection } from '@/lib/recap-characters';
+import { getRecapCharacter, characterMoney, recapCents, recordedDuration, type CharacterDirection } from '@/lib/recap-characters';
 import RecapCharacterArt, { CHARACTER_SPADE } from './RecapCharacterArt';
 
-interface Props { data:RecapData; privacy:RecapPrivacy; featuredPlayerId?:string; direction:CharacterDirection; decorative?:boolean; sharePreview?:boolean }
-const C = {ink:'#202421', paper:'#f7f8f6', muted:'#6c716c', line:'#dedfdc', lilac:'#dce0f6'};
-const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterStoryCard({data, privacy, featuredPlayerId, direction, decorative = false, sharePreview = false}, ref) {
+interface Props {
+  data: RecapData;
+  privacy: RecapPrivacy;
+  featuredPlayerId?: string;
+  direction: CharacterDirection;
+  decorative?: boolean;
+  sharePreview?: boolean;
+}
+
+const paper = '#f6efe1';
+const ink = '#202923';
+const muted = '#53584c';
+const rule = '#a69d89';
+const accent = '#a3462c';
+
+function positiveCount(value: number) {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
+const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterStoryCard(
+  { data, privacy, featuredPlayerId, direction, decorative = false, sharePreview = false }, ref,
+) {
   const persona = getRecapCharacter(data, privacy, featuredPlayerId);
-  const pocket = direction === 'pocket';
   const duration = recordedDuration(data.durationMinutes);
-  const showTotals = privacy.hiddenPlayerIds.length === 0 && privacy.showLosses;
-  const count = (value: number) => Number.isSafeInteger(value) && value >= 0 ? String(value) : '—';
-  const stats = [
-    {label:'PLAYERS', value:count(data.playerCount), show:privacy.showPlayerCount !== false},
-    {label:'DURATION', value:duration ? formatDuration(duration) : '—', show:privacy.showDuration !== false},
-    {label:'TABLE BUY-IN', value:characterMoney(data.totalBuyIn), show:privacy.showDollarAmounts && showTotals},
-    {label:'TABLE REBUYS', value:count(data.rebuyCount), show:privacy.showRebuys !== false && (sharePreview ? privacy.hiddenPlayerIds.length === 0 : showTotals)},
-  ].filter(s=>s.show);
-  const title = `Mainpot poker night: ${persona.title.join(' ')}`;
-  const previewDescription = [
-    title, persona.line, persona.evidence,
-    ...(persona.result === undefined ? [] : [`My net result ${characterMoney(persona.result, true)}`]),
+  const tableCents = recapCents(data.totalBuyIn);
+  const noHiddenPlayers = privacy.hiddenPlayerIds.length === 0;
+  const result = persona.result === undefined ? undefined : characterMoney(persona.result, true);
+  const stats: { label: string; value: string }[] = [];
+  const usesPlayerCount = persona.kind === 'social' || persona.kind === 'correspondent';
+  if (!usesPlayerCount && privacy.showPlayerCount !== false && positiveCount(data.playerCount)) {
+    stats.push({ label: 'PLAYERS', value: String(data.playerCount) });
+  }
+  if (persona.kind !== 'marathoner' && privacy.showDuration !== false && duration) {
+    stats.push({ label: 'DURATION', value: formatDuration(duration) });
+  }
+  if (privacy.showDollarAmounts && privacy.showLosses && noHiddenPlayers && tableCents !== undefined && tableCents > 0) {
+    stats.push({ label: 'TABLE BUY-IN', value: characterMoney(data.totalBuyIn) });
+  }
+  if (privacy.showRebuys !== false && noHiddenPlayers && positiveCount(data.rebuyCount)) {
+    stats.push({ label: 'TABLE REBUYS', value: String(data.rebuyCount) });
+  }
+
+  const title = persona.title.join(' ');
+  const description = [
+    title, persona.line.replace(/\.$/, ''),
+    result && `My net result ${result}`,
     ...stats.map(({ label, value }) => `${label.toLowerCase()} ${value}`),
-  ].join('. ');
-  return <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role={decorative ? undefined : "img"} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : sharePreview ? previewDescription : title} fontFamily={`"${RECAP_FONT_FAMILY}", Arial, sans-serif`} className="h-auto w-full rounded-[20px]">
+  ].filter(Boolean).join('. ');
+  const statStart = result ? 1486 : 1400;
+  const artY = result ? 550 : stats.length ? 617 : 655;
+
+  return <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={RECAP_WIDTH} height={RECAP_HEIGHT} viewBox={`0 0 ${RECAP_WIDTH} ${RECAP_HEIGHT}`}
+    role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : sharePreview ? description : `Mainpot poker night: ${title}`}
+    fontFamily={`"${RECAP_FONT_FAMILY}", Arial, sans-serif`} className="h-auto w-full rounded-[20px]">
     <defs><style data-recap-font>{recapFontFace()}</style></defs>
-    <rect width="1080" height="1920" fill={C.paper}/>
-    {pocket && <rect x="48" y="168" width="984" height="1530" rx="46" fill="white" stroke={C.line} strokeWidth="2"/>}
-    <g transform="translate(76 66)"><rect width="51" height="51" rx="15" fill={C.ink}/><path d={CHARACTER_SPADE} transform="translate(11 9) scale(1.2)" fill="white"/><text x="67" y="37" fontSize="39" fontWeight="700" letterSpacing="-1.8" fill={C.ink}>Mainpot</text></g>
-    <text x="1004" y="99" textAnchor="end" fontSize="20" letterSpacing="2.8" fill={C.muted}>POKER NIGHT, PERSONIFIED.</text>
-    {pocket ? <>
-      <text x="540" y="231" textAnchor="middle" fontSize="20" letterSpacing="4" fill={C.muted}>TONIGHT’S POCKET LEGEND</text>
-      <g transform="translate(140 257)"><RecapCharacterArt kind={persona.kind} direction={direction}/></g>
-      <text textAnchor="middle" fontWeight="700" fontSize="88" letterSpacing="-4" fill={C.ink}>{persona.title.map((line,i)=><tspan key={line} x="540" y={984+i*94}>{line}{i===0?' ':''}</tspan>)}</text>
-      <text x="540" y="1146" textAnchor="middle" fontSize="29" fill={C.muted}>{persona.line}</text>
-    </> : <>
-      <text x="540" y="215" textAnchor="middle" fontSize="22" letterSpacing="4" fill={C.muted}>TONIGHT, I WAS</text>
-      <text textAnchor="middle" fontWeight="700" fontSize="98" letterSpacing="-4.5" fill={C.ink}>{persona.title.map((line,i)=><tspan key={line} x="540" y={318+i*103}>{line}{i===0?' ':''}</tspan>)}</text>
-      <text x="540" y="490" textAnchor="middle" fontSize="29" fill={C.muted}>{persona.line}</text>
-      <g transform="translate(140 520)"><RecapCharacterArt kind={persona.kind} direction={direction}/></g>
-    </>}
-    <g transform={`translate(80 ${pocket ? 1203 : 1178})`}>
-      <rect width="920" height={pocket ? 194 : 213} rx="28" fill={pocket ? C.lilac : C.ink}/>
-      <text x="44" y={pocket ? 49 : 53} fill={pocket ? C.ink : C.lilac} fontSize="20" letterSpacing="2.5">{persona.result === undefined ? 'GOOD COMPANY. GOOD STORY.' : 'MY NET RESULT'}</text>
-      <text x="44" y={pocket ? 148 : 158} fontSize={persona.result === undefined ? 65 : characterMoney(persona.result, true).length > 12 ? 48 : characterMoney(persona.result, true).length > 9 ? 65 : 87} fontWeight="700" style={{ fontVariantNumeric: 'tabular-nums' }} letterSpacing="-3" fill={pocket ? C.ink : 'white'}>{persona.result === undefined ? 'You had to be there.' : characterMoney(persona.result, true)}</text>
-      <g transform={`translate(842 ${pocket ? 97 : 106.5}) rotate(12)`} opacity=".65" aria-hidden="true">
-        <circle r="35" fill="none" stroke={pocket ? C.ink : C.lilac} strokeWidth="2"/>
-        <path d={CHARACTER_SPADE} transform="translate(-18 -19) scale(1.5)" fill={pocket ? C.ink : C.lilac}/>
-      </g>
+    <rect width={RECAP_WIDTH} height={RECAP_HEIGHT} fill={paper}/>
+    <rect x="34" y="34" width="1012" height="1852" rx="47" fill="none" stroke={rule} strokeWidth="2"/>
+    <g transform="translate(78 84)" fill={ink}>
+      <path d={CHARACTER_SPADE} transform="translate(0 -2) scale(1.85)"/>
+      <text x="59" y="35" fontSize="43" fontWeight="700" letterSpacing="-1.9">Mainpot</text>
     </g>
-    <text x="540" y="1450" textAnchor="middle" fontSize="25" fill={C.muted}>{persona.evidence}</text>
-    {stats.map((stat,i)=><g key={stat.label} transform={`translate(${80+(i%2)*476} ${1494+Math.floor(i/2)*96})`}>
-      <line x2="444" stroke={C.line} strokeWidth="2"/><text y="30" fontSize={sharePreview ? 28 : 18} letterSpacing="2" fill={C.muted}>{stat.label}</text><text y="77" fontSize="41" fontWeight="600" letterSpacing="-1" fill={C.ink}>{stat.value}</text>
+    <path d="M78 159H1002" stroke={rule} strokeWidth="2"/>
+    <text textAnchor="middle" fontFamily="Georgia, 'Times New Roman', serif" fontWeight="700" fontSize="108" letterSpacing="-4" fill={ink}>
+      {persona.title.map((line, index) => <tspan key={line} x="540" y={338 + index * 111}>{line}{index === 0 ? ' ' : ''}</tspan>)}
+    </text>
+    {persona.line && <text x="540" y="531" textAnchor="middle" fontSize="40" fill={muted}>{persona.line}</text>}
+    <g transform={`translate(54 ${artY}) scale(1.215)`} aria-hidden="true">
+      <RecapCharacterArt kind={persona.kind} direction={direction}/>
+    </g>
+    {result && <g transform="translate(80 1270)">
+      <rect width="920" height="174" rx="15" fill={ink}/>
+      <text x="40" y="52" fontSize="28" fontWeight="600" letterSpacing="2" fill={paper}>MY NET RESULT</text>
+      <text x="40" y="132" fontSize={Math.min(74, Math.floor(1260 / result.length))} fontWeight="700" fill={paper}>{result}</text>
+      <path d={CHARACTER_SPADE} transform="translate(814 49) scale(3.1)" fill={paper} opacity=".75"/>
+    </g>}
+    {stats.map(({ label, value }, index) => <g key={label} transform={`translate(${80 + (index % 2) * 476} ${statStart + Math.floor(index / 2) * 123})`}>
+      <path d={stats.length === 1 ? "M0 0h920" : "M0 0h444"} stroke={rule} strokeWidth="2"/>
+      <text y="37" fontSize="28" fontWeight="600" letterSpacing="1.5" fill={muted}>{label}</text>
+      <text y="91" fontSize={Math.min(48, Math.floor(690 / value.length))} fontWeight="600" fill={ink}>{value}</text>
     </g>)}
-    <g transform="translate(80 1740)">
-      <line x2="920" stroke={C.line} strokeWidth="2"/>
-      <text y="68" fill={C.ink} fontSize="35" fontWeight="600" letterSpacing="-1">Good nights make great characters.</text>
-      <text y="117" fill={C.muted} fontSize="24">Find yours after your next home game.</text>
-      <g transform="translate(710 92)">
-        <text x="174" y="25" textAnchor="end" fill={C.ink} fontSize="30" fontWeight="600" letterSpacing="-.8">mainpot.app</text>
-        <path d="m190 24 20-20m-17 0h17v17" fill="none" stroke={C.ink} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      </g>
+    <g transform="translate(78 1760)">
+      <path d="M0 0h924" stroke={rule} strokeWidth="2"/>
+      <path d={CHARACTER_SPADE} transform="translate(0 37) scale(1.6)" fill={accent}/>
+      <text x="924" y="66" textAnchor="end" fontSize="36" fontWeight="600" fill={ink}>mainpot.app</text>
     </g>
   </svg>;
 });

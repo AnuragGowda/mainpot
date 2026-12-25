@@ -9,7 +9,7 @@ import { editorSnapshot } from './fixtures';
 import OriginalStoryCard from '@/components/Settlement/exploration/OriginalStoryCard';
 import { defaultRecapPrivacy, type RecapData, type RecapPrivacy } from '@/lib/recap';
 import { renderRecapPng } from '@/lib/recap-image';
-import { getRecapCharacter } from '@/lib/recap-characters';
+import { getRecapCharacter, recapCaption } from '@/lib/recap-characters';
 import { recapSessionKey } from '@/lib/recap-session';
 import CharacterGallery from './character-gallery';
 
@@ -28,6 +28,7 @@ const examples = [
   { label: 'Hidden player', id: 'hidden', net: -120, duration: undefined, rebuys: 2, privacy: { ...initial, hiddenPlayerIds: ['subject'] } },
   { label: 'Hidden loss', id: 'hidden-loss', net: -0.005, duration: undefined, rebuys: 0, privacy: { ...initial, showLosses: false } },
   { label: 'Cent precision', id: 'cents', net: 1.005, duration: 95, rebuys: 0 },
+  { label: 'Long amount, missing duration', id: 'example-6', net: -123456789.12, duration: undefined, rebuys: 0 },
   { label: 'Another positive finish', id: 'example-1', net: 245, duration: 95, rebuys: 0 },
 ];
 const controls = [
@@ -73,7 +74,7 @@ export default function RecapLab() {
       const file = new File([blob], 'mainpot-game-recap.png', { type: 'image/png' });
       if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
         try {
-          await navigator.share({ title: 'My poker night · Mainpot', text: `Tonight, I was ${persona.title.join(' ')}. ${persona.line} mainpot.app`, files: [file] });
+          await navigator.share({ title: 'My poker night · Mainpot', text: recapCaption(persona), files: [file] });
           return;
         } catch (error) { if (error instanceof DOMException && error.name === 'AbortError') return; }
       }

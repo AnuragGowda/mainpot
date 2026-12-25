@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { characterMoney, getRecapCharacter, getRecapSubject, recapCents } from './recap-characters';
+import { characterMoney, getRecapCharacter, getRecapSubject, recapCaption, recapCents } from './recap-characters';
 import { defaultRecapPrivacy, type RecapData } from './recap';
+import { privateRecapShare } from './recap-session';
 
 const fixture: RecapData = {
   gameId: 'example-2', gameName: 'SECRET TABLE', playedAt: '2026-09-08', playerCount: 8,
@@ -97,7 +98,7 @@ describe('privacy before assignment', () => {
     }
   });
 
-  it('withdraws unsupported identities, and restoring privacy restores the original', () => {
+  it('withdraws unsupported identities and restores them when their stats return', () => {
     const encore = { ...patchPlayer(40, 1), gameId: 'example-6', durationMinutes: 95 };
     const privacy = { ...defaultRecapPrivacy, showResult: false };
     expect(getRecapCharacter(encore, privacy, 'subject').kind).toBe('encore');
@@ -106,9 +107,39 @@ describe('privacy before assignment', () => {
     expect(getRecapCharacter(encore, privacy, 'subject').kind).toBe('encore');
     const long = { ...patchPlayer(0, 0), gameId: 'example-4' };
     expect(getRecapCharacter(long, privacy, 'subject').kind).toBe('marathoner');
-    expect(getRecapCharacter(long, privacy, 'subject').evidence).toContain('Game lasted');
+    expect(getRecapCharacter(long, privacy, 'subject').line).toBe('4h 35m at the table.');
     for (const durationMinutes of [undefined, NaN, Infinity, -10, 239, 239.9]) {
       expect(getRecapCharacter({ ...long, durationMinutes }, privacy, 'subject').kind).not.toBe('marathoner');
+    }
+  });
+});
+
+describe('game-derived captions', () => {
+  it('uses the same line as the card and keeps game and player names out across opt-in', () => {
+    const data = { ...patchPlayer(-120, 0), gameId: 'example-6', durationMinutes: undefined };
+    const privateCard = getRecapCharacter(data, privateRecapShare, 'subject');
+    expect(recapCaption(privateCard)).toBe(`${privateCard.title.join(' ')}. 8 players at the table. mainpot.app`);
+    expect(recapCaption(privateCard)).not.toMatch(/SECRET|sponsor|buy-in|\$/i);
+    const publicCard = getRecapCharacter(data, defaultRecapPrivacy, 'subject');
+    expect(publicCard.kind).toBe('sponsor');
+    expect(recapCaption(publicCard)).toContain(publicCard.line);
+    expect(recapCaption(publicCard)).not.toContain('SECRET');
+  });
+
+  it('omits player counts that are unknown, zero or hidden', () => {
+    const data = { ...patchPlayer(0, 0), gameId: 'example-1', playerCount: 1, durationMinutes: undefined };
+    expect(getRecapCharacter(data, privateRecapShare, 'subject').line).toBe('1 player at the table.');
+    for (const playerCount of [0, NaN, -1, 0.5, Infinity]) {
+      expect(getRecapCharacter({ ...data, playerCount }, privateRecapShare, 'subject').line).toBe('');
+    }
+    const card = getRecapCharacter(data, { ...privateRecapShare, showPlayerCount: false }, 'subject');
+    expect(recapCaption(card)).toBe(`${card.title.join(' ')}. mainpot.app`);
+  });
+
+  it('writes the actual rebuy count when an Encore Artist is assigned', () => {
+    for (const [count, label] of [[1, '1 rebuy'], [3, '3 rebuys']] as const) {
+      const data = { ...patchPlayer(40, count), gameId: 'example-6', durationMinutes: 95 };
+      expect(getRecapCharacter(data, privateRecapShare, 'subject').line).toBe(`Back in for ${label}.`);
     }
   });
 });

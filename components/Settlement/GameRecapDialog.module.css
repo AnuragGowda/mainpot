@@ -1,0 +1,9 @@
+/* On wide displays the preview and customization column share the same height.
+   Cap the paper to the scroll area's actual block size, including enlarged text. */
+@media (min-width: 1024px) and (min-height: 601px) {
+  .body { container-type: size; }
+
+  .preview {
+    max-width: clamp(232px, calc((100cqh - 24px) * 9 / 16 + 32px), 386px);
+  }
+}
