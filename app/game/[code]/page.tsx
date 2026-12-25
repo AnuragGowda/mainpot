@@ -200,6 +200,7 @@ function GameRoom({ code }: { code: string }) {
     null,
   );
   const ledgerActionInFlight = useRef(false);
+  const addPlayerTrigger = useRef<HTMLButtonElement>(null);
   const previousHostStateRef = useRef<{
     gameId: string;
     playerId: string;
@@ -816,6 +817,7 @@ function GameRoom({ code }: { code: string }) {
         pendingApprovalCount={pendingApprovalCount}
         earlyRequestCount={earlyRequestCount}
         onReview={focusReviewQueue}
+        onAddLocalPlayer={isHost && !leftGame ? () => addPlayerTrigger.current?.click() : undefined}
       />
 
       <div className="mt-7 space-y-8">
@@ -895,6 +897,7 @@ function GameRoom({ code }: { code: string }) {
           snapshot={snapshot}
           currentPlayerId={currentPlayer.id}
           onHostPlayerSaved={handleHostPlayerSaved}
+          addPlayerTrigger={addPlayerTrigger}
         />
         <RoomSectionBoundary key={`activity-${snapshot.game.id}`} gameId={snapshot.game.id} name="Activity" onRetry={refreshGameSnapshot}>
           <ActivityFeed

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, ReactNode, Ref } from "react";
 import { createPortal } from "react-dom";
 import { RotateCcw, UserPlus } from "lucide-react";
 import Button from "@/components/ui/Button";
@@ -69,10 +69,14 @@ function PlayerSheet({ title, description, busy, error, submitLabel, onSubmit, o
   );
 }
 
-export function AddHostPlayerButton({ snapshot, onSaved }: { snapshot: GameSnapshot; onSaved: () => Promise<void> }) {
+export function AddHostPlayerButton({ snapshot, onSaved, triggerRef }: {
+  snapshot: GameSnapshot;
+  onSaved: () => Promise<void>;
+  triggerRef?: Ref<HTMLButtonElement>;
+}) {
   const [open, setOpen] = useState(false);
   return <>
-    <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" onClick={(event) => { event.currentTarget.focus(); setOpen(true); }} aria-haspopup="dialog" aria-expanded={open}>
+    <Button ref={triggerRef} variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" onClick={(event) => { event.currentTarget.focus(); setOpen(true); }} aria-haspopup="dialog" aria-expanded={open}>
       <UserPlus aria-hidden="true" className="mr-1.5 h-4 w-4" />Add player
     </Button>
     {open ? <AddPlayerForm snapshot={snapshot} onSaved={onSaved} onClose={() => setOpen(false)} /> : null}

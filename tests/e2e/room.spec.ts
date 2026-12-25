@@ -42,6 +42,52 @@ async function openRoom(page: Page, { pending = false, guest = false, early = tr
   await page.goto(`/game/${code}`);
 }
 
+test("local Invite hands off to the host Add player sheet and restores focus", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRoom(page, { early: false });
+  const inviteButton = page.getByRole("button", { name: "Invite players" });
+  const invite = page.getByRole("dialog", { name: "This table stays in this browser" });
+  const sheet = page.getByRole("dialog", { name: "Add a player" });
+  const table = page.getByRole("region", { name: "At the table" });
+  const addTrigger = table.getByRole("button", { name: "Add player" });
+
+  await inviteButton.press("Enter");
+  await expect(invite.getByRole("button", { name: "Close invite" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(inviteButton).toBeFocused();
+
+  await inviteButton.press("Enter");
+  await invite.getByRole("button", { name: "Add player" }).press("Enter");
+  await expect(invite).toHaveCount(0);
+  await expect(sheet.getByRole("textbox", { name: "Player name" })).toBeFocused();
+  await sheet.getByRole("textbox", { name: "Player name" }).fill("Discarded seat");
+  await sheet.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(sheet).toHaveCount(0);
+  await expect(addTrigger).toBeFocused();
+  await expect(table.getByText("Discarded seat", { exact: true })).toHaveCount(0);
+
+  await inviteButton.click();
+  await invite.getByRole("button", { name: "Add player" }).click();
+  const name = sheet.getByRole("textbox", { name: "Player name" });
+  await expect(name).toBeFocused();
+  await expect(name).toBeEmpty();
+  await name.fill("Jordan");
+  await sheet.getByLabel("Opening buy-in").fill("0");
+  await sheet.getByRole("button", { name: "Add player" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(addTrigger).toBeFocused();
+  await expect(table.getByRole("listitem").filter({ hasText: "Jordan" })).toContainText("0 entries · Host-managed");
+});
+
+test("local Invite offers no host actions to a guest", async ({ page }) => {
+  await openRoom(page, { guest: true, early: false });
+  await page.getByRole("button", { name: "Invite players" }).click();
+  const invite = page.getByRole("dialog", { name: "This table stays in this browser" });
+  await expect(invite).toContainText("A QR code or shared link cannot open it on another device.");
+  await expect(invite.getByRole("button", { name: "Add player" })).toHaveCount(0);
+  await expect(invite.getByRole("button", { name: "Share invite" })).toHaveCount(0);
+});
+
 test("host can reach the approval queue and see complete names and currency at large text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await openRoom(page, { pending: true });

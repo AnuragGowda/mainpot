@@ -23,6 +23,7 @@ export interface GameHeaderProps {
   pendingApprovalCount?: number;
   earlyRequestCount?: number;
   onReview?: () => void;
+  onAddLocalPlayer?: () => void;
 }
 
 const statusMeta: Record<GameStatus, { label: string; variant: "green" | "amber" | "gray" }> = {
@@ -71,12 +72,14 @@ export default function GameHeader({
   pendingApprovalCount = 0,
   earlyRequestCount = 0,
   onReview,
+  onAddLocalPlayer,
 }: GameHeaderProps) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteNotice, setInviteNotice] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
   const inviteDialogRef = useRef<HTMLDialogElement>(null);
   const inviteTriggerRef = useRef<HTMLButtonElement>(null);
+  const afterInviteClose = useRef<(() => void) | null>(null);
   const inviteTitleId = useId();
 
   useEffect(() => {
@@ -94,7 +97,10 @@ export default function GameHeader({
     return () => {
       dialog.close();
       document.body.style.overflow = previousOverflow;
-      trigger?.focus();
+      const nextAction = afterInviteClose.current;
+      afterInviteClose.current = null;
+      if (nextAction) nextAction();
+      else trigger?.focus();
     };
   }, [inviteOpen]);
 
@@ -287,10 +293,11 @@ export default function GameHeader({
               <p>
                 This table is saved only in this browser. A QR code or shared link cannot open it on another device.
               </p>
-              {isHost ? (
-                <p className="font-medium text-gray-950">
-                  To include someone, add them from the player list on this device.
-                </p>
+              {isHost && onAddLocalPlayer ? (
+                <Button onClick={() => {
+                  afterInviteClose.current = onAddLocalPlayer;
+                  setInviteOpen(false);
+                }}>Add player</Button>
               ) : null}
             </div>
           ) : (

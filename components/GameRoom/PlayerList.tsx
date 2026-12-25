@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { Ref } from "react";
 import type { GameSnapshot, Player } from "@/lib/types";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
@@ -18,11 +19,12 @@ export interface PlayerListProps {
   snapshot: GameSnapshot;
   currentPlayerId: string | null;
   onHostPlayerSaved?: () => Promise<void>;
+  addPlayerTrigger?: Ref<HTMLButtonElement>;
 }
 
 const COLLAPSE_AFTER = 10;
 
-export default function PlayerList({ players, snapshot, currentPlayerId, onHostPlayerSaved }: PlayerListProps) {
+export default function PlayerList({ players, snapshot, currentPlayerId, onHostPlayerSaved, addPlayerTrigger }: PlayerListProps) {
   const [showAllPlayers, setShowAllPlayers] = useState(false);
   const canManage = snapshot.game.status === "active" && players.some((player) => player.id === currentPlayerId && player.is_host && !player.left_at);
 
@@ -54,7 +56,7 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
             {needsFirstBuyIn ? "Use Manage to record a buy-in when you give a player chips." : "Host-confirmed entries by player."}
           </p>
         </div>
-        {canManage && onHostPlayerSaved ? <AddHostPlayerButton snapshot={snapshot} onSaved={onHostPlayerSaved} /> : null}
+        {canManage && onHostPlayerSaved ? <AddHostPlayerButton snapshot={snapshot} onSaved={onHostPlayerSaved} triggerRef={addPlayerTrigger} /> : null}
       </div>
       <Card padding="none" className="overflow-hidden rounded-xl shadow-none">
         <ul id="player-list" className="divide-y divide-gray-100">
