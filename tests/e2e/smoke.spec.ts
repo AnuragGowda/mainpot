@@ -447,7 +447,7 @@ test.describe("public local-mode experience", () => {
 
     await page.getByRole("button", { name: "Add a rebuy" }).click();
     const rebuyDialog = page.getByRole("dialog", { name: "Add a rebuy" });
-    await expect(rebuyDialog).toContainText("Record new chips received from the table's bank.");
+    await expect(rebuyDialog.getByText("Record new chips received from the table’s bank.", { exact: true })).toBeVisible();
     await expect(
       rebuyDialog.getByRole("checkbox", { name: "Someone else paid and I still owe them" }),
     ).toHaveCount(0);
