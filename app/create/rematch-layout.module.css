@@ -1,0 +1,60 @@
+.buyInGroup {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.shortBuyInNote {
+  display: none;
+}
+
+@media (min-width: 1024px) and (min-height: 760px) {
+  .rematchContent {
+    padding-block-start: 1.5rem;
+  }
+
+  .rematchContent > header {
+    margin-block-end: 1rem;
+  }
+
+  .setupSections[data-rematch]:not(:has(> details[open])) > :not(:last-child) {
+    margin-block-end: 0.75rem;
+  }
+
+  [data-rematch] .formSection {
+    padding-block-start: 1rem;
+  }
+
+  [data-rematch] .formSection form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  [data-rematch] .formSection form > * {
+    margin-block: 0;
+  }
+
+  [data-rematch] .buyInGroup {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 0.25rem 1rem;
+    align-items: end;
+  }
+
+  [data-rematch] .buyInGroup [data-opening-buy-in] {
+    display: contents;
+  }
+
+  [data-rematch] .buyInGroup p {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+
+  [data-rematch] .fullBuyInNote {
+    display: none;
+  }
+
+  [data-rematch] .shortBuyInNote {
+    display: inline;
+  }
+}

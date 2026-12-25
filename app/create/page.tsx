@@ -9,6 +9,7 @@ import GameSetupShell from "@/components/GameSetupShell";
 import TemplateManager from "@/components/TemplateManager";
 import TemplateRosterFields, { templateRosterNames } from "@/components/TemplateRosterFields";
 import TemplateTextField from "@/components/TemplateTextField";
+import styles from "./rematch-layout.module.css";
 import { focusEntryField } from "@/components/focus-entry-field";
 import RegularRoster from "@/components/RegularRoster";
 import { useToast } from "@/components/ui/Toast";
@@ -267,6 +268,7 @@ export default function CreateGamePage() {
     <GameSetupShell
       title={showResume ? `Unfinished ${resumeGames.length === 1 ? "table" : "tables"}` : managingTemplates ? "Templates" : rematch ? "Set up a rematch" : "Start a game"}
       description={!showResume && !managingTemplates ? setupDescription : undefined}
+      contentClassName={rematch && !showResume && !managingTemplates ? styles.rematchContent : undefined}
     >
       {showResume ? (
         <div className="space-y-3 [&>section]:max-w-none [&>section_button]:min-h-11">
@@ -292,7 +294,7 @@ export default function CreateGamePage() {
           </Button>
         </div>
       ) : null}
-      <div id="new-table-form" hidden={showResume} className={`space-y-4 has-[>details[open]]:pb-0 sm:pb-0 ${showReturningControls ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-[calc(4.5rem+env(safe-area-inset-bottom))]"}`}>
+      <div id="new-table-form" data-rematch={rematch ? "" : undefined} hidden={showResume} className={`space-y-4 has-[>details[open]]:pb-0 sm:pb-0 ${styles.setupSections} ${showReturningControls ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-[calc(4.5rem+env(safe-area-inset-bottom))]"}`}>
         {showReturningControls && !managingTemplates ? (
           <Button variant="secondary" className="h-auto! min-h-11 py-2" disabled={loading} onClick={jumpToReturningPlayers}>
             Choose returning players
@@ -317,7 +319,7 @@ export default function CreateGamePage() {
           </div>
         ) : null}
         {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="peer-open/templates:hidden rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <div className="peer-open/templates:hidden border-t border-(--ante-border) py-4 sm:py-6">
+        <div className={`peer-open/templates:hidden border-t border-(--ante-border) py-4 sm:py-6 ${styles.formSection}`}>
           <form aria-label="Game details" onSubmit={handleSubmit} onChange={() => setShowNewTable(true)} noValidate className="min-w-0 space-y-3">
             {templates.length ? (
               <Suspense fallback={null}>
@@ -367,34 +369,41 @@ export default function CreateGamePage() {
               submitOnEnter
               error={errors.gameName}
             />
-            <Input
-              disabled={!ready || loading}
-              id="create-buy-in"
-              label="Buy-in amount"
-              type="text"
-              min={1}
-              step={0.01}
-              inputMode="decimal"
-              pattern="[0-9]*[.]?[0-9]*"
-              prefix="$"
-              value={buyIn}
-              onChange={(event) => { setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
-              required
-              error={errors.buyIn}
-            />
-            <div className="border-y border-(--ante-border)">
-              <label className="app-touch-row flex cursor-pointer items-center gap-2.5 py-2 text-sm font-medium text-gray-800">
-                <input
-                  type="checkbox"
-                  checked={hostIsPlaying}
-                  disabled={loading}
-                  onChange={(event) => setHostIsPlaying(event.target.checked)}
-                  aria-describedby={hostBuyInNote ? "host-playing-help" : undefined}
-                  className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950 focus:ring-gray-950"
-                />
-                Add my opening buy-in
-              </label>
-              {hostBuyInNote ? <p id="host-playing-help" className="pb-2 pl-6.5 text-sm leading-5 text-gray-600">{hostBuyInNote}</p> : null}
+            <div className={styles.buyInGroup}>
+              <Input
+                disabled={!ready || loading}
+                id="create-buy-in"
+                label="Buy-in amount"
+                type="text"
+                min={1}
+                step={0.01}
+                inputMode="decimal"
+                pattern="[0-9]*[.]?[0-9]*"
+                prefix="$"
+                value={buyIn}
+                onChange={(event) => { setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
+                required
+                error={errors.buyIn}
+              />
+              <div className="border-y border-(--ante-border)" data-opening-buy-in>
+                <label className="app-touch-row flex cursor-pointer items-center gap-2.5 py-2 text-sm font-medium text-gray-800">
+                  <input
+                    type="checkbox"
+                    checked={hostIsPlaying}
+                    disabled={loading}
+                    onChange={(event) => setHostIsPlaying(event.target.checked)}
+                    aria-describedby={hostBuyInNote ? "host-playing-help" : undefined}
+                    className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950 focus:ring-gray-950"
+                  />
+                  Add my opening buy-in
+                </label>
+                {hostBuyInNote ? <p id="host-playing-help" className="pb-2 pl-6.5 text-sm leading-5 text-gray-600">{rematch && hostIsPlaying ? (
+                    <>
+                      <span className={styles.fullBuyInNote}>{hostBuyInNote}</span>
+                      <span className={styles.shortBuyInNote}>${buyInAmount.toFixed(2)} will be recorded when you create.</span>
+                    </>
+                  ) : hostBuyInNote}</p> : null}
+              </div>
             </div>
             {canSaveTemplate ? <fieldset disabled={loading} className="min-w-0 rounded-lg border border-gray-200 bg-gray-50 p-3.5">
               <label className="app-touch-row flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
