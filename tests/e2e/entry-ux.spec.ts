@@ -400,7 +400,10 @@ test.describe("entry and calculator safeguards", () => {
       await guest.goto("/join");
       await guest.locator("#join-name").fill("Jordan");
       await guest.locator("#join-code").fill(code);
-      const localScope = guest.getByText("This setup saves games in one browser.");
+      const localScope = guest.getByRole("form", { name: "Join a game" }).getByText(
+        "Only tables saved in this browser work here. To join from another device, ask the host for a table with live sync.",
+        { exact: true },
+      );
       await expect(localScope).toBeVisible();
       expect(await localScope.evaluate((notice) => notice.nextElementSibling?.textContent)).toBe("View table details");
       await guest.getByRole("button", { name: "View table details" }).click();
@@ -427,10 +430,16 @@ test.describe("entry and calculator safeguards", () => {
     await page.goto("/join");
     await page.locator("#join-name").fill("Jordan");
     await page.locator("#join-code").fill(code);
-    await expect(page.getByText("This setup saves games in one browser.")).toBeVisible();
+    await expect(page.getByRole("form", { name: "Join a game" }).getByText(
+      "Only tables saved in this browser work here. To join from another device, ask the host for a table with live sync.",
+      { exact: true },
+    )).toBeVisible();
     await page.getByRole("button", { name: "View table details" }).click();
 
     const preview = page.getByRole("region", { name: "Confirm table details" });
+    await expect(preview.getByText("Both options join in this browser only. Other devices won’t sync.", { exact: true })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Join without a buy-in", exact: true })).toBeEnabled();
+    await expect(preview.getByRole("button", { name: "Join and request $37.00 buy-in", exact: true })).toBeEnabled();
     await expect(preview).toContainText("Preview required");
     await expect(preview).toContainText("Casey");
     await expect(preview).toContainText("$37.00");
