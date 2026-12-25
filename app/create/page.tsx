@@ -10,6 +10,7 @@ import GameSetupShell from "@/components/GameSetupShell";
 import TemplateManager from "@/components/TemplateManager";
 import TemplateRosterFields, { templateRosterNames } from "@/components/TemplateRosterFields";
 import TemplateTextField from "@/components/TemplateTextField";
+import { focusEntryField } from "@/components/focus-entry-field";
 import RegularRoster from "@/components/RegularRoster";
 import { useToast } from "@/components/ui/Toast";
 import { createGame, getGame, getRematchRoster, recordGameEvent, usingLocalStorage } from "@/lib/data";
@@ -26,6 +27,7 @@ import {
   lobbyNameKey,
   PLAYER_NAME_MAX_LENGTH,
   validateGameName,
+  validateHumanName,
   validatePlayerName,
 } from "@/lib/name-validation";
 
@@ -42,6 +44,7 @@ interface FormErrors {
   gameName?: string;
   buyIn?: string;
   newRegular?: string;
+  templateName?: string;
 }
 
 export default function CreateGamePage() {
@@ -133,7 +136,7 @@ export default function CreateGamePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (creationInFlight.current) return;
+    if (!ready || creationInFlight.current) return;
 
     const trimmedName = name.trim();
     const trimmedGameName = gameName.trim();
@@ -145,7 +148,14 @@ export default function CreateGamePage() {
       nextErrors.name = "You already have a host seat. Uncheck your name in Players tonight or use a different name.";
     }
     nextErrors.gameName = validateGameName(trimmedGameName) ?? undefined;
-    nextErrors.buyIn = validateCurrencyAmount(buyIn, { allowZero: false }) ?? undefined;
+    nextErrors.buyIn = buyIn.trim() ? validateCurrencyAmount(buyIn, { allowZero: false }) ?? undefined : "Enter the buy-in.";
+    if (saveTemplate && canSaveTemplate) {
+      nextErrors.templateName = /[\r\n]/.test(templateName.trim())
+        ? "Keep the name on one line."
+        : validateHumanName(templateName, {
+          label: "Template name", maxLength: TEMPLATE_NAME_MAX_LENGTH, optional: true,
+        }) ?? undefined;
+    }
     if (newRegular.trim()) {
       nextErrors.newRegular = regularNames.length >= MAX_REGULAR_SEATS
         ? "Uncheck a player to free a seat or clear this name."
@@ -156,12 +166,13 @@ export default function CreateGamePage() {
     const invalidField = nextErrors.name ? "create-name"
       : nextErrors.gameName ? "create-game-name"
       : nextErrors.buyIn ? "create-buy-in"
+      : nextErrors.templateName ? "create-template-name"
       : nextErrors.newRegular ? "create-regular" : null;
     if (invalidField) {
       const input = document.getElementById(invalidField);
       const disclosure = input?.closest("details");
       if (disclosure) disclosure.open = true;
-      input?.focus();
+      focusEntryField(input);
       return;
     }
 
@@ -230,7 +241,7 @@ export default function CreateGamePage() {
   return (
     <GameSetupShell
       title={showResume ? `Unfinished ${resumeGames.length === 1 ? "table" : "tables"}` : templatesOpen && templates.length ? "Templates" : "Start a game"}
-      description={!showResume && !(templatesOpen && templates.length) ? "Set the buy-in, then invite players." : undefined}
+      description={!showResume && !(templatesOpen && templates.length) ? "Your name, game name and buy-in are required." : undefined}
     >
       {showResume ? (
         <div className="space-y-3 [&>section]:max-w-none [&>section_button]:min-h-11">
@@ -277,7 +288,7 @@ export default function CreateGamePage() {
         ) : null}
         {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="peer-open/templates:hidden rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
         <Card padding="none" className="peer-open/templates:hidden px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
-          <form aria-label="Game details" onSubmit={handleSubmit} onChange={() => setShowNewTable(true)} noValidate className="min-w-0 space-y-3 sm:space-y-4">
+          <form aria-label="Game details" onSubmit={handleSubmit} onChange={() => setShowNewTable(true)} noValidate className="min-w-0 space-y-3">
             {templates.length ? (
               <Suspense fallback={null}>
                 <GameTemplateSelect
@@ -302,7 +313,7 @@ export default function CreateGamePage() {
               label="Your name"
               value={name}
               onChange={(event) => { nameEdited.current = true; setName(event.target.value); setErrors({ ...errors, name: undefined }); }}
-              placeholder="Mike"
+              required
               autoComplete="name"
               maxLength={PLAYER_NAME_MAX_LENGTH}
               error={errors.name}
@@ -313,7 +324,7 @@ export default function CreateGamePage() {
               label="Game name"
               value={gameName}
               onChange={(event) => { setGameName(event.target.value); setErrors({ ...errors, gameName: undefined }); }}
-              placeholder="Friday Night at Mike's"
+              required
               maxLength={GAME_NAME_MAX_LENGTH}
               error={errors.gameName}
             />
@@ -329,7 +340,7 @@ export default function CreateGamePage() {
               prefix="$"
               value={buyIn}
               onChange={(event) => { setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
-              placeholder="20"
+              required
               error={errors.buyIn}
             />
             <div className="rounded-lg border border-gray-200 bg-gray-50 px-3">
@@ -353,7 +364,15 @@ export default function CreateGamePage() {
               </label>
               {saveTemplate ? (
                 <div className="mt-3 space-y-3">
-                  <TemplateTextField label="Template name" value={templateName} onChange={setTemplateName} placeholder="Friday game" maxLength={TEMPLATE_NAME_MAX_LENGTH} />
+                  <TemplateTextField
+                    id="create-template-name"
+                    label="Template name"
+                    value={templateName}
+                    onChange={(value) => { setTemplateName(value); setErrors((current) => ({ ...current, templateName: undefined })); }}
+                    hint="Leave blank to use the game name."
+                    error={errors.templateName}
+                    maxLength={TEMPLATE_NAME_MAX_LENGTH}
+                  />
                   <TemplateRosterFields value={preferredRoster} onChange={setPreferredRoster} />
                 </div>
               ) : null}
@@ -381,8 +400,8 @@ export default function CreateGamePage() {
               data-focus-obstacle="bottom"
               className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-(--ante-surface) px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
             >
-              <Button type="submit" fullWidth loading={loading} disabled={!ready}>
-                Create game
+              <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-11 py-2">
+                {ready ? "Create game" : "Loading game setup…"}
               </Button>
             </div>
           </form>

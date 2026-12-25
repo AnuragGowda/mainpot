@@ -47,6 +47,7 @@ export default function JoinGamePage() {
   const [seatClaimPath, setSeatClaimPath] = useState<string | null>(null);
   const previewTitle = useRef<HTMLHeadingElement>(null);
   const changingCode = useRef(false);
+  const [lookupFailures, setLookupFailures] = useState(0);
   const joining = useRef(false);
   const localOnly = usingLocalStorage();
 
@@ -64,6 +65,10 @@ export default function JoinGamePage() {
     }
   }, [preview]);
 
+  useEffect(() => {
+    if (lookupFailures) document.getElementById("join-code")?.focus();
+  }, [lookupFailures]);
+
   function changeCode() {
     changingCode.current = true;
     setJoinError(null);
@@ -71,6 +76,7 @@ export default function JoinGamePage() {
   }
 
   function handleCodeChange(value: string) {
+    setErrors((current) => ({ ...current, code: undefined }));
     setJoinError(null);
     setPreview(null);
     setSeatClaimPath(null);
@@ -104,7 +110,7 @@ export default function JoinGamePage() {
     const nextErrors: FormErrors = {};
     nextErrors.name = validatePlayerName(trimmedName) ?? undefined;
     if (!normalizedCode) {
-      nextErrors.code = "Enter the 6-character room code.";
+      nextErrors.code = "Enter the six-character code or paste the invite link.";
     }
     setErrors(nextErrors);
     setJoinError(null);
@@ -117,7 +123,7 @@ export default function JoinGamePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (loading || joining.current || preview) return;
+    if (!ready || loading || joining.current || preview) return;
     if (seatClaimPath) {
       router.push(seatClaimPath);
       return;
@@ -132,6 +138,7 @@ export default function JoinGamePage() {
       if (game.status !== "active") throw new Error("This game has already ended.");
       setPreview(game);
     } catch (err) {
+      setLookupFailures((count) => count + 1);
       setJoinError(joinFailureMessage(err));
     } finally {
       setLoading(false);
@@ -166,8 +173,8 @@ export default function JoinGamePage() {
       id="join-name"
       label="Your name"
       value={name}
-      onChange={(event) => setName(event.target.value)}
-      placeholder="Mike"
+      onChange={(event) => { setName(event.target.value); setErrors((current) => ({ ...current, name: undefined })); }}
+      required={!seatClaimPath}
       autoComplete="name"
       maxLength={PLAYER_NAME_MAX_LENGTH}
       error={errors.name}
@@ -177,12 +184,18 @@ export default function JoinGamePage() {
     <p id="join-attempt-error" role="alert" className="text-sm text-red-700">{joinError}</p>
   ) : null;
 
+  const localScope = localOnly ? (
+    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-5 text-amber-900">
+      This setup saves games in one browser. To join from another device, the host needs a setup with live sync.
+    </p>
+  ) : null;
+
   return (
     <GameSetupShell
       title={preview ? "Confirm your table" : "Join a table"}
-      description={preview ? undefined : "Enter the room code or paste an invite link."}
+      description={preview ? undefined : "Enter your name and a room code or invite link."}
     >
-      <Card padding="none" className="space-y-4 px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
+      <Card padding="none" className="px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
         {preview ? (
           <section aria-label="Confirm table details" className="space-y-3">
             <h2 ref={previewTitle} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold tracking-tight text-gray-950 [overflow-wrap:anywhere] focus:outline-none">
@@ -191,6 +204,7 @@ export default function JoinGamePage() {
             <JoinTableDetails game={preview} id="join-preview-details" />
             {nameField}
             {errorMessage}
+            {localScope}
             <JoinTableActions amount={preview.buy_in_amount} loading={loading} onJoin={(request) => void confirmJoin(request)} />
             <div className="flex flex-wrap items-center gap-x-2 border-t border-gray-200 text-sm">
               <span className="sr-only">Room code</span>
@@ -199,27 +213,24 @@ export default function JoinGamePage() {
             </div>
           </section>
         ) : (
-          <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="space-y-4">
+          <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="space-y-3">
             {nameField}
             <RoomCodeField
               disabled={!ready || loading}
               id="join-code"
+              required
               value={code}
               onChange={(event) => handleCodeChange(event.target.value)}
               error={errors.code}
               aria-describedby={joinError ? "join-attempt-error" : undefined}
             />
             {errorMessage}
-            <Button type="submit" fullWidth loading={loading} disabled={!ready}>
-              {seatClaimPath ? "Open private seat link" : "View table details"}
+            {localScope}
+            <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-11 py-2">
+              {!ready ? "Loading join form…" : seatClaimPath ? "Open private seat link" : "View table details"}
             </Button>
           </form>
         )}
-        {localOnly ? (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-5 text-amber-900">
-            This setup saves games in one browser. To join from another device, the host needs a setup with live sync.
-          </p>
-        ) : null}
       </Card>
     </GameSetupShell>
   );

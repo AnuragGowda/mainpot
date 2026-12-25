@@ -10,6 +10,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import TemplateRosterFields, { templateRosterNames } from "@/components/TemplateRosterFields";
 import TemplateTextField from "@/components/TemplateTextField";
+import { focusEntryField } from "@/components/focus-entry-field";
 
 export default function TemplateManager({ templates, onChanged, open, onOpenChange }: {
   templates: GameTemplate[];
@@ -21,11 +22,12 @@ export default function TemplateManager({ templates, onChanged, open, onOpenChan
   const [draft, setDraft] = useState({ name: "", gameName: "", buyIn: "", roster: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; gameName?: string; buyIn?: string }>({});
   const nameField = useRef<HTMLTextAreaElement>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
-    if (editing !== null) nameField.current?.focus();
+    if (editing !== null) focusEntryField(nameField.current);
   }, [editing]);
 
   useLayoutEffect(() => {
@@ -62,6 +64,7 @@ export default function TemplateManager({ templates, onChanged, open, onOpenChan
                   editTrigger.current = event.currentTarget;
                   setEditing(template.id);
                   setError("");
+                  setFieldErrors({});
                   setDraft({ name: template.name, gameName: template.game_name, buyIn: String(template.buy_in_amount), roster: template.preferred_roster.join("\n") });
                 }}
               >Edit</Button>
@@ -93,17 +96,24 @@ export default function TemplateManager({ templates, onChanged, open, onOpenChan
       {editing !== null ? (
         <form
           aria-labelledby="edit-template-heading"
+          noValidate
           className="space-y-3 border-t border-gray-100 pt-3"
           onSubmit={async (event) => {
             event.preventDefault();
             if (busy) return;
-            const validation =
-              validateHumanName(draft.name, { label: "Template name", maxLength: TEMPLATE_NAME_MAX_LENGTH }) ||
-              validateHumanName(draft.gameName, { label: "Saved game name", maxLength: TEMPLATE_NAME_MAX_LENGTH }) ||
-              validateCurrencyAmount(draft.buyIn, { allowZero: false });
-            if (validation) { setError(validation); return; }
-            setBusy(true);
+            const invalid = {
+              name: validateHumanName(draft.name, { label: "Template name", maxLength: TEMPLATE_NAME_MAX_LENGTH }) ?? undefined,
+              gameName: validateHumanName(draft.gameName, { label: "Saved game name", maxLength: TEMPLATE_NAME_MAX_LENGTH }) ?? undefined,
+              buyIn: draft.buyIn.trim() ? validateCurrencyAmount(draft.buyIn, { allowZero: false }) ?? undefined : "Enter the saved buy-in.",
+            };
+            setFieldErrors(invalid);
             setError("");
+            const field = invalid.name ? "template-edit-name" : invalid.gameName ? "template-edit-game-name" : invalid.buyIn ? "template-edit-buy-in" : null;
+            if (field) {
+              focusEntryField(document.getElementById(field));
+              return;
+            }
+            setBusy(true);
             try {
               const saved = await updateGameTemplate(editing, {
                 name: draft.name,
@@ -121,9 +131,9 @@ export default function TemplateManager({ templates, onChanged, open, onOpenChan
           }}
         >
           <h2 id="edit-template-heading" className="text-lg font-semibold text-gray-950">Edit template</h2>
-          <TemplateTextField fieldRef={nameField} label="Template name" value={draft.name} maxLength={TEMPLATE_NAME_MAX_LENGTH} disabled={busy} onChange={(name) => setDraft({ ...draft, name })} />
-          <TemplateTextField label="Saved game name" value={draft.gameName} maxLength={TEMPLATE_NAME_MAX_LENGTH} disabled={busy} onChange={(gameName) => setDraft({ ...draft, gameName })} />
-          <Input label="Saved buy-in" value={draft.buyIn} inputMode="decimal" prefix="$" disabled={busy} onChange={(event) => setDraft({ ...draft, buyIn: event.target.value })} />
+          <TemplateTextField id="template-edit-name" required error={fieldErrors.name} fieldRef={nameField} label="Template name" value={draft.name} maxLength={TEMPLATE_NAME_MAX_LENGTH} disabled={busy} onChange={(name) => { setDraft({ ...draft, name }); setFieldErrors({ ...fieldErrors, name: undefined }); }} />
+          <TemplateTextField id="template-edit-game-name" required error={fieldErrors.gameName} label="Saved game name" value={draft.gameName} maxLength={TEMPLATE_NAME_MAX_LENGTH} disabled={busy} onChange={(gameName) => { setDraft({ ...draft, gameName }); setFieldErrors({ ...fieldErrors, gameName: undefined }); }} />
+          <Input id="template-edit-buy-in" required error={fieldErrors.buyIn} label="Saved buy-in" value={draft.buyIn} inputMode="decimal" prefix="$" disabled={busy} onChange={(event) => { setDraft({ ...draft, buyIn: event.target.value }); setFieldErrors({ ...fieldErrors, buyIn: undefined }); }} />
           <TemplateRosterFields value={draft.roster} disabled={busy} onChange={(roster) => setDraft({ ...draft, roster })} />
           {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
           <div className="flex flex-wrap gap-2">

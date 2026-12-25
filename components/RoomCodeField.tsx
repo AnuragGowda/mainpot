@@ -11,7 +11,6 @@ export default function RoomCodeField({ onChange, ...props }: InputProps) {
   return (
     <Input
       label="Room code"
-      placeholder="ABC234"
       spellCheck={false}
       autoComplete="off"
       autoCapitalize="characters"

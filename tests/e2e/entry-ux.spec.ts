@@ -335,9 +335,12 @@ test.describe("entry and calculator safeguards", () => {
       await guest.goto("/join");
       await guest.locator("#join-name").fill("Jordan");
       await guest.locator("#join-code").fill(code);
-      await expect(guest.getByText("This setup saves games in one browser.")).toBeVisible();
+      const localScope = guest.getByText("This setup saves games in one browser.");
+      await expect(localScope).toBeVisible();
+      expect(await localScope.evaluate((notice) => notice.nextElementSibling?.textContent)).toBe("View table details");
       await guest.getByRole("button", { name: "View table details" }).click();
       await expect(guest.getByRole("alert").filter({ hasText: "Game not found" })).toContainText("Game not found. Check the code and try again.");
+      await expect(guest.locator("#join-code")).toBeFocused();
       await expect(guest.locator("#join-name")).toHaveValue("Jordan");
       await expect(guest.locator("#join-code")).toHaveValue(code);
     } finally {

@@ -1,7 +1,7 @@
 import { useId, type ClipboardEventHandler, type KeyboardEventHandler, type Ref } from "react";
 
 export default function TemplateTextField({
-  label, value, onChange, maxLength, disabled, fieldRef, placeholder, hideLabel, describedBy, onKeyDown, onPaste,
+  label, id: inputId, value, onChange, maxLength, disabled, fieldRef, hideLabel, describedBy, hint, error, required, onKeyDown, onPaste,
 }: {
   label: string;
   value: string;
@@ -9,13 +9,19 @@ export default function TemplateTextField({
   maxLength?: number;
   disabled?: boolean;
   fieldRef?: Ref<HTMLTextAreaElement>;
-  placeholder?: string;
+  id?: string;
+  hint?: string;
+  error?: string;
+  required?: boolean;
   hideLabel?: boolean;
   describedBy?: string;
   onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   onPaste?: ClipboardEventHandler<HTMLTextAreaElement>;
 }) {
-  const id = useId();
+  const autoId = useId();
+  const id = inputId ?? autoId;
+  const errorId = error ? `${id}-error` : undefined;
+  const hintId = hint ? `${id}-hint` : undefined;
   const sizing = "col-start-1 row-start-1 min-w-0 w-full min-h-11 wrap-anywhere whitespace-pre-wrap rounded-lg border px-3 py-2 leading-6";
 
   return (
@@ -23,17 +29,18 @@ export default function TemplateTextField({
       <label htmlFor={id} className={hideLabel ? "sr-only" : "mb-1.5 block text-sm font-medium text-gray-700"}>{label}</label>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
         {/* Size the editable field to its wrapped value, including a trailing blank line. */}
-        <div aria-hidden="true" dir="auto" className={`${sizing} invisible`}>{value || placeholder}{"\u200b"}</div>
+        <div aria-hidden="true" dir="auto" className={`${sizing} invisible`}>{value}{"\u200b"}</div>
         <textarea
           ref={fieldRef}
           id={id}
           dir="auto"
           rows={1}
-          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={[errorId, hintId, describedBy].filter(Boolean).join(" ") || undefined}
           value={value}
           maxLength={maxLength}
           disabled={disabled}
-          placeholder={placeholder}
+          required={required}
           onChange={(event) => onChange(event.target.value)}
           onPaste={onPaste}
           onKeyDown={onKeyDown ?? (maxLength ? (event) => {
@@ -42,9 +49,11 @@ export default function TemplateTextField({
               event.currentTarget.form?.requestSubmit();
             }
           } : undefined)}
-          className={`${sizing} resize-none bg-white border-(--ante-field-border) text-gray-900 placeholder:text-(--ante-field-hint) focus:border-gray-950 focus:ring-2 focus:ring-gray-950/10 focus:outline-none`}
+          className={`${sizing} resize-none bg-white text-gray-900 focus:ring-2 focus:outline-none ${error ? "border-red-700 focus:ring-red-700/20" : "border-(--ante-field-border) focus:border-gray-950 focus:ring-gray-950/10"}`}
         />
       </div>
+      {error ? <p id={errorId} role="alert" className="mt-1 text-sm text-red-700">{error}</p> : null}
+      {hint ? <p id={hintId} className="mt-1 text-sm text-(--ante-field-hint)">{hint}</p> : null}
     </div>
   );
 }
