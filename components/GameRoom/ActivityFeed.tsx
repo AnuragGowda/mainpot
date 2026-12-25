@@ -262,10 +262,10 @@ export default function ActivityFeed({
             const editing = editingId === event.id;
             return (
               <li key={event.id} className="px-4 py-3.5 sm:px-5">
-                <div className="flex items-start gap-3">
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                   <EventMark type={event.event_type} />
-                  <div className="min-w-0 flex-1">
-                    <p className="wrap-anywhere text-sm leading-6 text-gray-800">
+                  <div className="min-w-0 flex-[1_1_min(9em,55%)]">
+                    <p className="wrap-anywhere text-sm leading-6 tabular-nums text-gray-800">
                       {description}
                     </p>
                     <time dateTime={event.created_at} className="mt-0.5 block text-xs text-gray-600">
@@ -278,7 +278,7 @@ export default function ActivityFeed({
                       aria-label={`Actions for ${description}`}
                       aria-expanded={openEventId === event.id}
                       onClick={() => setOpenEventId((current) => current === event.id ? null : event.id)}
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-lg leading-none text-gray-600 transition hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
+                      className="ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-md text-lg leading-none text-gray-600 transition hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
                     >
                       ···
                     </button>

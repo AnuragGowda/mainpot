@@ -4,7 +4,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ResumeGameCard } from "@/components/ResumeBanner";
 import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import GameSetupShell from "@/components/GameSetupShell";
 import TemplateManager from "@/components/TemplateManager";
@@ -318,7 +317,7 @@ export default function CreateGamePage() {
           </div>
         ) : null}
         {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="peer-open/templates:hidden rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <Card padding="none" className="peer-open/templates:hidden px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
+        <div className="peer-open/templates:hidden border-t border-(--ante-border) py-4 sm:py-6">
           <form aria-label="Game details" onSubmit={handleSubmit} onChange={() => setShowNewTable(true)} noValidate className="min-w-0 space-y-3">
             {templates.length ? (
               <Suspense fallback={null}>
@@ -383,7 +382,7 @@ export default function CreateGamePage() {
               required
               error={errors.buyIn}
             />
-            <div className="rounded-lg border border-gray-200 bg-gray-50 px-3">
+            <div className="border-y border-(--ante-border)">
               <label className="app-touch-row flex cursor-pointer items-center gap-2.5 py-2 text-sm font-medium text-gray-800">
                 <input
                   type="checkbox"
@@ -452,7 +451,7 @@ export default function CreateGamePage() {
               </Button>
             </div>
           </form>
-        </Card>
+        </div>
         <div className="peer-open/templates:hidden text-sm leading-5 text-gray-600">
           <p>Mainpot suggests who owes whom. If someone collected cash buy-ins, work out that payout separately.</p>
           <details className="mt-1">

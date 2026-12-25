@@ -51,15 +51,15 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
     <section aria-labelledby="table-heading">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="table-heading" className="text-base font-semibold text-gray-950">At the table</h2>
+          <h2 id="table-heading" className="app-display-title text-[1.375rem] leading-[1.15] tracking-[-0.025em]">At the table</h2>
           <p className="text-sm text-gray-600">
             {needsFirstBuyIn ? "Use Manage to record a buy-in when you give a player chips." : "Host-confirmed entries by player."}
           </p>
         </div>
         {canManage && onHostPlayerSaved ? <AddHostPlayerButton snapshot={snapshot} onSaved={onHostPlayerSaved} triggerRef={addPlayerTrigger} /> : null}
       </div>
-      <Card padding="none" className="overflow-hidden rounded-xl shadow-none">
-        <ul id="player-list" className="divide-y divide-gray-100">
+      <div className="border-y border-(--ante-border)">
+        <ul id="player-list" className="divide-y divide-(--ante-border)">
           {visiblePlayers.map((player) => {
             const buyIns = getPlayerBuyIns(snapshot, player.id);
             const verified = playerVerifiedInvested(snapshot, player.id);
@@ -80,7 +80,7 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
               return current;
             }, []);
             return (
-              <li key={player.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
+              <li key={player.id} className="flex flex-wrap items-center gap-3 px-1 py-3">
                 <Avatar profile={{ display_name: player.name, username: null, avatar_url: null }} size="sm" />
                 <div className="min-w-0 flex-[1_1_8rem] wrap-anywhere">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -104,7 +104,7 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
                     </p>
                   ))}
                 </div>
-                <div className="flex min-w-0 max-w-full shrink-0 flex-col items-end">
+                <div className="ms-auto flex min-w-0 max-w-full shrink-0 flex-col items-end text-end">
                 <p className="text-base font-semibold tabular-nums wrap-anywhere text-gray-950">{formatCurrency(verified)}</p>
                 {canManage && onHostPlayerSaved && player.id !== currentPlayerId && !earlyCashOutLocked ? (
                   <HostPlayerActions snapshot={snapshot} player={player} onSaved={onHostPlayerSaved} />
@@ -140,7 +140,7 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
             </button>
           </div>
         ) : null}
-      </Card>
+      </div>
     </section>
   );
 }

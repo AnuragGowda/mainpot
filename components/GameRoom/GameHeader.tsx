@@ -151,7 +151,7 @@ export default function GameHeader({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 id="active-table-heading" tabIndex={-1} className="min-w-0 wrap-anywhere rounded-sm text-2xl font-semibold tracking-tight text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2">
+            <h1 id="active-table-heading" tabIndex={-1} className="app-display-title min-w-0 wrap-anywhere rounded-sm text-2xl min-[360px]:text-[clamp(1.875rem,4.5vw,2.5rem)] focus-visible:outline-2 focus-visible:outline-offset-2">
               {game.name}
             </h1>
             <Badge variant={status.variant}>{status.label}</Badge>
@@ -210,29 +210,29 @@ export default function GameHeader({
         </div>
       ) : null}
 
-      <div className="mt-5 flex flex-wrap gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-200">
-        <div className="min-w-0 max-w-full flex-[1_1_max-content] bg-white px-[clamp(12px,3vw,20px)] py-3">
+      <div className="mt-5 flex flex-wrap border-y border-(--ante-border)">
+        <div className="min-w-0 max-w-full flex-[1_1_max-content] py-3 pe-[clamp(12px,3vw,20px)]">
           <p className="text-xs font-medium uppercase tracking-widest text-gray-500">
             Buy-in
           </p>
-          <p className="mt-1 whitespace-nowrap text-sm font-semibold tabular-nums text-gray-900 min-[360px]:text-base">
+          <p className="mt-1 wrap-anywhere text-sm font-semibold tabular-nums text-gray-900 min-[360px]:text-base">
             {formatCurrency(game.buy_in_amount)}
           </p>
         </div>
-        <div className="min-w-0 max-w-full flex-[1_1_max-content] bg-white px-[clamp(12px,3vw,20px)] py-3">
+        <div className="min-w-0 max-w-full flex-[1_1_max-content] py-3 pe-[clamp(12px,3vw,20px)]">
           <p className="text-xs font-medium uppercase tracking-widest text-gray-500">
             Pot
           </p>
-          <p className="mt-1 whitespace-nowrap text-sm font-semibold tabular-nums text-gray-950 min-[360px]:text-base">
+          <p className="mt-1 wrap-anywhere text-lg font-semibold tabular-nums text-gray-950">
             {formatCurrency(verifiedPot)}
           </p>
           {pendingPot > 0 ? (
             <p className="mt-0.5 text-xs font-medium tabular-nums text-amber-800">
-              <span className="whitespace-nowrap">+{formatCurrency(pendingPot)}</span> pending
+              <span className="wrap-anywhere">+{formatCurrency(pendingPot)}</span> pending
             </p>
           ) : null}
         </div>
-        <div className="min-w-0 max-w-full flex-[1_1_max-content] bg-white px-[clamp(12px,3vw,20px)] py-3">
+        <div className="min-w-0 max-w-full flex-[1_1_max-content] py-3 pe-[clamp(12px,3vw,20px)]">
           <p className="text-xs font-medium uppercase tracking-widest text-gray-500">
             Players
           </p>
