@@ -390,6 +390,19 @@ test.describe("entry and calculator safeguards", () => {
     }, { code, names });
 
     await page.goto(`/create?name=Rematch%20setup&buyin=20&rematch=${code}`);
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const jump = page.getByRole("button", { name: "Choose players", exact: true });
+    const create = page.getByRole("button", { name: "Create game", exact: true });
+    await expect(jump).toHaveAccessibleDescription("0 returning players selected");
+    for (const button of [jump, create]) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => button.evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      })).toBe(true);
+    }
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
     const roster = page.getByRole("group", { name: "Players tonight" });
     await expect(roster.getByRole("checkbox")).toHaveCount(11);
     const first = roster.getByRole("checkbox", { name: names[0], exact: true });
@@ -400,12 +413,11 @@ test.describe("entry and calculator safeguards", () => {
     await expect(roster.locator("[aria-live=polite]")).toContainText("1 of 11 additional seats selected");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
-    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     await expect(page.getByLabel("Your name", { exact: true })).toHaveValue("Casey");
     await expect(page.getByText("1 returning player", { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button", { name: "Create game", exact: true })).toBeInViewport({ ratio: 1 });
-    await page.getByRole("button", { name: "Choose returning players", exact: true }).press("Enter");
+    await jump.press("Enter");
     const summary = page.locator("summary#returning-players");
     await expect(summary).toBeFocused();
     await expect.poll(() => summary.evaluate((element) => {

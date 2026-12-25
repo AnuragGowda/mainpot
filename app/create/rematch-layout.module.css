@@ -58,3 +58,50 @@
     display: inline;
   }
 }
+
+
+.dockedRosterJump {
+  display: none;
+}
+
+@media (width < 640px) {
+  @container (max-width: 16rem) {
+    @media (min-height: 540px) {
+      .inlineRosterJump {
+        display: none;
+      }
+
+      .returningDock {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.25rem;
+        padding-block: 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+      }
+
+      .returningDock > p {
+        grid-column: 1 / -1;
+        margin-bottom: 0;
+      }
+
+      .returningDock > button {
+        padding: 0.25rem;
+        overflow-wrap: anywhere;
+      }
+
+      .dockedRosterJump {
+        display: inline-flex;
+      }
+    }
+
+    @media (height < 540px) {
+      .returningDock {
+        position: static;
+        padding-inline: 0;
+      }
+
+      .setupSections:has(.returningDock) {
+        padding-bottom: 0;
+      }
+    }
+  }
+}

@@ -296,7 +296,7 @@ export default function CreateGamePage() {
       ) : null}
       <div id="new-table-form" data-rematch={rematch ? "" : undefined} hidden={showResume} className={`space-y-4 has-[>details[open]]:pb-0 sm:pb-0 ${styles.setupSections} ${showReturningControls ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-[calc(4.5rem+env(safe-area-inset-bottom))]"}`}>
         {showReturningControls && !managingTemplates ? (
-          <Button variant="secondary" className="h-auto! min-h-11 py-2" disabled={loading} onClick={jumpToReturningPlayers}>
+          <Button variant="secondary" className={`h-auto! min-h-11 py-2 ${styles.inlineRosterJump}`} disabled={loading} onClick={jumpToReturningPlayers}>
             Choose returning players
           </Button>
         ) : null}
@@ -449,6 +449,7 @@ export default function CreateGamePage() {
               data-focus-obstacle="bottom"
               className={[
                 "fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-(--ante-surface) px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none",
+                showReturningControls && styles.returningDock,
                 rematch && "[@media(min-width:1024px)_and_(min-height:760px)]:sticky [@media(min-width:1024px)_and_(min-height:760px)]:border-t [@media(min-width:1024px)_and_(min-height:760px)]:bg-(--ante-surface) [@media(min-width:1024px)_and_(min-height:760px)]:py-3",
               ].filter(Boolean).join(" ")}
             >
@@ -457,6 +458,17 @@ export default function CreateGamePage() {
                   <span>{selectedReturning} returning {selectedReturning === 1 ? "player" : "players"}</span>
                   <span className="sr-only"> selected</span>
                 </p>
+              ) : null}
+              {showReturningControls ? (
+                <Button
+                  variant="secondary"
+                  disabled={loading}
+                  onClick={jumpToReturningPlayers}
+                  aria-describedby="returning-player-count"
+                  className={`h-auto! min-h-11 py-2 ${styles.dockedRosterJump}`}
+                >
+                  Choose players
+                </Button>
               ) : null}
               <Button type="submit" fullWidth loading={loading} disabled={!ready} aria-describedby={showReturningControls ? "returning-player-count" : undefined} className="h-auto! min-h-11 py-2">
                 {ready ? "Create game" : "Loading game setup…"}
