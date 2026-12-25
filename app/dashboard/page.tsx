@@ -490,7 +490,7 @@ export default function DashboardPage() {
                       {game.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · {game.playerCount} {game.playerCount === 1 ? "player" : "players"} · {formatCurrency(game.buyInAmount)} buy-in
                     </p>
                     <div className="flex flex-wrap items-center gap-x-2">
-                      <div tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-xs text-gray-700">
+                      <div tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-xs text-gray-700 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
                         <div aria-live="polite">
                           {game.paymentProgress ? (
                             <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className="inline-flex min-h-11 items-center py-1 font-medium underline underline-offset-2">

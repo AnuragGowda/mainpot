@@ -112,8 +112,12 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByRole("textbox", { name: "Room code" })).toBeVisible();
     await page.goBack();
     const footer = page.getByRole("navigation", { name: "Footer navigation" });
-    await expect(footer.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
-    await footer.getByRole("link", { name: "Calculator", exact: true }).click();
+    await footer.getByRole("link", { name: "Privacy" }).click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await page.goBack();
+    const tools = page.getByRole("navigation", { name: "Poker tools" });
+    await expect(tools.getByRole("link", { name: "Poker night planner" })).toHaveAttribute("href", "/poker-night-planner");
+    await tools.getByRole("link", { name: "Settlement calculator" }).click();
     await expect(page).toHaveURL(/\/poker-settlement-calculator$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
@@ -149,7 +153,7 @@ test.describe("public local-mode experience", () => {
       context.fillRect(0, 0, 1, 1);
       return Array.from(context.getImageData(0, 0, 1, 1).data);
     });
-    expect(checkboxColor).toEqual([3, 7, 18, 255]);
+    expect(checkboxColor).toEqual([23, 44, 66, 255]);
     await openingBuyIn.uncheck();
     await expect(openingBuyIn).toHaveAccessibleDescription("Host without an opening buy-in. You can buy in later.");
     await expect(page.locator('label:has(input[aria-describedby="host-playing-help"]) + #host-playing-help')).toBeVisible();
@@ -183,6 +187,11 @@ test.describe("public local-mode experience", () => {
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     await resume.getByRole("button", { name: "Resume game" }).click();
 
+    await expect(page).toHaveURL(gameUrl);
+    await expect(page.getByRole("heading", { name: table })).toBeVisible();
+    await page.getByRole("link", { name: "Mainpot home" }).click();
+    const savedGame = page.getByRole("region", { name: "Resume a saved game" });
+    await savedGame.getByRole("button", { name: `Resume game ${table}` }).click();
     await expect(page).toHaveURL(gameUrl);
     await expect(page.getByRole("heading", { name: table })).toBeVisible();
     expect(pushConfigRequests, "Device-only games cannot receive server push notifications").toBe(0);

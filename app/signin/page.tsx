@@ -225,7 +225,7 @@ export default function SignInPage() {
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gray-700">
             Keep your history
           </p>
-          <h2 className="mt-4 max-w-xl text-5xl font-semibold tracking-tight text-gray-950">
+          <h2 className="app-display-title mt-4 max-w-xl text-5xl">
             Your games. Your results. One place.
           </h2>
           <p className="mt-5 max-w-lg text-lg leading-8 text-gray-600">
@@ -233,13 +233,10 @@ export default function SignInPage() {
           </p>
         </section>
 
-        <Card padding="none" className="min-w-0 border-gray-200/80 p-[20px] shadow-xl shadow-gray-900/5 sm:p-8">
+        <Card padding="none" className="min-w-0 p-[20px] sm:p-8">
           {!isSupabaseConfigured ? (
             <div className="text-center">
-              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-amber-100 text-xl" aria-hidden="true">
-                ♠
-              </span>
-              <h1 className="mt-5 text-2xl font-semibold tracking-tight text-gray-950">
+              <h1 className="app-display-title text-2xl">
                 Accounts are off in local mode
               </h1>
               <p className="mt-2 text-sm leading-6 text-gray-600">
@@ -247,7 +244,7 @@ export default function SignInPage() {
               </p>
               <Link
                 href="/create"
-                className="mt-7 inline-flex h-11 w-full items-center justify-center rounded-lg bg-gray-950 px-4 text-sm font-medium text-white transition hover:bg-gray-800"
+                className="app-primary-action mt-7 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-sm font-medium transition"
               >
                 Start a game
               </Link>
@@ -282,7 +279,7 @@ export default function SignInPage() {
             </div>
           ) : (
             <>
-              <h1 className="text-2xl font-semibold tracking-tight text-gray-950">
+              <h1 className="app-display-title text-2xl">
                 {mode === "signin" ? "Welcome back" : "Create your account"}
               </h1>
               <p className="mt-1.5 text-sm text-gray-500">

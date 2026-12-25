@@ -16,7 +16,7 @@ export const SelectTrigger = forwardRef<
     <SelectPrimitive.Trigger
       ref={ref}
       className={[
-        "flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-(--ante-field-border) bg-white px-3 text-left text-sm text-gray-900 shadow-[0_1px_1px_rgba(16,24,16,0.02)] transition",
+        "flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-(--ante-field-border) bg-(--ante-surface) px-3 text-left text-sm text-gray-900 transition",
         "data-[placeholder]:text-(--ante-field-hint) focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10",
         "disabled:cursor-not-allowed disabled:opacity-50",
         className ?? "",
@@ -41,7 +41,7 @@ export const SelectContent = forwardRef<
         ref={ref}
         position={position}
         className={[
-          "z-50 max-h-[min(18rem,var(--radix-select-content-available-height,18rem))] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-xl shadow-gray-950/10",
+          "z-50 max-h-[min(18rem,var(--radix-select-content-available-height,18rem))] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-y-auto rounded-lg border border-(--ante-border) bg-(--ante-surface) p-1 shadow-xl shadow-gray-950/10",
           "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
           className ?? "",
         ].join(" ")}

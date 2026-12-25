@@ -41,10 +41,6 @@ html:has(.app-site-nav) {
   scroll-padding-top: calc(var(--app-nav-height) + var(--safe-area-top) + 0.5rem);
 }
 
-html:has(.app-public-nav) {
-  --app-nav-height: calc(4rem + 1px);
-}
-
 /* Use the viewport edge for one notice, away from the table action bar. */
 .app-toast {
   inset-block-start: calc(var(--safe-area-top) + 0.75rem);
