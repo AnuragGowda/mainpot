@@ -438,7 +438,10 @@ export default function CreateGamePage() {
             />
             <div
               data-focus-obstacle="bottom"
-              className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-(--ante-surface) px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
+              className={[
+                "fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-(--ante-surface) px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none",
+                rematch && "[@media(min-width:1024px)_and_(min-height:760px)]:sticky [@media(min-width:1024px)_and_(min-height:760px)]:border-t [@media(min-width:1024px)_and_(min-height:760px)]:bg-(--ante-surface) [@media(min-width:1024px)_and_(min-height:760px)]:py-3",
+              ].filter(Boolean).join(" ")}
             >
               {showReturningControls ? (
                 <p id="returning-player-count" role="status" className="mb-2 text-xs leading-tight text-gray-600">

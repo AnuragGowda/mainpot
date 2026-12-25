@@ -1,4 +1,4 @@
-/** Reveal the validation message with its field when setup has a fixed action bar. */
+/** Reveal the validation message with its field when an action bar covers the bottom of the viewport. */
 export function focusEntryField(field: HTMLElement | null) {
   if (!field) return;
   field.focus();
@@ -11,7 +11,11 @@ export function focusEntryField(field: HTMLElement | null) {
     const footer = field.closest("form")?.querySelector<HTMLElement>('[data-focus-obstacle="bottom"]');
     const top = Math.max(viewport?.offsetTop ?? 0, header?.getBoundingClientRect().bottom ?? 0) + gutter;
     const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-    const footerTop = footer && getComputedStyle(footer).position === "fixed" ? footer.getBoundingClientRect().top : viewportBottom;
+    const footerBounds = footer?.getBoundingClientRect();
+    const footerPosition = footer ? getComputedStyle(footer).position : undefined;
+    const footerCoversBottom = footerPosition === "fixed" ||
+      (footerPosition === "sticky" && footerBounds && footerBounds.bottom >= viewportBottom - 1);
+    const footerTop = footerCoversBottom && footerBounds ? footerBounds.top : viewportBottom;
     const bottom = Math.min(viewportBottom, footerTop) - gutter;
     const bounds = field.getBoundingClientRect();
     const feedback = document.getElementById(`${field.id}-error`);
