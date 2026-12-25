@@ -781,6 +781,7 @@ test.describe("locked table payment hierarchy", () => {
     const summary = ledger.locator(":scope > summary");
     const outgoing = personal.getByRole("checkbox", { name: /from Aleksandra.*to Player 2/ });
     const incoming = personal.getByRole("checkbox", { name: /from Player 3.*to Aleksandra/ });
+    await expect(outgoing).toBeVisible();
     await expect(personal.getByRole("status")).toHaveText("Send $10.00 · collect $16.00.");
     await expect(personal).toContainText("Your net result: +$6.00");
     await expect(summary).toContainText("All table payments");
