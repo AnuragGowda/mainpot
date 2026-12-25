@@ -230,11 +230,24 @@ test("self-host commands wrap and copy exactly at 320px and 200% text", async ({
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   const commands = page.getByRole("region", { name: "Local quick start commands" });
   await expectContentFits(commands);
-  const source = await commands.textContent();
-  expect(source?.split("\n")).toHaveLength(4);
+  const source = [
+    "git clone https://github.com/AnuragGowda/mainpot.git",
+    "cd mainpot",
+    "npm install",
+    "npm run dev",
+  ].join("\n");
+  expect(await commands.textContent()).toBe(source);
+  const selected = await commands.getByRole("code").evaluate(element => {
+    const selection = window.getSelection()!;
+    selection.selectAllChildren(element);
+    const text = selection.toString();
+    selection.removeAllRanges();
+    return text;
+  });
+  expect(selected).toBe(source);
   await page.getByRole("button", { name: "Copy commands" }).press("Enter");
   await expect(page.locator("#quick-start").getByRole("status")).toHaveText("Commands copied.");
-  await expect(page.locator("html")).toHaveAttribute("data-copied", source!);
+  await expect(page.locator("html")).toHaveAttribute("data-copied", source);
   await expect(page.getByRole("list", { name: "Shared instance checklist" }).locator("code")).toHaveText("npx supabase db push");
   await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
 });

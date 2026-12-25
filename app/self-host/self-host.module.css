@@ -9,7 +9,7 @@
 
 .commands {
   border-block: 1px solid var(--rule);
-  padding: 0.65rem 0.75rem;
+  padding: 0.65rem 12px;
   background: var(--sheet);
   color: var(--ink);
   font-size: 0.875rem;
@@ -20,6 +20,18 @@
 
 .commands code {
   font: inherit;
+}
+
+.command {
+  display: inline-block;
+  width: 100%;
+  padding-inline-start: 2ch;
+  text-indent: -2ch;
+  vertical-align: top;
+}
+
+.repository {
+  white-space: nowrap;
 }
 
 .copy {
