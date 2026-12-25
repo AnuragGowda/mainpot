@@ -212,7 +212,15 @@ test("locks an early cash-out against the host and carries it out of final settl
     await expect(fullPlan.getByRole("region", { name: "Early cash-outs" })).toBeVisible();
     await expect(fullPlan).toContainText("Casey → Jordan");
     const proposed = host.getByRole("region", { name: "Review who pays whom" });
-    await expect(proposed.getByText("No transfers needed — everyone is square.")).toBeVisible();
+    const earlyPayment = proposed.getByRole("region", { name: "Locked early cash-outs" }).getByRole("listitem");
+    await expect(earlyPayment).toHaveCount(1);
+    await expect(earlyPayment.getByText("Casey pays Jordan", { exact: true })).toBeVisible();
+    await expect(earlyPayment.getByText("$10.00", { exact: true })).toBeVisible();
+    await expect(earlyPayment.getByText("Unpaid", { exact: true })).toBeVisible();
+    const finalPayments = proposed.getByRole("region", { name: "Final cash-out payments" });
+    await expect(finalPayments.getByText("No new transfers from final cash-outs.", { exact: true })).toBeVisible();
+    await expect(finalPayments.getByRole("listitem")).toHaveCount(0);
+    await expect(host.getByText(/everyone is square/i)).toHaveCount(0);
 
     await host.getByRole("button", { name: "Lock settlement", exact: true }).click();
     await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
