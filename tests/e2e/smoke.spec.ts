@@ -378,7 +378,7 @@ test.describe("public local-mode experience", () => {
     await expect(recapDialog.locator('[data-recap-reveal]')).toHaveCount(0);
     await expect(recapGraphic).toContainText(/The Break-Even Baron|The Table Celebrity|The Group Chat Correspondent/);
     await expect(page.getByRole("button", { name: "Try another title" })).toHaveCount(0);
-    await expect(recapGraphic).toContainText("Good nights make great characters.");
+    await expect(recapGraphic).toContainText("1 player at the table.");
     await expect(recapGraphic).not.toContainText("Friday test game");
     await expect(recapGraphic).not.toContainText("Casey");
     await expect(page.getByRole("checkbox", { name: "Show amounts and losses" })).not.toBeChecked();
