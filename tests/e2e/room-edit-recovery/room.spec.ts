@@ -1,0 +1,239 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+const host = "Aleksandra Wiśniewska-Kowalczyk";
+const guest = "نور الهدى عبد الرحمن";
+const overLimit = "100000000";
+const maxAmount = "99999999.99";
+const maxLabel = "$99,999,999.99";
+const maxError = "Enter an amount no greater than $99,999,999.99.";
+const storageError = /This change was not saved\. Browser storage is unavailable or full/;
+
+function button(scope: Page | Locator, name: string | RegExp) {
+  return scope.getByRole("button", { name, exact: typeof name === "string" });
+}
+
+async function openTable(page: Page, requestBuyIn: boolean) {
+  await page.goto("/create");
+  await page.locator("#create-name").fill(host);
+  await page.locator("#create-game-name").fill("Room edit recovery");
+  await page.locator("#create-buy-in").fill("20");
+  await button(page, "Create game").click();
+  await expect(button(page, "On this device")).toBeVisible();
+  const url = page.url();
+  const hostSession = await page.evaluate(() => localStorage.getItem("ante_session_id")!);
+  const guestSession = await page.evaluate(() => {
+    const id = crypto.randomUUID();
+    localStorage.setItem("ante_session_id", id);
+    localStorage.removeItem("ante_player_name");
+    return id;
+  });
+  await page.goto(url);
+  await page.getByLabel("Your name", { exact: true }).fill(guest);
+  await button(page, "Join without a buy-in").click();
+  await expect(button(page, "Request buy-in · $20.00")).toBeVisible();
+  if (requestBuyIn) {
+    await button(page, "Request buy-in · $20.00").click();
+    await button(page.getByRole("alertdialog"), "Request buy-in").click();
+    await expect(page.getByRole("region", { name: "Activity" })).toContainText(`${guest} requested a buy-in for $20.00`);
+  }
+  async function switchSeat(session: string) {
+    await page.evaluate((id) => localStorage.setItem("ante_session_id", id), session);
+    await page.goto(url);
+  }
+  await switchSeat(hostSession);
+  await expect(button(page, "On this device")).toBeVisible();
+  return { asGuest: () => switchSeat(guestSession), asOriginalHost: () => switchSeat(hostSession) };
+}
+
+async function expectAmountError(field: Locator) {
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAccessibleDescription(maxError);
+  await expect(field).toBeFocused();
+  await expect.poll(() => field.evaluate((element) => {
+    const { top, bottom, x, y, width, height } = element.getBoundingClientRect();
+    const dock = document.querySelector('[data-focus-obstacle="bottom"]');
+    const dialog = element.closest("dialog");
+    const visibleBottom = !dialog && dock ? dock.getBoundingClientRect().top : innerHeight;
+    const errorId = element.getAttribute("aria-describedby");
+    const error = errorId ? document.getElementById(errorId) : null;
+    return {
+      fieldVisible: top >= 0 && bottom <= visibleBottom,
+      errorVisible: error?.getAttribute("role") === "alert" && error.getBoundingClientRect().bottom <= visibleBottom,
+      fieldTargetable: document.elementFromPoint(x + width / 2, y + height / 2) === element,
+    };
+  })).toEqual({ fieldVisible: true, errorVisible: true, fieldTargetable: true });
+}
+
+async function failNextLedgerWrite(page: Page) {
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "ante_store") {
+        Storage.prototype.setItem = setItem;
+        throw new DOMException("Synthetic failed write", "QuotaExceededError");
+      }
+      setItem.call(this, key, value);
+    };
+  });
+}
+
+test.describe("room amount and seat recovery", () => {
+  test.beforeEach(async ({ page }) => {
+    // Headless mobile projects keep their device settings at this smaller CSS viewport.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addInitScript(() => {
+      if (document.documentElement) {
+        document.documentElement.style.fontSize = "200%";
+      } else {
+        const observer = new MutationObserver(() => {
+          if (!document.documentElement) return;
+          document.documentElement.style.fontSize = "200%";
+          observer.disconnect();
+        });
+        observer.observe(document, { childList: true });
+      }
+    });
+  });
+
+  test("pending correction associates the amount error, resets on cancel, and retries at the cent limit", async ({ page }) => {
+    await openTable(page, true);
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    const queue = page.getByRole("region", { name: "Needs approval" });
+    const edit = button(queue, /^Edit .*buy-in/);
+    const field = queue.getByRole("textbox", { name: "Correct amount" });
+    const save = button(queue, "Save and approve");
+    await edit.press("Enter");
+    await field.fill(overLimit);
+    await save.press("Enter");
+    await expectAmountError(field);
+    await button(queue, "Cancel").click();
+    await edit.click();
+    await expect(field).toHaveValue("20");
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await field.fill(maxAmount);
+    await failNextLedgerWrite(page);
+    await save.click();
+    await expect(queue.getByRole("alert").filter({ hasText: storageError })).toBeVisible();
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await expect(field).toHaveValue(maxAmount);
+    await save.click();
+    await expect(queue).toHaveCount(0);
+    const activity = page.getByRole("region", { name: "Activity" });
+    await expect(activity).toContainText(`to ${maxLabel} and confirmed it`);
+    await page.reload();
+    await expect(activity).toContainText(`${guest} requested a buy-in for $20.00`);
+    await expect(activity).toContainText(`to ${maxLabel} and confirmed it`);
+  });
+
+  test("Manage player recovers from invalid amounts and records the cent limit immediately", async ({ page }) => {
+    await openTable(page, false);
+    const manage = button(page, `Manage ${guest}`);
+    const dialog = page.getByRole("dialog", { name: `Manage ${guest}` });
+    const field = dialog.getByRole("textbox", { name: "Buy-in amount" });
+    const save = button(dialog, "Record buy-in");
+    await manage.click();
+    await field.fill(overLimit);
+    await save.click();
+    await expectAmountError(field);
+    await button(dialog, "Cash-out").click();
+    await button(dialog, "Buy-in").click();
+    await expect(field).toHaveValue("20");
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await field.fill(maxAmount);
+    await failNextLedgerWrite(page);
+    await save.press("Enter");
+    await expect(dialog.getByRole("alert")).toContainText(storageError);
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await save.click();
+    await expect(dialog).toHaveCount(0);
+    const activity = page.getByRole("region", { name: "Activity" });
+    await expect(activity).toContainText(`${guest} recorded a buy-in for ${maxLabel}`);
+    await page.reload();
+    await expect(activity).toContainText(`${guest} recorded a buy-in for ${maxLabel}`);
+    await expect(page.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
+  });
+
+  test("Activity correction restores the field above the dock and clears errors on edit and cancel", async ({ page }) => {
+    await openTable(page, true);
+    const queue = page.getByRole("region", { name: "Needs approval" });
+    await button(queue, "Approve").click();
+    await expect(queue).toHaveCount(0);
+    await page.reload();
+    const activity = page.getByRole("region", { name: "Activity" });
+    const actions = button(activity, /^Actions for .* approved /);
+    const edit = button(activity, "Edit buy-in");
+    const field = activity.getByRole("spinbutton", { name: `Edit buy-in amount for ${guest}` });
+    const save = button(activity, "Save");
+    await actions.click();
+    await edit.click();
+    await field.fill(overLimit);
+    await save.click();
+    await expectAmountError(field);
+    await button(activity, "Cancel").press("Enter");
+    await edit.press("Enter");
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await expect(field).toHaveValue("20");
+    await field.fill(overLimit);
+    await field.press("Enter");
+    await expectAmountError(field);
+    await field.fill(maxAmount);
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await failNextLedgerWrite(page);
+    await save.click();
+    await expect(activity.getByRole("alert").filter({ hasText: storageError })).toBeVisible();
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await save.press("Enter");
+    await expect(activity).toContainText(`to ${maxLabel}`);
+    await expect(field).toHaveCount(0);
+    await page.reload();
+    await expect(activity).toContainText(`${guest} requested a buy-in for $20.00`);
+    await expect(activity).toContainText(`to ${maxLabel}`);
+  });
+
+  test("only the latest return can remove the seat after a host handoff", async ({ page }) => {
+    const seats = await openTable(page, false);
+    const activity = page.getByRole("region", { name: "Activity" });
+    const alert = page.getByRole("alertdialog");
+    const originalJoin = `${host} joined`;
+    const restored = `${host} returned to the table`;
+    const originalActions = button(activity, `Actions for ${originalJoin}`);
+    const returnActions = button(activity, `Actions for ${restored}`);
+    await expect(button(activity, `Actions for ${guest} joined`)).toHaveCount(1);
+    await expect(originalActions).toHaveCount(0);
+    await button(page, "Leave the game").press("Enter");
+    await button(alert, "Transfer & leave").press("Enter");
+    await expect(activity).toContainText(`${host} made ${guest} the host`);
+    await seats.asGuest();
+    await expect(button(page, "End game")).toBeVisible();
+    await expect(originalActions).toHaveCount(0);
+    await button(page, `Return ${host} to table`).click();
+    await expect(returnActions).toHaveCount(1);
+    await expect(activity.getByText(originalJoin, { exact: true })).toBeVisible();
+    await expect(activity.getByText(restored, { exact: true })).toBeVisible();
+    await expect(originalActions).toHaveCount(0);
+    await seats.asOriginalHost();
+    await expect(activity.getByText(restored, { exact: true })).toBeVisible();
+    await expect(returnActions).toHaveCount(0);
+    await seats.asGuest();
+    await page.reload();
+    await expect(returnActions).toHaveCount(1);
+    await expect(originalActions).toHaveCount(0);
+    await returnActions.press("Enter");
+    const remove = button(activity, "Remove player");
+    await remove.press("Enter");
+    await expect(alert).toHaveAccessibleName(`Remove ${host}?`);
+    const cancel = button(alert, "Cancel");
+    await expect(alert.locator(":focus")).toHaveCount(1);
+    if (await alert.getByRole("heading").evaluate((heading) => heading === document.activeElement)) {
+      await page.keyboard.press("Tab");
+    }
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(remove).toBeFocused();
+    await remove.click();
+    await button(alert, "Remove player").click();
+    await expect(activity).toContainText(`${guest} removed ${host} from the table`);
+    await expect(returnActions).toHaveCount(0);
+    await expect(originalActions).toHaveCount(0);
+  });
+});

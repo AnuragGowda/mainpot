@@ -37,7 +37,9 @@ export default function PendingApprovals({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [editOperationKey, setEditOperationKey] = useState<string | null>(null);
+  const [amountError, setAmountError] = useState("");
   const [editError, setEditError] = useState("");
+  const amountInput = useRef<HTMLInputElement>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [approvingAll, setApprovingAll] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
@@ -192,6 +194,7 @@ export default function PendingApprovals({
                         setEditingId(editing ? null : buyIn.id);
                         setAmount(String(buyIn.amount));
                         setEditOperationKey(editing ? null : randomUUID());
+                        setAmountError("");
                         setEditError("");
                       }}
                       disabled={actionsBusy}
@@ -228,7 +231,9 @@ export default function PendingApprovals({
                       event.preventDefault();
                       const error = validateCurrencyAmount(amount, { allowZero: false });
                       if (error) {
-                        setEditError(error);
+                        setAmountError(error);
+                        amountInput.current?.focus({ preventScroll: true });
+                        amountInput.current?.scrollIntoView({ block: "center", behavior: "instant" });
                         return;
                       }
                       const operationKey = editOperationKey ?? randomUUID();
@@ -247,15 +252,18 @@ export default function PendingApprovals({
                   >
                     <div className="min-w-0 flex-[1_1_12rem]">
                       <Input
+                        ref={amountInput}
                         label="Correct amount"
                         type="text"
                         inputMode="decimal"
                         className="px-[12px] tabular-nums"
                         value={amount}
+                        error={amountError}
                         onChange={(event) => {
                           const next = event.target.value;
                           if (next !== amount) setEditOperationKey(randomUUID());
                           setAmount(next);
+                          setAmountError("");
                         }}
                         disabled={actionsBusy}
                       />
@@ -270,6 +278,7 @@ export default function PendingApprovals({
                         setEditingId(null);
                         setAmount("");
                         setEditOperationKey(null);
+                        setAmountError("");
                         setEditError("");
                       }}
                       disabled={actionsBusy}

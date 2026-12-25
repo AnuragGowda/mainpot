@@ -175,6 +175,7 @@ function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: Ga
   const [amount, setAmount] = useState(String(snapshot.game.buy_in_amount));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [buyInError, setBuyInError] = useState("");
   const request = useRef<{ signature: string; key: string; type: "buy_in" | "rebuy" } | null>(null);
   const inFlight = useRef(false);
   const amountInput = useRef<HTMLInputElement>(null);
@@ -197,7 +198,13 @@ function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: Ga
     const parsed = Number(submittedAmount);
     const amountError = validateCurrencyAmount(submittedAmount, { allowZero: mode === "cash-out" });
     if (amountError) {
-      setError(amountError);
+      if (mode === "buy-in") {
+        setBuyInError(amountError);
+        amountInput.current?.focus({ preventScroll: true });
+        amountInput.current?.scrollIntoView({ block: "center", behavior: "instant" });
+      } else {
+        setError(amountError);
+      }
       return;
     }
     if (locked || player.left_at || (mode === "cash-out" && pendingCashOut)) { setError("This player already has a cash-out. Review it at the table."); return; }
@@ -221,12 +228,20 @@ function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: Ga
     busy={busy} error={error} submitLabel={mode === "buy-in" ? "Record buy-in" : "Review cash-out"} onSubmit={submit} onClose={onClose}>
     <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1" role="group" aria-label="Entry type">
       {(["buy-in", "cash-out"] as const).map((value) => <button key={value} type="button" aria-pressed={mode === value} disabled={busy || (value === "cash-out" && pendingCashOut)}
-        onClick={() => { setMode(value); setAmount(value === "buy-in" ? String(snapshot.game.buy_in_amount) : ""); setError(""); }}
+        onClick={() => { setMode(value); setAmount(value === "buy-in" ? String(snapshot.game.buy_in_amount) : ""); setBuyInError(""); setError(""); }}
         className={`min-h-10 rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 disabled:opacity-50 ${mode === value ? "bg-white text-gray-950 shadow-sm" : "text-gray-600"}`}>
         {value === "buy-in" ? "Buy-in" : "Cash-out"}
       </button>)}
     </div>
-    <RoomAmountInput ref={amountInput} label={mode === "buy-in" ? "Buy-in amount" : "Final stack"} inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} disabled={busy} />
+    <RoomAmountInput
+      ref={amountInput}
+      label={mode === "buy-in" ? "Buy-in amount" : "Final stack"}
+      inputMode="decimal"
+      value={amount}
+      error={buyInError}
+      onChange={(event) => { setAmount(event.target.value); setBuyInError(""); setError(""); }}
+      disabled={busy}
+    />
     {mode === "buy-in" ? <p className="text-xs text-gray-500">Table buy-in: {formatCurrency(snapshot.game.buy_in_amount)}</p> : null}
     {mode === "cash-out" ? (
       <div className="rounded-lg border border-gray-200 bg-gray-50 p-[12px] text-sm">

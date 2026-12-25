@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { GameEvent, GameSnapshot } from "@/lib/types";
+import { validateCurrencyAmount } from "@/lib/currency-input";
 import { formatCurrency } from "@/lib/format";
 import { randomUUID } from "@/lib/session";
 import Button from "@/components/ui/Button";
@@ -100,6 +101,7 @@ function eventText(event: GameEvent, actorName: string | null, requested: boolea
     case "game_created":
       return `${playerName} opened the table`;
     case "player_joined":
+      if (event.metadata.returned_to_table === true) return `${playerName} returned to the table`;
       return event.metadata.added_by_host ? `${actor} added ${playerName} to the table` : `${playerName} joined`;
     case "buy_in_added":
       return `${playerName} ${requested ? "requested" : "recorded"} a ${entryType} for ${amount}${event.metadata.fronted_by_name ? ` — ${event.metadata.fronted_by_name} advanced the cash and is still owed` : ""}`;
@@ -179,8 +181,10 @@ export default function ActivityFeed({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [editOperationKey, setEditOperationKey] = useState<string | null>(null);
+  const [amountError, setAmountError] = useState("");
   const [editError, setEditError] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const amountInput = useRef<HTMLInputElement>(null);
 
   const events = useMemo(() => {
     const source = snapshot.events.length ? snapshot.events : legacyEvents(snapshot);
@@ -201,23 +205,50 @@ export default function ActivityFeed({
     }
     return map;
   }, [events]);
+  const latestSeatEntry = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const event of events) {
+      const playerId = event.subject_player_id;
+      if (event.event_type === "player_joined" && playerId && !map.has(playerId)) {
+        map.set(playerId, event.id);
+      }
+    }
+    return map;
+  }, [events]);
   const historicalRequests = useMemo(() => approvedGuestRequestIds(events), [events]);
 
   function startEdit(eventId: string, amount: number) {
     setEditingId(eventId);
     setEditValue(String(amount));
     setEditOperationKey(randomUUID());
+    setAmountError("");
     setEditError("");
   }
 
   async function saveEdit(buyInId: string) {
-    const amount = Number(editValue);
-    if (!Number.isFinite(amount) || amount <= 0) return;
+    const error = validateCurrencyAmount(editValue, { allowZero: false });
+    if (error) {
+      setAmountError(error);
+      const field = amountInput.current;
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: "center", behavior: "instant" });
+      requestAnimationFrame(() => {
+        if (!field || field !== document.activeElement) return;
+        // The shared focus guard reveals the field. Keep its error above the dock too.
+        const dock = document.querySelector('[data-focus-obstacle="bottom"]');
+        const message = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+        if (!dock || !message) return;
+        const overlap = message.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
+        const scroll = Math.min(overlap + 8, field.getBoundingClientRect().top - 8);
+        if (scroll > 0) window.scrollBy({ top: scroll, behavior: "instant" });
+      });
+      return;
+    }
     const operationKey = editOperationKey ?? randomUUID();
     setSavingId(buyInId);
     setEditError("");
     try {
-      await onEdit(buyInId, amount, operationKey);
+      await onEdit(buyInId, Number(editValue), operationKey);
       setEditingId(null);
       setOpenEventId(null);
       setEditOperationKey(null);
@@ -253,8 +284,8 @@ export default function ActivityFeed({
             );
             const canRemovePlayer = Boolean(
               isHost &&
-                event.event_type === "player_joined" &&
                 subject &&
+                latestSeatEntry.get(subject.id) === event.id &&
                 !subject.is_host &&
                 !subject.left_at
             );
@@ -288,16 +319,20 @@ export default function ActivityFeed({
                 {openEventId === event.id && showMenu ? (
                   <div className="mt-3 rounded-lg bg-gray-50 p-[12px] sm:ml-11">
                     {editing && buyIn ? (
-                      <div className="flex flex-wrap items-end gap-2">
-                        <RoomAmountInput aria-label={`Edit ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} amount for ${subject?.name ?? "player"}`} type="number" min={0.01} step={0.01} inputMode="decimal" value={editValue} onChange={(event) => {
+                      <form className="flex flex-wrap items-end gap-2" noValidate onSubmit={(event) => {
+                        event.preventDefault();
+                        if (!savingId) void saveEdit(buyIn.id);
+                      }}>
+                        <RoomAmountInput ref={amountInput} aria-label={`Edit ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} amount for ${subject?.name ?? "player"}`} type="number" min={0.01} step={0.01} inputMode="decimal" value={editValue} error={amountError} onChange={(event) => {
                           const next = event.target.value;
                           if (next !== editValue) setEditOperationKey(randomUUID());
                           setEditValue(next);
+                          setAmountError("");
                         }} disabled={savingId === buyIn.id} />
-                        {editError ? <p role="alert" className="text-sm text-red-700">{editError}</p> : null}
-                        <Button size="sm" loading={savingId === buyIn.id} onClick={() => void saveEdit(buyIn.id)}>Save</Button>
-                        <Button size="sm" variant="ghost" disabled={savingId === buyIn.id} onClick={() => { setEditingId(null); setEditOperationKey(null); setEditError(""); }}>Cancel</Button>
-                      </div>
+                        {editError ? <p role="alert" className="w-full wrap-anywhere text-sm text-red-700">{editError}</p> : null}
+                        <Button type="submit" size="sm" loading={savingId === buyIn.id} disabled={savingId !== null}>Save</Button>
+                        <Button size="sm" variant="ghost" disabled={savingId === buyIn.id} onClick={() => { setEditingId(null); setEditOperationKey(null); setAmountError(""); setEditError(""); }}>Cancel</Button>
+                      </form>
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {canManageBuyIn && buyIn ? (
