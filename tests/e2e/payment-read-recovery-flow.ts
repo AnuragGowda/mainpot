@@ -72,13 +72,17 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     const ledger = payer.locator('[data-testid="payment-ledger"]');
     await expect(personal).toContainText("Your net result: -$20.00");
     for (const name of ["Casey", "Taylor"]) {
-      const payment = personal.getByRole("listitem").filter({ hasText: `Jordan pays ${name}` });
+      const payment = personal.getByRole("listitem").filter({ hasText: `You owe ${name}` });
       await expect(payment.getByText("$10.00", { exact: true })).toBeVisible();
       await expect(payment.getByRole("checkbox")).not.toBeChecked();
     }
-    await personal.getByTitle("Mark sent").first().click();
-    await expect(personal.getByRole("status")).toHaveText("You owe $10.00.");
-    await personal.getByTitle("Mark sent").click();
+    const caseyPayment = personal.getByRole("checkbox", { name: "Mark sent: $10.00 from Jordan to Casey", exact: true });
+    const taylorPayment = personal.getByRole("checkbox", { name: "Mark sent: $10.00 from Jordan to Taylor", exact: true });
+    await caseyPayment.locator("..").click();
+    await expect(personal.getByRole("checkbox", { name: "Marked sent: $10.00 from Jordan to Casey", exact: true })).toBeChecked();
+    await expect(taylorPayment).not.toBeChecked();
+    await expect(personal.getByRole("checkbox", { checked: false })).toHaveCount(1);
+    await taylorPayment.locator("..").click();
     await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
     await expect(ledger.locator(":scope > summary")).toContainText("2 of 2 payments marked sent");
 
@@ -132,14 +136,15 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     const marked = personal.getByRole("checkbox", { name: "Marked sent: $10.00 from Jordan to Taylor", exact: true });
     await expect(marked).toBeChecked();
     await marked.locator("..").click();
-    await expect(personal.getByRole("status")).toHaveText("You owe $10.00.");
+    await expect(taylorPayment).not.toBeChecked();
+    await expect(personal.getByRole("checkbox", { checked: false })).toHaveCount(1);
     await expect(recipientPersonal.getByRole("alert")).toContainText("Payment status needs refresh");
     failedReaders.delete(recipient);
     await recipient.evaluate(() => window.dispatchEvent(new Event("online")));
-    const recipientPayment = recipientPersonal.getByRole("checkbox", { name: "Mark sent: $10.00 from Jordan to Taylor", exact: true });
+    const recipientPayment = recipientPersonal.getByRole("checkbox", { name: "Record payment: $10.00 from Jordan to Taylor", exact: true });
     await expect(recipientPersonal).toContainText("Your net result: +$10.00");
     await expect(recipientPayment).not.toBeChecked();
-    await personal.getByTitle("Mark sent").click();
+    await taylorPayment.locator("..").click();
     await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
     failedReaders.add(recipient);
 

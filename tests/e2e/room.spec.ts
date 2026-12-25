@@ -240,6 +240,13 @@ test("host can reach the approval queue and see complete names and currency at l
     );
   })).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const activityTitle = page.getByRole("region", { name: "Activity" }).getByRole("heading", { name: "Activity", exact: true });
+  await expect(activityTitle).toHaveCSS("font-size", "32px");
+  expect(await activityTitle.evaluate((element) => {
+    const line = document.createRange();
+    line.selectNodeContents(element);
+    return [...line.getClientRects()].filter(rect => rect.width > 0).length;
+  })).toBe(1);
   const remove = row.getByRole("button", { name: /^Decline / });
   await remove.press("Enter");
   const removal = page.getByRole("alertdialog", { name: "Decline this request?" });

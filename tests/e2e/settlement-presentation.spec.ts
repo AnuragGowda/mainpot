@@ -336,7 +336,7 @@ test.describe("exact discrepancy at 320px", () => {
     const reconciliation = page.locator("dl");
     await expect(reconciliation.locator("dd")).toHaveText([total, "$0.00", total]);
     await expect(page.getByRole("button", { name: "Review settlement" })).toBeDisabled();
-    await page.screenshot({ path: info.outputPath("partial-discrepancy-200.png") });
+    await reconciliation.screenshot({ path: info.outputPath("partial-discrepancy-200.png"), animations: "disabled", scale: "css" });
 
     const cashOuts = page.getByRole("region", { name: "Cash-outs", exact: true });
     for (const field of (await cashOuts.getByRole("spinbutton").all()).slice(6)) {
@@ -353,8 +353,9 @@ test.describe("exact discrepancy at 320px", () => {
     await expect(page.getByText(`Assigned ${total} of ${total}.`)).toBeVisible();
     await expect(page.getByRole("button", { name: "Review adjusted settlement" })).toBeEnabled();
     await noHorizontalScroll(page);
+    await fields.last().blur();
     await fields.last().scrollIntoViewIfNeeded();
-    await page.screenshot({ path: info.outputPath("exact-adjustments-200.png") });
+    await page.screenshot({ path: info.outputPath("exact-adjustments-200.png"), animations: "disabled", scale: "css" });
   });
 });
 
@@ -769,7 +770,7 @@ for (const path of ["correct", "agree"] as const) {
     await expect(lock).toBeFocused();
     await expect(page.getByTestId("payment-ledger")).toHaveCount(0);
     await expect(agreed).toHaveCount(path === "agree" ? 1 : 0);
-    await page.screenshot({ path: info.outputPath("pre-lock-review.png"), scale: "css", fullPage: true });
+    await page.screenshot({ path: info.outputPath("pre-lock-review.png"), animations: "disabled", scale: "css", fullPage: true });
   });
 }
 
@@ -825,10 +826,12 @@ test.describe("locked table payment hierarchy", () => {
     await expect(ledger.getByText("Marked sent", { exact: true })).toHaveCount(2);
     await noHorizontalScroll(page);
 
-    await page.evaluate((id) => {
+    const savedStatuses = await page.evaluate((id) => {
       const key = `ante_settlement_payments_${id}`;
+      const statuses = localStorage.getItem(key);
       localStorage.setItem(key, "unreadable");
       window.dispatchEvent(new StorageEvent("storage", { key }));
+      return statuses;
     }, gameId);
     await expect(personal.getByRole("alert")).toContainText("Payment status needs refresh");
     await expect(personal.getByText("Last recorded as sent", { exact: true })).toHaveCount(2);
@@ -841,6 +844,14 @@ test.describe("locked table payment hierarchy", () => {
     await expect(personal.getByRole("checkbox")).toHaveCount(0);
     await expect(summary).toContainText("Payment status unavailable");
     await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(0);
+    expect(savedStatuses).not.toBeNull();
+    await page.evaluate(({ id, saved }) => localStorage.setItem(`ante_settlement_payments_${id}`, saved!), {
+      id: gameId, saved: savedStatuses,
+    });
+    await personal.getByRole("button", { name: "Retry payment status" }).click();
+    await expect(outgoing).toBeChecked();
+    await expect(incoming).toBeChecked();
+    await expect(summary).toContainText("2 of 2 payments marked sent");
     await noHorizontalScroll(page);
   });
 });

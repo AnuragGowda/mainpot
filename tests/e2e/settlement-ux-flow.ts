@@ -48,22 +48,28 @@ export async function runSettlementUxFlow(page: Page) {
   await ledger.locator(":scope > summary").click();
   await expect(personal).toContainText("Your net result: -$20.00");
   for (const recipient of ["Jordan", "Taylor"]) {
-    const payment = personal.getByRole("listitem").filter({ hasText: `Casey pays ${recipient}` });
+    const payment = personal.getByRole("listitem").filter({ hasText: `You owe ${recipient}` });
     await expect(payment.getByText("$10.00", { exact: true })).toBeVisible();
-    await expect(payment.getByRole("checkbox")).not.toBeChecked();
+    await expect(payment.getByRole("checkbox", { name: `Mark sent: $10.00 from Casey to ${recipient}`, exact: true })).not.toBeChecked();
   }
-  await personal.getByTitle("Mark sent").first().click();
-  await expect(progress).toHaveText("You owe $10.00.");
+  const jordan = personal.getByRole("checkbox", { name: "Mark sent: $10.00 from Casey to Jordan", exact: true });
+  const taylor = personal.getByRole("checkbox", { name: "Mark sent: $10.00 from Casey to Taylor", exact: true });
+  await jordan.locator("..").click();
+  const jordanRecorded = personal.getByRole("checkbox", { name: "Marked sent: $10.00 from Casey to Jordan", exact: true });
+  await expect(jordanRecorded).toBeChecked();
+  await expect(taylor).not.toBeChecked();
+  await expect(personal.getByRole("checkbox", { checked: false })).toHaveCount(1);
   await expect(ledger.locator(":scope > summary")).toContainText("1 of 2 payments marked sent");
   await expect(ledger.getByRole("checkbox")).toHaveCount(0);
   await expect(ledger.getByRole("listitem").filter({ hasText: "Marked sent" })).toHaveCount(1);
-  await personal.getByTitle("Mark sent").click();
+  await taylor.locator("..").click();
   await expect(progress).toHaveText("All your payments are marked sent.");
   await expect(personal).toContainText("Your net result: -$20.00");
   await expect(ledger.locator(":scope > summary")).toContainText("2 of 2 payments marked sent");
   await page.reload();
   await expect(progress).toHaveText("All your payments are marked sent.");
-  await personal.getByTitle("Reopen payment").first().click();
-  await expect(progress).toHaveText("You owe $10.00.");
+  await jordanRecorded.locator("..").click();
+  await expect(jordan).not.toBeChecked();
+  await expect(personal.getByRole("checkbox", { checked: false })).toHaveCount(1);
   await expect(ledger.locator(":scope > summary")).toContainText("1 of 2 payments marked sent");
 }

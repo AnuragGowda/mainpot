@@ -239,7 +239,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     await expect(paymentLedger.locator(":scope > summary")).toContainText("0 of 1 payment marked sent · includes early cash-outs");
     const personal = host.getByRole("region", { name: "Your payments" });
     await expect(personal).toContainText("Your net result: -$10.00");
-    const payment = personal.getByRole("listitem").filter({ hasText: "Casey pays Jordan" });
+    const payment = personal.getByRole("listitem").filter({ hasText: "You owe Jordan" });
     await expect(payment.getByText("$10.00", { exact: true })).toBeVisible();
     await expect(personal.getByRole("checkbox")).toHaveCount(1);
     await personal.getByTitle("Mark sent").click();
@@ -726,10 +726,11 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
     const hostSettlement = host.getByRole("region", { name: "Your payments" });
     await expect(hostSettlement).toContainText("Your net result: +$10.00");
-    await expect(hostSettlement.getByRole("listitem").filter({ hasText: "Jordan pays Casey" }).getByText("$10.00", { exact: true })).toBeVisible();
+    await expect(hostSettlement.getByRole("listitem").filter({ hasText: "Jordan owes you" }).getByText("$10.00", { exact: true })).toBeVisible();
+    await expect(hostSettlement.getByRole("checkbox", { name: "Record payment: $10.00 from Jordan to Casey", exact: true })).not.toBeChecked();
     const guestSettlement = guest.getByRole("region", { name: "Your payments" });
     await expect(guestSettlement).toContainText("Your net result: -$10.00");
-    await expect(guestSettlement.getByRole("listitem").filter({ hasText: "Jordan pays Casey" }).getByText("$10.00", { exact: true })).toBeVisible();
+    await expect(guestSettlement.getByRole("listitem").filter({ hasText: "You owe Casey" }).getByText("$10.00", { exact: true })).toBeVisible();
     await expect(guest.locator('[data-testid="full-settlement-plan"]')).toHaveCount(0);
     const guestLedger = guest.locator('[data-testid="payment-ledger"]');
     await expect(guestLedger.locator(":scope > summary")).toContainText("0 of 1 payment marked sent");
