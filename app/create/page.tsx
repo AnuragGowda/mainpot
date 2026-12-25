@@ -442,11 +442,12 @@ export default function CreateGamePage() {
               className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-(--ante-surface) px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
             >
               {showReturningControls ? (
-                <p aria-live="polite" className="mb-2 text-xs leading-tight text-gray-600">
-                  {selectedReturning} returning selected
+                <p id="returning-player-count" role="status" className="mb-2 text-xs leading-tight text-gray-600">
+                  <span>{selectedReturning} returning {selectedReturning === 1 ? "player" : "players"}</span>
+                  <span className="sr-only"> selected</span>
                 </p>
               ) : null}
-              <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-11 py-2">
+              <Button type="submit" fullWidth loading={loading} disabled={!ready} aria-describedby={showReturningControls ? "returning-player-count" : undefined} className="h-auto! min-h-11 py-2">
                 {ready ? "Create game" : "Loading game setup…"}
               </Button>
             </div>

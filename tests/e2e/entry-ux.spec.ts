@@ -208,7 +208,9 @@ test.describe("entry and calculator safeguards", () => {
     await page.goto(`/create?name=Friday%20again&buyin=20&rematch=${oldCode}`);
     await expect(page.getByRole("heading", { name: "Set up a rematch", exact: true })).toBeVisible();
     await expect(page.getByText("From Friday night.", { exact: true })).toBeVisible();
-    await expect(page.getByText("0 returning selected", { exact: true })).toBeVisible();
+    const create = page.getByRole("button", { name: "Create game", exact: true });
+    await expect(page.getByText("0 returning players", { exact: true })).toBeVisible();
+    await expect(create).toHaveAccessibleDescription("0 returning players selected");
     await page.getByRole("button", { name: "Choose returning players", exact: true }).press("Enter");
     await expect(page.locator("summary#returning-players")).toBeFocused();
     await expect(page.getByLabel("Game name", { exact: true })).toHaveValue("Friday again");
@@ -216,7 +218,13 @@ test.describe("entry and calculator safeguards", () => {
     await page.getByRole("checkbox", { name: "Jordan", exact: true }).check();
     await page.getByRole("checkbox", { name: "Jordan", exact: true }).uncheck();
     await page.getByRole("checkbox", { name: "Jordan", exact: true }).check();
-    await expect(page.getByText("1 returning selected", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 returning player", { exact: true })).toBeVisible();
+    await expect(create).toHaveAccessibleDescription("1 returning player selected");
+    const alex = page.getByRole("checkbox", { name: "Alex", exact: true });
+    await alex.check();
+    await expect(page.getByText("2 returning players", { exact: true })).toBeVisible();
+    await expect(create).toHaveAccessibleDescription("2 returning players selected");
+    await alex.uncheck();
     await page.getByLabel("New player").fill("Ｊｏｒｄａｎ");
     await page.getByRole("button", { name: "Include player" }).click();
     await expect(page.getByText("This player is already included.")).toBeVisible();
@@ -303,6 +311,16 @@ test.describe("entry and calculator safeguards", () => {
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     await expect(page.getByLabel("Your name", { exact: true })).toHaveValue("Casey");
+    await expect(page.getByText("1 returning player", { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Create game", exact: true })).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Choose returning players", exact: true }).press("Enter");
+    const summary = page.locator("summary#returning-players");
+    await expect(summary).toBeFocused();
+    await expect.poll(() => summary.evaluate((element) => {
+      const dock = document.querySelector('[data-focus-obstacle="bottom"]');
+      const bounds = element.getBoundingClientRect();
+      return Boolean(dock && bounds.top >= 0 && bounds.bottom <= dock.getBoundingClientRect().top);
+    })).toBe(true);
 
     const name = page.getByLabel("New player", { exact: true });
     await name.press("Enter");

@@ -127,13 +127,19 @@ test.describe("public local-mode experience", () => {
     await page.goto("/create");
 
     await expect(page.locator("#create-name")).toHaveAttribute("maxlength", "32");
-    await expect(page.locator("#create-game-name")).toHaveAttribute("maxlength", "40");
+    const gameName = page.getByRole("textbox", { name: "Game name", exact: true });
+    const create = page.getByRole("button", { name: "Create game", exact: true });
     const buyIn = page.locator("#create-buy-in");
     await buyIn.fill("twenty dollars");
     await expect(buyIn).toHaveValue("twenty dollars");
     await page.locator("#create-name").fill("Casey");
-    await page.locator("#create-game-name").fill("Validation test");
-    await page.getByRole("button", { name: "Create game" }).click();
+    const overlongName = "A".repeat(41);
+    await gameName.fill(overlongName);
+    await create.click();
+    await expect(gameName).toHaveAccessibleDescription("Game name must be 40 characters or fewer.");
+    await expect(gameName).toHaveValue(overlongName);
+    await gameName.fill("Validation test");
+    await create.click();
     await expect(page.getByText("Enter a valid amount.", { exact: true })).toBeVisible();
     await buyIn.fill("0.001");
     await page.getByRole("button", { name: "Create game" }).click();
