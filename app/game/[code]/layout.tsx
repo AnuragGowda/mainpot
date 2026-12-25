@@ -9,7 +9,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     <>
       <header className="app-room-brand border-b">
         <div className="mx-auto flex max-w-6xl px-4 sm:px-6">
-          <BrandHomeLink />
+          <BrandHomeLink prefetch={false} />
         </div>
       </header>
       {children}
