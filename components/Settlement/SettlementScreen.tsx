@@ -494,7 +494,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className={`min-w-0 break-words text-2xl ${isEnded ? "app-display-title" : "font-semibold tracking-tight text-gray-900"}`}>
+              <h1 className={`min-w-0 break-words text-2xl ${isEnded ? "app-display-title max-[359px]:-mx-[8px]" : "font-semibold tracking-tight text-gray-900"}`}>
                 {snapshot.game.name}
               </h1>
               <Badge variant={status.variant}>{status.label}</Badge>

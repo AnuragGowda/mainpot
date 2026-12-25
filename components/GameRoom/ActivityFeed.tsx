@@ -161,7 +161,7 @@ function EventMark({ type }: { type: GameEvent["event_type"] }) {
       ? "bg-emerald-50 text-emerald-700"
       : "bg-gray-100 text-gray-600";
   return (
-    <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold ${tone}`}>
+    <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold @max-[10rem]/activity:hidden ${tone}`}>
       {symbol}
     </span>
   );
@@ -238,7 +238,7 @@ export default function ActivityFeed({
         <span className="text-xs text-gray-600">{events.length} {events.length === 1 ? "event" : "events"}</span>
       </div>
       <Card padding="none" className="overflow-hidden rounded-xl shadow-none">
-        <ol className="divide-y divide-gray-100">
+        <ol className="@container/activity divide-y divide-gray-100">
           {events.map((event) => {
             const actor = snapshot.players.find((player) => player.id === event.actor_player_id);
             const subject = snapshot.players.find((player) => player.id === event.subject_player_id);
@@ -264,7 +264,7 @@ export default function ActivityFeed({
               <li key={event.id} className="px-4 py-3.5 sm:px-5">
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                   <EventMark type={event.event_type} />
-                  <div className="min-w-0 flex-[1_1_min(9em,55%)]">
+                  <div className="min-w-0 flex-[1_1_min(9em,55%)] @max-[10rem]/activity:basis-full">
                     <p className="wrap-anywhere text-sm leading-6 tabular-nums text-gray-800">
                       {description}
                     </p>
