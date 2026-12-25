@@ -6,7 +6,7 @@ export interface RecapCharacter {
   kind: CharacterKind;
   title: string[];
   line: string;
-  lineStat?: 'players' | 'duration';
+  lineStats?: ('players' | 'duration' | 'rebuys')[];
   result?: number;
 }
 
@@ -27,6 +27,11 @@ export function recapCents(value: number): number | undefined {
 
 export function recordedDuration(minutes?: number): number | undefined {
   return minutes !== undefined && Number.isSafeInteger(Math.floor(minutes)) && minutes >= 1 ? Math.floor(minutes) : undefined;
+}
+
+export function visibleTableRebuys(data: RecapData, privacy: RecapPrivacy): number | undefined {
+  return privacy.showRebuys !== false && privacy.hiddenPlayerIds.length === 0
+    && Number.isSafeInteger(data.rebuyCount) && data.rebuyCount > 0 ? data.rebuyCount : undefined;
 }
 
 function visibleResult(data: RecapData, privacy: RecapPrivacy, playerId?: string) {
@@ -77,17 +82,25 @@ export function getRecapCharacter(data: RecapData, privacy: RecapPrivacy, player
     }
     case 'marathoner': return {
       kind, title: ['The Felt', 'Marathoner'],
-      line: `${formatDuration(duration!)} at the table.`, lineStat: 'duration', result,
+      line: `${formatDuration(duration!)} at the table.`, lineStats: ['duration'], result,
     };
     case 'correspondent': return {
       kind, title: ['The Group Chat', 'Correspondent'], result,
       ...(duration !== undefined && privacy.showDuration !== false && playerCount !== 1
-        ? { line: `${formatDuration(duration)} from start to finish.`, lineStat: 'duration' }
-        : { line: tableLine, lineStat: tableLine ? 'players' : undefined }),
+        ? { line: `${formatDuration(duration)} from start to finish.`, lineStats: ['duration'] }
+        : { line: tableLine, lineStats: tableLine ? ['players'] : undefined }),
     };
-    case 'social': return {
-      kind, title: ['The Table', 'Celebrity'], line: tableLine, lineStat: tableLine ? 'players' : undefined, result,
-    };
+    case 'social': {
+      const base = { kind, title: ['The Table', 'Celebrity'], result };
+      const rebuys = visibleTableRebuys(data, privacy);
+      if (playerCount > 1 && duration !== undefined && privacy.showDuration !== false) {
+        return { ...base, line: `${playerCount} players over ${formatDuration(duration)}.`, lineStats: ['players', 'duration'] };
+      }
+      if (playerCount > 1 && rebuys !== undefined) {
+        return { ...base, line: `${playerCount} players, ${rebuys} ${rebuys === 1 ? 'rebuy' : 'rebuys'} total.`, lineStats: ['players', 'rebuys'] };
+      }
+      return { ...base, line: tableLine, lineStats: tableLine ? ['players'] : undefined };
+    }
     case 'baron': return {
       kind, title: ['The Break-Even', 'Baron'], line: 'Even to the cent.', result,
     };

@@ -116,7 +116,7 @@ describe('privacy before assignment', () => {
 
 describe('game-derived captions', () => {
   it('uses the same line as the card and keeps game and player names out across opt-in', () => {
-    const data = { ...patchPlayer(-120, 0), gameId: 'example-6', durationMinutes: undefined };
+    const data = { ...patchPlayer(-120, 0), gameId: 'example-6', durationMinutes: undefined, rebuyCount: 0 };
     const privateCard = getRecapCharacter(data, privateRecapShare, 'subject');
     expect(recapCaption(privateCard)).toBe(`${privateCard.title.join(' ')}. 8 players at the table. mainpot.app`);
     expect(recapCaption(privateCard)).not.toMatch(/SECRET|sponsor|buy-in|\$/i);
@@ -136,17 +136,30 @@ describe('game-derived captions', () => {
     expect(recapCaption(card)).toBe(`${card.title.join(' ')}. mainpot.app`);
   });
 
+  it('combines only allowed table facts for the Celebrity and preserves the sparse line', () => {
+    const data = { ...patchPlayer(-120, 0), gameId: 'example-1', durationMinutes: 95, rebuyCount: 1 };
+    const card = (privacy = privateRecapShare) => getRecapCharacter(data, privacy, 'subject');
+    expect(card()).toMatchObject({ kind: 'social', line: '8 players over 1h 35m.', lineStats: ['players', 'duration'] });
+    expect(card({ ...privateRecapShare, showDuration: false })).toMatchObject({
+      line: '8 players, 1 rebuy total.', lineStats: ['players', 'rebuys'],
+    });
+    expect(card({ ...privateRecapShare, showDuration: false, showRebuys: false }).line).toBe('8 players at the table.');
+    expect(card({ ...privateRecapShare, showDuration: false, hiddenPlayerIds: ['subject'] }).line).toBe('8 players at the table.');
+    expect(card({ ...privateRecapShare, showPlayerCount: false }).line).toBe('');
+    expect(getRecapCharacter({ ...data, playerCount: 1 }, privateRecapShare, 'subject').line).toBe('1 player at the table.');
+  });
+
   it('gives the Correspondent a duration line only when the record and settings allow it', () => {
     const data = { ...patchPlayer(-120, 0), gameId: 'example-0', durationMinutes: 95 };
     const card = getRecapCharacter(data, privateRecapShare, 'subject');
-    expect(card).toMatchObject({ kind: 'correspondent', line: '1h 35m from start to finish.', lineStat: 'duration' });
+    expect(card).toMatchObject({ kind: 'correspondent', line: '1h 35m from start to finish.', lineStats: ['duration'] });
     expect(recapCaption(card)).toBe('The Group Chat Correspondent. 1h 35m from start to finish. mainpot.app');
     for (const { game, privacy, line } of [
       { game: data, privacy: { ...privateRecapShare, showDuration: false }, line: '8 players at the table.' },
       { game: { ...data, durationMinutes: undefined }, privacy: privateRecapShare, line: '8 players at the table.' },
       { game: { ...data, playerCount: 1 }, privacy: privateRecapShare, line: '1 player at the table.' },
     ]) {
-      expect(getRecapCharacter(game, privacy, 'subject')).toMatchObject({ line, lineStat: 'players' });
+      expect(getRecapCharacter(game, privacy, 'subject')).toMatchObject({ line, lineStats: ['players'] });
     }
   });
 

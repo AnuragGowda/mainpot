@@ -76,15 +76,13 @@ function PropsAndHands({ kind }: { kind: CharacterKind }) {
     </>;
     case 'sponsor': return <>
       <g transform="translate(-231 13) rotate(-8)" stroke={ink} strokeWidth="5" fill={paper}>
-        <path d="M-18 4Q-26-7-20-17Q-16-24-4-27H29Q39-26 39-16Q39-9 28-7L9-3 4 9Z"/>
-        <path d="M-20 1 8 6 5 17-22 12Z"/>
+        <path d="M-23 12-21 2Q-30-4-32-13Q-34-22-25-23H28Q35-23 35-16Q34-8 24-5L12-2 7 16Z"/>
+        <path d="M-21 2 10 7" fill="none" strokeWidth="3"/>
         <path d="M-73-32H77L66-19Q0-13-62-19Z" fill={buff}/>
         {[0,1,2,3].map(i => <g key={i} transform={`translate(${i * -2} ${-39-i*12})`}>
           <path d="M-33 0Q-32-8 0-8Q32-8 33 0V6Q29 12 0 12Q-29 12-33 6Z" fill={i % 2 ? buff : orange} strokeWidth="3"/>
           <path d="M-21 1v6m21-6v6m21-7v6" stroke={paper} strokeWidth="3"/>
         </g>)}
-        <path d="M23-14Q22-24 30-27L38-28Q37-37 44-39Q50-40 53-34L54-25Q53-17 45-16Z"/>
-        <path d="M32-20q7-3 13-3" fill="none" strokeWidth="3"/>
       </g>
       <Hand at={[179,63,159]}/>
     </>;

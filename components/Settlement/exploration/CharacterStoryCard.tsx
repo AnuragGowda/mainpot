@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { recapFontFace, RECAP_FONT_FAMILY, RECAP_HEIGHT, RECAP_WIDTH } from '@/lib/recap-image';
 import { formatDuration, type RecapData, type RecapPrivacy } from '@/lib/recap';
-import { getRecapCharacter, characterMoney, recapCents, recordedDuration, type CharacterDirection } from '@/lib/recap-characters';
+import { getRecapCharacter, characterMoney, recapCents, recordedDuration, visibleTableRebuys, type CharacterDirection } from '@/lib/recap-characters';
 import RecapCharacterArt, { CHARACTER_SPADE } from './RecapCharacterArt';
 
 interface Props {
@@ -28,21 +28,22 @@ const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterSt
 ) {
   const persona = getRecapCharacter(data, privacy, featuredPlayerId);
   const duration = recordedDuration(data.durationMinutes);
+  const rebuys = visibleTableRebuys(data, privacy);
   const tableCents = recapCents(data.totalBuyIn);
   const noHiddenPlayers = privacy.hiddenPlayerIds.length === 0;
   const result = persona.result === undefined ? undefined : characterMoney(persona.result, true);
   const stats: { label: string; value: string }[] = [];
-  if (persona.lineStat !== 'players' && privacy.showPlayerCount !== false && positiveCount(data.playerCount)) {
+  if (!persona.lineStats?.includes('players') && privacy.showPlayerCount !== false && positiveCount(data.playerCount)) {
     stats.push({ label: 'PLAYERS', value: String(data.playerCount) });
   }
-  if (persona.lineStat !== 'duration' && privacy.showDuration !== false && duration) {
+  if (!persona.lineStats?.includes('duration') && privacy.showDuration !== false && duration) {
     stats.push({ label: 'DURATION', value: formatDuration(duration) });
   }
   if (privacy.showDollarAmounts && privacy.showLosses && noHiddenPlayers && tableCents !== undefined && tableCents > 0) {
     stats.push({ label: 'TABLE BUY-IN', value: characterMoney(data.totalBuyIn) });
   }
-  if (privacy.showRebuys !== false && noHiddenPlayers && positiveCount(data.rebuyCount)) {
-    stats.push({ label: 'TABLE REBUYS', value: String(data.rebuyCount) });
+  if (!persona.lineStats?.includes('rebuys') && rebuys !== undefined) {
+    stats.push({ label: 'TABLE REBUYS', value: String(rebuys) });
   }
 
   const title = persona.title.join(' ');
