@@ -112,7 +112,7 @@ export default function PokerSettlementCalculatorPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <SiteNav />
+      <div className="contents print:hidden"><SiteNav /></div>
       <main tabIndex={-1} id="main-content">
         <section className="px-4 pb-1 pt-6 sm:px-6 sm:pt-10">
           <div className="mx-auto w-full max-w-6xl">
@@ -121,7 +121,7 @@ export default function PokerSettlementCalculatorPage() {
                 Enter each player’s buy-ins, rebuys, add-ons and final stack value to see who pays whom.
               </p>
             </PublicHeading>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-600">
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-600 print:hidden">
               If the host already collected the buy-ins, see <a href="#cash-handling" className={textLink}>how to pay out from the cash bank</a>.
             </p>
           </div>
@@ -129,7 +129,7 @@ export default function PokerSettlementCalculatorPage() {
 
         <SettlementCalculator />
 
-        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 sm:px-6 md:py-14 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-14">
+        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 sm:px-6 md:py-14 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-14 print:hidden">
           <nav aria-label="On this page" className="self-start lg:sticky lg:top-28">
             <p className="text-sm font-semibold text-gray-950">On this page</p>
             <ul className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-3 lg:grid-cols-1 lg:border-l lg:border-gray-300 lg:pl-4">
@@ -275,7 +275,7 @@ export default function PokerSettlementCalculatorPage() {
           </article>
         </div>
       </main>
-      <SiteFooter />
+      <div className="print:hidden"><SiteFooter /></div>
     </div>
   );
 }

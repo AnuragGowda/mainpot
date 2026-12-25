@@ -10,13 +10,13 @@
   gap: 0.5rem;
 }
 
-.inventoryLabel {
-  display: none;
+.inventoryRow {
+  border-bottom: 1px solid var(--rule);
+  padding-block: 0.45rem;
 }
 
-.cashChipValue {
-  padding-inline: 1.625rem 0.5rem;
-  font-variant-numeric: tabular-nums;
+.inventoryLabel {
+  display: none;
 }
 
 @container (inline-size < 14rem) {
@@ -46,14 +46,15 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.25rem;
   text-align: right;
-  overflow-wrap: anywhere;
 }
 
 .table :is(th, td) {
-  padding: .625rem .25rem;
-  border-bottom: 1px solid var(--ante-border);
+  padding: 0.5rem 0.45rem;
+  border-bottom: 1px solid var(--rule);
   vertical-align: top;
 }
+
+.table td { white-space: nowrap; }
 
 .table th {
   font-weight: 500;
@@ -74,7 +75,7 @@
 }
 
 .breakRow {
-  background: var(--ante-canvas);
+  background: #f2eadc;
   color: #4b5563;
 }
 
@@ -91,6 +92,7 @@
 @media print {
   .sheet {
     display: block;
+    padding: 10pt 14pt;
     background: white;
     color: black;
     font-family: system-ui, sans-serif;
@@ -99,7 +101,7 @@
   }
 
   .sheet :is(header, section) {
-    margin-bottom: 10pt;
+    margin-bottom: 7pt;
   }
 
   .sheet :is(h1, h2) {

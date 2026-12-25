@@ -119,7 +119,7 @@ export default function HeroGameDemo() {
         </dl>
 
         <div id={stageId} aria-live="polite" className={styles.stage}>
-          {phase === "live" && <p>Payments on hold until the totals match.</p>}
+          {phase === "live" && <p>Check the count before settling up.</p>}
           {phase === "settling" && <p>Sam found a $5 chip. His cash-out goes from $25 to $30.</p>}
           {phase === "balancing" && <p>Both totals are $160. The table can settle up.</p>}
           {phase === "settled" && (
@@ -139,7 +139,7 @@ export default function HeroGameDemo() {
           </button>
           <button type="button" onClick={togglePlayback} aria-controls={stageId} aria-label={`${playLabel} demo`} className={styles.play}>
             <PlayIcon aria-hidden="true" size={15} />
-            {playLabel}
+            {playLabel} demo
           </button>
         </div>
         {phase === "balancing" && (
@@ -149,11 +149,15 @@ export default function HeroGameDemo() {
         )}
         <details className={styles.ledger}>
           <summary>View player ledger</summary>
-          <table>
-            <thead><tr><th scope="col">Player</th><th scope="col">In</th><th scope="col">Out</th></tr></thead>
-            <tbody>
+          <table role="table">
+            <thead><tr><th scope="col">Player</th><th scope="col">Buy-in</th><th scope="col">Cash-out</th></tr></thead>
+            <tbody role="rowgroup">
               {(reconciled ? corrected : players).map(({ name, totalIn, cashOut }) => (
-                <tr key={name}><th scope="row">{name}</th><td>${totalIn}</td><td>${cashOut}</td></tr>
+                <tr key={name} role="row">
+                  <th scope="row">{name}</th>
+                  <td><span aria-hidden="true">Buy-in</span>${totalIn}</td>
+                  <td><span aria-hidden="true">Cash-out</span>${cashOut}</td>
+                </tr>
               ))}
             </tbody>
           </table>

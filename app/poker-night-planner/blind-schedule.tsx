@@ -3,6 +3,7 @@ import Input from "@/components/ui/Input";
 import {
   blindFields, checkBlindPair, generateBlinds, MAX_BLIND, number, readWhole, type BlindSchedule, type BlindSettings, type Chip,
 } from "@/lib/poker-night-planner";
+import sheet from "@/components/paper-worksheet.module.css";
 import styles from "./planner.module.css";
 
 type BlindField = keyof BlindSettings;
@@ -63,7 +64,7 @@ export function BlindInputs({ draft, plan, onChange }: {
   onChange: (draft: BlindDraft) => void;
 }) {
   function renderField(field: BlindField) {
-    return <Input key={field} label={blindFields[field].label} value={draft[field]} inputMode="numeric" maxLength={12} hint={hints[field]} error={plan.errors[field]} onChange={(event) => onChange({ ...draft, [field]: event.target.value })} />;
+    return <Input key={field} className={`${sheet.paperInput} tabular-nums`} label={blindFields[field].label} value={draft[field]} inputMode="numeric" maxLength={12} hint={hints[field]} error={plan.errors[field]} onChange={(event) => onChange({ ...draft, [field]: event.target.value })} />;
   }
 
   return (

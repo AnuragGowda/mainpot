@@ -101,10 +101,10 @@ test("keeps the demo's dollar amounts and the feedback address readable at 320px
       await page.getByText("View player ledger").click();
       const table = page.getByRole("table");
       await expect(table).toHaveCSS("font-size", "28px");
-      const rows = table.getByRole("row");
-      await expect(rows).toHaveCount(5);
+      const rows = table.locator("tbody").getByRole("row");
+      await expect(rows).toHaveCount(4);
       await expectContentFits(rows);
-      const amount = rows.getByText("$60", { exact: true });
+      const amount = rows.getByRole("cell", { name: "$60", exact: true });
       await expect(amount).toHaveCSS("white-space", "nowrap");
       await expectContentFits(amount);
     } else if (path === "/feedback") {
@@ -135,4 +135,43 @@ test("reconciles the example manually and only then reveals direct payments", as
   await expect(demo.getByRole("button", { name: "Reset example" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(demo.getByRole("status")).toHaveText("$5 short");
+});
+
+test("returning home puts the named saved game before host and join", async ({ page, browserName }) => {
+  const name = "East Village Winter Poker Invitational";
+  await page.goto("/create");
+  await page.locator("#create-name").fill("Casey");
+  await page.locator("#create-game-name").fill(name);
+  await page.locator("#create-buy-in").fill("20");
+  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
+  const room = page.url();
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const resume = page.getByRole("button", { name: `Resume game ${name}` });
+  await expect(resume).toBeVisible();
+  await expectContentFits(resume);
+  await resume.focus();
+  // WebKit uses Option-Tab to include links in the default tab order.
+  const nextLink = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(nextLink);
+  await expect(page.getByRole("link", { name: "Host a game" })).toBeFocused();
+  await page.keyboard.press(nextLink);
+  await expect(page.getByRole("link", { name: "Join a table" })).toBeFocused();
+  await resume.press("Enter");
+  await expect(page).toHaveURL(room);
+});
+
+test("prints the edited calculator ledger and current result without worksheet controls", async ({ page }) => {
+  await openWorksheet(page);
+  await page.locator("#player-1").fill("Casey");
+  await page.getByRole("heading", { name: "Payment list" }).waitFor();
+  await page.emulateMedia({ media: "print" });
+  const worksheet = page.getByRole("region", { name: "Settlement worksheet" });
+  await expect(worksheet.getByText("Casey", { exact: true }).first()).toBeVisible();
+  await expect(worksheet.getByRole("listitem")).toContainText(/Player 2 pays Casey.*\$10\.00/);
+  await expect(worksheet.getByRole("button", { name: "Add player" })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "On this page" })).toBeHidden();
 });

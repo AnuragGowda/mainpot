@@ -137,7 +137,7 @@ export default function SelfHostPage() {
             You control where the game records live. For a shared instance, you also manage security, availability, backups, and upgrades.
           </p>
           <div className={`${styles.links} mt-3`}>
-            <a href={setupGuideUrl} target="_blank" rel="noreferrer">Technical setup guide</a>
+            <a href={setupGuideUrl} target="_blank" rel="noreferrer" className={styles.primary}>Open setup guide</a>
             <a href={GITHUB_URL} target="_blank" rel="noreferrer">Source and MIT License</a>
             <Link href="/create">Try the hosted app</Link>
           </div>
@@ -242,7 +242,7 @@ npm run dev`}</code></pre>
         </section>
 
       </main>
-      <SiteFooter />
+      <SiteFooter page="self-host" />
     </div>
   );
 }

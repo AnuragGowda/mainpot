@@ -107,7 +107,7 @@ for (const viewport of [...sizes, { width: 767, height: 844 }, { width: 768, hei
       const pause = demo.getByRole("button", { name: "Pause demo" });
       const replay = demo.getByRole("button", { name: "Replay demo" });
       const stage = demo.locator(`[id="${await play.getAttribute("aria-controls")}"]`);
-      const stageLabels = ["Payments on hold until the totals match.", "Sam found a $5 chip. His cash-out goes from $25 to $30.", "Both totals are $160. The table can settle up.", "Players send these payments directly."];
+      const stageLabels = ["Check the count before settling up.", "Sam found a $5 chip. His cash-out goes from $25 to $30.", "Both totals are $160. The table can settle up.", "Players send these payments directly."];
 
       async function expectPhase(index: number, status: string) {
         await expect(demo.getByRole("status")).toHaveText(status);

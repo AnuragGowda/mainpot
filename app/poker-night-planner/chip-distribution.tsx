@@ -6,6 +6,7 @@ import {
   distributeChips, formatValue, MAX_CHIPS, MAX_DENOMINATIONS, MAX_PLAYERS, MAX_STACK,
   number, readValue, readWhole, type Distribution, type GameFormat,
 } from "@/lib/poker-night-planner";
+import sheet from "@/components/paper-worksheet.module.css";
 import styles from "./planner.module.css";
 
 export type ChipDraft = { players: string; stack: string; rows: { id: number; value: string; quantity: string }[] };
@@ -97,7 +98,7 @@ export function ChipInputs({ draft, format, plan, summary, onFormat, onChange }:
         <legend className="mb-1.5 text-sm font-medium text-gray-700">Game format</legend>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2 text-sm">
           {(["cash", "tournament"] as const).map((option) => (
-            <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-(--ante-field-border) px-2 has-checked:border-gray-950 has-checked:bg-gray-100 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-gray-950 sm:px-3">
+            <label key={option} className={sheet.choice}>
               <input className="size-4 shrink-0 accent-gray-950" type="radio" name={`${prefix}-format`} checked={format === option} onChange={() => onFormat(option)} />
               {option === "cash" ? "Cash game" : "Tournament"}
             </label>
@@ -105,8 +106,8 @@ export function ChipInputs({ draft, format, plan, summary, onFormat, onChange }:
         </div>
       </fieldset>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] items-start gap-2 sm:gap-3">
-        <Input label="Players" inputMode="numeric" maxLength={12} value={draft.players} onChange={(event) => onChange({ ...draft, players: event.target.value })} error={errors.players} />
-        <Input label={cash ? "Buy-in per player" : "Starting stack"} prefix={cash ? "$" : undefined} inputMode={inputMode} maxLength={12} value={draft.stack} onChange={(event) => onChange({ ...draft, stack: event.target.value })} error={errors.stack} />
+        <Input className={sheet.paperInput} label="Players" inputMode="numeric" maxLength={12} value={draft.players} onChange={(event) => onChange({ ...draft, players: event.target.value })} error={errors.players} />
+        <Input className={`${sheet.paperInput} tabular-nums`} label={cash ? "Buy-in per player" : "Starting stack"} hint={cash ? undefined : "Points per player"} prefix={cash ? "$" : undefined} inputMode={inputMode} maxLength={12} value={draft.stack} onChange={(event) => onChange({ ...draft, stack: event.target.value })} error={errors.stack} />
       </div>
       {summary}
       <fieldset className="min-w-0">
@@ -116,16 +117,16 @@ export function ChipInputs({ draft, format, plan, summary, onFormat, onChange }:
           <div aria-hidden="true" className={`${styles.inventoryHead} mb-1.5 text-sm font-medium text-gray-700`}>
             <span>Chip value</span><span>Available</span>
           </div>
-          <div className="space-y-2">
+          <div>
             {draft.rows.map((row, i) => (
               <div key={row.id} className={styles.inventoryRow}>
                 <div className="min-w-0">
                   <span aria-hidden="true" className={styles.inventoryLabel}>Chip value</span>
-                  <Input id={`${prefix}-value-${row.id}`} className={cash ? styles.cashChipValue : "tabular-nums"} aria-label={`Denomination ${i + 1}`} inputMode={inputMode} prefix={cash ? "$" : undefined} maxLength={12} value={row.value} onChange={(event) => editRow(row.id, "value", event.target.value)} error={errors.rows[i].value} />
+                  <Input id={`${prefix}-value-${row.id}`} className={`${sheet.paperInput} tabular-nums`} aria-label={`Denomination ${i + 1}`} inputMode={inputMode} prefix={cash ? "$" : undefined} maxLength={12} value={row.value} onChange={(event) => editRow(row.id, "value", event.target.value)} error={errors.rows[i].value} />
                 </div>
                 <div className="min-w-0">
                   <span aria-hidden="true" className={styles.inventoryLabel}>Available</span>
-                  <Input className="tabular-nums" aria-label={`Available chips ${i + 1}`} inputMode="numeric" maxLength={12} value={row.quantity} onChange={(event) => editRow(row.id, "quantity", event.target.value)} error={errors.rows[i].quantity} />
+                  <Input className={`${sheet.paperInput} tabular-nums`} aria-label={`Available chips ${i + 1}`} inputMode="numeric" maxLength={12} value={row.quantity} onChange={(event) => editRow(row.id, "quantity", event.target.value)} error={errors.rows[i].quantity} />
                 </div>
                 <Button id={`${prefix}-remove-${row.id}`} variant="ghost" className="w-11 justify-self-end !p-0" aria-label={`Remove denomination ${i + 1}`} disabled={draft.rows.length === 1} onClick={() => removeRow(i)}>
                   <X aria-hidden="true" className="size-4" />

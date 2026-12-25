@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import HeroGameDemo from "@/components/HeroGameDemo";
-import DeferredResumeBanner from "@/components/DeferredResumeBanner";
+import HomeGameActions from "@/components/HomeGameActions";
 import LandingFaq from "@/components/LandingFaq";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
@@ -77,12 +77,8 @@ export default function HomePage() {
           <div className={styles.pitch}>
             <h1 id="home-heading">Settle up after poker night.</h1>
             <p className={styles.lead}>Track buy-ins, rebuys, and cash-outs. Spot the exact difference when totals are off, then see who pays whom. Players pay each other directly.</p>
-            <div className={styles.actions}>
-              <Link href="/create" className={styles.primary}>Host a game</Link>
-              <Link href="/join" className={styles.secondary}>Join a table</Link>
-            </div>
+            <HomeGameActions />
             <p className={styles.note}>Free to host or join. No account needed.</p>
-            <DeferredResumeBanner />
           </div>
           <HeroGameDemo />
         </section>
@@ -104,7 +100,7 @@ export default function HomePage() {
         </section>
         <LandingFaq />
       </main>
-      <SiteFooter />
+      <SiteFooter page="home" />
     </div>
   );
 }

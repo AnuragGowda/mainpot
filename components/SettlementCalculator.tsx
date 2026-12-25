@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import sheet from "./paper-worksheet.module.css";
 import Button from "@/components/ui/Button";
 import { formatCurrency, formatSignedNet, round2 } from "@/lib/format";
 import {
@@ -37,8 +38,7 @@ const initialPlayers: CalculatorPlayer[] = settlementExample.map(({ id, name, mo
   stacksOut: cashOut.toFixed(2),
 }));
 
-const inputClass =
-  "h-11 w-full rounded-lg border border-[var(--ante-field-border)] bg-white px-2 text-sm sm:px-3 text-gray-950 outline-none transition placeholder:text-[var(--ante-field-hint)] focus:border-gray-950 focus:ring-2 focus:ring-gray-950/10";
+const inputClass = sheet.field;
 
 export default function SettlementCalculator() {
   const [players, setPlayers] = useState(initialPlayers);
@@ -239,33 +239,33 @@ export default function SettlementCalculator() {
       aria-labelledby="calculator-heading"
       className="px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-950 sm:px-6 sm:py-6"
     >
-      <div className="mx-auto w-full max-w-6xl overflow-hidden rounded-xl border border-gray-300 bg-white">
-        <header className="flex flex-wrap items-center justify-between gap-x-4 border-b border-gray-300 px-4 py-3 sm:px-6">
+      <div className={`mx-auto w-full max-w-6xl ${sheet.worksheet}`}>
+        <header className={sheet.heading}>
           <div className="min-w-0">
             <h2 id="calculator-heading" className="text-lg font-semibold tracking-tight">Settlement worksheet</h2>
             <p className="mt-1 text-sm text-gray-600">
-              {usingExample ? "Example data · Edit any value to try it." : "Enter 0 for no buy-ins or no chips to cash out."} Nothing is saved.
+              {usingExample ? "Edit the example or clear it to enter your game." : "Enter 0 for no buy-ins or no chips to cash out."} Nothing is saved.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4 text-sm print:hidden">
             {usingExample && <Button variant="ghost" className="-ml-3 px-3 underline decoration-gray-400 underline-offset-4" onClick={clearExample}>Clear example</Button>}
-            <a href="#calculator-results" className="inline-flex min-h-11 items-center rounded-sm font-medium text-gray-700 underline decoration-gray-400 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950 lg:hidden">View payments ↓</a>
+            <a href="#calculator-results" className="inline-flex min-h-11 items-center rounded-sm bg-[#172c42] px-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950">Review results</a>
           </div>
         </header>
-        <div className="grid lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)]">
-          <div className="bg-white p-4 sm:p-6 lg:border-r lg:border-gray-300">
-            <div className="mb-3 hidden md:grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)_minmax(0,8.5rem)_2.75rem] gap-3 text-sm font-medium text-gray-700 md:grid">
+        <div className={sheet.grid}>
+          <div className={sheet.entries}>
+            <div className={sheet.entryHeader}>
               <span>Player</span>
               <span>Money in</span>
               <span>Final stack</span>
               <span className="sr-only">Remove player</span>
             </div>
 
-            <div className="space-y-3">
+            <div>
               {players.map((player, index) => (
                 <div
                   key={player.id}
-                  className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2 border-b border-gray-200 pb-3 md:grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)_minmax(0,8.5rem)_2.75rem] md:items-start md:gap-3 md:border-0 md:p-0"
+                  className={sheet.entry}
                 >
                   <div className="min-w-0">
                     <label
@@ -285,59 +285,68 @@ export default function SettlementCalculator() {
                       placeholder={`Player ${index + 1}`}
                       className={inputClass}
                     />
+                    <span className={sheet.printValue}>{player.name || `Player ${index + 1}`}</span>
                     {duplicateNameIds.has(player.id) && <p id={`player-name-error-${player.id}`} className="mt-1 text-xs text-red-700">Name already in use. Try adding an initial.</p>}
                   </div>
-                  <div className="col-span-2 row-start-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] items-start gap-2 md:contents">
+                  <div className={sheet.amounts}>
                     <div className="min-w-0">
                       <label
-                        className="mb-1.5 block text-sm font-medium text-gray-700 md:sr-only"
+                        className="font-medium"
                         htmlFor={`money-in-${player.id}`}
                       >
                         Money in
                       </label>
-                      <input
-                        id={`money-in-${player.id}`}
-                        inputMode="decimal"
-                        min="0"
-                        step="0.01"
-                        type="text"
-                        max={MAX_CURRENCY_AMOUNT}
-                        aria-invalid={Boolean(inputErrors[index].moneyIn)}
-                        aria-describedby={inputErrors[index].moneyIn ? `money-in-error-${player.id}` : undefined}
-                        value={player.moneyIn}
-                        onChange={(event) =>
-                          updatePlayer(player.id, "moneyIn", event.target.value)
-                        }
-                        placeholder="0.00"
-                        aria-label={`Money in for ${player.name || `player ${index + 1}`}`}
-                        className={`${inputClass} tabular-nums`}
-                      />
+                      <div className={sheet.money}>
+                        <span aria-hidden="true">$</span>
+                        <input
+                          id={`money-in-${player.id}`}
+                          inputMode="decimal"
+                          min="0"
+                          step="0.01"
+                          type="text"
+                          max={MAX_CURRENCY_AMOUNT}
+                          aria-invalid={Boolean(inputErrors[index].moneyIn)}
+                          aria-describedby={inputErrors[index].moneyIn ? `money-in-error-${player.id}` : undefined}
+                          value={player.moneyIn}
+                          onChange={(event) =>
+                            updatePlayer(player.id, "moneyIn", event.target.value)
+                          }
+                          placeholder="0.00"
+                          aria-label={`Money in for ${player.name || `player ${index + 1}`}`}
+                          className={inputClass}
+                        />
+                      </div>
+                      <span className={sheet.printValue}>{player.moneyIn ? `$${player.moneyIn}` : "—"}</span>
                       {inputErrors[index].moneyIn ? <p id={`money-in-error-${player.id}`} className="mt-1 text-xs text-red-700">{inputErrors[index].moneyIn}</p> : null}
                     </div>
                     <div className="min-w-0">
                       <label
-                        className="mb-1.5 block text-sm font-medium text-gray-700 md:sr-only"
+                        className="font-medium"
                         htmlFor={`stacks-out-${player.id}`}
                       >
                         Final stack
                       </label>
-                      <input
-                        id={`stacks-out-${player.id}`}
-                        inputMode="decimal"
-                        min="0"
-                        step="0.01"
-                        type="text"
-                        max={MAX_CURRENCY_AMOUNT}
-                        aria-invalid={Boolean(inputErrors[index].stacksOut)}
-                        aria-describedby={inputErrors[index].stacksOut ? `stacks-out-error-${player.id}` : undefined}
-                        value={player.stacksOut}
-                        onChange={(event) =>
-                          updatePlayer(player.id, "stacksOut", event.target.value)
-                        }
-                        placeholder="0.00"
-                        aria-label={`Final stack for ${player.name || `player ${index + 1}`}`}
-                        className={`${inputClass} tabular-nums`}
-                      />
+                      <div className={sheet.money}>
+                        <span aria-hidden="true">$</span>
+                        <input
+                          id={`stacks-out-${player.id}`}
+                          inputMode="decimal"
+                          min="0"
+                          step="0.01"
+                          type="text"
+                          max={MAX_CURRENCY_AMOUNT}
+                          aria-invalid={Boolean(inputErrors[index].stacksOut)}
+                          aria-describedby={inputErrors[index].stacksOut ? `stacks-out-error-${player.id}` : undefined}
+                          value={player.stacksOut}
+                          onChange={(event) =>
+                            updatePlayer(player.id, "stacksOut", event.target.value)
+                          }
+                          placeholder="0.00"
+                          aria-label={`Final stack for ${player.name || `player ${index + 1}`}`}
+                          className={inputClass}
+                        />
+                      </div>
+                      <span className={sheet.printValue}>{player.stacksOut ? `$${player.stacksOut}` : "—"}</span>
                       {inputErrors[index].stacksOut ? <p id={`stacks-out-error-${player.id}`} className="mt-1 text-xs text-red-700">{inputErrors[index].stacksOut}</p> : null}
                     </div>
                   </div>
@@ -346,19 +355,19 @@ export default function SettlementCalculator() {
                     onClick={() => removePlayer(player.id)}
                     disabled={players.length <= 2}
                     aria-label={`Remove ${player.name || `player ${index + 1}`}`}
-                    className="grid h-11 w-11 place-items-center rounded-lg text-gray-600 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 disabled:cursor-not-allowed disabled:opacity-30"
+                    className={`${sheet.remove} grid h-11 w-11 place-items-center text-gray-600 hover:bg-[#f2eadc] focus-visible:outline-2 disabled:opacity-30`}
                   >
                     <X aria-hidden className="h-4 w-4" />
                   </button>
                 </div>
               ))}
             </div>
-            <Button variant="secondary" className="mt-4" leftIcon={<Plus aria-hidden="true" className="size-4" />} onClick={addPlayer}>
+            <Button variant="ghost" className="mt-2 underline underline-offset-4" leftIcon={<Plus aria-hidden="true" className="size-4" />} onClick={addPlayer}>
               Add player
             </Button>
           </div>
 
-          <aside id="calculator-results" tabIndex={-1} aria-label="Settlement results" className="min-w-0 border-t border-gray-300 bg-(--ante-canvas) p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-950 sm:p-6 lg:border-t-0">
+          <aside id="calculator-results" tabIndex={-1} aria-label="Settlement results" className={`${sheet.result} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-950`}>
             {invalidInputs || incompleteAmounts ? (
               <p role="status" className="text-sm leading-6 text-gray-700">
                 {invalidInputs
@@ -387,7 +396,7 @@ export default function SettlementCalculator() {
                 </button>
               </div>
             ) : result.balanced ? (
-              <p role="status" className="flex items-center gap-2 border-b border-gray-300 py-4 font-semibold text-emerald-800">
+              <p role="status" className={`${sheet.status} flex items-center gap-2 py-3 font-semibold`}>
                 <Check aria-hidden="true" className="size-5 shrink-0" /> Totals match
               </p>
             ) : (
@@ -413,11 +422,7 @@ export default function SettlementCalculator() {
                   <fieldset className="min-w-0 space-y-2">
                     <legend className="sr-only">Discrepancy allocation</legend>
                     <label
-                      className={`block cursor-pointer rounded-lg border p-3 transition ${
-                        allocationMethod === "proportional"
-                          ? "border-gray-950 bg-white"
-                          : "border-gray-300 bg-transparent hover:bg-white/70"
-                      }`}
+                      className={sheet.allocation}
                     >
                       <span className="flex gap-3">
                         <input
@@ -438,11 +443,7 @@ export default function SettlementCalculator() {
                       </span>
                     </label>
                     <label
-                      className={`block cursor-pointer rounded-lg border p-3 transition ${
-                        allocationMethod === "selected"
-                          ? "border-gray-950 bg-white"
-                          : "border-gray-300 bg-transparent hover:bg-white/70"
-                      }`}
+                      className={sheet.allocation}
                     >
                       <span className="flex gap-3">
                         <input
@@ -463,11 +464,7 @@ export default function SettlementCalculator() {
                       </span>
                     </label>
                     <label
-                      className={`block cursor-pointer rounded-lg border p-3 transition ${
-                        allocationMethod === "custom"
-                          ? "border-gray-950 bg-white"
-                          : "border-gray-300 bg-transparent hover:bg-white/70"
-                      }`}
+                      className={sheet.allocation}
                     >
                       <span className="flex gap-3">
                         <input
@@ -495,7 +492,7 @@ export default function SettlementCalculator() {
                         <Users aria-hidden className="h-3.5 w-3.5" />
                         Select {affectedSide}
                       </legend>
-                      <div className="mt-2 divide-y divide-gray-200 rounded-xl border border-gray-300 bg-white px-3">
+                      <div className="mt-2 divide-y divide-gray-200 border-y border-gray-300">
                         {result.eligiblePlayers.map((player) => (
                           <label
                             key={player.playerId}
@@ -540,7 +537,7 @@ export default function SettlementCalculator() {
                       <p className="mt-2 text-sm leading-5 text-gray-600">
                         Assign {formatCurrency(discrepancyAmount)} without moving anyone past even.
                       </p>
-                      <div className="mt-2 divide-y divide-gray-200 rounded-xl border border-gray-300 bg-white px-3">
+                      <div className="mt-2 divide-y divide-gray-200 border-y border-gray-300">
                         {result.eligiblePlayers.map((player) => (
                           <label
                             key={player.playerId}
@@ -611,6 +608,7 @@ export default function SettlementCalculator() {
                     {`${result.transfers.length} ${result.transfers.length === 1 ? "payment" : "payments"}`}
                   </span>
                 </div>
+                <p className="mt-1 text-sm text-gray-700">Players send payments directly.</p>
                 {!result.balanced && (
                   <p className="mt-1 text-sm text-gray-700">
                     Includes the proposed {formatCurrency(discrepancyAmount)} adjustment.

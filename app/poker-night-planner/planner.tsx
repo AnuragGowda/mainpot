@@ -7,9 +7,9 @@ import Button from "@/components/ui/Button";
 import { formatChipCount, formatValue, type GameFormat } from "@/lib/poker-night-planner";
 import { BlindInputs, BlindTable, blindExample, formatDuration, planBlinds } from "./blind-schedule";
 import { ChipInputs, ChipTable, chipExample, planChips } from "./chip-distribution";
+import sheet from "@/components/paper-worksheet.module.css";
 import { HostGuide, HostSheet } from "./host-guide";
 
-const panel = "min-w-0 rounded-xl border border-(--ante-border) bg-(--ante-surface) p-4 sm:p-6";
 const sectionHeading = "text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl";
 const sectionLink = "inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-gray-700 underline decoration-gray-400 underline-offset-4 hover:text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950";
 
@@ -53,8 +53,8 @@ export default function Planner() {
 
         <section id="chip-distribution" aria-labelledby="chip-distribution-title">
           <h2 id="chip-distribution-title" className={sectionHeading}>Starting chip stacks</h2>
-          <div className="mt-3 grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
-            <div className={panel}>
+          <div className={`mt-3 ${sheet.worksheet} ${sheet.grid}`}>
+            <div className={sheet.plannerPane}>
               <ChipInputs
                 draft={draft}
                 format={format}
@@ -62,7 +62,7 @@ export default function Planner() {
                 onFormat={setFormat}
                 onChange={(next) => setDrafts((previous) => ({ ...previous, [format]: next }))}
                 summary={
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-(--ante-border) bg-(--ante-canvas) p-3">
+                  <div className={sheet.summary}>
                     <div className="min-w-0 flex-1 basis-40">
                       <p role="status" className="font-semibold wrap-anywhere tabular-nums">
                         {chips.distribution
@@ -76,7 +76,7 @@ export default function Planner() {
                             : "Complete the selected plan to print."}
                       </p>
                     </div>
-                    <Button variant="secondary" className="h-auto min-h-11 max-w-full py-2 text-left" leftIcon={<Printer aria-hidden="true" className="size-4 shrink-0" />} disabled={!canPrint} aria-describedby="planner-print-note" onClick={() => window.print()}>
+                    <Button className="h-auto min-h-11 max-w-full py-2 text-left" leftIcon={<Printer aria-hidden="true" className="size-4 shrink-0" />} disabled={!canPrint} aria-describedby="planner-print-note" onClick={() => window.print()}>
                       Print host sheet
                     </Button>
                   </div>
@@ -84,10 +84,10 @@ export default function Planner() {
               />
             </div>
             {chips.distribution && (
-              <section className={panel} aria-labelledby="stack-result-title">
+              <section className={sheet.result} aria-labelledby="stack-result-title">
                 <h3 id="stack-result-title" className="font-semibold">Starting stack split</h3>
                 <p className="mt-2 text-sm text-gray-600">{chips.players} equal stacks · {formatChipCount(chips.distribution.each)} each</p>
-                <div className="mt-4"><ChipTable distribution={chips.distribution} format={format} /></div>
+                <div className={`mt-3 ${sheet.scrollTable}`} role="region" aria-label="Starting chip counts" tabIndex={0}><ChipTable distribution={chips.distribution} format={format} /></div>
                 <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-(--ante-border) pt-3 text-sm">
                   <div className="min-w-0 flex-auto"><dt className="text-gray-600">Value dealt</dt><dd className="font-semibold wrap-anywhere tabular-nums">{formatValue(chips.distribution.dealtValue, format)}{cash ? "" : " pts"}</dd></div>
                   <div className="min-w-0 flex-auto"><dt className="text-gray-600">Value left</dt><dd className="font-semibold wrap-anywhere tabular-nums">{formatValue(chips.distribution.remainingValue, format)}{cash ? "" : " pts"}</dd></div>
@@ -103,11 +103,11 @@ export default function Planner() {
             <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-gray-700 group-open:rotate-180" />
           </summary>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">Use this schedule with your own tournament timer. Mainpot’s game rooms track cash games only.</p>
-          <div className="mt-4 grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
-            <div className={panel}>
+          <div className={`mt-4 ${sheet.worksheet} ${sheet.grid}`}>
+            <div className={sheet.plannerPane}>
               <BlindInputs draft={blindDraft} plan={blinds} onChange={setBlindDraft} />
             </div>
-            <section className={panel} aria-labelledby="blind-result-title">
+            <section className={sheet.result} aria-labelledby="blind-result-title">
               <h3 id="blind-result-title" className="font-semibold">Level-by-level plan</h3>
               <p role="status" className="mt-2 text-sm text-gray-600">
                 {blinds.schedule ? `${blinds.settings.levels} levels · ${formatDuration(blinds.schedule.playingMinutes)} of play · ${formatDuration(blinds.schedule.totalMinutes)} total` : blinds.message}
@@ -115,7 +115,7 @@ export default function Planner() {
               {blinds.schedule && (
                 <>
                   <p className="mt-1 text-sm text-gray-600">Start times are elapsed from the first hand.</p>
-                  <div className="mt-3"><BlindTable schedule={blinds.schedule} /></div>
+                  <div className={`mt-3 ${sheet.scrollTable}`} role="region" aria-label="Blind schedule table" tabIndex={0}><BlindTable schedule={blinds.schedule} /></div>
                 </>
               )}
             </section>
