@@ -271,14 +271,19 @@ test.describe("entry and calculator safeguards", () => {
     await expect(roster.locator("[aria-live=polite]")).toContainText("1 of 11 additional seats selected");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await expect(page.getByLabel("Your name", { exact: true })).toHaveValue("Casey");
+
     const name = page.getByLabel("New player", { exact: true });
     await name.press("Enter");
     await expect(name).toBeFocused();
-    await expect(name).toHaveAccessibleDescription("Enter your name.");
+    await expect(name).toHaveAccessibleDescription("Enter a player name.");
     const message = page.locator("#create-regular-error");
     await expect.poll(() => message.evaluate((element) => {
       const dock = document.querySelector('[data-focus-obstacle="bottom"]');
-      return Boolean(dock && element.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top);
+      const bounds = element.getBoundingClientRect();
+      return Boolean(dock && bounds.top >= 0 && bounds.bottom <= dock.getBoundingClientRect().top);
     })).toBe(true);
   });
 

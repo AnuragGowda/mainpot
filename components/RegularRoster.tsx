@@ -29,7 +29,7 @@ export default function RegularRoster({
   const full = selected.length >= MAX_REGULAR_SEATS;
 
   function addNewcomer() {
-    const nameError = validatePlayerName(newName);
+    const nameError = validatePlayerName(newName, "Enter a player name.");
     const key = lobbyNameKey(newName);
     if (nameError) {
       setError(nameError);
