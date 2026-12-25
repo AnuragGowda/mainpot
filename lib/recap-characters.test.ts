@@ -136,6 +136,20 @@ describe('game-derived captions', () => {
     expect(recapCaption(card)).toBe(`${card.title.join(' ')}. mainpot.app`);
   });
 
+  it('gives the Correspondent a duration line only when the record and settings allow it', () => {
+    const data = { ...patchPlayer(-120, 0), gameId: 'example-0', durationMinutes: 95 };
+    const card = getRecapCharacter(data, privateRecapShare, 'subject');
+    expect(card).toMatchObject({ kind: 'correspondent', line: '1h 35m from start to finish.', lineStat: 'duration' });
+    expect(recapCaption(card)).toBe('The Group Chat Correspondent. 1h 35m from start to finish. mainpot.app');
+    for (const { game, privacy, line } of [
+      { game: data, privacy: { ...privateRecapShare, showDuration: false }, line: '8 players at the table.' },
+      { game: { ...data, durationMinutes: undefined }, privacy: privateRecapShare, line: '8 players at the table.' },
+      { game: { ...data, playerCount: 1 }, privacy: privateRecapShare, line: '1 player at the table.' },
+    ]) {
+      expect(getRecapCharacter(game, privacy, 'subject')).toMatchObject({ line, lineStat: 'players' });
+    }
+  });
+
   it('writes the actual rebuy count when an Encore Artist is assigned', () => {
     for (const [count, label] of [[1, '1 rebuy'], [3, '3 rebuys']] as const) {
       const data = { ...patchPlayer(40, count), gameId: 'example-6', durationMinutes: 95 };

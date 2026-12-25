@@ -6,6 +6,7 @@ export interface RecapCharacter {
   kind: CharacterKind;
   title: string[];
   line: string;
+  lineStat?: 'players' | 'duration';
   result?: number;
 }
 
@@ -76,13 +77,16 @@ export function getRecapCharacter(data: RecapData, privacy: RecapPrivacy, player
     }
     case 'marathoner': return {
       kind, title: ['The Felt', 'Marathoner'],
-      line: `${formatDuration(duration!)} at the table.`, result,
+      line: `${formatDuration(duration!)} at the table.`, lineStat: 'duration', result,
     };
     case 'correspondent': return {
-      kind, title: ['The Group Chat', 'Correspondent'], line: tableLine, result,
+      kind, title: ['The Group Chat', 'Correspondent'], result,
+      ...(duration !== undefined && privacy.showDuration !== false && playerCount !== 1
+        ? { line: `${formatDuration(duration)} from start to finish.`, lineStat: 'duration' }
+        : { line: tableLine, lineStat: tableLine ? 'players' : undefined }),
     };
     case 'social': return {
-      kind, title: ['The Table', 'Celebrity'], line: tableLine, result,
+      kind, title: ['The Table', 'Celebrity'], line: tableLine, lineStat: tableLine ? 'players' : undefined, result,
     };
     case 'baron': return {
       kind, title: ['The Break-Even', 'Baron'], line: 'Even to the cent.', result,

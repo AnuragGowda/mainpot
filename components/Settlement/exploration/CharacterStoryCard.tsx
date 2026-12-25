@@ -32,11 +32,10 @@ const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterSt
   const noHiddenPlayers = privacy.hiddenPlayerIds.length === 0;
   const result = persona.result === undefined ? undefined : characterMoney(persona.result, true);
   const stats: { label: string; value: string }[] = [];
-  const usesPlayerCount = persona.kind === 'social' || persona.kind === 'correspondent';
-  if (!usesPlayerCount && privacy.showPlayerCount !== false && positiveCount(data.playerCount)) {
+  if (persona.lineStat !== 'players' && privacy.showPlayerCount !== false && positiveCount(data.playerCount)) {
     stats.push({ label: 'PLAYERS', value: String(data.playerCount) });
   }
-  if (persona.kind !== 'marathoner' && privacy.showDuration !== false && duration) {
+  if (persona.lineStat !== 'duration' && privacy.showDuration !== false && duration) {
     stats.push({ label: 'DURATION', value: formatDuration(duration) });
   }
   if (privacy.showDollarAmounts && privacy.showLosses && noHiddenPlayers && tableCents !== undefined && tableCents > 0) {
@@ -52,8 +51,11 @@ const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterSt
     result && `My net result ${result}`,
     ...stats.map(({ label, value }) => `${label.toLowerCase()} ${value}`),
   ].filter(Boolean).join('. ');
-  const statStart = result ? 1486 : 1400;
-  const artY = result ? 550 : stats.length ? 617 : 655;
+  const singleStat = result === undefined && stats.length === 1;
+  const noStats = result === undefined && stats.length === 0;
+  const scale = noStats ? 1.5 : singleStat ? 1.42 : 1.215;
+  const artY = result ? 550 : noStats ? 660 : singleStat ? 580 : 617;
+  const statStart = result ? 1486 : singleStat ? 1470 : 1400;
 
   return <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={RECAP_WIDTH} height={RECAP_HEIGHT} viewBox={`0 0 ${RECAP_WIDTH} ${RECAP_HEIGHT}`}
     role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : sharePreview ? description : `Mainpot poker night: ${title}`}
@@ -70,7 +72,7 @@ const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterSt
       {persona.title.map((line, index) => <tspan key={line} x="540" y={338 + index * 111}>{line}{index === 0 ? ' ' : ''}</tspan>)}
     </text>
     {persona.line && <text x="540" y="531" textAnchor="middle" fontSize="40" fill={muted}>{persona.line}</text>}
-    <g transform={`translate(54 ${artY}) scale(1.215)`} aria-hidden="true">
+    <g transform={`translate(${540 - 400 * scale} ${artY}) scale(${scale})`} aria-hidden="true">
       <RecapCharacterArt kind={persona.kind} direction={direction}/>
     </g>
     {result && <g transform="translate(80 1270)">

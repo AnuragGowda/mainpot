@@ -28,7 +28,7 @@ const examples = [
   { label: 'Hidden player', id: 'hidden', net: -120, duration: undefined, rebuys: 2, privacy: { ...initial, hiddenPlayerIds: ['subject'] } },
   { label: 'Hidden loss', id: 'hidden-loss', net: -0.005, duration: undefined, rebuys: 0, privacy: { ...initial, showLosses: false } },
   { label: 'Cent precision', id: 'cents', net: 1.005, duration: 95, rebuys: 0 },
-  { label: 'Long amount, missing duration', id: 'example-6', net: -123456789.12, duration: undefined, rebuys: 0 },
+  { label: 'Long amount, missing duration', id: 'example-6', net: -12_345_678_901_234.56, duration: undefined, rebuys: 0 },
   { label: 'Another positive finish', id: 'example-1', net: 245, duration: 95, rebuys: 0 },
 ];
 const controls = [

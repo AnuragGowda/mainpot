@@ -14,12 +14,22 @@ const poses: Record<CharacterKind, {
   tilt: number; arms: string; legs: string; left: Placement; right: Placement;
 }> = {
   mayor: { tilt: -8, arms: 'M-128-8Q-178 26-211-24M132 36Q183 104 211 57', legs: 'M328 454Q309 511 303 546M457 461Q482 507 485 546', left: [303,546,-2], right: [485,546,2] },
-  sponsor: { tilt: 8, arms: 'M-132 19Q-207 64-231 13M128 80Q194 117 188 60', legs: 'M331 464Q315 516 290 546M456 464Q475 512 480 546', left: [290,546,0], right: [480,546,0] },
+  sponsor: { tilt: 8, arms: 'M-132 19Q-207 64-231 13M128 83Q184 114 179 63', legs: 'M331 464Q315 516 290 546M456 464Q475 512 480 546', left: [290,546,0], right: [480,546,0] },
   baron: { tilt: 0, arms: 'M-131 13Q-184 55-217 4M131 13Q184 55 217 4', legs: 'M329 468Q333 514 350 546M470 468Q461 514 450 546', left: [350,546,0], right: [450,546,0] },
   social: { tilt: -13, arms: 'M-127-7Q-199 11-220-73M130 13Q198 58 189 106', legs: 'M329 451Q329 519 347 546M457 456Q495 513 534 544', left: [347,546,0], right: [534,544,-4] },
-  encore: { tilt: 10, arms: 'M-135 0Q-214 35-239-2M127 10Q188 46 224-28', legs: 'M329 462Q310 507 252 503M460 465Q453 522 458 546', left: [252,503,14], right: [458,546,0] },
+  encore: { tilt: 10, arms: 'M-135 0Q-206 46-229 8M127 10Q188 46 224-28', legs: 'M329 462Q310 507 252 503M460 465Q453 522 458 546', left: [252,503,14], right: [458,546,0] },
   marathoner: { tilt: 15, arms: 'M-129-22Q-197-51-189 18M129-27Q188 10 207-57', legs: 'M334 450Q270 484 240 515M450 463Q517 473 487 538', left: [240,515,-20], right: [487,538,-12] },
-  correspondent: { tilt: -5, arms: 'M-131-3Q-189-20-197-111M128 62Q177 96 208 59', legs: 'M331 456Q324 510 319 546M466 463Q473 505 496 546', left: [319,546,0], right: [496,546,0] },
+  correspondent: { tilt: -5, arms: 'M-131-3Q-189-20-197-111M128 62Q189 112 176 38', legs: 'M331 456Q324 510 319 546M466 463Q473 505 496 546', left: [319,546,0], right: [496,546,0] },
+};
+
+const expressions: Record<CharacterKind, string> = {
+  mayor: 'M-28-27Q0 8 29-27m-63 3 8-6m49-1 10 7',
+  sponsor: 'M-20-26Q-3-9 16-24',
+  baron: 'M-20-19q20 5 40 0',
+  social: 'M-17-22Q9-9 31-29m-6-3 7 5',
+  encore: 'M-31-30Q-1-12 32-34Q22 4-7 1Q-23-4-31-30Z',
+  marathoner: 'M-17-20q20-9 35-2',
+  correspondent: 'M-19-22q10 8 24 3',
 };
 
 function Shoe({ at: [x,y,angle], left }: { at: Placement; left?: boolean }) {
@@ -66,16 +76,17 @@ function PropsAndHands({ kind }: { kind: CharacterKind }) {
     </>;
     case 'sponsor': return <>
       <g transform="translate(-231 13) rotate(-8)" stroke={ink} strokeWidth="5" fill={paper}>
-        <path d="M-15 7Q-22-7-13-22L4-37Q12-40 16-31L10-23 37-26Q49-26 47-16Q46-11 37-9L14-3 6 9Z"/>
-        <path d="M-17 2 9 6 6 15-19 12Z"/>
-        <path d="M-69-30Q0-27 74-30L65-19Q-4-13-60-19Z" fill={buff}/>
-        {[0,1,2,3].map(i => <g key={i} transform={`translate(${i * -2} ${-37-i*12})`}>
-          <path d="M-31 0Q-30-8 0-8Q30-8 31 0V6Q28 12 0 12Q-28 12-31 6Z" fill={i % 2 ? buff : orange} strokeWidth="3"/>
-          <path d="M-20 2v5m19-5v6m20-7v5" stroke={paper} strokeWidth="3"/>
+        <path d="M-18 4Q-26-7-20-17Q-16-24-4-27H29Q39-26 39-16Q39-9 28-7L9-3 4 9Z"/>
+        <path d="M-20 1 8 6 5 17-22 12Z"/>
+        <path d="M-73-32H77L66-19Q0-13-62-19Z" fill={buff}/>
+        {[0,1,2,3].map(i => <g key={i} transform={`translate(${i * -2} ${-39-i*12})`}>
+          <path d="M-33 0Q-32-8 0-8Q32-8 33 0V6Q29 12 0 12Q-29 12-33 6Z" fill={i % 2 ? buff : orange} strokeWidth="3"/>
+          <path d="M-21 1v6m21-6v6m21-7v6" stroke={paper} strokeWidth="3"/>
         </g>)}
-        <path d="M-18-24Q-15-36-5-38Q4-38 4-30L1-22" fill={paper}/>
+        <path d="M23-14Q22-24 30-27L38-28Q37-37 44-39Q50-40 53-34L54-25Q53-17 45-16Z"/>
+        <path d="M32-20q7-3 13-3" fill="none" strokeWidth="3"/>
       </g>
-      <Hand at={[188,60,12]}/>
+      <Hand at={[179,63,159]}/>
     </>;
     case 'baron': return <>
       <Hand at={[-217,4,-47]} wave/>
@@ -86,12 +97,21 @@ function PropsAndHands({ kind }: { kind: CharacterKind }) {
       <Hand at={[189,106,150]}/>
     </>;
     case 'encore': return <>
-      <Hand at={[-239,-2,-91]} wave/>
-      <Grip at={[224,-28,27]}>
-        <path d="M-4-164H12V61H-4Z" fill={ink}/>
-        <path d="M-4-164Q4-173 12-164V-130H-4Z" fill={orange}/>
-        <path d="M-4 45H12V61H-4Z" fill={buff}/>
-      </Grip>
+      <g transform="translate(-229 8) rotate(-72)" fill={paper} stroke={ink} strokeWidth="5">
+        <path d="M-13 5Q-29-6-37-27Q-42-39-33-42Q-26-43-20-31L-10-22 2-36Q8-43 15-39Q22-35 16-27L10-21 29-29Q40-33 42-25Q45-17 35-13L17-5 12 7Z"/>
+        <path d="M-6-13Q2-20 13-17" fill="none" strokeWidth="3"/>
+        <path d="M-15 2 13 5 10 16-17 12Z"/>
+      </g>
+      <g transform="translate(224 -28) rotate(27)" fill={paper} stroke={ink} strokeWidth="5">
+        <path d="M-17 3Q-27-17-18-36Q-9-51 7-45L23-29 18-5 9 8Z"/>
+        <path d="M-19 0 13 5 9 17-20 11Z"/>
+        <rect x="-12" y="-168" width="24" height="231" rx="5" fill={ink}/>
+        <path d="M-12-163Q-12-169-6-169H5Q12-169 12-163V-132H-12Z" fill={orange}/>
+        <path d="M-12 45H12V58Q12 63 6 63H-6Q-12 63-12 58Z" fill={buff}/>
+        <path d="M11-36q16-4 19 7q12 5 4 16q-1 13-14 14L2-3q-9-2-7-10q-8-5-2-12q-4-8 4-11Z"/>
+        <path d="M-5-12q11 4 24 4M-5-25q10 4 17 4" fill="none" strokeWidth="3.5"/>
+        <path d="M-18-3Q-28-12-20-23Q-15-31-6-32Q2-33 5-27Q8-21 1-17L-8-12"/>
+      </g>
     </>;
     case 'marathoner': return <>
       <Hand at={[-189,18,132]}/>
@@ -103,13 +123,18 @@ function PropsAndHands({ kind }: { kind: CharacterKind }) {
       </Grip>
     </>;
     case 'correspondent': return <>
-      <Grip at={[-197,-111,-17]}>
-        <rect x="-27" y="-122" width="74" height="111" rx="13" fill={ink}/>
-        <rect x="-19" y="-111" width="58" height="76" rx="6" fill={buff} strokeWidth="2"/>
-        <path d="M-10-83H30V-65H10L2-57V-65H-10Z" fill={paper} strokeWidth="3"/>
-        <path d="M-2-73h22" stroke={orange} strokeWidth="4"/>
-      </Grip>
-      <Hand at={[208,59,77]}/>
+      <g transform="translate(-197 -111) rotate(-17)" fill={paper} stroke={ink} strokeWidth="5">
+        <path d="M-17 4Q-24-8-22-25L-20-49Q-17-60-7-54L13-35 27-16 16 2 9 9Z"/>
+        <path d="M-18 1 13 5 9 17-20 12Z"/>
+        <rect x="-28" y="-133" width="80" height="115" rx="13" fill={ink}/>
+        <rect x="-19" y="-122" width="62" height="77" rx="6" fill={buff} strokeWidth="2"/>
+        <path d="M-6-102H29M-6-89H19" stroke={ink} strokeWidth="4"/>
+        <path d="M1-32h22" stroke={buff} strokeWidth="3"/>
+        <path d="M52-68Q64-67 62-56L58-32Q56-21 48-19L36-21Q28-23 30-29Q23-35 30-42L44-48 48-61Q48-67 52-68Z"/>
+        <path d="M30-29 45-33M30-42l15-3" fill="none" strokeWidth="3.5"/>
+        <path d="M-16-5Q-28-13-24-25L-22-44Q-19-55-10-53Q-2-50-4-42L-6-30Q6-38 10-32Q16-25 7-20L-2-15"/>
+      </g>
+      <Hand at={[176,38,-29]}/>
     </>;
   }
 }
@@ -169,9 +194,6 @@ export default function RecapCharacterArt({kind, direction}: {kind:CharacterKind
         <path d={card} transform="translate(-4 7)" fill={ink}/>
         <path d={card} fill={paper} stroke={ink} strokeWidth="5"/>
         <path d="M-137 62Q-134 154 91 178L-111 187Q-147 188-147 152Z" fill={`url(#${id}-ink)`} opacity=".48"/>
-        <text x="-122" y="-123" fontFamily="Georgia,serif" fontSize="46" fontWeight="700" fill={ink}>A</text>
-        <g transform="rotate(180)"><text x="-122" y="-125" fontFamily="Georgia,serif" fontSize="42" fontWeight="700" fill={ink}>A</text></g>
-        <path d={kind === 'sponsor' ? heart : CHARACTER_SPADE} transform="translate(-119 -115) scale(1.15)" fill={ink}/>
       </>}
       <g clipPath={`url(#${id}-body)`}>
         {kind === 'mayor' && <>
@@ -193,14 +215,23 @@ export default function RecapCharacterArt({kind, direction}: {kind:CharacterKind
         <path d="M0 0Q31-28 65-22L40-3Z"/><path d="M0 0Q32-4 61 15L38 35Z"/>
       </g>}
       <Headwear kind={kind} pocket={pocket}/>
+      {!pocket && [false, true].map(flipped => {
+        const baseline = flipped && kind === 'encore' ? -90 : flipped && kind === 'mayor' ? -97 : -111;
+        return <g key={String(flipped)} transform={flipped ? 'rotate(180)' : undefined} fill={ink}>
+          <text x="-119" y={baseline} fontFamily="Georgia,serif" fontSize="40" fontWeight="700">A</text>
+          <path d={kind === 'sponsor' ? heart : CHARACTER_SPADE} transform={`translate(-116 ${baseline + 5}) scale(1.02)`}/>
+        </g>;
+      })}
       {kind === 'social' ? <path d="M-84-82Q-48-91-10-78L-17-46Q-50-31-73-49ZM10-78Q47-91 84-82L73-49Q50-31 17-46ZM-12-77h24v8h-24Z" fill={ink}/> : <>
-        {kind === 'encore' ? <path d="M-59-56q15-20 33 0" fill="none" stroke={ink} strokeWidth="6"/> : <ellipse cx={kind === 'correspondent' ? -48 : -40} cy="-58" rx="10" ry="21" fill={ink}/>}
-        <ellipse cx={kind === 'correspondent' ? 31 : 40} cy="-60" rx="10" ry="21" fill={ink}/>
+        {kind === 'encore' ? <path d="M-59-56q15-20 33 0" fill="none" stroke={ink} strokeWidth="6"/> : <ellipse cx={kind === 'correspondent' ? -53 : -40} cy="-58" rx="10" ry={kind === 'marathoner' ? 14 : 21} fill={ink}/>}
+        <ellipse cx={kind === 'correspondent' ? 25 : 40} cy="-60" rx="10" ry={kind === 'marathoner' ? 14 : 21} fill={ink}/>
       </>}
       {kind === 'correspondent' && <path d="M-10-61a30 30 0 1 0-60 0 30 30 0 1 0 60 0m20 0a30 30 0 1 0 60 0 30 30 0 1 0-60 0m-20 0q10-8 20 0" fill="none" stroke={ink} strokeWidth="5"/>}
-      {kind === 'baron' && <g fill="none" stroke={ink}><circle cx="40" cy="-60" r="30" strokeWidth="5"/><path d="M68-50q45 65 34 134" strokeWidth="3"/></g>}
-      <path d={kind === 'baron' ? 'M-20-19q20 5 40 0' : kind === 'correspondent' ? 'M-14-17q-5-14 8-17q13 2 9 17q-7 8-17 0Z' : 'M-26-30Q-1-9 26-31Q17 2-6-2Q-19-5-26-30Z'} fill={kind === 'baron' ? 'none' : ink} stroke={ink} strokeWidth="4"/>
-      <PropsAndHands kind={kind}/>
+      {kind === 'baron' && <g fill="none" stroke={ink}><circle cx="40" cy="-60" r="30" strokeWidth="5"/><path d="M68-50q37 61 17 126" strokeWidth="3"/></g>}
+      {kind === 'marathoner' && <path d="M-58-83l33 6m49-8 31-5" stroke={ink} strokeWidth="6"/>}
+      {kind === 'sponsor' && <path d="M-56-83q19-13 34-4" fill="none" stroke={ink} strokeWidth="5"/>}
+      <path d={expressions[kind]} fill={kind === 'encore' ? ink : 'none'} stroke={ink} strokeWidth="5"/>
+      <PropsAndHands key={kind} kind={kind}/>
     </g>
   </g>;
 }
