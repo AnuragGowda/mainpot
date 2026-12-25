@@ -307,14 +307,14 @@ test.describe("entry and calculator safeguards", () => {
     await expect(page.getByText(/that name is already used/i)).toBeVisible();
     await page.getByLabel("Your name").fill("Taylor");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
-    await expect(page.getByRole("button", { name: "Buy in · $20.00" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Request buy-in · $20.00" })).toBeVisible();
     expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
 
     await page.goto("/join");
     await page.getByLabel("Room code").fill(code);
     await page.getByRole("button", { name: "View table details" }).click();
     await page.getByRole("button", { name: "Join and request $20.00 buy-in" }).click();
-    await expect(page.getByRole("button", { name: "Buy in · $20.00" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Request buy-in · $20.00" })).toBeVisible();
     expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
 
     await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
@@ -323,10 +323,10 @@ test.describe("entry and calculator safeguards", () => {
     await page.getByLabel("Room code").fill(code);
     await page.getByRole("button", { name: "View table details" }).click();
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
-    await expect(page.getByRole("button", { name: "Buy in · $20.00" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Request buy-in · $20.00" })).toBeVisible();
     expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
-    await page.getByRole("button", { name: "Buy in · $20.00" }).click();
-    await page.getByRole("button", { name: "Add buy-in", exact: true }).click();
+    await page.getByRole("button", { name: "Request buy-in · $20.00" }).click();
+    await page.getByRole("button", { name: "Request buy-in", exact: true }).click();
     await expect(page.getByText("$20.00 awaiting host confirmation")).toBeVisible();
     const ledger = await readLocalLedger(page, code);
     expect(ledger.players.map((player) => player.name).sort()).toEqual(["Casey", "Jordan Doe", "Sam", "Taylor"]);

@@ -66,7 +66,7 @@ async function joinGame(page: import("@playwright/test").Page, gameUrl: string, 
 }
 
 async function expectAutomaticOpeningBuyIn(page: import("@playwright/test").Page) {
-  await expect(page.getByRole("button", { name: "Buy in · $20.00" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Request buy-in · $20.00" })).toHaveCount(0);
 }
 
 test("requires visitors to join before viewing an active game", async ({ browser }) => {
@@ -399,17 +399,17 @@ test("records a player's rebuy in the shared ledger", async ({ browser }) => {
 
     await expectAutomaticOpeningBuyIn(guest);
     await host.getByRole("button", { name: "Approve", exact: true }).click();
-    await guest.getByRole("button", { name: "Add a rebuy" }).click();
-    const rebuyDialog = guest.getByRole("dialog", { name: "Add a rebuy" });
+    await guest.getByRole("button", { name: "Request a rebuy" }).click();
+    const rebuyDialog = guest.getByRole("dialog", { name: "Request a rebuy" });
     await rebuyDialog.getByRole("spinbutton", { name: "Rebuy amount" }).fill("15");
     await rebuyDialog.getByText("Payment details", { exact: false }).click();
     await rebuyDialog.getByRole("checkbox", { name: "Someone else paid and I still owe them" }).check();
     await rebuyDialog.getByRole("combobox", { name: "Who advanced your rebuy?" }).click();
     await guest.getByRole("option", { name: "Casey" }).click();
-    await rebuyDialog.getByRole("button", { name: "Add rebuy" }).click();
+    await rebuyDialog.getByRole("button", { name: "Request rebuy" }).click();
 
     await expect(
-      guest.getByText("Rebuy and outstanding advance added", { exact: true }),
+      guest.getByText("Rebuy requested. Waiting for the host.", { exact: true }),
     ).toBeVisible({ timeout: 15_000 });
     const pending = host.getByRole("region", { name: "Needs approval" });
     await expect(pending.getByRole("listitem")).toHaveCount(1);

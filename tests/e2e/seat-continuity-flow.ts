@@ -99,7 +99,7 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
 
     await expect(guest.getByText("You left this game. Ask Casey to return your existing seat to the table.", { exact: true })).toHaveCount(0, { timeout: 15_000 });
     await expect(playerCard(guest, "Jordan")).toContainText("1 entry");
-    await expect(guest.getByRole("button", { name: "Add a rebuy", exact: true })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Request a rebuy", exact: true })).toBeVisible();
     await expect(guest.getByRole("button", { name: "Cash out", exact: true })).toBeVisible();
     await host.screenshot({
       path: test.info().outputPath("seat-continuity-restored.png"),

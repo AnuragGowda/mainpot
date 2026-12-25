@@ -216,7 +216,7 @@ test.describe("public local-mode experience", () => {
 
     await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toBeVisible();
     const acquisitionPrompt = page.getByRole("region", { name: "How did you hear about Mainpot?" });
-    const inviteButton = page.getByRole("button", { name: "Invite players" });
+    const inviteButton = page.getByRole("button", { name: "On this device" });
     await expect(acquisitionPrompt).toBeVisible();
     expect(await inviteButton.evaluate((invite, prompt) => Boolean(
       invite.compareDocumentPosition(prompt as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -271,10 +271,10 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByRole("heading", { name: "Friday test game" })).toBeVisible();
     await expect(page.getByText(roomCode, { exact: true })).toHaveCount(0);
     await expect(page.getByText("Room code", { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Invite players" }).click();
+    await page.getByRole("button", { name: "On this device" }).click();
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
-    await expect(inviteDialog).toContainText("cannot open it on another device");
-    await inviteDialog.getByRole("button", { name: "Close invite" }).click();
+    await expect(inviteDialog).toContainText("Use this device to play.");
+    await inviteDialog.getByRole("button", { name: "Close table details" }).click();
     await expect(page.getByText("Saved on this device · live sync is off")).toBeVisible();
 
     await expect(page.getByText("Pot", { exact: true }).locator("..").getByText("$20.00", { exact: true })).toBeVisible();
@@ -530,7 +530,7 @@ test.describe("public local-mode experience", () => {
     await page.locator("#create-buy-in").fill("20");
     await page.getByRole("button", { name: "Create game" }).click();
 
-    const invite = page.getByRole("button", { name: "Invite players" });
+    const invite = page.getByRole("button", { name: "On this device" });
     await expect(invite).toBeInViewport();
     const acquisition = page.getByRole("region", { name: "How did you hear about Mainpot?" });
     expect(await acquisition.evaluate((survey, button) => Boolean(
@@ -541,9 +541,10 @@ test.describe("public local-mode experience", () => {
     await invite.click();
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
     await expect(inviteDialog).toBeVisible();
-    await expect(inviteDialog.getByRole("button", { name: "Close invite" })).toBeFocused();
-    await expect(inviteDialog).toContainText("A QR code or shared link cannot open it on another device.");
+    await expect(inviteDialog.getByRole("button", { name: "Close table details" })).toBeFocused();
+    await expect(inviteDialog).toContainText("Player seats and the ledger are saved here. Use this device to play.");
     await expect(inviteDialog.getByRole("button", { name: "Copy code" })).toHaveCount(0);
+    await expect(inviteDialog.getByRole("button", { name: "Share invite" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(invite).toBeFocused();
 
