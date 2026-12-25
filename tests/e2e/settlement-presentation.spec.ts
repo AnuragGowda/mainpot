@@ -914,3 +914,35 @@ test("uses the bank player's two real obligations even when their game net is ze
   }
   await expect(personal.getByRole("checkbox")).toHaveCount(2);
 });
+
+test("wraps a long personal name by words beside a full-size payment action", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixture = earlyReviewGame([5, 35, 20], 0);
+  fixture.game.status = "ended";
+  const name = "Morgan Alexandra Fernández del Castillo";
+  fixture.players[1].name = name;
+  await seed(page, fixture);
+  const personal = page.getByRole("region", { name: "Your payments" });
+  const row = personal.getByRole("listitem").filter({ hasText: `You owe ${name}` });
+  const checkbox = row.getByRole("checkbox", { name: /^Mark sent: \$15\.00 from/ });
+  await expect(row.getByText("$15.00", { exact: true })).toBeVisible();
+  const recipient = row.locator("bdi");
+  const linesPerWord = await recipient.evaluate((element) => {
+    const text = element.firstChild!;
+    return [...text.textContent!.matchAll(/\S+/g)].map((match) => {
+      const range = document.createRange();
+      range.setStart(text, match.index);
+      range.setEnd(text, match.index + match[0].length);
+      return range.getClientRects().length;
+    });
+  });
+  expect(linesPerWord).toEqual([1, 1, 1, 1, 1]);
+  const target = (await checkbox.locator("..").boundingBox())!;
+  expect(target.width).toBeGreaterThanOrEqual(44);
+  expect(target.height).toBeGreaterThanOrEqual(44);
+  await checkbox.press("Space");
+  const marked = personal.getByRole("checkbox", { name: /^Marked sent: \$15\.00 from/ });
+  await expect(marked).toBeChecked();
+  await expect(marked).toBeFocused();
+  await noHorizontalScroll(page);
+});

@@ -193,9 +193,7 @@ export default function TransferList({
 
   return (
     <>
-      <ul className={personalSettlement
-        ? "divide-y divide-gray-200 rounded-lg border border-(--ante-border) bg-(--ante-surface)"
-        : actionsEnabled ? "divide-y divide-gray-200 border-y border-gray-200" : "divide-y divide-gray-100 rounded-xl border border-(--ante-border) bg-(--ante-surface) px-4"}>
+      <ul className={actionsEnabled ? "divide-y divide-gray-200 border-y border-gray-200" : "divide-y divide-gray-100 rounded-xl border border-(--ante-border) bg-(--ante-surface) px-4"}>
         {transfers.map((transfer) => {
           const key = settlementPaymentKey(mode, transfer);
           const settled = settledKeys.has(key);
@@ -218,7 +216,7 @@ export default function TransferList({
             : hasPersonalDirection && recipient ? "Record payment" : "Mark sent";
           const statusControl = canManage ? (
             <label
-              className={`flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait ${personalSettlement ? "border border-gray-300 px-[10px] py-[6px]" : "px-2"}`}
+              className={`flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait ${personalSettlement ? "min-w-11 py-[6px]" : ""}`}
               title={settled ? "Reopen payment" : statusLabel}
             >
               <input
@@ -267,12 +265,12 @@ export default function TransferList({
           }
           return (
             <li key={key} className={personalSettlement
-              ? "flex flex-wrap items-center gap-x-[12px] gap-y-2 px-[12px] py-3"
+              ? "flex flex-wrap items-center gap-x-[12px] gap-y-1 py-2"
               : "flex flex-wrap items-center gap-x-4 gap-y-1 py-2"}>
               <div className={personalSettlement
-                ? "min-w-0 flex-[1_1_7rem] space-y-0.5 text-base text-gray-950 md:min-w-[min(10rem,100%)] md:flex-[0_1_auto]"
+                ? "min-w-0 flex-[1_1_9rem] space-y-0.5 text-base text-gray-950 md:min-w-[min(10rem,100%)] md:flex-[0_1_auto]"
                 : "flex min-w-0 flex-[1_1_14rem] flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-base text-gray-900"}>
-                <span className={`min-w-0 font-medium wrap-anywhere ${personalSettlement ? "block" : ""}`}>{actionsEnabled ? direction : <><bdi>{transfer.from}</bdi> → <bdi>{transfer.to}</bdi></>}</span>
+                <span className={`min-w-0 font-medium ${personalSettlement ? "block wrap-break-word" : "wrap-anywhere"}`}>{actionsEnabled ? direction : <><bdi>{transfer.from}</bdi> → <bdi>{transfer.to}</bdi></>}</span>
                 <span className={`min-w-0 max-w-full font-semibold tabular-nums wrap-anywhere ${personalSettlement ? "block text-lg" : ""}`}>{formatCurrency(transfer.amount)}</span>
               </div>
               {statusControl}
