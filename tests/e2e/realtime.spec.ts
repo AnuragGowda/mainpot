@@ -97,7 +97,9 @@ test("requires visitors to join before viewing an active game", async ({ browser
     const form = guest.getByRole("form", { name: "Join a game" });
     await expect(form.getByText("Only tables saved in this browser work here. To join from another device, ask the host for a table with live sync.", { exact: true })).toHaveCount(0);
     await form.getByLabel("Your name", { exact: true }).fill("Jordan");
-    await form.getByLabel("Room code", { exact: true }).fill(new URL(host.url()).pathname.split("/").at(-1)!);
+    const roomCode = form.getByRole("textbox", { name: "Room code", exact: true });
+    await expect(roomCode).toHaveAccessibleDescription("Six characters like ABC234. No 0, 1, I or O.");
+    await roomCode.fill(new URL(host.url()).pathname.split("/").at(-1)!);
     await form.getByRole("button", { name: "View table details", exact: true }).click();
     const preview = guest.getByRole("region", { name: "Confirm table details" });
     await expect(preview.getByRole("heading", { name: "Realtime test game", exact: true })).toBeVisible();

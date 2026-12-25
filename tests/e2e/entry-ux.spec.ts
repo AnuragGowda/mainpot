@@ -455,7 +455,8 @@ test.describe("entry and calculator safeguards", () => {
     await expect(page.locator("#join-code")).toBeFocused();
     await expect(page.locator("#join-code")).toHaveValue(code);
     await expect(page.locator("#join-name")).toHaveValue("Jordan");
-    await expect(page.locator("#join-code")).toHaveAccessibleDescription(/Six characters/);
+    await expect(page.getByRole("textbox", { name: "Room code", exact: true }))
+      .toHaveAccessibleDescription("Six characters like ABC234. No 0, 1, I or O.");
     await page.locator("#join-code").fill("DEF234");
     await expect(preview).toHaveCount(0);
     await expect(page.getByRole("button", { name: "View table details" })).toBeVisible();
