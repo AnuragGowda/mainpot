@@ -30,7 +30,7 @@ export async function runGuestAccountTransfer(browser: Browser, baseURL: string)
     await resumed.getByLabel("Password", { exact: true }).fill(password);
     await resumed.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(resumed).toHaveURL(/dashboard/);
-    await resumed.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: "Resume game" }).click();
+    await resumed.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: /^Return to table / }).click();
     await expect(resumed).toHaveURL(gameUrl);
     await expect(resumed.locator("#join-prompt-name")).toHaveCount(0);
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toBeEnabled();

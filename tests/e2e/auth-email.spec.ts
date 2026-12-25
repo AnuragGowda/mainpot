@@ -49,7 +49,7 @@ test("confirms email, preserves guest ownership, signs in and recovers by email"
   await page.goto(await emailLink(request, email, messages));
   await expect(page).toHaveURL(dashboardUrl, { timeout: 20_000 });
   await expect(page.getByRole("region", { name: "Your unfinished games" })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: "Resume game" }).click();
+  await page.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: /^Return to table / }).click();
   await expect(page).toHaveURL(gameUrl);
   await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
   await page.goto("/dashboard");
@@ -72,7 +72,7 @@ test("confirms email, preserves guest ownership, signs in and recovers by email"
   await page.goto(await emailLink(request, email, messages));
   await expect(page).toHaveURL(dashboardUrl, { timeout: 20_000 });
   await expect(page.getByRole("region", { name: "Your unfinished games" })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: "Resume game" }).click();
+  await page.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: /^Return to table / }).click();
   await expect(page).toHaveURL(gameUrl);
   await expect(page.getByRole("region", { name: "At the table" }).getByRole("listitem")).toHaveCount(1);
   await expect(page.getByText("Pot", { exact: true }).locator("..")).toContainText("$20.00");

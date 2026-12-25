@@ -99,7 +99,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await expect(unfinished).toContainText("Recovery regression");
     expect(await resumed.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(resumed.viewportSize()!.width);
     await resumed.screenshot({ path: `docs/audits/2026-09-26/evidence/dashboard-resume-${resumed.viewportSize()!.width}.png`, fullPage: true });
-    await unfinished.getByRole("button", { name: "Resume game" }).click();
+    await unfinished.getByRole("button", { name: /^Return to table / }).click();
     await expect(resumed).toHaveURL(gameUrl);
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toBeVisible();
     await expect(resumed.locator("#join-prompt-name")).toHaveCount(0);
