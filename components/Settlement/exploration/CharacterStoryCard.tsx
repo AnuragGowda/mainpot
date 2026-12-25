@@ -84,18 +84,18 @@ const CharacterStoryCard = forwardRef<SVGSVGElement, Props>(function CharacterSt
     </g>
     {result && <g transform="translate(80 1270)">
       <rect width="920" height="174" rx="15" fill={ink}/>
-      <text x="40" y="52" fontSize="28" fontWeight="600" letterSpacing="2" fill={paper}>MY NET RESULT</text>
-      <text x="40" y="132" fontSize={Math.min(74, Math.floor(1260 / result.length))} fontWeight="700" fill={paper}>{result}</text>
+      <text x="40" y="57" fontSize="42" fontWeight="600" letterSpacing=".4" fill={paper}>MY NET RESULT</text>
+      <text x="40" y="138" fontSize={Math.min(74, Math.floor(1260 / result.length))} fontWeight="700" fill={paper}>{result}</text>
       <path d={persona.kind === 'sponsor' ? CHARACTER_HEART : CHARACTER_SPADE} transform="translate(814 49) scale(3.1)" fill={paper} opacity=".75"/>
     </g>}
     {stats.map(({ label, value }, index) => <g key={label} transform={`translate(${80 + (index % 2) * 476} ${statStart + Math.floor(index / 2) * 123})`}>
       <path d={stats.length === 1 ? "M0 0h920" : "M0 0h444"} stroke={rule} strokeWidth="2"/>
-      <text y="37" fontSize="28" fontWeight="600" letterSpacing="1.5" fill={muted}>{label}</text>
-      <text y="91" fontSize={Math.min(48, Math.floor(690 / value.length))} fontWeight="600" fill={ink}>{value}</text>
+      <text y="45" fontSize="42" fontWeight="600" letterSpacing=".4" fill={muted}>{label}</text>
+      <text y="101" fontSize={Math.min(48, Math.floor(690 / value.length))} fontWeight="600" fill={ink}>{value}</text>
     </g>)}
     <g transform="translate(78 1760)">
       <path d="M0 0h924" stroke={rule} strokeWidth="2"/>
-      <text x="924" y="66" textAnchor="end" fontSize="36" fontWeight="600" fill={ink}>mainpot.app</text>
+      <text x="924" y="69" textAnchor="end" fontSize="46" fontWeight="600" fill={ink}>mainpot.app</text>
     </g>
   </svg>;
 });
