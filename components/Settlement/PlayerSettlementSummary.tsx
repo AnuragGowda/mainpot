@@ -7,7 +7,7 @@ import type { SettlementPaymentTransfer } from "@/lib/settlement";
 import { settlementPaymentKey } from "@/lib/payments";
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import PaymentStatusNotice from "./PaymentStatusNotice";
-import TransferList, { lockedPaymentTrackingInstruction } from "./TransferList";
+import TransferList from "./TransferList";
 
 export interface PlayerSettlementSummaryProps {
   payments: SettlementPaymentTransfer[];
@@ -137,7 +137,7 @@ export default function PlayerSettlementSummary({
         {hasPayments ? (
           <div className="mt-3">
             {paymentStatus.canMutate ? (
-              <p className="mb-2 text-sm text-gray-700">{lockedPaymentTrackingInstruction}</p>
+              <p className="mb-2 text-sm text-gray-700">Check after you pay or get paid outside Mainpot. Uncheck to undo.</p>
             ) : null}
             {outgoing.length ? <PaymentGroups payments={outgoing} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} /> : null}
             {incoming.length ? (

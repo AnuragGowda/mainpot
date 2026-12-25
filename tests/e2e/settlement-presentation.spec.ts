@@ -10,7 +10,8 @@ const hostName = "Aleksandra Wiśniewska-Kowalczyk";
 const amount = MAX_CURRENCY_AMOUNT;
 const maxAmount = "$99,999,999.99";
 const total = "$599,999,999.94";
-const trackingHelp = "“Mark sent” records payments made outside Mainpot. Uncheck to undo.";
+const trackingHelp = "Check after you pay or get paid outside Mainpot. Uncheck to undo.";
+const tableTrackingHelp = "Check after players pay each other outside Mainpot. Uncheck to undo.";
 
 type SharedCard = { dataUrl: string; caption: string };
 
@@ -645,6 +646,7 @@ test.describe("early payment review", () => {
         await expect(ledger.getByText("Locked result Unavailable", { exact: true })).toBeVisible();
         await expect(ledger.getByText("Locked early cash-out payment details are unavailable.", { exact: true })).toBeVisible();
         await expect(ledger.getByText(/this player is even/i)).toHaveCount(0);
+        await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(0);
       }
     });
   }
@@ -703,6 +705,7 @@ test("wraps feedback scores and exposes every choice to the keyboard at 320px an
   await expect(personal).toContainText("No payment needed.");
   await expect(personal).toContainText("Your net result: $0.00");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(0);
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await page.getByText("How did game night go?", { exact: true }).click();
   const scores = page.getByRole("radiogroup", { name: "Ease of use score" }).getByRole("radio");
@@ -809,7 +812,7 @@ test.describe("locked table payment hierarchy", () => {
     await expect(personal.getByText("Status unavailable", { exact: true })).toHaveCount(2);
     await expect(personal.getByRole("checkbox")).toHaveCount(0);
     await expect(summary).toContainText("Payment status unavailable");
-    await expect(page.getByText(trackingHelp, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(0);
     await noHorizontalScroll(page);
   });
 });
@@ -827,23 +830,35 @@ for (const recipient of [false, true]) {
 
     const personal = page.getByRole("region", { name: "Your payments" });
     const ledger = page.getByTestId("payment-ledger");
-    const help = page.getByText(trackingHelp, { exact: true });
+    const summary = ledger.locator(":scope > summary");
+    const help = (recipient ? personal : ledger).getByText(recipient ? trackingHelp : tableTrackingHelp, { exact: true });
+    await expect(ledger).toHaveJSProperty("open", false);
     if (recipient) {
-      await expect(personal.getByText(trackingHelp, { exact: true })).toBeVisible();
+      await expect(help).toBeVisible();
+      await expect(personal).toContainText("Your net result: +$10.00");
     } else {
       await expect(personal.getByText(trackingHelp, { exact: true })).toHaveCount(0);
       await expect(help).toBeHidden();
     }
-    await ledger.locator(":scope > summary").press("Enter");
-    await expect(help).toHaveCount(1);
+    await summary.press("Enter");
+    await expect(ledger).toHaveJSProperty("open", true);
+    await expect(summary).toBeFocused();
+    await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(1);
     await expect(help).toBeVisible();
     const payment = (recipient ? personal : ledger).getByRole("checkbox", { name: /^Mark(?:ed)? sent:/ });
     await payment.press("Space");
     await expect(payment).toBeFocused();
     await expect(payment).toHaveAccessibleName(/^Marked sent: \$10\.00 from Player 3/);
+    await expect(payment).toBeChecked();
+    if (recipient) {
+      await expect(personal.getByRole("status")).toHaveText("All payments to you are marked sent.");
+      await expect(ledger.getByRole("checkbox")).toHaveCount(0);
+    }
     await expect(help).toBeVisible();
     await payment.press("Space");
     await expect(payment).toHaveAccessibleName(/^Mark sent: \$10\.00 from Player 3/);
+    await expect(payment).not.toBeChecked();
+    await expect(payment).toBeFocused();
     await noHorizontalScroll(page);
   });
 }

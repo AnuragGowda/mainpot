@@ -44,7 +44,7 @@ import PlayerSettlementSummary from "./PlayerSettlementSummary";
 import ReconciliationBar from "./ReconciliationBar";
 import SettlementSummary from "./SettlementSummary";
 import SettlementReviewPayments, { paymentRecordStatus, missingEarlyPaymentDetails } from "./SettlementReviewPayments";
-import TransferList, { lockedPaymentTrackingInstruction } from "./TransferList";
+import TransferList from "./TransferList";
 import LockedEarlyCashOuts from "./LockedEarlyCashOuts";
 import styles from "./Settlement.module.css";
 import { trackProductOpsEvent } from "@/lib/product-ops";
@@ -821,7 +821,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               </summary>
               <div className="space-y-4 border-t border-gray-200 p-3 sm:p-5">
                 {!currentPlayerId && paymentStatus.phase !== "known" ? <PaymentStatusNotice status={paymentStatus} /> : null}
-                {hasTableOnlyTracking ? <p className="text-sm text-gray-700">{lockedPaymentTrackingInstruction}</p> : null}
+                {hasTableOnlyTracking ? (
+                  <p className="text-sm text-gray-700">Check after players pay each other outside Mainpot. Uncheck to undo.</p>
+                ) : null}
                 <LockedEarlyCashOuts
                   cashOuts={lockedEarlyCashOuts}
                   payments={earlyCashOutPayments}
