@@ -89,13 +89,11 @@ test.describe("public local-mode experience", () => {
   test("shows the landing page and validates an incomplete game form", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { level: 1, name: "See who pays whom after poker night" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Settle up after poker night." })).toBeVisible();
     await expect(page).toHaveTitle(/Home Poker Buy-In Tracker/);
-    await expect(page.getByRole("link", { name: "Start a game", exact: true })).toHaveAttribute("href", "/create");
-    await expect(page.getByRole("link", { name: "Join a table", exact: true })).toHaveAttribute("href", "/join");
-    const closingCta = page.getByRole("region", { name: "Ready for your next poker night?" });
-    const hostLink = closingCta.getByRole("link", { name: "Host a game" });
+    const hostLink = page.getByRole("link", { name: "Host a game", exact: true });
     await expect(hostLink).toHaveAttribute("href", "/create");
+    await expect(page.getByRole("link", { name: "Join a table", exact: true })).toHaveAttribute("href", "/join");
     await hostLink.press("Enter");
     await expect(page).toHaveURL(/\/create$/);
 
@@ -106,13 +104,18 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByText("Enter an amount.", { exact: true })).toBeVisible();
   });
 
-  test("the footer artwork leaves the host link clickable", async ({ page }) => {
+  test("opens Join from the homepage and keeps footer destinations clickable", async ({ page }) => {
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    const link = page.getByRole("region", { name: "Ready for your next poker night?" }).getByRole("link", { name: "Host a game" });
-    await link.click();
-    await expect(page).toHaveURL(/\/create$/);
-    await expect(page.getByRole("button", { name: "Create game", exact: true })).toBeEnabled();
+    await page.getByRole("link", { name: "Join a table", exact: true }).click();
+    await expect(page).toHaveURL(/\/join$/);
+    await expect(page.getByRole("textbox", { name: "Room code" })).toBeVisible();
+    await page.goBack();
+    const footer = page.getByRole("navigation", { name: "Footer navigation" });
+    await expect(footer.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+    await footer.getByRole("link", { name: "Calculator", exact: true }).click();
+    await expect(page).toHaveURL(/\/poker-settlement-calculator$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
   test("keeps invalid buy-in text visible and explains how to correct it", async ({ page }) => {
