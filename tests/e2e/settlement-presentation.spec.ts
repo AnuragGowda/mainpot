@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { MAX_CURRENCY_AMOUNT } from "../../lib/currency-input";
 import type { GameSnapshot } from "../../lib/types";
@@ -236,7 +236,7 @@ for (const width of [320, 390, 1440]) {
       const amounts = dialog.getByRole("checkbox", { name: "Show amounts and losses" });
       const share = dialog.getByRole("button", { name: "Share game card" });
       const preview = dialog.getByRole("img");
-      const sensitive = /\$|MY NET RESULT|TABLE BUY-IN|Table Sponsor|funded event|left a little of my buy-in/i;
+      const sensitive = /\$|MY NET RESULT|TABLE BUY-IN|Table Sponsor|finished the game down/i;
       const names = /Private Settlement Table|Wiśniewska|OberhauserWettsten|SET234/;
       await expect(close).toBeFocused();
       await page.keyboard.press("Shift+Tab");
@@ -246,6 +246,13 @@ for (const width of [320, 390, 1440]) {
       await expect(preview).not.toHaveAccessibleName(sensitive);
       await expect(preview).not.toContainText(names);
       await expect(preview).toContainText("Mainpot");
+      const wordmark = await readFile("public/illustrations/mainpot-wordmark.svg", "utf8");
+      expect(await preview.locator('svg[viewBox="0 0 432 123.55"]').evaluate((svg, source) => {
+        const publicMark = new DOMParser().parseFromString(source, "image/svg+xml");
+        const geometry = (mark: Element | Document) => Array.from(mark.querySelectorAll("path"), (path) =>
+          [path.getAttribute("d"), path.getAttribute("transform"), path.getAttribute("fill")]);
+        return JSON.stringify(geometry(svg)) === JSON.stringify(geometry(publicMark));
+      }, wordmark)).toBe(true);
       expect((await preview.boundingBox())!.width).toBeGreaterThanOrEqual(270);
       const privateVector = await preview.evaluate((svg) => svg.innerHTML);
       await page.screenshot({ path: info.outputPath("recap-private.png") });

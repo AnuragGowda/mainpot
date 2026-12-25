@@ -135,9 +135,16 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     const thirdPlayer = page.getByLabel("Roster player 3", { exact: true });
     await expect(thirdPlayer).toBeFocused();
     await thirdPlayer.fill("Sam, Jr.");
-    await thirdPlayer.press("End");
-    await thirdPlayer.press("Enter");
-    await page.getByLabel("Roster player 4", { exact: true }).fill("王秀英");
+    await thirdPlayer.evaluate((element) => {
+      const field = element as HTMLTextAreaElement;
+      field.setSelectionRange(field.value.length, field.value.length);
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", "\n王秀英");
+      field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    });
+    const fourthPlayer = page.getByLabel("Roster player 4", { exact: true });
+    await expect(fourthPlayer).toBeFocused();
+    await expect(fourthPlayer).toHaveValue("王秀英");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: `docs/audits/2026-09-26/evidence/template-edit-${test.info().project.name}.png`, fullPage: true });
     await page.getByRole("button", { name: "Save", exact: true }).click();
