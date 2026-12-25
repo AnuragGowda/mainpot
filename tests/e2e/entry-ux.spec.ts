@@ -353,7 +353,7 @@ test.describe("entry and calculator safeguards", () => {
     await expect(preview).toContainText("Preview required");
     await expect(preview).toContainText("Casey");
     await expect(preview).toContainText("$37.00");
-    await expect(preview).toContainText("pending host approval");
+    await expect(preview).toContainText("The host approves buy-in requests.");
     await expect(page).toHaveURL(/\/join$/);
     await expect(page.getByRole("heading", { name: "Preview required" })).toBeFocused();
     await expect(page.getByLabel("Room code")).toHaveCount(0);

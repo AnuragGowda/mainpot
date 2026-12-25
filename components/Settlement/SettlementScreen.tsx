@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ChevronRight, X } from "lucide-react";
 import Badge from "@/components/ui/Badge";
@@ -125,7 +125,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     }
   }, [snapshot.game.status]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const currentStage = { mode, status: snapshot.game.status };
     const previousStage = previousStageRef.current;
     previousStageRef.current = currentStage;
@@ -133,14 +133,11 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       return;
     }
 
-    const frame = window.requestAnimationFrame(() => {
-      const heading = stageHeadingRef.current;
-      if (!heading) return;
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      heading.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
-      heading.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
+    const heading = stageHeadingRef.current;
+    if (!heading) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   }, [mode, snapshot.game.status]);
 
   useEffect(() => {

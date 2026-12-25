@@ -15,9 +15,9 @@ export default function GameSetupShell({
   return (
     <div className="min-h-screen">
       <SiteNav />
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-lg space-y-4 px-[clamp(16px,4.1vw,24px)] py-5 focus:outline-none sm:space-y-6 sm:py-10">
+      <main id="main-content" tabIndex={-1} className="@container mx-auto w-full max-w-lg space-y-4 px-[clamp(16px,4.1vw,24px)] py-5 focus:outline-none sm:space-y-6 sm:py-10">
         <header className="space-y-1.5">
-          <h1 className="app-display-title text-3xl sm:text-4xl">{title}</h1>
+          <h1 className="app-display-title wrap-anywhere text-2xl @min-[18rem]:text-3xl sm:text-4xl">{title}</h1>
           {description ? <p className="text-sm leading-6 text-gray-600 sm:text-base">{description}</p> : null}
         </header>
         {children}
