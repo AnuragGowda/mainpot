@@ -46,7 +46,7 @@ const emptyStats: UserStats = {
 
 function LoadingDashboard() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-[608px] px-[16px] py-10 sm:max-w-[624px] sm:px-[24px]">
       <div className="h-16 animate-pulse rounded-lg bg-(--ante-brand-tint)" />
       <div className="mt-8 h-48 animate-pulse border-y border-(--ante-border) bg-(--ante-surface)" />
     </div>
@@ -354,8 +354,8 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-(--ante-canvas)">
       <SiteNav />
-      <main tabIndex={-1} id="main-content" className="@container mx-auto w-full max-w-5xl px-[16px] py-8 wrap-anywhere sm:px-6 sm:py-12 [&_button]:min-h-11">
-        {!editing && <section className="flex flex-col gap-5 @min-[40rem]:flex-row @min-[40rem]:items-center @min-[40rem]:justify-between">
+      <main tabIndex={-1} id="main-content" className="@container mx-auto w-full max-w-[608px] px-[16px] py-8 wrap-anywhere sm:max-w-[624px] sm:px-[24px] sm:py-12 [&_button]:min-h-11">
+        {!editing && <section className="flex flex-col gap-5">
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <div className="hidden @min-[18rem]:block">
               <Avatar profile={profile} email={user.email} size="lg" />
@@ -406,7 +406,7 @@ export default function DashboardPage() {
             <form onSubmit={saveProfile} className="grid grid-cols-1 gap-5 @min-[36rem]:grid-cols-2">
               <Input id="profile-display-name" error={profileErrors.displayName} label="Display name" value={form.display_name} onChange={(event) => setForm({ ...form, display_name: event.target.value })} maxLength={PLAYER_NAME_MAX_LENGTH} />
               <Input id="profile-username" error={profileErrors.username} label="Username" prefix="@" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value.replace(/^@/, "") })} placeholder="pocketaces" maxLength={USERNAME_MAX_LENGTH} autoCapitalize="none" spellCheck={false} />
-              <Input label="Venmo" prefix="@" value={form.venmo_handle} onChange={(event) => setForm({ ...form, venmo_handle: event.target.value.replace(/^@/, "") })} placeholder="your-handle" />
+              <Input label="Venmo username" prefix="@" value={form.venmo_handle} onChange={(event) => setForm({ ...form, venmo_handle: event.target.value.replace(/^@/, "") })} />
               <Input id="profile-zelle" error={profileErrors.zelle} label="Zelle email or U.S. mobile number" value={form.zelle_handle} onChange={(event) => setForm({ ...form, zelle_handle: event.target.value })} hint="For a mobile number, use a format like (312) 555-1234." />
               <p className="col-span-full -mt-2 text-xs leading-5 text-gray-500">
                 Venmo and Zelle are optional. You review and send each payment yourself.
@@ -459,8 +459,8 @@ export default function DashboardPage() {
           </section>
         ) : null}
 
-        <div className={`mt-8 grid grid-cols-1 items-start gap-8 ${showHistory && showFriendsCard ? "@min-[52rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : ""}`}>
-          {showHistory ? <section aria-labelledby="history-title" className="w-full min-w-0 max-w-[576px]">
+        <div className="mt-8 space-y-8">
+          {showHistory ? <section aria-labelledby="history-title">
             <h2 id="history-title" className="app-display-title mb-4 text-xl @min-[18rem]:text-2xl">Game history</h2>
             <div className="border-y border-(--ante-border) bg-(--ante-surface)">
               {sectionErrors["Recent games"] ? <p className="px-5 py-8 text-sm text-gray-600">Game history is unavailable. Use Retry dashboard to load your results.</p> : games.length ? (
@@ -568,7 +568,7 @@ export default function DashboardPage() {
           </section> : null}
         </div>
 
-        <details className="mt-8 max-w-[576px] border-t border-(--ante-border) pb-0 open:pb-4">
+        <details className="mt-8 border-t border-(--ante-border) pb-0 open:pb-4">
           <summary className="app-touch-row cursor-pointer py-2 text-sm font-medium text-gray-800">Account data and deletion</summary>
           <p className="mt-3 text-sm leading-6 text-gray-600">Export your profile, templates, hosted game details, final results, friendships, invitations, and feedback.</p>
           <p className="mt-2 text-sm leading-6 text-gray-600">The export does not include detailed buy-in, cash-out, or payment ledgers. Support handles account deletion requests; deletion is not immediate.</p>

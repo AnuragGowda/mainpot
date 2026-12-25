@@ -85,52 +85,54 @@ export default function SiteNav() {
 
   return (
     <header className="app-site-nav relative top-0! z-30 border-b">
-      <div className="@container mx-auto flex min-h-[64px] w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[16px] py-[4px] sm:px-[24px]">
-        <BrandHomeLink />
+      <div className="@container mx-auto w-full max-w-6xl px-[16px] sm:px-[24px]">
+        <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-x-4 gap-y-1 py-[4px]">
+          <BrandHomeLink />
 
-        {hasAccount ? (
-          <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
-            <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-[4px]">
-              <Link href="/dashboard" aria-current={pathname === "/dashboard" ? "page" : undefined} className={`${navLink} inline-flex ${pathname === "/dashboard" ? activeLink : ""}`}>
-                Dashboard
-              </Link>
-              <Link href="/friends" aria-current={pathname === "/friends" ? "page" : undefined} className={`${navLink} inline-flex ${pathname === "/friends" ? activeLink : ""}`}>
-                Friends
-              </Link>
-              {!home && pathname !== "/dashboard" && pathname !== "/friends" && pathname !== "/create" && (
-                <Link href="/create" className={`${navLink} hidden @min-[36rem]:inline-flex`}>New game</Link>
+          {hasAccount ? (
+            <>
+              <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-[4px] @max-[25rem]:order-last @max-[25rem]:basis-full @min-[25rem]:ml-auto">
+                <Link href="/dashboard" aria-current={pathname === "/dashboard" ? "page" : undefined} className={`${navLink} inline-flex ${pathname === "/dashboard" ? activeLink : ""}`}>
+                  Dashboard
+                </Link>
+                <Link href="/friends" aria-current={pathname === "/friends" ? "page" : undefined} className={`${navLink} inline-flex ${pathname === "/friends" ? activeLink : ""}`}>
+                  Friends
+                </Link>
+                {!home && pathname !== "/dashboard" && pathname !== "/friends" && pathname !== "/create" && (
+                  <Link href="/create" className={`${navLink} hidden @min-[36rem]:inline-flex`}>New game</Link>
+                )}
+              </nav>
+              <div className="ml-auto @min-[25rem]:ml-0 @min-[25rem]:border-l @min-[25rem]:border-(--ante-border) @min-[25rem]:pl-2">
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={signingOut}
+                  aria-busy={signingOut}
+                  className={`${navLink} inline-flex underline decoration-gray-400 underline-offset-4 disabled:cursor-wait disabled:opacity-60`}
+                >
+                  {signingOut ? "Signing out…" : "Sign out"}
+                </button>
+              </div>
+            </>
+          ) : pathname === "/signin" ? null : ready ? (
+            <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-1">
+              {!home && (
+                <Link
+                  href={publicAction.href}
+                  className={`${navLink} ${entry ? "inline-flex" : "hidden @min-[17rem]:inline-flex"}`}
+                >
+                  <span className="hidden @min-[36rem]:inline">{publicAction.desktop}</span>
+                  <span className="@min-[36rem]:hidden">{publicAction.mobile}</span>
+                </Link>
               )}
-            </nav>
-            <div className="border-l border-(--ante-border) pl-2">
-              <button
-                type="button"
-                onClick={handleSignOut}
-                disabled={signingOut}
-                aria-busy={signingOut}
-                className={`${navLink} inline-flex underline decoration-gray-400 underline-offset-4 disabled:cursor-wait disabled:opacity-60`}
-              >
-                {signingOut ? "Signing out…" : "Sign out"}
-              </button>
-            </div>
-          </div>
-        ) : pathname === "/signin" ? null : ready ? (
-          <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-1">
-            {!home && (
-              <Link
-                href={publicAction.href}
-                className={`${navLink} ${entry ? "inline-flex" : "hidden @min-[17rem]:inline-flex"}`}
-              >
-                <span className="hidden @min-[36rem]:inline">{publicAction.desktop}</span>
-                <span className="@min-[36rem]:hidden">{publicAction.mobile}</span>
+              <Link href="/signin" className={`${navLink} inline-flex`}>
+                Sign in
               </Link>
-            )}
-            <Link href="/signin" className={`${navLink} inline-flex`}>
-              Sign in
-            </Link>
-          </nav>
-        ) : (
-          <span className="h-11 w-28 rounded-md bg-(--ante-brand-tint)" />
-        )}
+            </nav>
+          ) : (
+            <span className="h-11 w-28 rounded-md bg-(--ante-brand-tint)" />
+          )}
+        </div>
       </div>
       {signOutError ? (
         <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-red-700 sm:px-6">{signOutError}</p>
