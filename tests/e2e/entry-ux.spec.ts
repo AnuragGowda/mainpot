@@ -153,6 +153,26 @@ test.describe("entry and calculator safeguards", () => {
       }, code);
       await page.goto("/join");
     } else {
+      const user = {
+        id: "aeeec311-9e36-4896-a87c-1ea14bb20db1",
+        is_anonymous: true,
+        aud: "authenticated",
+        role: "authenticated",
+        app_metadata: {},
+        user_metadata: {},
+        created_at: "2026-01-01T00:00:00Z",
+      };
+      const exp = Math.floor(Date.now() / 1000) + 3600;
+      const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+      await page.route("**/auth/v1/signup", (route) => route.fulfill({ json: {
+        access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: user.id, role: user.role, exp })}.c3ludGhldGlj`,
+        token_type: "bearer",
+        refresh_token: "fixture",
+        expires_in: 3600,
+        expires_at: exp,
+        user,
+      } }));
+      await page.route("**/auth/v1/user", (route) => route.fulfill({ json: user }));
       await page.route("**/rest/v1/rpc/get_game_by_code", async (route) => {
         if (route.request().method() !== "POST") {
           await route.continue();
@@ -161,7 +181,7 @@ test.describe("entry and calculator safeguards", () => {
         const { input_code: roomCode } = route.request().postDataJSON();
         lookups.push(roomCode);
         await route.fulfill({
-          json: roomCode === code ? [{ code, name: title, status: "active", host_name: "Casey", buy_in_amount: 20 }] : [],
+          json: roomCode === code ? { code, name: title, status: "active", host_name: "Casey", buy_in_amount: 20 } : null,
         });
       });
     }

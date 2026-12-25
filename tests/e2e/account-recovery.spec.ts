@@ -40,16 +40,21 @@ for (const identity of ["absent", "guest", "signed-in", "unverified"] as const) 
       let finishVerification!: () => void;
       const verification = new Promise<void>((resolve) => { finishVerification = resolve; });
       const holdVerification = identity === "signed-in" && recovery === "failed";
+      const claimedTransfers: unknown[] = [];
       await context.route(`${fixtureApi.origin}/**`, async (route) => {
+        const path = new URL(route.request().url()).pathname;
         if (route.request().method() === "OPTIONS") {
           await route.fulfill({ status: 204, headers: {
             "access-control-allow-origin": "*",
             "access-control-allow-headers": "*",
           } });
-        } else if (new URL(route.request().url()).pathname === "/auth/v1/user") {
+        } else if (path === "/auth/v1/user") {
           if (holdVerification) await verification;
           const rejected = identity === "unverified";
           await route.fulfill({ status: rejected ? 403 : 200, json: rejected ? { message: "Fixture session rejected" } : user });
+        } else if (path === "/rest/v1/rpc/claim_anonymous_account_transfer") {
+          claimedTransfers.push(route.request().postDataJSON());
+          await route.fulfill({ json: [] });
         } else {
           await route.fulfill({ json: [] });
         }
@@ -60,7 +65,7 @@ for (const identity of ["absent", "guest", "signed-in", "unverified"] as const) 
       const retry = page.getByRole("button", { name: "Retry guest recovery" });
       const proceed = page.getByRole("button", { name: "Continue to your account" });
       const signIn = page.getByRole("button", { name: "Sign in", exact: true });
-      await page.goto(recovery === "plain" ? "/signin" : `/signin?account_recovery=${recovery}`);
+      await page.goto(recovery === "plain" ? "/signin" : `/signin?account_recovery=${recovery}&next=/terms`);
       if (holdVerification) {
         try {
           await expect(page.getByText("Checking your sign-in…")).toBeVisible();
@@ -80,7 +85,7 @@ for (const identity of ["absent", "guest", "signed-in", "unverified"] as const) 
           await expect(page.getByText("Retry recovery from the same browser where you played as a guest.")).toBeVisible();
         } else {
           await expect(retry).toHaveCount(0);
-          await expect(page.getByRole("alert")).toContainText("recovery window expired");
+          await expect(page.getByRole("main").getByRole("alert")).toContainText("recovery window expired");
         }
       } else {
         await expect(signIn).toBeEnabled();
@@ -97,6 +102,12 @@ for (const identity of ["absent", "guest", "signed-in", "unverified"] as const) 
       }
       expect(await page.evaluate(() => sessionStorage.getItem("mainpot_account_transfer")))
         .toBe(confirmed && recovery === "expired" ? null : "synthetic-pending-transfer");
+      expect(claimedTransfers).toEqual([]);
+      if (holdVerification) {
+        await retry.click();
+        await expect(page).toHaveURL(/\/terms$/);
+        expect(claimedTransfers).toEqual([{ input_token: "synthetic-pending-transfer" }]);
+      }
     });
   }
 }
