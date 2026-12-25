@@ -538,10 +538,18 @@ test.describe("public local-mode experience", () => {
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
     await expect(inviteDialog).toBeVisible();
     await expect(inviteDialog.getByRole("button", { name: "Close invite" })).toBeFocused();
-    await expect(inviteDialog).toContainText("add them from the player list on this device");
+    await expect(inviteDialog).toContainText("A QR code or shared link cannot open it on another device.");
     await expect(inviteDialog.getByRole("button", { name: "Copy code" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(invite).toBeFocused();
+
+    await invite.press("Enter");
+    await inviteDialog.getByRole("button", { name: "Add player", exact: true }).press("Enter");
+    await expect(inviteDialog).toHaveCount(0);
+    const addPlayer = page.getByRole("dialog", { name: "Add a player" });
+    await expect(addPlayer.getByRole("textbox", { name: "Player name" })).toBeFocused();
+    await addPlayer.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect(page.getByRole("region", { name: "At the table" }).getByRole("button", { name: "Add player" })).toBeFocused();
 
     await page.getByRole("button", { name: "Add a rebuy" }).click();
     const rebuyDialog = page.getByRole("dialog", { name: "Add a rebuy" });
