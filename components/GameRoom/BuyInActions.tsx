@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatCurrency } from "@/lib/format";
 import { randomUUID } from "@/lib/session";
 import ConfirmButton from "./ConfirmButton";
-import RoomAmountInput from "./RoomAmountInput";
+import RoomAmountInput, { moveAmountCaret } from "./RoomAmountInput";
 
 export interface BuyInActionsProps {
   game: Game;
@@ -240,6 +240,7 @@ export default function BuyInActions({
               min={0.01}
               step={0.01}
               inputMode="decimal"
+              onKeyDown={moveAmountCaret}
               error={rebuyAmount ? validateCurrencyAmount(rebuyAmount, { allowZero: false }) ?? undefined : undefined}
               value={rebuyAmount}
               onChange={(event) => setRebuyAmount(event.target.value)}

@@ -14,7 +14,7 @@ import { PLAYER_NAME_MAX_LENGTH } from "@/lib/name-validation";
 import { randomUUID } from "@/lib/session";
 import { calculateEarlyCashOutNet, getEarlyCashOutCarry } from "@/lib/settlement";
 import HostManagedSeatClaimLink from "./HostManagedSeatClaimLink";
-import RoomAmountInput from "./RoomAmountInput";
+import RoomAmountInput, { moveAmountCaret } from "./RoomAmountInput";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { restorePlayerToTable } from "@/lib/seat-recovery";
 import type { GameSnapshot, Player } from "@/lib/types";
@@ -237,6 +237,7 @@ function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: Ga
       ref={amountInput}
       label={mode === "buy-in" ? "Buy-in amount" : "Final stack"}
       inputMode="decimal"
+      onKeyDown={mode === "buy-in" ? moveAmountCaret : undefined}
       value={amount}
       error={buyInError}
       onChange={(event) => { setAmount(event.target.value); setBuyInError(""); setError(""); }}

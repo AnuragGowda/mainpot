@@ -1,7 +1,26 @@
 "use client";
 
-import type { Ref } from "react";
+import type { KeyboardEvent, Ref } from "react";
 import Input, { type InputProps } from "@/components/ui/Input";
+
+export function moveAmountCaret(event: KeyboardEvent<HTMLInputElement>) {
+  if ((event.key !== "Home" && event.key !== "End") || event.defaultPrevented
+    || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey
+    || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+
+  const field = event.currentTarget;
+  if (field.readOnly || field.disabled || field !== document.activeElement) return;
+
+  event.preventDefault();
+  const atStart = event.key === "Home";
+  if (field.selectionStart !== null) {
+    const offset = atStart ? 0 : field.value.length;
+    field.setSelectionRange(offset, offset);
+  } else {
+    // Number inputs expose their native caret through Selection, with no selection range property.
+    window.getSelection()?.modify?.("move", atStart ? "backward" : "forward", "lineboundary");
+  }
+}
 
 export default function RoomAmountInput({ className, ...props }: Omit<InputProps, "prefix"> & { ref?: Ref<HTMLInputElement> }) {
   return (

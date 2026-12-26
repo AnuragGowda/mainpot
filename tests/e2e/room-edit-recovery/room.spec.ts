@@ -108,23 +108,24 @@ async function failNextLedgerWrite(page: Page) {
   });
 }
 
-test.describe("room amount and seat recovery", () => {
-  test.beforeEach(async ({ page }) => {
-    // Headless mobile projects keep their device settings at this smaller CSS viewport.
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.addInitScript(() => {
-      if (document.documentElement) {
+async function useLargeRoomText(page: Page) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    if (document.documentElement) {
+      document.documentElement.style.fontSize = "200%";
+    } else {
+      const observer = new MutationObserver(() => {
+        if (!document.documentElement) return;
         document.documentElement.style.fontSize = "200%";
-      } else {
-        const observer = new MutationObserver(() => {
-          if (!document.documentElement) return;
-          document.documentElement.style.fontSize = "200%";
-          observer.disconnect();
-        });
-        observer.observe(document, { childList: true });
-      }
-    });
+        observer.disconnect();
+      });
+      observer.observe(document, { childList: true });
+    }
   });
+}
+
+test.describe("room amount and seat recovery", () => {
+  test.beforeEach(async ({ page }) => useLargeRoomText(page));
 
   test("pending correction associates the amount error, resets on cancel, and retries at the cent limit", async ({ page }) => {
     await openTable(page, true);
@@ -292,5 +293,160 @@ test.describe("room amount and seat recovery", () => {
     await expect(activity).toContainText(`${guest} removed ${host} from the table`);
     await expect(returnActions).toHaveCount(0);
     await expect(originalActions).toHaveCount(0);
+  });
+});
+
+async function tabTo(page: Page, target: Locator) {
+  for (let index = 0; index < 8; index++) {
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press("Tab");
+  }
+  await expect(target).toBeFocused();
+}
+
+async function settledAmountPosition(page: Page, field: Locator) {
+  // Capture after the browser's native Home/End animation would have completed.
+  await page.waitForTimeout(440);
+  await expectAmountError(field);
+  return field.evaluate((element) => {
+    const dialog = element.closest('dialog, [role="dialog"]');
+    const message = document.getElementById(element.getAttribute("aria-describedby") ?? "")!;
+    const fieldBounds = element.getBoundingClientRect();
+    const errorBounds = message.getBoundingClientRect();
+    function hit(target: Element, rect: DOMRect) {
+      const center = (rect.left + rect.right) / 2;
+      return [rect.top + 2, rect.bottom - 2].every((y) => target.contains(document.elementFromPoint(center, y)));
+    }
+    return {
+      documentTop: window.scrollY,
+      sheetTop: dialog?.scrollTop ?? null,
+      fieldHit: hit(element, fieldBounds),
+      errorHit: hit(message, errorBounds),
+    };
+  });
+}
+
+test.describe("room amount Home and End", () => {
+  for (const largeText of [false, true]) {
+    for (const editor of ["Pending", "Manage", "Activity", "Rebuy"]) {
+      test(`${editor} keeps the amount and its error in view at ${largeText ? "200% on 320px" : "default text"}`, async ({ page }) => {
+        if (largeText) await useLargeRoomText(page);
+        const seats = await openTable(page, editor !== "Manage");
+        const queue = page.getByRole("region", { name: "Needs approval" });
+        const activity = page.getByRole("region", { name: "Activity" });
+        let field: Locator;
+        let save: Locator;
+        let savedText: string;
+        if (editor === "Pending") {
+          await button(queue, /^Edit .*buy-in/).press("Enter");
+          field = queue.getByRole("textbox", { name: "Correct amount" });
+          save = button(queue, "Save and approve");
+          savedText = `to ${maxLabel} and confirmed it`;
+        } else if (editor === "Manage") {
+          await button(page, `Manage ${guest}`).press("Enter");
+          const sheet = page.getByRole("dialog", { name: `Manage ${guest}` });
+          field = sheet.getByRole("textbox", { name: "Buy-in amount" });
+          save = button(sheet, "Record buy-in");
+          savedText = `${guest} recorded a buy-in for ${maxLabel}`;
+        } else {
+          await button(queue, "Approve").click();
+          await expect(queue).toHaveCount(0);
+          if (editor === "Activity") {
+            await page.reload();
+            await button(activity, /^Actions for .* approved /).press("Enter");
+            await button(activity, "Edit buy-in").press("Enter");
+            field = activity.getByRole("spinbutton", { name: `Edit buy-in amount for ${guest}` });
+            save = button(activity, "Save");
+            savedText = `to ${maxLabel}`;
+          } else {
+            await seats.asGuest();
+            await button(page, "Request a rebuy").press("Enter");
+            const sheet = page.getByRole("dialog", { name: "Request a rebuy" });
+            field = sheet.getByRole("spinbutton", { name: "Rebuy amount" });
+            save = button(sheet, "Request rebuy");
+            savedText = `${guest} requested a rebuy for ${maxLabel}`;
+          }
+        }
+        await tabTo(page, field);
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.insertText(overLimit);
+        await tabTo(page, save);
+        await page.keyboard.press("Enter");
+        const start = await settledAmountPosition(page, field);
+        expect(start).toMatchObject({ fieldHit: true, errorHit: true });
+        for (const key of ["Home", "End"]) {
+          await page.keyboard.press(key);
+          expect(await settledAmountPosition(page, field)).toEqual(start);
+        }
+        await page.keyboard.press("Home");
+        await page.keyboard.insertText("2");
+        await expect(field).toHaveValue(`2${overLimit}`);
+        await page.keyboard.press("End");
+        await page.keyboard.insertText("3");
+        await expect(field).toHaveValue(`2${overLimit}3`);
+        await page.keyboard.press("Shift+ArrowLeft");
+        await page.keyboard.insertText("4");
+        await expect(field).toHaveValue(`2${overLimit}4`);
+
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.insertText(maxAmount);
+        await tabTo(page, save);
+        await page.keyboard.press("Enter");
+        await expect(activity).toContainText(savedText);
+        await expect(field).toHaveCount(0);
+        if (editor === "Rebuy") {
+          const open = button(page, "Request a rebuy");
+          await open.press("Enter");
+          await expect(field).toBeFocused();
+          await page.keyboard.press("Escape");
+          await expect(field).toHaveCount(0);
+          await expect(open).toBeFocused();
+        }
+      });
+    }
+  }
+
+  test("modified and composing keys pass through, and Home and End still navigate ordinary pages", async ({ page }) => {
+    async function observeNavigationKeys(field: Locator) {
+      await field.evaluate((element) => {
+        window.addEventListener("keydown", (event) => {
+          if (event.target === element && (event.key === "Home" || event.key === "End")) {
+            element.setAttribute("data-last-key-cancelled", String(event.defaultPrevented));
+          }
+        });
+      });
+    }
+    await page.goto("/create");
+    const gameName = page.locator("#create-game-name");
+    await gameName.fill("Keyboard navigation");
+    await observeNavigationKeys(gameName);
+    await page.keyboard.press("Home");
+    await expect(gameName).toHaveAttribute("data-last-key-cancelled", "false");
+
+    await openTable(page, true);
+    const queue = page.getByRole("region", { name: "Needs approval" });
+    await button(queue, /^Edit .*buy-in/).press("Enter");
+    const amount = queue.getByRole("textbox", { name: "Correct amount" });
+    await tabTo(page, amount);
+    await observeNavigationKeys(amount);
+    for (const key of ["Shift+Home", "Control+End", "Alt+Home", "Meta+End"]) {
+      await amount.evaluate((element) => element.removeAttribute("data-last-key-cancelled"));
+      await page.keyboard.press(key);
+      await expect(amount).toHaveAttribute("data-last-key-cancelled", "false");
+    }
+    await amount.evaluate((element) => {
+      element.removeAttribute("data-last-key-cancelled");
+      element.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "Home", bubbles: true, cancelable: true, isComposing: true,
+      }));
+    });
+    await expect(amount).toHaveAttribute("data-last-key-cancelled", "false");
+
+    await page.goto("/privacy");
+    await page.keyboard.press("End");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    await page.waitForTimeout(440);
+    await page.keyboard.press("Home");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   });
 });

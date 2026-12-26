@@ -8,7 +8,7 @@ import { randomUUID } from "@/lib/session";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import ConfirmButton from "./ConfirmButton";
-import RoomAmountInput from "./RoomAmountInput";
+import RoomAmountInput, { moveAmountCaret } from "./RoomAmountInput";
 
 export interface ActivityFeedProps {
   snapshot: GameSnapshot;
@@ -323,7 +323,7 @@ export default function ActivityFeed({
                         event.preventDefault();
                         if (!savingId) void saveEdit(buyIn.id);
                       }}>
-                        <RoomAmountInput ref={amountInput} aria-label={`Edit ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} amount for ${subject?.name ?? "player"}`} type="number" min={0.01} step={0.01} inputMode="decimal" value={editValue} error={amountError} onChange={(event) => {
+                        <RoomAmountInput ref={amountInput} aria-label={`Edit ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} amount for ${subject?.name ?? "player"}`} type="number" min={0.01} step={0.01} inputMode="decimal" onKeyDown={moveAmountCaret} value={editValue} error={amountError} onChange={(event) => {
                           const next = event.target.value;
                           if (next !== editValue) setEditOperationKey(randomUUID());
                           setEditValue(next);

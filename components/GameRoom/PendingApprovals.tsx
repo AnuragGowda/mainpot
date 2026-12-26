@@ -10,6 +10,7 @@ import { formatCurrency } from "@/lib/format";
 import { randomUUID } from "@/lib/session";
 import type { GameSnapshot } from "@/lib/types";
 import ConfirmButton from "./ConfirmButton";
+import { moveAmountCaret } from "./RoomAmountInput";
 
 interface PendingApprovalsProps {
   snapshot: GameSnapshot;
@@ -259,6 +260,7 @@ export default function PendingApprovals({
                         label="Correct amount"
                         type="text"
                         inputMode="decimal"
+                        onKeyDown={moveAmountCaret}
                         className="px-[12px] tabular-nums"
                         value={amount}
                         error={amountError}
