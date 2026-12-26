@@ -184,6 +184,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const [trackingFirstGame, setTrackingFirstGame] = useState<string | null>(null);
   const trackingLayoutChosenFor = useRef<string | null>(null);
   const paymentLedgerRef = useRef<HTMLDetailsElement>(null);
+  const trackingRetryFocus = useRef<{ gameId: string; button: HTMLButtonElement } | null>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
   const entryFooterRef = useRef<HTMLDivElement>(null);
   const previousStageRef = useRef<{ mode: SettlementMode; status: GameStatus } | null>(null);
@@ -388,8 +389,10 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     snapshot.game.id,
     isEnded || reviewingEarlyPayments,
   );
-  const hasTableOnlyTracking = isHost && paymentStatus.canMutate && personalPayments.length > 0
+  const isTableOnlyHost = isHost && personalPayments.length > 0
     && !personalPayments.some(({ transfer }) => isPlayerInTransfer(transfer, currentPlayerId));
+  const hasTableOnlyTracking = isTableOnlyHost && paymentStatus.canMutate;
+  const canRestoreTrackingRetryFocus = isEnded && isTableOnlyHost && !hasMissingEarlyDetails;
   const settledPlanPaymentCount = activeTabTransfers.filter((transfer) =>
     paymentStatus.settledKeys.has(settlementPaymentKey(displayedTab, transfer))
   ).length;
@@ -407,16 +410,43 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
 
   useLayoutEffect(() => {
     const ledger = paymentLedgerRef.current;
-    if (!ledger || !isHost || paymentStatus.phase === "loading"
+    if (!ledger || !isHost || paymentStatus.phase !== "known"
       || trackingLayoutChosenFor.current === snapshot.game.id) return;
-    // Pick an order once, before status controls are used. A manual opening
-    // or keyboard focus during loading takes precedence over prioritizing the ledger.
+    // Only a reliable read can choose the order. Ledger interaction during
+    // loading or recovery takes precedence over prioritizing it.
     trackingLayoutChosenFor.current = snapshot.game.id;
     if (hasTableOnlyTracking && !hasMissingEarlyDetails && remainingPaymentCount > 0
-      && !ledger.open && !ledger.contains(document.activeElement)) {
+      && window.location.hash !== "#payment-ledger" && !ledger.open) {
       setTrackingFirstGame(snapshot.game.id);
     }
   }, [hasMissingEarlyDetails, hasTableOnlyTracking, isHost, mode, paymentStatus.phase, remainingPaymentCount, snapshot.game.id]);
+
+  function retryTrackingStatus() {
+    const focused = document.activeElement;
+    trackingRetryFocus.current = paymentStatus.phase === "unavailable"
+      && focused instanceof HTMLButtonElement
+      && focused.closest('[aria-labelledby="your-settlement-heading"]')
+      ? { gameId: snapshot.game.id, button: focused }
+      : null;
+    paymentStatus.retry();
+  }
+
+  useEffect(() => {
+    if (!canRestoreTrackingRetryFocus || !trackingRetryFocus.current || paymentStatus.phase === "loading") return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const retry = trackingRetryFocus.current;
+      trackingRetryFocus.current = null;
+      // If Retry was removed, replace only the focus lost from that control.
+      if (!retry || retry.gameId !== snapshot.game.id || retry.button.isConnected
+        || document.activeElement !== document.body || !document.hasFocus()) return;
+      const target = paymentStatus.phase === "known"
+        ? paymentLedgerRef.current?.querySelector<HTMLElement>(":scope > summary")
+        : document.querySelector<HTMLElement>('[aria-labelledby="your-settlement-heading"] [role="alert"] button');
+      target?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [canRestoreTrackingRetryFocus, paymentStatus.phase, snapshot.game.id]);
 
   const status = statusMeta[snapshot.game.status];
   const guestExpiry = snapshot.game.host_is_anonymous && snapshot.game.expires_at
@@ -586,7 +616,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       currentPlayerId={currentPlayerId}
       beforeDiscrepancyNet={currentPlayerNetBeforeDiscrepancy}
       finalNet={currentPlayerFinalNet}
-      paymentStatus={paymentStatus}
+      paymentStatus={canRestoreTrackingRetryFocus ? { ...paymentStatus, retry: retryTrackingStatus } : paymentStatus}
       hasTableOnlyTracking={hasTableOnlyTracking}
       quiet={trackingFirst && hasTableOnlyTracking && !hasMissingEarlyDetails}
       hasMissingPaymentDetails={earlyCashOutsMissingDetails.some((cashOut) =>
@@ -891,6 +921,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
             <details
               id="payment-ledger"
               ref={paymentLedgerRef}
+              onFocusCapture={() => { trackingLayoutChosenFor.current = snapshot.game.id; }}
               data-testid="payment-ledger"
               className="group/ledger rounded-xl border border-(--ante-border) bg-(--ante-surface)"
             >

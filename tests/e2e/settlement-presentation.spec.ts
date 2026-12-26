@@ -1175,3 +1175,75 @@ test("wraps a long personal name by words beside a full-size payment action", as
   await expect(marked).toBeFocused();
   await noHorizontalScroll(page);
 });
+
+test.describe("first reliable host tracking read", () => {
+  test.use({ viewport: { width: 320, height: 720 }, reducedMotion: "reduce" });
+
+  for (const initialRead of ["success", "delayed", "retry", "ledger focus"] as const) {
+    test(`chooses the host ledger order after ${initialRead}`, async ({ page, baseURL }, info) => {
+      const origin = new URL(baseURL!).origin;
+      await page.route("**/*", (route) =>
+        new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+      const fixture = earlyReviewGame([20, 30, 10], 0);
+      fixture.game.status = "ended";
+      const statusKey = `ante_settlement_payments_${gameId}`;
+      await page.addInitScript(({ initialRead, statusKey }) => {
+        if (initialRead === "delayed" || initialRead === "ledger focus") {
+          Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+        }
+        if (initialRead === "retry") localStorage.setItem(statusKey, "unreadable");
+      }, { initialRead, statusKey });
+      await seed(page, fixture);
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      const ledger = page.getByTestId("payment-ledger");
+      const summary = ledger.locator(":scope > summary");
+      const personal = page.getByRole("region", { name: "Your payments" });
+      const retry = personal.getByRole("button", { name: "Retry payment status" });
+      const recap = page.getByRole("button", { name: "Customize and share your game card" });
+
+      if (initialRead === "retry") {
+        await expect(summary).toContainText("Payment status unavailable");
+        await expect(summary).not.toContainText("unmarked");
+        expect(await ledgerPrecedesPersonal(ledger)).toBe(false);
+        await retry.press("Enter");
+        await expect(retry).toBeFocused();
+        await expect(summary).toContainText("Payment status unavailable");
+        await expect(summary).not.toContainText("unmarked");
+        expect(await ledgerPrecedesPersonal(ledger)).toBe(false);
+        await page.evaluate((key) => localStorage.removeItem(key), statusKey);
+        await retry.press("Enter");
+        await expect(summary).toBeFocused();
+      } else if (initialRead !== "success") {
+        await expect(summary).toContainText("Checking payment status");
+        await expect(summary).not.toContainText("unmarked");
+        expect(await ledgerPrecedesPersonal(ledger)).toBe(false);
+        if (initialRead === "ledger focus") {
+          await summary.focus();
+          await recap.focus();
+        }
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+          window.dispatchEvent(new Event("online"));
+        });
+      }
+
+      await expect(summary).toContainText("Track 1 unmarked payment");
+      await expect.poll(() => ledgerPrecedesPersonal(ledger)).toBe(initialRead !== "ledger focus");
+      await expect(ledger).toHaveJSProperty("open", false);
+      if (initialRead === "ledger focus") await expect(recap).toBeFocused();
+      await noHorizontalScroll(page);
+      await page.screenshot({ path: info.outputPath("host-first-reliable-read.png"), scale: "css" });
+
+      await summary.press("Enter");
+      const payment = ledger.getByRole("checkbox", { name: /sent: \$10\.00 from Player 3/ });
+      await expect(payment).toHaveCount(1);
+      await payment.press("Space");
+      await expect(payment).toBeChecked();
+      await expect(payment).toBeFocused();
+      await payment.press("Space");
+      await expect(payment).not.toBeChecked();
+      await expect(payment).toBeFocused();
+      expect(await ledgerPrecedesPersonal(ledger)).toBe(initialRead !== "ledger focus");
+    });
+  }
+});
