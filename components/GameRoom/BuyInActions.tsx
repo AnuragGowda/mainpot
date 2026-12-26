@@ -121,6 +121,7 @@ export default function BuyInActions({
 }: BuyInActionsProps) {
   const [rebuyOpen, setRebuyOpen] = useState(false);
   const [rebuyAmount, setRebuyAmount] = useState(String(game.buy_in_amount));
+  const [rebuyAmountAttempted, setRebuyAmountAttempted] = useState(false);
   const [buyInAdvance, setBuyInAdvance] = useState(false);
   const [buyInFrontedByPlayerId, setBuyInFrontedByPlayerId] = useState("");
   const [rebuyAdvance, setRebuyAdvance] = useState(false);
@@ -136,6 +137,7 @@ export default function BuyInActions({
   const buyInAmount = formatCurrency(game.buy_in_amount);
   const rebuyAction = isHost ? "Add a rebuy" : "Request a rebuy";
   const submitRebuyLabel = isHost ? "Add rebuy" : "Request rebuy";
+  const rebuyAmountError = validateCurrencyAmount(rebuyAmount, { allowZero: false });
 
   useEffect(() => {
     if (!rebuyOpen) return;
@@ -174,6 +176,7 @@ export default function BuyInActions({
     setRetryFocus(null);
     restoreRebuyFocus.current = false;
     setRebuyAmount(String(game.buy_in_amount));
+    setRebuyAmountAttempted(false);
     setRebuyAdvance(false);
     setRebuyFrontedByPlayerId("");
     rebuyOperationKey.current = null;
@@ -192,7 +195,8 @@ export default function BuyInActions({
   async function submitRebuy(event: MouseEvent<HTMLButtonElement>) {
     if (submitting || rebuyAttention.current) return;
     const parsed = Number(rebuyAmount);
-    if (validateCurrencyAmount(rebuyAmount, { allowZero: false })) {
+    if (rebuyAmountError) {
+      setRebuyAmountAttempted(true);
       const input = rebuyAmountRef.current;
       const field = input?.closest("label");
       if (input && field) {
@@ -310,7 +314,7 @@ export default function BuyInActions({
               step={0.01}
               inputMode="decimal"
               onKeyDown={moveAmountCaret}
-              error={rebuyAmount ? validateCurrencyAmount(rebuyAmount, { allowZero: false }) ?? undefined : undefined}
+              error={rebuyAmount || rebuyAmountAttempted ? rebuyAmountError ?? undefined : undefined}
               value={rebuyAmount}
               onChange={(event) => setRebuyAmount(event.target.value)}
               onStep={setRebuyAmount}

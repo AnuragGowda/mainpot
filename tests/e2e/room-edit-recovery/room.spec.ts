@@ -45,9 +45,9 @@ async function openTable(page: Page, requestBuyIn: boolean) {
   return { asGuest: () => switchSeat(guestSession), asOriginalHost: () => switchSeat(hostSession) };
 }
 
-async function expectAmountError(field: Locator) {
+async function expectAmountError(field: Locator, message = maxError) {
   await expect(field).toHaveAttribute("aria-invalid", "true");
-  await expect(field).toHaveAccessibleDescription(maxError);
+  await expect(field).toHaveAccessibleDescription(message);
   await expect(field).toBeFocused();
   await expect.poll(() => field.evaluate((element) => {
     const { top, bottom, x, y, width, height } = element.getBoundingClientRect();
@@ -247,6 +247,67 @@ test.describe("room amount and seat recovery", () => {
     const activity = page.getByRole("region", { name: "Activity" });
     await expect(activity).toContainText(`${guest} requested a rebuy for ${maxLabel}`);
   });
+
+  for (const role of ["host", "guest"] as const) {
+    test(`blank ${role} rebuy shows a linked error and accepts one corrected entry`, async ({ page }, info) => {
+      const seats = await openTable(page, role === "guest");
+      if (role === "guest") {
+        const queue = page.getByRole("region", { name: "Needs approval" });
+        await button(queue, "Approve").click();
+        await expect(queue).toHaveCount(0);
+        await seats.asGuest();
+      }
+      const openLabel = role === "guest" ? "Request a rebuy" : "Add a rebuy";
+      const open = button(page, openLabel);
+      const dialog = page.getByRole("dialog", { name: openLabel });
+      const field = dialog.getByRole("spinbutton", { name: "Rebuy amount" });
+      const submit = button(dialog, role === "guest" ? "Request rebuy" : "Add rebuy");
+      const stored = () => page.evaluate(() => localStorage.getItem("ante_store"));
+      const before = await stored();
+      await open.press("Enter");
+      await expect(field).toBeFocused();
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+      await field.fill("");
+      if (await field.evaluate((element: HTMLInputElement) => element.type === "number")) {
+        await page.keyboard.insertText("abc");
+        await expect(field).toHaveValue("");
+      }
+      await expect(field).not.toHaveAttribute("aria-invalid");
+      await tabTo(page, submit);
+      await page.keyboard.press("Enter");
+      await expect(field).toBeFocused();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      });
+      await page.screenshot({ path: info.outputPath("blank-rebuy-after-enter.png"), scale: "css" });
+      await expectAmountError(field, "Enter an amount.");
+      expect(await stored()).toBe(before);
+
+      await page.keyboard.press("Escape");
+      await expect(open).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(field).toHaveValue("20");
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+      await field.fill("");
+      await tabTo(page, submit);
+      await page.keyboard.press("Enter");
+      await expectAmountError(field, "Enter an amount.");
+      expect(await stored()).toBe(before);
+
+      await page.keyboard.insertText("19.99");
+      await expect(field).not.toHaveAttribute("aria-invalid");
+      await tabTo(page, submit);
+      await page.keyboard.press("Enter");
+      await expect(dialog).toHaveCount(0);
+      await page.reload();
+      const activity = page.getByRole("region", { name: "Activity" });
+      const entry = role === "guest"
+        ? `${guest} requested a rebuy for $19.99`
+        : `${host} recorded a rebuy for $19.99`;
+      await expect(activity.getByText(entry, { exact: true })).toHaveCount(1);
+    });
+  }
 
   test("only the latest return can remove the seat after a host handoff", async ({ page }) => {
     const seats = await openTable(page, false);
