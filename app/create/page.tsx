@@ -374,6 +374,7 @@ export default function CreateGamePage() {
                 disabled={!ready || loading}
                 id="create-buy-in"
                 label="Buy-in amount"
+                className={styles.buyInInput}
                 type="text"
                 min={1}
                 step={0.01}
