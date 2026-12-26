@@ -220,9 +220,18 @@ export default function BuyInActions({
     // supersedes the original interaction, even if the body stays focused.
     const stopFollowing = () => attention.abort();
     const options = { capture: true, passive: true, signal: attention.signal };
-    for (const event of ["pointerdown", "click", "keydown", "focusin", "wheel", "touchmove"]) {
+    for (const event of ["pointerdown", "click", "focusin", "wheel", "touchmove"]) {
       window.addEventListener(event, stopFollowing, options);
     }
+    window.addEventListener("keydown", (keyEvent) => {
+      // Repeated Enter on the disabled submit or its body fallback is still
+      // the same submit intent. Space can scroll here, so leave it alone.
+      if (startedFocused && keyEvent.key === "Enter"
+        && (keyEvent.target === submit || keyEvent.target === document.body)
+        && !keyEvent.altKey && !keyEvent.ctrlKey && !keyEvent.metaKey && !keyEvent.shiftKey
+        && !keyEvent.isComposing && keyEvent.keyCode !== 229) return;
+      stopFollowing();
+    }, options);
     window.addEventListener("blur", stopFollowing, { signal: attention.signal });
 
     // A focus scroll before submission can deliver its scroll event afterward.

@@ -27,7 +27,7 @@ test.beforeAll(async () => {
   }
 });
 
-for (const intent of ["stay", "tab", "click away", "scroll"] as const) {
+for (const intent of ["stay", "hold Enter", "repeat Enter", "Enter then tab", "click away", "scroll", "Space scroll"] as const) {
   test(`delayed rebuy failure with keyboard intent to ${intent}`, async ({ page, baseURL }) => {
     const origin = new URL(baseURL!).origin;
     await page.setViewportSize({ width: 320, height: 568 });
@@ -57,12 +57,39 @@ for (const intent of ["stay", "tab", "click away", "scroll"] as const) {
     await expect(dialog).toBeVisible();
     expect(await requests()).toHaveLength(1);
 
-    if (intent === "tab") {
+    if (intent === "hold Enter") {
+      await expect(page.locator("body")).toBeFocused();
+      await page.keyboard.down("Enter");
+      await page.keyboard.down("Enter");
+      await page.keyboard.down("Enter");
+      await page.keyboard.up("Enter");
+    } else if (intent === "repeat Enter" || intent === "Enter then tab") {
+      await expect(page.locator("body")).toBeFocused();
+      for (let press = 0; press < 3; press++) await page.keyboard.press("Enter");
+    }
+
+    if (intent === "Enter then tab") {
       await page.keyboard.press("Tab");
       await expect(page.locator("body")).not.toBeFocused();
     } else if (intent === "click away") {
       await page.mouse.click(316, 100);
       await expect(page.locator("body")).toBeFocused();
+    } else if (intent === "Space scroll") {
+      await expect(page.locator("body")).toBeFocused();
+      const before = await page.evaluate(() => scrollY);
+      await page.keyboard.press("Space");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+      const settled = await page.evaluate(async () => {
+        let previous = scrollY;
+        let steady = 0;
+        for (let frame = 0; frame < 60 && steady < 5; frame++) {
+          await new Promise<void>((next) => requestAnimationFrame(() => next()));
+          steady = scrollY === previous ? steady + 1 : 0;
+          previous = scrollY;
+        }
+        return steady === 5;
+      });
+      expect(settled).toBe(true);
     } else if (intent === "scroll") {
       const before = await page.evaluate(() => scrollY);
       await page.keyboard.press("End");
@@ -70,11 +97,12 @@ for (const intent of ["stay", "tab", "click away", "scroll"] as const) {
       await expect.poll(() => page.evaluate(() => scrollY + innerHeight))
         .toBe(await page.evaluate(() => document.documentElement.scrollHeight));
     }
+    expect(await requests()).toHaveLength(1);
     const chosenFocus = await page.evaluateHandle(() => document.activeElement);
     await page.evaluate(() => window.finishRebuy(false));
     await expect(submit).toBeEnabled();
     await expect(field).toHaveValue("19.99");
-    if (intent === "stay") {
+    if (intent === "stay" || intent === "hold Enter" || intent === "repeat Enter") {
       await expect(submit).toBeFocused();
     } else {
       expect(await chosenFocus.evaluate((element) => element === document.activeElement)).toBe(true);
