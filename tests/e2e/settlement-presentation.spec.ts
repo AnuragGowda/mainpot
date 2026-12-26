@@ -1357,10 +1357,15 @@ test.describe("first reliable host tracking read", () => {
   }
 });
 
+// Playwright cannot send a wheel event in mobile WebKit. Keep the same
+// WebKit engine and use desktop input for the wheel cases only.
+const testWithWheel = test.extend({ isMobile: false, hasTouch: false });
+
 test.describe("slow host payment retry focus", () => {
   for (const outcome of ["success", "failure"] as const) {
     for (const intent of ["none", "blank click", "tab navigation", "keyboard scroll", "wheel"] as const) {
-      test(`slow host Retry ${outcome} with ${intent}`, async ({ page, baseURL }, info) => {
+      const exercise = intent === "wheel" ? testWithWheel : test;
+      exercise(`slow host Retry ${outcome} with ${intent}`, async ({ page, baseURL }, info) => {
         const origin = new URL(baseURL!).origin;
         await page.route("**/*", (route) =>
           new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
