@@ -259,7 +259,12 @@ test.describe("room amount and seat recovery", () => {
     await expect(button(activity, `Actions for ${guest} joined`)).toHaveCount(1);
     await expect(originalActions).toHaveCount(0);
     await button(page, "Leave the game").press("Enter");
-    await button(alert, "Transfer & leave").press("Enter");
+    await expect(alert.locator(":focus")).toHaveCount(1);
+    const transfer = button(alert, "Transfer & leave");
+    await transfer.focus();
+    await expect(transfer).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(alert).toHaveCount(0);
     await expect(activity).toContainText(`${host} made ${guest} the host`);
     await seats.asGuest();
     await expect(button(page, "End game")).toBeVisible();
