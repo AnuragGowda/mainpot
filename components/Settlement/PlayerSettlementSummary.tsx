@@ -18,6 +18,7 @@ export interface PlayerSettlementSummaryProps {
   paymentStatus: SettlementPaymentStatusState;
   hasMissingPaymentDetails?: boolean;
   hasTableOnlyTracking?: boolean;
+  quiet?: boolean;
 }
 
 function paymentLabel(payment: SettlementPaymentTransfer): string {
@@ -78,6 +79,7 @@ export default function PlayerSettlementSummary({
   paymentStatus,
   hasMissingPaymentDetails = false,
   hasTableOnlyTracking = false,
+  quiet = false,
 }: PlayerSettlementSummaryProps) {
   const { outgoing, incoming } = getPlayerPaymentTransfers(payments, currentPlayerId);
   const personalPayments = [...outgoing, ...incoming];
@@ -105,6 +107,27 @@ export default function PlayerSettlementSummary({
       ? "Mark sent after you pay outside Mainpot."
       : "Record payments after you receive them outside Mainpot.";
 
+  const netResult = typeof finalNet === "number" ? (
+    <>Your net result: <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(finalNet)}</span></>
+  ) : null;
+  const adjustment = Math.abs(discrepancyAdjustment) >= 0.005 ? (
+    <p className="text-sm text-gray-600">
+      <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(discrepancyAdjustment)}</span>
+      {" discrepancy adjustment · was "}
+      <span className="tabular-nums text-gray-700">{formatSignedNet(resultBeforeDiscrepancy)}</span>
+    </p>
+  ) : null;
+
+  if (quiet && !hasPayments && hasFreshPaymentStatus && !hasMissingPaymentDetails) {
+    return (
+      <section aria-labelledby="your-settlement-heading" className="space-y-2">
+        <h2 id="your-settlement-heading" className="sr-only">Your payments</h2>
+        <p className="text-sm text-gray-700">{progress}{netResult ? <> {netResult}</> : null}</p>
+        {adjustment}
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="your-settlement-heading">
       <Card padding="sm" className="border-gray-300 bg-gray-50/60">
@@ -131,18 +154,8 @@ export default function PlayerSettlementSummary({
           </div>
         ) : null}
         <div className="mt-3 space-y-2">
-          {typeof finalNet === "number" ? (
-            <p className="text-sm text-gray-700">
-              Your net result: <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(finalNet)}</span>
-            </p>
-          ) : null}
-          {Math.abs(discrepancyAdjustment) >= 0.005 ? (
-            <p className="text-sm text-gray-600">
-              <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(discrepancyAdjustment)}</span>
-              {" discrepancy adjustment · was "}
-              <span className="tabular-nums text-gray-700">{formatSignedNet(resultBeforeDiscrepancy)}</span>
-            </p>
-          ) : null}
+          {netResult ? <p className="text-sm text-gray-700">{netResult}</p> : null}
+          {adjustment}
         </div>
       </Card>
     </section>

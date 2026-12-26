@@ -181,6 +181,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackDismissed, setFeedbackDismissed] = useState(false);
   const [feedbackSaving, setFeedbackSaving] = useState(false);
+  const [trackingFirstGame, setTrackingFirstGame] = useState<string | null>(null);
+  const trackingLayoutChosenFor = useRef<string | null>(null);
+  const paymentLedgerRef = useRef<HTMLDetailsElement>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
   const entryFooterRef = useRef<HTMLDivElement>(null);
   const previousStageRef = useRef<{ mode: SettlementMode; status: GameStatus } | null>(null);
@@ -395,6 +398,23 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   ).length;
   const paymentCount = activeTabTransfers.length + earlyCashOutPayments.length;
   const settledPaymentCount = settledPlanPaymentCount + settledEarlyCashOutPaymentCount;
+  const remainingPaymentCount = paymentCount - settledPaymentCount;
+  const trackingFirst = trackingFirstGame === snapshot.game.id;
+  const showTrackingPriority = trackingFirst && hasTableOnlyTracking && !hasMissingEarlyDetails;
+
+  useLayoutEffect(() => {
+    const ledger = paymentLedgerRef.current;
+    if (!ledger || !isHost || paymentStatus.phase === "loading"
+      || trackingLayoutChosenFor.current === snapshot.game.id) return;
+    // Pick an order once, before status controls are used. A manual opening
+    // or keyboard focus during loading takes precedence over the experiment.
+    trackingLayoutChosenFor.current = snapshot.game.id;
+    if (hasTableOnlyTracking && !hasMissingEarlyDetails && remainingPaymentCount > 0
+      && !ledger.open && !ledger.contains(document.activeElement)) {
+      setTrackingFirstGame(snapshot.game.id);
+    }
+  }, [hasMissingEarlyDetails, hasTableOnlyTracking, isHost, mode, paymentStatus.phase, remainingPaymentCount, snapshot.game.id]);
+
   const status = statusMeta[snapshot.game.status];
   const guestExpiry = snapshot.game.host_is_anonymous && snapshot.game.expires_at
     ? new Date(snapshot.game.expires_at)
@@ -554,6 +574,23 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         beforeDiscrepancyNets={rawNets}
       />
     </>
+  ) : null;
+
+  const personalSummary = currentPlayerId && (!isHost || isEnded) ? (
+    <PlayerSettlementSummary
+      payments={personalPayments}
+      gameId={snapshot.game.id}
+      currentPlayerId={currentPlayerId}
+      beforeDiscrepancyNet={currentPlayerNetBeforeDiscrepancy}
+      finalNet={currentPlayerFinalNet}
+      paymentStatus={paymentStatus}
+      hasTableOnlyTracking={hasTableOnlyTracking}
+      quiet={trackingFirst && hasTableOnlyTracking && !hasMissingEarlyDetails}
+      hasMissingPaymentDetails={earlyCashOutsMissingDetails.some((cashOut) =>
+        cashOut.player_id === currentPlayerId || cashOut.bank_player_id === currentPlayerId
+        || (isHost && cashOut.bank_player_id == null)
+      )}
+    />
   ) : null;
 
   return (
@@ -845,32 +882,34 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
             </>
           ) : null}
 
-          {currentPlayerId && (!isHost || snapshot.game.status === "ended") ? (
-            <PlayerSettlementSummary
-              payments={personalPayments}
-              gameId={snapshot.game.id}
-              currentPlayerId={currentPlayerId}
-              beforeDiscrepancyNet={currentPlayerNetBeforeDiscrepancy}
-              finalNet={currentPlayerFinalNet}
-              paymentStatus={paymentStatus}
-              hasTableOnlyTracking={hasTableOnlyTracking}
-              hasMissingPaymentDetails={earlyCashOutsMissingDetails.some((cashOut) =>
-                cashOut.player_id === currentPlayerId || cashOut.bank_player_id === currentPlayerId
-                || (isHost && cashOut.bank_player_id == null)
-              )}
-            />
-          ) : null}
+          {!trackingFirst ? personalSummary : null}
 
           {snapshot.game.status === "ended" ? (
             <details
               id="payment-ledger"
+              ref={paymentLedgerRef}
               data-testid="payment-ledger"
               className="group/ledger rounded-xl border border-(--ante-border) bg-(--ante-surface)"
             >
-              <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
+              <summary
+                onClick={() => { trackingLayoutChosenFor.current = snapshot.game.id; }}
+                className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950"
+              >
                 <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open/ledger:rotate-90" />
                 <span>
-                  <span className="block text-sm font-semibold text-gray-950">All table payments</span>
+                  {showTrackingPriority ? (
+                    <>
+                      <span className="block text-base font-semibold text-gray-950 group-open/ledger:hidden">
+                        {remainingPaymentCount > 0
+                          ? `Track ${remainingPaymentCount} remaining ${remainingPaymentCount === 1 ? "payment" : "payments"}`
+                          : "Tracking complete"}
+                      </span>
+                      <span className="hidden text-base font-semibold text-gray-950 group-open/ledger:block">
+                        Track table payments
+                      </span>
+                      <span className="mt-0.5 block text-sm text-gray-700">All table payments</span>
+                    </>
+                  ) : <span className="block text-sm font-semibold text-gray-950">All table payments</span>}
                   <span className="mt-0.5 block text-sm text-gray-700">
                     {paymentStatus.phase === "known" || paymentStatus.phase === "stale"
                       ? <>{settledPaymentCount} of {paymentCount} {paymentCount === 1 ? "payment" : "payments"} marked sent{paymentStatus.phase === "stale" ? " · status needs refresh" : null}{lockedEarlyCashOuts.length ? " · includes early cash-outs" : null}</>
@@ -878,7 +917,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                         ? "Checking payment status"
                         : "Payment status unavailable"}
                   </span>
-                  {hasTableOnlyTracking && settledPaymentCount < paymentCount ? (
+                  {!showTrackingPriority && hasTableOnlyTracking && remainingPaymentCount > 0 ? (
                     <span className="mt-0.5 block text-sm font-medium text-gray-950">Payments still to track</span>
                   ) : null}
                 </span>
@@ -935,6 +974,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               </div>
             </details>
           ) : null}
+          {trackingFirst ? personalSummary : null}
 
           {snapshot.game.status === "ended" ? (
             <SettlementSummary
