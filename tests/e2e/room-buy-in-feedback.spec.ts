@@ -65,7 +65,10 @@ test("fits the maximum opening buy-in and keeps Leave keyboard reachable", async
       && top >= Math.max(panel.top, 0) && bottom <= Math.min(panel.bottom, window.innerHeight),
     );
   })).toBe(true);
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await expect(confirmation).toHaveCount(0);
   await expect(buyIn).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(leave).toBeFocused();
