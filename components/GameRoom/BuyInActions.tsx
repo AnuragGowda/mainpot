@@ -2,7 +2,7 @@
 
 import { validateCurrencyAmount } from "@/lib/currency-input";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Game, Player } from "@/lib/types";
 import Button from "@/components/ui/Button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select";
@@ -128,7 +128,8 @@ export default function BuyInActions({
   const buyInOperationKey = useRef<string | null>(null);
   const rebuyOperationKey = useRef<string | null>(null);
   const rebuyAmountRef = useRef<HTMLInputElement>(null);
-  const actionsRef = useRef<HTMLDivElement>(null);
+  const rebuyTriggerRef = useRef<HTMLButtonElement>(null);
+  const restoreRebuyFocus = useRef(false);
   const submitting = ledgerAction !== null;
   const buyInAmount = formatCurrency(game.buy_in_amount);
   const rebuyAction = isHost ? "Add a rebuy" : "Request a rebuy";
@@ -136,7 +137,6 @@ export default function BuyInActions({
 
   useEffect(() => {
     if (!rebuyOpen) return;
-    const actions = actionsRef.current;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !submitting) {
         event.preventDefault();
@@ -144,17 +144,17 @@ export default function BuyInActions({
       }
     };
     document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      window.requestAnimationFrame(() =>
-        actions
-          ?.querySelector<HTMLButtonElement>('[aria-controls="rebuy-panel"]')
-          ?.focus(),
-      );
-    };
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [rebuyOpen, submitting]);
+
+  useLayoutEffect(() => {
+    if (rebuyOpen || submitting || !restoreRebuyFocus.current) return;
+    restoreRebuyFocus.current = false;
+    if (document.activeElement === document.body) rebuyTriggerRef.current?.focus();
   }, [rebuyOpen, submitting]);
 
   function openRebuy() {
+    restoreRebuyFocus.current = false;
     setRebuyAmount(String(game.buy_in_amount));
     setRebuyAdvance(false);
     setRebuyFrontedByPlayerId("");
@@ -163,6 +163,7 @@ export default function BuyInActions({
   }
 
   function closeRebuy() {
+    restoreRebuyFocus.current = true;
     rebuyOperationKey.current = null;
     setRebuyOpen(false);
   }
@@ -271,13 +272,13 @@ export default function BuyInActions({
       ) : null}
 
       <div
-        ref={actionsRef}
         className={`flex flex-wrap gap-2 ${hasBuyIn && !isHost
           ? "@max-[10em]:grid @max-[10em]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @max-[10em]:[&>button]:h-auto! @max-[10em]:[&>button]:min-h-11 @max-[10em]:[&>button]:min-w-0 @max-[10em]:[&>button]:px-[12px] @max-[10em]:[&>button]:py-2"
           : ""}`}
       >
         {hasBuyIn ? (
           <Button
+            ref={rebuyTriggerRef}
             variant={quiet ? "secondary" : "primary"}
             className={`h-auto min-h-11 max-w-full py-2 ${quiet ? "" : "flex-1"}`}
             onClick={() => (rebuyOpen ? closeRebuy() : openRebuy())}
