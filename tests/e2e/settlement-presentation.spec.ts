@@ -1356,3 +1356,114 @@ test.describe("first reliable host tracking read", () => {
     });
   }
 });
+
+test.describe("slow host payment retry focus", () => {
+  for (const outcome of ["success", "failure"] as const) {
+    for (const intent of ["none", "blank click", "tab navigation", "keyboard scroll", "wheel"] as const) {
+      test(`slow host Retry ${outcome} with ${intent}`, async ({ page, baseURL }, info) => {
+        const origin = new URL(baseURL!).origin;
+        await page.route("**/*", (route) =>
+          new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+        await page.setViewportSize({ width: intent === "none" ? 320 : 1100, height: 360 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const fixture = earlyReviewGame([20, 30.25, 9.75], 0);
+        fixture.game.status = "ended";
+        const statusKey = `ante_settlement_payments_${gameId}`;
+
+        await page.addInitScript((key) => {
+          let holdNextStatusRead = false;
+          let waitForRelease: Promise<void> | undefined;
+          const getItem = Storage.prototype.getItem;
+          const race = Promise.race.bind(Promise);
+          // The local status read is synchronous. Gate only its next timeout
+          // race to keep the real loading UI open for browser input.
+          Storage.prototype.getItem = function (name: string) {
+            const value = getItem.call(this, name);
+            if (name === key && waitForRelease) holdNextStatusRead = true;
+            return value;
+          };
+          Promise.race = <T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>> => {
+            const result = race(values);
+            if (!holdNextStatusRead || !waitForRelease) return result;
+            const gate = waitForRelease;
+            holdNextStatusRead = false;
+            waitForRelease = undefined;
+            return result.then(
+              (value) => gate.then(() => value),
+              (error: unknown) => gate.then(() => { throw error; }),
+            );
+          };
+          Object.assign(window, {
+            holdPaymentRetry: () => {
+              waitForRelease = new Promise<void>((release) => Object.assign(window, { releasePaymentRetry: release }));
+            },
+          });
+          localStorage.setItem(key, "unreadable");
+        }, statusKey);
+
+        await seed(page, fixture);
+        // Equal scroll bounds prevent a shorter success screen from clamping
+        // the scroll offset and obscuring a focus-induced scroll.
+        await page.addStyleTag({ content: `html { overflow-anchor: none; ${intent === "none" ? "font-size: 200% !important;" : ""} } body { min-height: 280vh; }` });
+        const ledger = page.getByTestId("payment-ledger");
+        const summary = ledger.locator(":scope > summary");
+        const retry = page.getByRole("button", { name: "Retry payment status" });
+        await expect(summary).toContainText("Payment status unavailable");
+        await page.evaluate(({ statusKey, outcome }) => {
+          if (outcome === "success") localStorage.removeItem(statusKey);
+          (window as unknown as { holdPaymentRetry: () => void }).holdPaymentRetry();
+        }, { statusKey, outcome });
+        await retry.press("Enter");
+        await expect(summary).toContainText("Checking payment status");
+
+        const originalScroll = await page.evaluate(() => window.scrollY);
+        if (intent === "blank click") {
+          await page.mouse.click(4, 180);
+        } else if (intent === "tab navigation") {
+          await page.keyboard.press("Tab");
+        } else if (intent === "keyboard scroll") {
+          await page.keyboard.press("End");
+        } else if (intent === "wheel") {
+          await page.mouse.move(4, 180);
+          await page.mouse.wheel(0, 1500);
+        }
+        if (intent === "keyboard scroll" || intent === "wheel") {
+          await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(originalScroll);
+          // Sample after the browser finishes its native scroll animation.
+          const settled = await page.evaluate(async () => {
+            let previous = window.scrollY;
+            let steadyFrames = 0;
+            for (let frame = 0; frame < 60 && steadyFrames < 5; frame++) {
+              await new Promise<void>((next) => requestAnimationFrame(() => next()));
+              steadyFrames = window.scrollY === previous ? steadyFrames + 1 : 0;
+              previous = window.scrollY;
+            }
+            return steadyFrames === 5;
+          });
+          expect(settled).toBe(true);
+        }
+        if (intent === "tab navigation") await expect(page.locator("body")).not.toBeFocused();
+        else if (intent !== "none") await expect(page.locator("body")).toBeFocused();
+        const intendedFocus = await page.evaluateHandle(() => document.activeElement);
+        const intendedScroll = await page.evaluate(() => window.scrollY);
+        const enteredLedger = await ledger.evaluate((node) => node.contains(document.activeElement));
+
+        await page.evaluate(() => (window as unknown as { releasePaymentRetry: () => void }).releasePaymentRetry());
+        await expect(summary).toContainText(outcome === "success" ? "Track 1 unmarked payment" : "Payment status unavailable");
+        await page.evaluate(() => new Promise<void>((ready) => requestAnimationFrame(() => requestAnimationFrame(() => ready()))));
+        if (intent === "none") {
+          await expect(outcome === "success" ? summary : retry).toBeFocused();
+        } else {
+          expect(await intendedFocus.evaluate((element) => element === document.activeElement)).toBe(true);
+          expect(await page.evaluate(() => window.scrollY)).toBe(intendedScroll);
+        }
+        await expect(ledger).toHaveJSProperty("open", false);
+        expect(await ledgerPrecedesPersonal(ledger)).toBe(outcome === "success" && !enteredLedger);
+        await noHorizontalScroll(page);
+        if (intent === "blank click") {
+          await page.screenshot({ path: info.outputPath("retry-after-blank-click.png"), scale: "css" });
+        }
+      });
+    }
+  }
+});

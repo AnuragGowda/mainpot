@@ -21,7 +21,7 @@ import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import { settlementPaymentKey } from "@/lib/payments";
-import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
+import { canReadPaymentStatuses, useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import {
   applyFundingAdjustments,
   applyDiscrepancyAllocation,
@@ -184,7 +184,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const [trackingFirstGame, setTrackingFirstGame] = useState<string | null>(null);
   const trackingLayoutChosenFor = useRef<string | null>(null);
   const paymentLedgerRef = useRef<HTMLDetailsElement>(null);
-  const trackingRetryFocus = useRef<{ gameId: string; button: HTMLButtonElement } | null>(null);
+  const trackingRetryFocus = useRef<{ gameId: string; button: HTMLButtonElement; controller: AbortController } | null>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
   const entryFooterRef = useRef<HTMLDivElement>(null);
   const previousStageRef = useRef<{ mode: SettlementMode; status: GameStatus } | null>(null);
@@ -422,24 +422,50 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   }, [hasMissingEarlyDetails, hasTableOnlyTracking, isHost, mode, paymentStatus.phase, remainingPaymentCount, snapshot.game.id]);
 
   function retryTrackingStatus() {
+    trackingRetryFocus.current?.controller.abort();
     const focused = document.activeElement;
-    trackingRetryFocus.current = paymentStatus.phase === "unavailable"
+    if (paymentStatus.phase === "unavailable" && canReadPaymentStatuses()
       && focused instanceof HTMLButtonElement
-      && focused.closest('[aria-labelledby="your-settlement-heading"]')
-      ? { gameId: snapshot.game.id, button: focused }
-      : null;
+      && focused.closest('[aria-labelledby="your-settlement-heading"]')) {
+      const controller = new AbortController();
+      const attempt = { gameId: snapshot.game.id, button: focused, controller };
+      trackingRetryFocus.current = attempt;
+      controller.signal.addEventListener("abort", () => {
+        if (trackingRetryFocus.current === attempt) trackingRetryFocus.current = null;
+      }, { once: true });
+      const stopFollowingRetry = () => controller.abort();
+      // The triggering click has already passed capture. Any subsequent
+      // navigation or intentional scroll supersedes that Retry interaction.
+      for (const event of ["pointerdown", "click", "keydown", "focusin", "wheel", "touchmove"]) {
+        window.addEventListener(event, stopFollowingRetry, {
+          capture: true,
+          passive: true,
+          signal: controller.signal,
+        });
+      }
+    }
     paymentStatus.retry();
   }
 
+  useEffect(() => () => {
+    const retry = trackingRetryFocus.current;
+    if (retry?.gameId === snapshot.game.id) retry.controller.abort();
+  }, [snapshot.game.id]);
+
   useEffect(() => {
-    if (!canRestoreTrackingRetryFocus || !trackingRetryFocus.current || paymentStatus.phase === "loading") return;
+    const retry = trackingRetryFocus.current;
+    if (!retry || retry.gameId !== snapshot.game.id) return;
+    if (!canRestoreTrackingRetryFocus) {
+      retry.controller.abort();
+      return;
+    }
+    if (paymentStatus.phase === "loading") return;
 
     const frame = window.requestAnimationFrame(() => {
-      const retry = trackingRetryFocus.current;
-      trackingRetryFocus.current = null;
+      if (retry.controller.signal.aborted) return;
+      retry.controller.abort();
       // If Retry was removed, replace only the focus lost from that control.
-      if (!retry || retry.gameId !== snapshot.game.id || retry.button.isConnected
-        || document.activeElement !== document.body || !document.hasFocus()) return;
+      if (retry.button.isConnected || document.activeElement !== document.body || !document.hasFocus()) return;
       const target = paymentStatus.phase === "known"
         ? paymentLedgerRef.current?.querySelector<HTMLElement>(":scope > summary")
         : document.querySelector<HTMLElement>('[aria-labelledby="your-settlement-heading"] [role="alert"] button');
