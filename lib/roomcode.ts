@@ -61,6 +61,7 @@ export function normalizeRoomCode(input: string): string {
 }
 
 const URL_SCHEME = /^[A-Z][A-Z0-9+.-]*:/i;
+const BARE_ROOM_HOST = /^(?:localhost|(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]+\.?|\[[A-F0-9:.]+\])(?::[0-9]+)?(?=\/game\/[^/?#]+\/?(?:[?#]|$))/iu;
 
 export function looksLikeRoomInvite(input: string): boolean {
   return /[/\\]/.test(input) || URL_SCHEME.test(input.trim());
@@ -72,7 +73,9 @@ export function readRoomCodeEntry(input: string): string | null {
     return normalizeRoomCode(input) || input.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, "").slice(0, ROOM_CODE_LENGTH);
   }
 
-  const link = input.trim().replaceAll("\\", "/");
+  const trimmed = input.trim().replaceAll("\\", "/");
+  // Recognize a bare host only when it leads directly to a room path.
+  const link = BARE_ROOM_HOST.test(trimmed) ? `https://${trimmed}` : trimmed;
   try {
     let path = link.split(/[?#]/)[0];
     if (URL_SCHEME.test(link) || link.startsWith("//")) {

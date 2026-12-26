@@ -129,7 +129,7 @@ test.describe("entry and calculator safeguards", () => {
     await expect(page.getByRole("button", { name: "Open private seat link" })).toHaveCount(0);
   });
 
-  test("malformed invite links never look up a fabricated room code", async ({ page }) => {
+  test("accepts a bare-host invite without looking up a fabricated room code", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto("/join");
     const submit = page.getByRole("button", { name: "View table details", exact: true });
@@ -210,7 +210,10 @@ test.describe("entry and calculator safeguards", () => {
     await page.getByRole("button", { name: "Change code" }).press("Enter");
     await expect(room).toBeFocused();
     await room.fill("");
-    await page.keyboard.insertText(`/game/${code}?from=fixture`);
+    await page.keyboard.insertText(`mainpot.app/game/${code}/?from=fixture`);
+    await expect(room).toBeFocused();
+    await expect(room).not.toHaveAttribute("aria-invalid", "true");
+    if (!local) expect(lookups).toEqual([code]);
     await expect(room).toHaveValue(code);
     await room.press("Enter");
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeFocused();
