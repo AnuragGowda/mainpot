@@ -304,6 +304,7 @@ export default function BuyInActions({
               error={rebuyAmount ? validateCurrencyAmount(rebuyAmount, { allowZero: false }) ?? undefined : undefined}
               value={rebuyAmount}
               onChange={(event) => setRebuyAmount(event.target.value)}
+              onStep={setRebuyAmount}
               aria-label="Rebuy amount"
               autoFocus
               disabled={submitting}

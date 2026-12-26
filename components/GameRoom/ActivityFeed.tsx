@@ -225,6 +225,12 @@ export default function ActivityFeed({
     setEditError("");
   }
 
+  function changeEditAmount(next: string) {
+    if (next !== editValue) setEditOperationKey(randomUUID());
+    setEditValue(next);
+    setAmountError("");
+  }
+
   async function saveEdit(buyInId: string) {
     const error = validateCurrencyAmount(editValue, { allowZero: false });
     if (error) {
@@ -323,12 +329,7 @@ export default function ActivityFeed({
                         event.preventDefault();
                         if (!savingId) void saveEdit(buyIn.id);
                       }}>
-                        <RoomAmountInput ref={amountInput} aria-label={`Edit ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} amount for ${subject?.name ?? "player"}`} type="number" min={0.01} step={0.01} inputMode="decimal" onKeyDown={moveAmountCaret} value={editValue} error={amountError} onChange={(event) => {
-                          const next = event.target.value;
-                          if (next !== editValue) setEditOperationKey(randomUUID());
-                          setEditValue(next);
-                          setAmountError("");
-                        }} disabled={savingId === buyIn.id} />
+                        <RoomAmountInput ref={amountInput} aria-label={`Edit ${buyIn.type === "rebuy" ? "rebuy" : "buy-in"} amount for ${subject?.name ?? "player"}`} type="number" min={0.01} step={0.01} inputMode="decimal" onKeyDown={moveAmountCaret} value={editValue} error={amountError} onChange={(event) => changeEditAmount(event.target.value)} onStep={changeEditAmount} disabled={savingId === buyIn.id} />
                         {editError ? <p role="alert" className="w-full wrap-anywhere text-sm text-red-700">{editError}</p> : null}
                         <Button type="submit" size="sm" loading={savingId === buyIn.id} disabled={savingId !== null}>Save</Button>
                         <Button size="sm" variant="ghost" disabled={savingId === buyIn.id} onClick={() => { setEditingId(null); setEditOperationKey(null); setAmountError(""); setEditError(""); }}>Cancel</Button>

@@ -3,10 +3,13 @@
 import type { KeyboardEvent, Ref } from "react";
 import Input, { type InputProps } from "@/components/ui/Input";
 
+function preservesNativeKey(event: KeyboardEvent<HTMLInputElement>) {
+  return event.defaultPrevented || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey
+    || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+}
+
 export function moveAmountCaret(event: KeyboardEvent<HTMLInputElement>) {
-  if ((event.key !== "Home" && event.key !== "End") || event.defaultPrevented
-    || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey
-    || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+  if ((event.key !== "Home" && event.key !== "End") || preservesNativeKey(event)) return;
 
   const field = event.currentTarget;
   if (field.readOnly || field.disabled || field !== document.activeElement) return;
@@ -35,11 +38,50 @@ export function moveAmountCaret(event: KeyboardEvent<HTMLInputElement>) {
   }
 }
 
-export default function RoomAmountInput({ className, ...props }: Omit<InputProps, "prefix"> & { ref?: Ref<HTMLInputElement> }) {
+interface RoomAmountInputProps extends Omit<InputProps, "prefix"> {
+  ref?: Ref<HTMLInputElement>;
+  onStep?: (value: string) => void;
+}
+
+export default function RoomAmountInput({ className, onStep, ...props }: RoomAmountInputProps) {
+  // Firefox cannot move the caret of a number input via Selection. Use its text editor and keep numeric stepping.
+  const textSpinbutton = Boolean(onStep && props.type === "number"
+    && typeof window !== "undefined" && /\bFirefox\//.test(window.navigator.userAgent));
+  const amount = props.value == null || String(props.value).trim() === "" ? NaN : Number(props.value);
+  const min = props.min == null ? undefined : Number(props.min);
+  const max = props.max == null ? undefined : Number(props.max);
+
+  function stepAmount(event: KeyboardEvent<HTMLInputElement>) {
+    props.onKeyDown?.(event);
+    if ((event.key !== "ArrowUp" && event.key !== "ArrowDown") || preservesNativeKey(event)) return;
+    const field = event.currentTarget;
+    if (field.disabled || field.readOnly || field.step === "any") return;
+
+    const number = field.ownerDocument.createElement("input");
+    number.type = "number";
+    number.min = field.min;
+    number.max = field.max;
+    number.step = field.step;
+    number.value = field.value;
+    if (event.key === "ArrowUp") number.stepUp();
+    else number.stepDown();
+    event.preventDefault();
+    if (number.value !== field.value) onStep?.(number.value);
+  }
+
   return (
     <div className="w-full min-w-0 [&>div>div>span]:left-[8px]! [&>div>p[role=alert]]:wrap-anywhere">
       <Input
         {...props}
+        {...(textSpinbutton ? {
+          type: "text",
+          role: "spinbutton",
+          "aria-valuemin": min,
+          "aria-valuemax": max,
+          "aria-valuenow": Number.isFinite(amount) && amount >= (min ?? -Infinity) && amount <= (max ?? Infinity)
+            ? amount : undefined,
+          onKeyDown: stepAmount,
+        } : {})}
         prefix="$"
         className={`pl-[32px]! pr-[12px]! tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${className ?? ""}`}
       />

@@ -335,6 +335,21 @@ test.describe("room amount Home and End", () => {
     await seats.asGuest();
     const open = button(page, "Request a rebuy");
     const field = page.getByRole("dialog", { name: "Request a rebuy" }).getByRole("spinbutton", { name: "Rebuy amount" });
+    await open.press("Enter");
+    await expect(field).toBeFocused();
+    const textEditor = await field.getAttribute("type") === "text";
+    await page.keyboard.press("ArrowUp");
+    await expect(field).toHaveValue("20.01");
+    await page.keyboard.press("ArrowDown");
+    await expect(field).toHaveValue("20");
+    await page.keyboard.insertText("3");
+    await page.keyboard.press("Home");
+    if (textEditor) {
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(field).toHaveValue("20");
+    }
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
 
     for (const support of ["native", "missing", "no-op"] as const) {
       if (support !== "native") {
@@ -361,10 +376,10 @@ test.describe("room amount Home and End", () => {
         });
         if (key) {
           await page.keyboard.press(key);
-          if (support !== "native") await expect(field).toHaveAttribute("data-caret-default-prevented", "false");
+          if (support !== "native" && !textEditor) await expect(field).toHaveAttribute("data-caret-default-prevented", "false");
         }
         await page.keyboard.insertText("3");
-        if (support === "native" || !key) await expect(field).toHaveValue(expected);
+        if (support === "native" || textEditor || !key) await expect(field).toHaveValue(expected);
         await page.keyboard.press("Escape");
         await expect(field).toHaveCount(0);
         await expect(open).toBeFocused();
