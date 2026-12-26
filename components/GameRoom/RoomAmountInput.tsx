@@ -11,14 +11,27 @@ export function moveAmountCaret(event: KeyboardEvent<HTMLInputElement>) {
   const field = event.currentTarget;
   if (field.readOnly || field.disabled || field !== document.activeElement) return;
 
-  event.preventDefault();
   const atStart = event.key === "Home";
   if (field.selectionStart !== null) {
     const offset = atStart ? 0 : field.value.length;
     field.setSelectionRange(offset, offset);
-  } else {
-    // Number inputs expose their native caret through Selection, with no selection range property.
-    window.getSelection()?.modify?.("move", atStart ? "backward" : "forward", "lineboundary");
+    event.preventDefault();
+    return;
+  }
+
+  const selection = field.ownerDocument.getSelection();
+  if (field.type !== "number" || !field.value || typeof selection?.modify !== "function"
+    || selection.anchorNode?.childNodes[selection.anchorOffset] !== field) return;
+
+  const direction = atStart ? "backward" : "forward";
+  selection.modify("move", direction, "lineboundary");
+  // Number editors hide their caret offset. A full selection toward the other end confirms it.
+  selection.modify("extend", atStart ? "forward" : "backward", "lineboundary");
+  const reachedEnd = selection.toString() === field.value;
+  selection.modify("move", direction, "lineboundary");
+  if (reachedEnd && selection.type === "Caret"
+    && selection.anchorNode?.childNodes[selection.anchorOffset] === field) {
+    event.preventDefault();
   }
 }
 

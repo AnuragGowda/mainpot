@@ -327,6 +327,51 @@ async function settledAmountPosition(page: Page, field: Locator) {
 }
 
 test.describe("room amount Home and End", () => {
+  test("Rebuy handles Home and End only when it can move the number caret", async ({ page }) => {
+    const seats = await openTable(page, true);
+    const queue = page.getByRole("region", { name: "Needs approval" });
+    await button(queue, "Approve").click();
+    await expect(queue).toHaveCount(0);
+    await seats.asGuest();
+    const open = button(page, "Request a rebuy");
+    const field = page.getByRole("dialog", { name: "Request a rebuy" }).getByRole("spinbutton", { name: "Rebuy amount" });
+
+    for (const support of ["native", "missing", "no-op"] as const) {
+      if (support !== "native") {
+        await page.evaluate((mode) => {
+          Object.defineProperty(Selection.prototype, "modify", {
+            configurable: true,
+            value: mode === "missing" ? undefined : () => {},
+          });
+        }, support);
+      }
+      for (const [key, expected] of [[null, "230"], ["Home", "320"], ["End", "203"]] as const) {
+        await open.press("Enter");
+        await expect(field).toBeFocused();
+        await expect(field).toHaveValue("20");
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("ArrowLeft");
+        await field.evaluate((element) => {
+          window.addEventListener("keydown", (event) => {
+            if (event.target === element && (event.key === "Home" || event.key === "End")) {
+              element.setAttribute("data-caret-default-prevented", String(event.defaultPrevented));
+            }
+          });
+        });
+        if (key) {
+          await page.keyboard.press(key);
+          if (support !== "native") await expect(field).toHaveAttribute("data-caret-default-prevented", "false");
+        }
+        await page.keyboard.insertText("3");
+        if (support === "native" || !key) await expect(field).toHaveValue(expected);
+        await page.keyboard.press("Escape");
+        await expect(field).toHaveCount(0);
+        await expect(open).toBeFocused();
+      }
+    }
+  });
+
   for (const largeText of [false, true]) {
     for (const editor of ["Pending", "Manage", "Activity", "Rebuy"]) {
       test(`${editor} keeps the amount and its error in view at ${largeText ? "200% on 320px" : "default text"}`, async ({ page }) => {
