@@ -27,7 +27,7 @@ test.beforeAll(async () => {
   }
 });
 
-for (const intent of ["stay", "hold Enter", "repeat Enter", "Enter then tab", "click away", "scroll", "Space scroll"] as const) {
+for (const intent of ["stay", "hold Enter", "repeat Enter", "tab", "Enter then tab", "click away", "scroll", "Space scroll"] as const) {
   test(`delayed rebuy failure with keyboard intent to ${intent}`, async ({ page, baseURL }) => {
     const origin = new URL(baseURL!).origin;
     await page.setViewportSize({ width: 320, height: 568 });
@@ -68,7 +68,7 @@ for (const intent of ["stay", "hold Enter", "repeat Enter", "Enter then tab", "c
       for (let press = 0; press < 3; press++) await page.keyboard.press("Enter");
     }
 
-    if (intent === "Enter then tab") {
+    if (intent === "tab" || intent === "Enter then tab") {
       await page.keyboard.press("Tab");
       await expect(page.locator("body")).not.toBeFocused();
     } else if (intent === "click away") {
