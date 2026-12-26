@@ -72,29 +72,27 @@ async function expectAmountError(field: Locator) {
 
 async function expectAmountFits(field: Locator, value: string, hasPrefix: boolean) {
   await field.fill(value);
-  for (const key of ["Home", "End"]) {
-    await field.press(key);
-    await expect(field).toBeFocused();
-    await expect(field).toHaveValue(value);
-    expect(await field.evaluate((element, expectsPrefix) => {
-      const style = getComputedStyle(element);
-      const bounds = element.getBoundingClientRect();
-      const left = bounds.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
-      const right = bounds.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
-      const measure = document.createElement("span");
-      Object.assign(measure.style, { position: "fixed", visibility: "hidden", whiteSpace: "pre", font: style.font,
-        fontVariantNumeric: style.fontVariantNumeric, fontFeatureSettings: style.fontFeatureSettings, letterSpacing: style.letterSpacing });
-      measure.textContent = (element as HTMLInputElement).value;
-      document.body.append(measure);
-      const width = measure.getBoundingClientRect().width;
-      measure.remove();
-      const prefix = element.parentElement?.querySelector('span[aria-hidden="true"]');
-      return {
-        fits: width <= right - left,
-        prefixClear: expectsPrefix ? prefix?.textContent === "$" && prefix.getBoundingClientRect().right <= left : !prefix,
-      };
-    }, hasPrefix)).toEqual({ fits: true, prefixClear: true });
-  }
+  // Measure the full value without starting native Home/End scrolling.
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(value);
+  expect(await field.evaluate((element, expectsPrefix) => {
+    const style = getComputedStyle(element);
+    const bounds = element.getBoundingClientRect();
+    const left = bounds.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+    const right = bounds.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+    const measure = document.createElement("span");
+    Object.assign(measure.style, { position: "fixed", visibility: "hidden", whiteSpace: "pre", font: style.font,
+      fontVariantNumeric: style.fontVariantNumeric, fontFeatureSettings: style.fontFeatureSettings, letterSpacing: style.letterSpacing });
+    measure.textContent = (element as HTMLInputElement).value;
+    document.body.append(measure);
+    const width = measure.getBoundingClientRect().width;
+    measure.remove();
+    const prefix = element.parentElement?.querySelector('span[aria-hidden="true"]');
+    return {
+      fits: width <= right - left,
+      prefixClear: expectsPrefix ? prefix?.textContent === "$" && prefix.getBoundingClientRect().right <= left : !prefix,
+    };
+  }, hasPrefix)).toEqual({ fits: true, prefixClear: true });
 }
 
 async function failNextLedgerWrite(page: Page) {

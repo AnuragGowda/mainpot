@@ -127,6 +127,7 @@ export default function BuyInActions({
   const [rebuyFrontedByPlayerId, setRebuyFrontedByPlayerId] = useState("");
   const buyInOperationKey = useRef<string | null>(null);
   const rebuyOperationKey = useRef<string | null>(null);
+  const rebuyAmountRef = useRef<HTMLInputElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const submitting = ledgerAction !== null;
   const buyInAmount = formatCurrency(game.buy_in_amount);
@@ -169,6 +170,19 @@ export default function BuyInActions({
   async function submitRebuy() {
     const parsed = Number(rebuyAmount);
     if (validateCurrencyAmount(rebuyAmount, { allowZero: false })) {
+      const input = rebuyAmountRef.current;
+      const field = input?.closest("label");
+      if (input && field) {
+        input.focus({ preventScroll: true });
+        // Scroll on activation as well as after the browser's own keyboard scroll.
+        const revealField = () => {
+          if (document.activeElement === input) {
+            field.scrollIntoView({ block: "center", behavior: "instant" });
+          }
+        };
+        revealField();
+        requestAnimationFrame(revealField);
+      }
       return;
     }
     const operationKey = rebuyOperationKey.current ?? randomUUID();
@@ -210,7 +224,7 @@ export default function BuyInActions({
           id="rebuy-panel"
           role="dialog"
           aria-label={rebuyAction}
-          className="fixed inset-x-0 bottom-0 z-40 grid max-h-[min(80dvh,32rem)] grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl shadow-gray-950/20 sm:static sm:mb-3 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:p-3 sm:shadow-lg sm:shadow-gray-950/5"
+          className="fixed inset-x-0 bottom-0 z-40 grid max-h-[min(80dvh,32rem)] grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto [overflow-anchor:none] rounded-t-2xl border border-gray-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl shadow-gray-950/20 sm:static sm:mb-3 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:p-3 sm:shadow-lg sm:shadow-gray-950/5"
         >
           <div>
             <p className="text-base font-semibold text-gray-950">{rebuyAction}</p>
@@ -221,6 +235,7 @@ export default function BuyInActions({
           <label className="min-w-0 flex-1">
             <span className="mb-1.5 block text-sm font-medium text-gray-700">Rebuy amount</span>
             <RoomAmountInput
+              ref={rebuyAmountRef}
               type="number"
               min={0.01}
               step={0.01}
