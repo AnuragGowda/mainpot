@@ -3,6 +3,26 @@ import { expect, test } from "@playwright/test";
 const fixtureApi = new URL(process.env.PLAYWRIGHT_RECOVERY_FIXTURE_URL ?? "https://password-test.invalid");
 const userId = "aeeec311-9e36-4896-a87c-1ea14bb20db1";
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const guestUser = {
+  id: userId,
+  is_anonymous: true,
+  aud: "authenticated",
+  role: "authenticated",
+  app_metadata: {},
+  user_metadata: {},
+  created_at: "2026-01-01T00:00:00Z",
+};
+
+function fixtureSession() {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  return {
+    access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: userId, role: guestUser.role, exp })}.c3ludGhldGlj`,
+    token_type: "bearer",
+    refresh_token: "fixture",
+    expires_in: 3600,
+    expires_at: exp,
+  };
+}
 
 test.use({ serviceWorkers: "block" });
 
@@ -11,28 +31,14 @@ for (const identity of ["absent", "guest", "signed-in", "unverified"] as const) 
     if (identity === "unverified" && recovery !== "failed") continue;
     test(`shows truthful guest recovery for ${identity} with ${recovery} entry`, async ({ page, context, baseURL }) => {
       const user = {
-        id: userId,
+        ...guestUser,
         email: "fixture@example.invalid",
         is_anonymous: identity === "guest",
-        aud: "authenticated",
-        role: "authenticated",
-        app_metadata: {},
-        user_metadata: {},
-        created_at: "2026-01-01T00:00:00Z",
       };
       if (identity !== "absent") {
-        const exp = Math.floor(Date.now() / 1000) + 3600;
-        const session = {
-          access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: userId, role: user.role, exp })}.c3ludGhldGlj`,
-          token_type: "bearer",
-          refresh_token: "fixture",
-          expires_in: 3600,
-          expires_at: exp,
-          user,
-        };
         await context.addCookies([{
           name: `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`,
-          value: `base64-${encode(session)}`,
+          value: `base64-${encode({ ...fixtureSession(), user })}`,
           url: baseURL!,
         }]);
       }
@@ -105,9 +111,86 @@ for (const identity of ["absent", "guest", "signed-in", "unverified"] as const) 
       expect(claimedTransfers).toEqual([]);
       if (holdVerification) {
         await retry.click();
-        await expect(page).toHaveURL(/\/terms$/);
+        await expect(page).toHaveURL((url) => url.pathname === "/terms");
         expect(claimedTransfers).toEqual([{ input_token: "synthetic-pending-transfer" }]);
       }
     });
   }
+}
+
+for (const outcome of ["permanent", "anonymous", "missing user", "missing session", "auth error", "recovery error"] as const) {
+  test(`requires a permanent password session before guest recovery: ${outcome}`, async ({ page, context, baseURL }) => {
+    const permanentUser = { ...guestUser, is_anonymous: false, email: "fixture@example.invalid" };
+    const transfer = "a".repeat(64);
+    const requests: string[] = [];
+    await context.addCookies([{
+      name: `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`,
+      value: `base64-${encode({ ...fixtureSession(), user: guestUser })}`,
+      url: baseURL!,
+    }]);
+    await context.route(`${fixtureApi.origin}/**`, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-headers": "*",
+        } });
+        return;
+      }
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/auth/v1/user") {
+        await route.fulfill({ json: guestUser });
+      } else if (path === "/rest/v1/rpc/issue_anonymous_account_transfer") {
+        requests.push("prepare");
+        await route.fulfill({ json: transfer });
+      } else if (path === "/auth/v1/token") {
+        requests.push("password");
+        if (outcome === "auth error") {
+          await route.fulfill({ status: 400, json: { message: "Synthetic password rejected" } });
+          return;
+        }
+        const session = outcome === "missing session" ? {} : fixtureSession();
+        const user = outcome === "missing user" ? null : outcome === "anonymous" ? guestUser : permanentUser;
+        await route.fulfill({ json: { ...session, user } });
+      } else if (path === "/rest/v1/rpc/claim_anonymous_account_transfer") {
+        requests.push(route.request().postDataJSON().input_token);
+        if (outcome === "recovery error" && requests.filter((request) => request === transfer).length === 1) {
+          await route.fulfill({ status: 409, json: { message: "Synthetic recovery rejected" } });
+        } else {
+          await route.fulfill({ json: [] });
+        }
+      } else {
+        await route.fulfill({ json: [] });
+      }
+    });
+
+    await page.goto("/signin?next=/terms");
+    await page.getByLabel("Email", { exact: true }).fill("fixture@example.invalid");
+    await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    const signedIn = page.getByRole("heading", { name: "You're signed in" });
+    const alert = page.getByRole("main").getByRole("alert");
+    if (outcome === "permanent" || outcome === "recovery error") {
+      if (outcome === "recovery error") {
+        await expect(signedIn).toBeVisible();
+        await expect(alert).toContainText("Synthetic recovery rejected");
+        expect(requests).toEqual(["prepare", "password", transfer]);
+        await page.getByRole("button", { name: "Retry guest recovery" }).click();
+      }
+      await expect(page).toHaveURL((url) => url.pathname === "/terms");
+      expect(requests).toEqual(outcome === "permanent"
+        ? ["prepare", "password", transfer]
+        : ["prepare", "password", transfer, transfer]);
+      expect(await page.evaluate(() => sessionStorage.getItem("mainpot_account_transfer"))).toBeNull();
+    } else {
+      const expectedError = outcome === "auth error" ? "Synthetic password rejected"
+        : outcome === "anonymous" ? "Sign-in could not be confirmed"
+        : "Auth session or user missing";
+      await expect(alert).toContainText(expectedError);
+      await expect(signedIn).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Retry guest recovery" })).toHaveCount(0);
+      await expect(page).toHaveURL(/\/signin\?next=\/terms$/);
+      expect(requests).toEqual(["prepare", "password"]);
+      expect(await page.evaluate(() => sessionStorage.getItem("mainpot_account_transfer"))).toBe(transfer);
+    }
+  });
 }
