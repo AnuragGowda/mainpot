@@ -52,13 +52,13 @@
   }
 }
 
-/* On desktop the preview spans the controls, which keep their mobile DOM order.
-   One scroll area keeps the controls together if enlarged text needs more room. */
+/* Keep the desktop dock in its own rows and let expanded stats scroll first.
+   The outer pane can still scroll if the controls exceed even that space. */
 @media (min-width: 1024px) and (min-height: 601px) {
   .available {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-rows: minmax(auto, max-content) auto auto minmax(0, 1fr);
     overflow-y: auto;
     overscroll-behavior: contain;
     scroll-padding-block: 8px;
@@ -93,6 +93,24 @@
 
   .stats {
     padding-bottom: 8px;
+  }
+
+  .stats:has(> details[open]) {
+    /* Keep room for the summary and a choice before falling back to pane scrolling. */
+    min-height: 7rem;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-block: 8px;
+  }
+
+  @container recap-space (max-height: 17rem) {
+    .stats:has(> details[open]) {
+      border-block-end: 1px solid var(--ante-border);
+    }
+  }
+
+  .privacyJump {
+    display: none;
   }
 
   .privacy > div,

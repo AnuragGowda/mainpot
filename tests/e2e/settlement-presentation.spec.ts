@@ -608,6 +608,67 @@ test.describe("desktop recap control group", () => {
   });
 });
 
+test.describe("desktop recap at 200% text", () => {
+  test.use({ viewport: { width: 1100, height: 650 }, reducedMotion: "reduce" });
+
+  test("scrolls expanded stats independently of the privacy and Share dock", async ({ page }) => {
+    await seed(page);
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.getByRole("button", { name: "Review settlement" }).click();
+    await lockSettlement(page);
+
+    const open = page.getByRole("button", { name: "Customize and share your game card" });
+    await open.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Your game card" });
+    const summary = dialog.locator("summary");
+    const details = dialog.locator("details");
+    const stats = details.locator("..");
+    const amounts = dialog.getByRole("checkbox", { name: "Show amounts and losses" });
+    const share = dialog.getByRole("button", { name: "Share game card" });
+    const preview = dialog.getByRole("img");
+
+    await expect(amounts).not.toBeChecked();
+    await expect(preview).not.toContainText(/\$|MY NET RESULT/);
+    await summary.press("Enter");
+    await expect(stats).toHaveCSS("overflow-y", "auto");
+    expect(await stats.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0);
+    const dockTop = (await dialog.locator("footer").boundingBox())!.y;
+    await expect(amounts).toBeInViewport({ ratio: 1 });
+    await expect(share).toBeInViewport({ ratio: 1 });
+
+    for (const name of ["Show player count", "Show game duration", "Show rebuys"]) {
+      const choice = dialog.getByRole("checkbox", { name, exact: true });
+      await page.keyboard.press("Tab");
+      await expect(choice).toBeFocused();
+      await expect(choice).toBeInViewport({ ratio: 1 });
+      await choice.press("Space");
+      await expect(choice).not.toBeChecked();
+    }
+    expect(await stats.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    expect((await dialog.locator("footer").boundingBox())!.y).toBeCloseTo(dockTop);
+    await page.keyboard.press("Tab");
+    await expect(amounts).toBeFocused();
+    await amounts.press("Space");
+    await expect(preview).toContainText(`−${maxAmount}`);
+    const result = dialog.getByRole("checkbox", { name: "Show net result" });
+    await result.press("Space");
+    await expect(result).not.toBeChecked();
+    await expect(preview).not.toContainText("MY NET RESULT");
+    await amounts.press("Space");
+    await expect(amounts).not.toBeChecked();
+    await expect(preview).not.toContainText(/\$|MY NET RESULT/);
+
+    await page.keyboard.press("Tab");
+    await expect(share).toBeFocused();
+    await expect(share).toBeInViewport({ ratio: 1 });
+    await summary.press("Enter");
+    await expect(details).not.toHaveAttribute("open", "");
+    await expect(share).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+  });
+});
+
 test.describe("recap landscape reflow", () => {
   test.use({ viewport: { width: 667, height: 375 }, reducedMotion: "reduce" });
 
