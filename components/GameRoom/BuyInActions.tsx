@@ -2,7 +2,7 @@
 
 import { validateCurrencyAmount } from "@/lib/currency-input";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { Game, Player } from "@/lib/types";
 import Button from "@/components/ui/Button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select";
@@ -130,6 +130,8 @@ export default function BuyInActions({
   const rebuyAmountRef = useRef<HTMLInputElement>(null);
   const rebuyTriggerRef = useRef<HTMLButtonElement>(null);
   const restoreRebuyFocus = useRef(false);
+  const rebuyAttention = useRef<AbortController | null>(null);
+  const [retryFocus, setRetryFocus] = useState<HTMLButtonElement | null>(null);
   const submitting = ledgerAction !== null;
   const buyInAmount = formatCurrency(game.buy_in_amount);
   const rebuyAction = isHost ? "Add a rebuy" : "Request a rebuy";
@@ -153,7 +155,23 @@ export default function BuyInActions({
     if (document.activeElement === document.body) rebuyTriggerRef.current?.focus();
   }, [rebuyOpen, submitting]);
 
+  useLayoutEffect(() => {
+    const attention = rebuyAttention.current;
+    if (submitting || !retryFocus || !attention) return;
+    rebuyAttention.current = null;
+    if (!attention.signal.aborted && rebuyOpen && retryFocus.isConnected
+      && document.activeElement === document.body && document.hasFocus()) {
+      retryFocus.focus();
+    }
+    attention.abort();
+  }, [rebuyOpen, retryFocus, submitting]);
+
+  useEffect(() => () => rebuyAttention.current?.abort(), []);
+
   function openRebuy() {
+    rebuyAttention.current?.abort();
+    rebuyAttention.current = null;
+    setRetryFocus(null);
     restoreRebuyFocus.current = false;
     setRebuyAmount(String(game.buy_in_amount));
     setRebuyAdvance(false);
@@ -162,13 +180,17 @@ export default function BuyInActions({
     setRebuyOpen(true);
   }
 
-  function closeRebuy() {
-    restoreRebuyFocus.current = true;
+  function closeRebuy(restoreFocus = true) {
+    rebuyAttention.current?.abort();
+    rebuyAttention.current = null;
+    setRetryFocus(null);
+    restoreRebuyFocus.current = restoreFocus;
     rebuyOperationKey.current = null;
     setRebuyOpen(false);
   }
 
-  async function submitRebuy() {
+  async function submitRebuy(event: MouseEvent<HTMLButtonElement>) {
+    if (submitting || rebuyAttention.current) return;
     const parsed = Number(rebuyAmount);
     if (validateCurrencyAmount(rebuyAmount, { allowZero: false })) {
       const input = rebuyAmountRef.current;
@@ -189,13 +211,50 @@ export default function BuyInActions({
     const operationKey = rebuyOperationKey.current ?? randomUUID();
     rebuyOperationKey.current = operationKey;
     if (rebuyAdvance && !rebuyFrontedByPlayerId) return;
-    const added = await onRebuy(
-      parsed,
-      rebuyAdvance ? rebuyFrontedByPlayerId : null,
-      operationKey,
-    );
-    if (added) {
-      closeRebuy();
+    const submit = event.currentTarget;
+    const startedFocused = document.activeElement === submit;
+    const attention = new AbortController();
+    rebuyAttention.current = attention;
+    setRetryFocus(null);
+    // Disabling Submit can drop focus to the body. Any subsequent navigation
+    // supersedes the original interaction, even if the body stays focused.
+    const stopFollowing = () => attention.abort();
+    const options = { capture: true, passive: true, signal: attention.signal };
+    for (const event of ["pointerdown", "click", "keydown", "focusin", "wheel", "touchmove"]) {
+      window.addEventListener(event, stopFollowing, options);
+    }
+    window.addEventListener("blur", stopFollowing, { signal: attention.signal });
+
+    // A focus scroll before submission can deliver its scroll event afterward.
+    const panel = submit.closest("#rebuy-panel");
+    const panelTop = panel?.scrollTop;
+    const { scrollX, scrollY } = window;
+    window.addEventListener("scroll", (scrollEvent) => {
+      if (scrollEvent.target === panel && panel?.scrollTop === panelTop) return;
+      if ((scrollEvent.target === document || scrollEvent.target === window)
+        && window.scrollX === scrollX && window.scrollY === scrollY) return;
+      stopFollowing();
+    }, options);
+
+    let restoreRetry = false;
+    try {
+      const added = await onRebuy(
+        parsed,
+        rebuyAdvance ? rebuyFrontedByPlayerId : null,
+        operationKey,
+      );
+      if (rebuyAttention.current !== attention) return;
+      if (added) {
+        closeRebuy(!attention.signal.aborted);
+      } else if (startedFocused && !attention.signal.aborted) {
+        restoreRetry = true;
+        setRetryFocus(submit);
+      }
+    } finally {
+      if (rebuyAttention.current === attention && !restoreRetry) {
+        rebuyAttention.current = null;
+        attention.abort();
+      }
     }
   }
 
@@ -266,7 +325,7 @@ export default function BuyInActions({
             <Button size="md" className="h-auto min-h-11 max-w-full py-2" onClick={submitRebuy} aria-label={submitRebuyLabel} loading={ledgerAction === "rebuy"} disabled={submitting || (rebuyAdvance && !rebuyFrontedByPlayerId)}>
               {ledgerAction === "rebuy" ? "Sending…" : submitRebuyLabel}
             </Button>
-            <Button variant="ghost" onClick={closeRebuy} aria-label="Cancel rebuy" disabled={submitting}>Cancel</Button>
+            <Button variant="ghost" onClick={() => closeRebuy()} aria-label="Cancel rebuy" disabled={submitting}>Cancel</Button>
           </div>
         </div>
       ) : null}

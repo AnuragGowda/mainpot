@@ -1,0 +1,97 @@
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import { rolldown } from "rolldown";
+
+let script: string;
+
+test.beforeAll(async () => {
+  const app = process.cwd();
+  const bundle = await rolldown({
+    input: path.join(app, "tests/e2e/room-rebuy-focus/fixture.tsx"),
+    platform: "browser",
+    moduleTypes: { ".css": "empty" },
+    resolve: { alias: { "@": app } },
+    transform: {
+      jsx: "react-jsx",
+      define: { "process.env.NODE_ENV": '"production"' },
+    },
+    onLog(level, log, handle) {
+      if (log.code !== "MODULE_LEVEL_DIRECTIVE") handle(level, log);
+    },
+  });
+  try {
+    const { output } = await bundle.generate({ format: "iife" });
+    script = output[0].code;
+  } finally {
+    await bundle.close();
+  }
+});
+
+for (const intent of ["stay", "tab", "click away", "scroll"] as const) {
+  test(`delayed rebuy failure with keyboard intent to ${intent}`, async ({ page, baseURL }) => {
+    const origin = new URL(baseURL!).origin;
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.route("**/*", (route) => {
+      switch (route.request().url()) {
+        case origin + "/__rebuy-fixture":
+          return route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en" style="font-size: 200%"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="fixture"></div><script>window.process={env:{},browser:true}</script><script src="/__rebuy-fixture.js"></script></html>` });
+        case origin + "/__rebuy-fixture.js":
+          return route.fulfill({ contentType: "text/javascript", body: script });
+        default:
+          return route.abort();
+      }
+    });
+    await page.goto("/__rebuy-fixture");
+
+    const trigger = page.getByRole("button", { name: "Request a rebuy", exact: true });
+    const dialog = page.getByRole("dialog", { name: "Request a rebuy" });
+    const field = dialog.getByRole("spinbutton", { name: "Rebuy amount" });
+    const submit = dialog.getByRole("button", { name: "Request rebuy" });
+    const requests = () => page.evaluate(() => window.rebuyRequests);
+    await trigger.press("Enter");
+    await expect(field).toBeFocused();
+    await field.fill("19.99");
+    await submit.press("Enter");
+    await expect(submit).toBeDisabled();
+    await submit.evaluate((button: HTMLButtonElement) => button.click());
+    await expect(dialog).toBeVisible();
+    expect(await requests()).toHaveLength(1);
+
+    if (intent === "tab") {
+      await page.keyboard.press("Tab");
+      await expect(page.locator("body")).not.toBeFocused();
+    } else if (intent === "click away") {
+      await page.mouse.click(316, 100);
+      await expect(page.locator("body")).toBeFocused();
+    } else if (intent === "scroll") {
+      const before = await page.evaluate(() => scrollY);
+      await page.keyboard.press("End");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+      await expect.poll(() => page.evaluate(() => scrollY + innerHeight))
+        .toBe(await page.evaluate(() => document.documentElement.scrollHeight));
+    }
+    const chosenFocus = await page.evaluateHandle(() => document.activeElement);
+    await page.evaluate(() => window.finishRebuy(false));
+    await expect(submit).toBeEnabled();
+    await expect(field).toHaveValue("19.99");
+    if (intent === "stay") {
+      await expect(submit).toBeFocused();
+    } else {
+      expect(await chosenFocus.evaluate((element) => element === document.activeElement)).toBe(true);
+      await expect(submit).not.toBeFocused();
+      await submit.focus();
+    }
+    await page.keyboard.press("Enter");
+    await expect(submit).toBeDisabled();
+    const attempts = await requests();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+    await page.evaluate(() => window.finishRebuy(true));
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  });
+}
