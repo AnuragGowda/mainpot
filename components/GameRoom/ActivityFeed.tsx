@@ -317,7 +317,7 @@ export default function ActivityFeed({
                 </div>
 
                 {openEventId === event.id && showMenu ? (
-                  <div className="mt-3 rounded-lg bg-gray-50 p-[12px] sm:ml-11">
+                  <div className={`mt-3 rounded-lg bg-gray-50 p-[12px] sm:ml-11 ${editing ? "@max-[14rem]/activity:-mx-4 @max-[14rem]/activity:px-[8px] sm:@max-[14rem]/activity:-mx-5" : ""}`}>
                     {editing && buyIn ? (
                       <form className="flex flex-wrap items-end gap-2" noValidate onSubmit={(event) => {
                         event.preventDefault();

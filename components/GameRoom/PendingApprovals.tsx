@@ -99,7 +99,7 @@ export default function PendingApprovals({
 
   return (
     <section ref={section} aria-labelledby="approvals-heading">
-      <Card padding="none" className="overflow-hidden border-amber-200 shadow-none">
+      <Card padding="none" className="@container/approvals overflow-hidden border-amber-200 shadow-none">
         <div className="border-b border-amber-100 bg-amber-50/50 px-[clamp(16px,4vw,20px)] py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-[1_1_13rem]">
@@ -226,14 +226,17 @@ export default function PendingApprovals({
                 {editing ? (
                   <form
                     id={editFormId}
-                    className="mt-4 flex flex-wrap items-end gap-2 rounded-lg bg-gray-50 p-[12px]"
+                    className="mt-4 flex flex-wrap items-end gap-2 rounded-lg bg-gray-50 p-[12px] @max-[14rem]/approvals:-mx-[12px]"
                     onSubmit={async (event) => {
                       event.preventDefault();
                       const error = validateCurrencyAmount(amount, { allowZero: false });
                       if (error) {
                         setAmountError(error);
-                        amountInput.current?.focus({ preventScroll: true });
-                        amountInput.current?.scrollIntoView({ block: "center", behavior: "instant" });
+                        const field = amountInput.current;
+                        field?.focus({ preventScroll: true });
+                        requestAnimationFrame(() => {
+                          if (field === document.activeElement) field?.scrollIntoView({ block: "center", behavior: "instant" });
+                        });
                         return;
                       }
                       const operationKey = editOperationKey ?? randomUUID();

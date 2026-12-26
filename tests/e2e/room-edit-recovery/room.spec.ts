@@ -52,16 +52,49 @@ async function expectAmountError(field: Locator) {
   await expect.poll(() => field.evaluate((element) => {
     const { top, bottom, x, y, width, height } = element.getBoundingClientRect();
     const dock = document.querySelector('[data-focus-obstacle="bottom"]');
-    const dialog = element.closest("dialog");
-    const visibleBottom = !dialog && dock ? dock.getBoundingClientRect().top : innerHeight;
+    const dialog = element.closest('dialog, [role="dialog"]');
+    const visibleBottom = dialog ? Math.min(innerHeight, dialog.getBoundingClientRect().bottom)
+      : dock ? dock.getBoundingClientRect().top : innerHeight;
     const errorId = element.getAttribute("aria-describedby");
     const error = errorId ? document.getElementById(errorId) : null;
+    const errorBounds = error?.getBoundingClientRect();
+    const text = document.createRange();
+    if (error) text.selectNodeContents(error);
     return {
-      fieldVisible: top >= 0 && bottom <= visibleBottom,
-      errorVisible: error?.getAttribute("role") === "alert" && error.getBoundingClientRect().bottom <= visibleBottom,
+      fieldVisible: top >= (dialog?.getBoundingClientRect().top ?? 0) && bottom <= visibleBottom,
+      errorVisible: error?.getAttribute("role") === "alert" && errorBounds !== undefined
+        && errorBounds.bottom <= visibleBottom
+        && Array.from(text.getClientRects()).every((bounds) => bounds.left >= errorBounds.left && bounds.right <= errorBounds.right),
       fieldTargetable: document.elementFromPoint(x + width / 2, y + height / 2) === element,
     };
   })).toEqual({ fieldVisible: true, errorVisible: true, fieldTargetable: true });
+}
+
+async function expectAmountFits(field: Locator, value: string, hasPrefix: boolean) {
+  await field.fill(value);
+  for (const key of ["Home", "End"]) {
+    await field.press(key);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(value);
+    expect(await field.evaluate((element, expectsPrefix) => {
+      const style = getComputedStyle(element);
+      const bounds = element.getBoundingClientRect();
+      const left = bounds.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+      const right = bounds.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+      const measure = document.createElement("span");
+      Object.assign(measure.style, { position: "fixed", visibility: "hidden", whiteSpace: "pre", font: style.font,
+        fontVariantNumeric: style.fontVariantNumeric, fontFeatureSettings: style.fontFeatureSettings, letterSpacing: style.letterSpacing });
+      measure.textContent = (element as HTMLInputElement).value;
+      document.body.append(measure);
+      const width = measure.getBoundingClientRect().width;
+      measure.remove();
+      const prefix = element.parentElement?.querySelector('span[aria-hidden="true"]');
+      return {
+        fits: width <= right - left,
+        prefixClear: expectsPrefix ? prefix?.textContent === "$" && prefix.getBoundingClientRect().right <= left : !prefix,
+      };
+    }, hasPrefix)).toEqual({ fits: true, prefixClear: true });
+  }
 }
 
 async function failNextLedgerWrite(page: Page) {
@@ -103,7 +136,9 @@ test.describe("room amount and seat recovery", () => {
     const field = queue.getByRole("textbox", { name: "Correct amount" });
     const save = button(queue, "Save and approve");
     await edit.press("Enter");
-    await field.fill(overLimit);
+    await expectAmountFits(field, maxAmount, false);
+    await expectAmountFits(field, overLimit, false);
+    await save.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await save.press("Enter");
     await expectAmountError(field);
     await button(queue, "Cancel").click();
@@ -132,7 +167,8 @@ test.describe("room amount and seat recovery", () => {
     const field = dialog.getByRole("textbox", { name: "Buy-in amount" });
     const save = button(dialog, "Record buy-in");
     await manage.click();
-    await field.fill(overLimit);
+    await expectAmountFits(field, maxAmount, true);
+    await expectAmountFits(field, overLimit, true);
     await save.click();
     await expectAmountError(field);
     await button(dialog, "Cash-out").click();
@@ -166,7 +202,8 @@ test.describe("room amount and seat recovery", () => {
     const save = button(activity, "Save");
     await actions.click();
     await edit.click();
-    await field.fill(overLimit);
+    await expectAmountFits(field, maxAmount, true);
+    await expectAmountFits(field, overLimit, true);
     await save.click();
     await expectAmountError(field);
     await button(activity, "Cancel").press("Enter");
@@ -188,6 +225,28 @@ test.describe("room amount and seat recovery", () => {
     await page.reload();
     await expect(activity).toContainText(`${guest} requested a buy-in for $20.00`);
     await expect(activity).toContainText(`to ${maxLabel}`);
+  });
+
+  test("invalid guest rebuy focuses its full amount and error, then submits the exact corrected request", async ({ page }) => {
+    const seats = await openTable(page, true);
+    const queue = page.getByRole("region", { name: "Needs approval" });
+    await button(queue, "Approve").click();
+    await expect(queue).toHaveCount(0);
+    await seats.asGuest();
+    await button(page, "Request a rebuy").click();
+    const dialog = page.getByRole("dialog", { name: "Request a rebuy" });
+    const field = dialog.getByRole("spinbutton", { name: "Rebuy amount" });
+    const submit = button(dialog, "Request rebuy");
+    await expectAmountFits(field, maxAmount, true);
+    await expectAmountFits(field, overLimit, true);
+    await submit.press("Enter");
+    await expectAmountError(field);
+    await field.fill(maxAmount);
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await submit.click();
+    await expect(dialog).toHaveCount(0);
+    const activity = page.getByRole("region", { name: "Activity" });
+    await expect(activity).toContainText(`${guest} requested a rebuy for ${maxLabel}`);
   });
 
   test("only the latest return can remove the seat after a host handoff", async ({ page }) => {
