@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MAX_CURRENCY_AMOUNT } from "../../lib/currency-input";
 import type { GameSnapshot } from "../../lib/types";
 
@@ -991,7 +991,7 @@ for (const recipient of [false, true]) {
       await expect(personal.getByText(trackingHelp, { exact: true })).toHaveCount(0);
       await expect(help).toBeHidden();
       await expect(personal).toContainText("You have no payments.");
-      await expect(summary).toContainText("Payments still to track");
+      await expect(summary).toContainText("Track 1 unmarked payment");
     }
     await summary.press("Enter");
     await expect(ledger).toHaveJSProperty("open", true);
@@ -1003,10 +1003,14 @@ for (const recipient of [false, true]) {
     await expect(payment).toBeFocused();
     await expect(payment).toHaveAccessibleName(/^Marked sent: \$10\.00 from Player 3/);
     await expect(payment).toBeChecked();
-    await expect(summary).not.toContainText("Payments still to track");
+    await expect(summary).toContainText("1 of 1 payment marked sent");
     if (recipient) {
       await expect(personal.getByRole("status")).toHaveText("All payments to you are marked sent.");
       await expect(ledger.getByRole("checkbox")).toHaveCount(0);
+    } else {
+      await summary.press("Enter");
+      await expect(summary).toContainText("Tracking complete");
+      await summary.press("Enter");
     }
     await expect(help).toBeVisible();
     await payment.press("Space");
@@ -1018,6 +1022,108 @@ for (const recipient of [false, true]) {
     await noHorizontalScroll(page);
   });
 }
+
+async function ledgerPrecedesPersonal(ledger: Locator) {
+  return ledger.evaluate((element) => {
+    const personal = document.getElementById("your-settlement-heading");
+    if (!personal) throw new Error("Personal payments section is missing.");
+    return Boolean(element.compareDocumentPosition(personal) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`keeps the host tracker in place while the last payment is marked and undone at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    const fixture = earlyReviewGame([20, 20, 29.75, 10.25], 0);
+    fixture.game.status = "ended";
+    fixture.game.settlement_mode = "bank";
+    fixture.game.settlement_bank_player_id = "seat-2";
+    await seed(page, fixture);
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const personal = page.getByRole("region", { name: "Your payments" });
+    const ledger = page.getByTestId("payment-ledger");
+    const summary = ledger.locator(":scope > summary");
+    await expect(summary).toContainText("Track 2 unmarked payments");
+    await expect(ledger).toHaveJSProperty("open", false);
+    await expect(personal.getByRole("checkbox")).toHaveCount(0);
+    expect(await ledgerPrecedesPersonal(ledger)).toBe(true);
+    await noHorizontalScroll(page);
+    await summary.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("host-tracker-collapsed.png"), animations: "disabled", scale: "css" });
+
+    await summary.press("Enter");
+    await expect(summary).toBeFocused();
+    const payments = ledger.getByRole("checkbox");
+    await expect(payments).toHaveCount(2);
+    const first = payments.first();
+    const last = payments.last();
+    const firstName = /\$9\.75 from Player 2.* to Player 3/;
+    const lastName = /\$9\.75 from Player 4.* to Player 2/;
+    // Both obligations must keep their identity even with the same amount.
+    const firstActor = ledger.getByRole("checkbox", { name: firstName });
+    const lastActor = ledger.getByRole("checkbox", { name: lastName });
+    await expect(firstActor).toHaveCount(1);
+    await expect(lastActor).toHaveCount(1);
+    const paymentOrder = () => payments.evaluateAll((elements) => elements.map((element) =>
+      element.getAttribute("aria-label")?.split(": ")[1]));
+    const order = await paymentOrder();
+    await first.press("Space");
+    await last.press("Space");
+    await expect(last).toBeChecked();
+    await expect(last).toBeFocused();
+    await expect(summary).toContainText("2 of 2 payments marked sent");
+    expect(await ledgerPrecedesPersonal(ledger)).toBe(true);
+    await summary.press("Enter");
+    await expect(summary).toContainText("Tracking complete");
+    await summary.press("Enter");
+    await last.press("Space");
+    await expect(last).not.toBeChecked();
+    await expect(last).toBeFocused();
+    await expect(first).toBeChecked();
+    expect(await ledgerPrecedesPersonal(ledger)).toBe(true);
+    expect(await paymentOrder()).toEqual(order);
+    await expect(firstActor).toHaveCount(1);
+    await expect(lastActor).toHaveCount(1);
+    await summary.press("Enter");
+    await expect(summary).toContainText("Track 1 unmarked payment");
+    await noHorizontalScroll(page);
+  });
+}
+
+test("leaves host tracking counts hidden during a delayed or unavailable read", async ({ page }) => {
+  const fixture = earlyReviewGame([20, 30, 10], 0);
+  fixture.game.status = "ended";
+  fixture.game.settlement_mode = "bank";
+  fixture.game.settlement_bank_player_id = "seat-2";
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+  });
+  await seed(page, fixture);
+  const personal = page.getByRole("region", { name: "Your payments" });
+  const ledger = page.getByTestId("payment-ledger");
+  const summary = ledger.locator(":scope > summary");
+  await expect(summary).toContainText("Checking payment status");
+  await expect(summary).not.toContainText("unmarked");
+  await expect(personal.getByRole("checkbox")).toHaveCount(0);
+  expect(await ledgerPrecedesPersonal(ledger)).toBe(false);
+  await summary.press("Enter");
+  await expect(summary).toBeFocused();
+  await page.evaluate((id) => {
+    localStorage.setItem(`ante_settlement_payments_${id}`, "unreadable");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    window.dispatchEvent(new Event("online"));
+  }, gameId);
+  await expect(summary).toContainText("Payment status unavailable");
+  await expect(summary).not.toContainText("unmarked");
+  await expect(ledger.getByRole("checkbox")).toHaveCount(0);
+  await expect(summary).toBeFocused();
+  await page.evaluate((id) => localStorage.removeItem(`ante_settlement_payments_${id}`), gameId);
+  await personal.getByRole("button", { name: "Retry payment status" }).click();
+  await expect(summary).toContainText("0 of 1 payment marked sent");
+  await expect(ledger).toHaveJSProperty("open", true);
+  await expect(ledger.getByRole("checkbox", { name: /^Mark sent: \$10\.00 from Player 3/ })).toHaveCount(1);
+  expect(await ledgerPrecedesPersonal(ledger)).toBe(false);
+});
 
 test("uses the bank player's two real obligations even when their game net is zero", async ({ page }) => {
   const fixture = earlyReviewGame([20, 20, 29.75, 10.25], 0);

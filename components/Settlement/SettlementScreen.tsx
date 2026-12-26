@@ -399,6 +399,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const paymentCount = activeTabTransfers.length + earlyCashOutPayments.length;
   const settledPaymentCount = settledPlanPaymentCount + settledEarlyCashOutPaymentCount;
   const remainingPaymentCount = paymentCount - settledPaymentCount;
+  const trackingLabel = remainingPaymentCount > 0
+    ? `Track ${remainingPaymentCount} unmarked ${remainingPaymentCount === 1 ? "payment" : "payments"}`
+    : "Tracking complete";
   const trackingFirst = trackingFirstGame === snapshot.game.id;
   const showTrackingPriority = trackingFirst && hasTableOnlyTracking && !hasMissingEarlyDetails;
 
@@ -407,7 +410,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     if (!ledger || !isHost || paymentStatus.phase === "loading"
       || trackingLayoutChosenFor.current === snapshot.game.id) return;
     // Pick an order once, before status controls are used. A manual opening
-    // or keyboard focus during loading takes precedence over the experiment.
+    // or keyboard focus during loading takes precedence over prioritizing the ledger.
     trackingLayoutChosenFor.current = snapshot.game.id;
     if (hasTableOnlyTracking && !hasMissingEarlyDetails && remainingPaymentCount > 0
       && !ledger.open && !ledger.contains(document.activeElement)) {
@@ -900,9 +903,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   {showTrackingPriority ? (
                     <>
                       <span className="block text-base font-semibold text-gray-950 group-open/ledger:hidden">
-                        {remainingPaymentCount > 0
-                          ? `Track ${remainingPaymentCount} remaining ${remainingPaymentCount === 1 ? "payment" : "payments"}`
-                          : "Tracking complete"}
+                        {trackingLabel}
                       </span>
                       <span className="hidden text-base font-semibold text-gray-950 group-open/ledger:block">
                         Track table payments
@@ -918,7 +919,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                         : "Payment status unavailable"}
                   </span>
                   {!showTrackingPriority && hasTableOnlyTracking && remainingPaymentCount > 0 ? (
-                    <span className="mt-0.5 block text-sm font-medium text-gray-950">Payments still to track</span>
+                    <span className="mt-0.5 block text-sm font-medium text-gray-950">{trackingLabel}</span>
                   ) : null}
                 </span>
               </summary>
