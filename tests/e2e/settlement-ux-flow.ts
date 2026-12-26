@@ -67,6 +67,10 @@ export async function runSettlementUxFlow(page: Page) {
   await expect(personal).toContainText("Your net result: -$20.00");
   await expect(ledger.locator(":scope > summary")).toContainText("2 of 2 payments marked sent");
   await page.reload();
+  await expect(jordanRecorded).toBeChecked();
+  await expect(personal.getByRole("checkbox", {
+    name: "Marked sent: $10.00 from Casey to Taylor", exact: true,
+  })).toBeChecked();
   await expect(progress).toHaveText("All your payments are marked sent.");
   await jordanRecorded.locator("..").click();
   await expect(jordan).not.toBeChecked();
