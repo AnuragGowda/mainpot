@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ChevronRight, X } from "lucide-react";
 import Badge from "@/components/ui/Badge";
@@ -75,6 +75,74 @@ function defaultBankId(players: GameSnapshot["players"]): string {
   const eligiblePlayers = players.filter((player) => !player.left_at);
   const host = eligiblePlayers.find((player) => player.is_host);
   return (host ?? eligiblePlayers[0])?.id ?? "";
+}
+
+function ExactAllocationAmount({ value }: { value: string }) {
+  const groups = value.split(",");
+  return (
+    <span className={styles.exactAllocationAmount}>
+      {groups.map((group, index) => (
+        <Fragment key={index}>
+          {group}{index < groups.length - 1 ? <>,<wbr /></> : null}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+function ExactAllocationField({ name, limit, value, onChange }: {
+  name: string;
+  limit: number;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const mirrorRef = useRef<HTMLSpanElement>(null);
+  const [overflows, setOverflows] = useState(false);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    const mirror = mirrorRef.current;
+    if (!input || !mirror) return;
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(input);
+      // Number inputs expose different client widths across engines.
+      const contentWidth = input.getBoundingClientRect().width
+        - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd)
+        - parseFloat(style.borderInlineStartWidth) - parseFloat(style.borderInlineEndWidth);
+      setOverflows(mirror.getBoundingClientRect().width > contentWidth);
+    });
+    observer.observe(input);
+    observer.observe(mirror);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className={`${styles.cashOutField} ${styles.exactAllocationField} min-w-0`}>
+      <Input
+        ref={inputRef}
+        aria-label={`Exact discrepancy adjustment for ${name}`}
+        className={styles.moneyInput}
+        prefix="$"
+        type="number"
+        inputMode="decimal"
+        min="0"
+        max={limit}
+        step="0.01"
+        placeholder="0.00"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <span aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 overflow-hidden">
+        <span ref={mirrorRef} className="inline-block whitespace-pre tabular-nums">{value}</span>
+      </span>
+      {overflows && value ? (
+        <p className="mt-1 text-xs text-gray-600">
+          Entered <ExactAllocationAmount value={validateCurrencyAmount(value) ? `$${value}` : formatCurrency(Number(value))} />
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -569,7 +637,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         </div>
       ) : mode === "allocation" ? (
         <div className="mt-6 space-y-6">
-          <Card padding="md" className="border-gray-300 bg-white">
+          <Card padding="md" className="border-gray-300 bg-white max-[359px]:p-[12px]">
             <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">Resolve the {formatCurrency(Math.abs(difference))} difference</h2>
             <p className="mt-2 text-sm leading-6 text-gray-700">
               {difference < 0 ? "Cash-outs exceed buy-ins." : "Cash-outs are short of buy-ins."} Recheck the entries or agree with the table on an adjustment.
@@ -578,19 +646,19 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               Back to cash-outs
             </Button>
 
-            <fieldset className="mt-5 space-y-3">
+            <fieldset className="mt-5 min-w-0 space-y-3">
               <legend className="text-sm font-semibold text-gray-900">How should the difference be split?</legend>
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 bg-white p-4">
-                <input type="radio" name="allocation-method" checked={allocationMethod === "proportional"} onChange={() => setAllocationMethod("proportional")} className="mt-0.5 h-4 w-4 accent-gray-950" />
-                <span><span className="block text-sm font-semibold text-gray-900">Adjust all {difference < 0 ? "winners" : "losing players"} proportionally</span><span className="mt-1 block text-sm text-gray-600">{difference < 0 ? "Larger wins are reduced more. Losing results stay unchanged." : "Larger losses receive more of the adjustment. Winning results stay unchanged."}</span></span>
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 bg-white p-4 max-[359px]:gap-[8px] max-[359px]:p-[12px]">
+                <input type="radio" name="allocation-method" checked={allocationMethod === "proportional"} onChange={() => setAllocationMethod("proportional")} className="mt-0.5 size-4 shrink-0 accent-gray-950 max-[359px]:size-[20px]" />
+                <span className="min-w-0"><span className="block text-sm font-semibold text-gray-900">Adjust all {difference < 0 ? "winners" : "losing players"} proportionally</span><span className="mt-1 block text-sm text-gray-600">{difference < 0 ? "Larger wins are reduced more. Losing results stay unchanged." : "Larger losses receive more of the adjustment. Winning results stay unchanged."}</span></span>
               </label>
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 bg-white p-4">
-                <input type="radio" name="allocation-method" checked={allocationMethod === "selected"} onChange={() => setAllocationMethod("selected")} className="mt-0.5 h-4 w-4 accent-gray-950" />
-                <span><span className="block text-sm font-semibold text-gray-900">Choose affected players</span><span className="mt-1 block text-sm text-gray-600">Split it proportionally between the players you select.</span></span>
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 bg-white p-4 max-[359px]:gap-[8px] max-[359px]:p-[12px]">
+                <input type="radio" name="allocation-method" checked={allocationMethod === "selected"} onChange={() => setAllocationMethod("selected")} className="mt-0.5 size-4 shrink-0 accent-gray-950 max-[359px]:size-[20px]" />
+                <span className="min-w-0"><span className="block text-sm font-semibold text-gray-900">Choose affected players</span><span className="mt-1 block text-sm text-gray-600">Split it proportionally between the players you select.</span></span>
               </label>
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 bg-white p-4">
-                <input type="radio" name="allocation-method" checked={allocationMethod === "custom"} onChange={() => setAllocationMethod("custom")} className="mt-0.5 h-4 w-4 accent-gray-950" />
-                <span><span className="block text-sm font-semibold text-gray-900">Enter exact amounts</span><span className="mt-1 block text-sm text-gray-600">Set each eligible player&apos;s share.</span></span>
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 bg-white p-4 max-[359px]:gap-[8px] max-[359px]:p-[12px]">
+                <input type="radio" name="allocation-method" checked={allocationMethod === "custom"} onChange={() => setAllocationMethod("custom")} className="mt-0.5 size-4 shrink-0 accent-gray-950 max-[359px]:size-[20px]" />
+                <span className="min-w-0"><span className="block text-sm font-semibold text-gray-900">Enter exact amounts</span><span className="mt-1 block text-sm text-gray-600">Set each eligible player&apos;s share.</span></span>
               </label>
             </fieldset>
 
@@ -606,41 +674,33 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
             ) : null}
 
             {allocationMethod === "custom" ? (
-              <fieldset className="mt-4 space-y-3">
+              <fieldset className="mt-4 min-w-0 space-y-3">
                 <legend className="text-sm font-semibold text-gray-900">Exact adjustment by player</legend>
                 <p className="text-sm leading-6 text-gray-600">
-                  Amounts must add up to {formatCurrency(Math.abs(difference))}. No player can be adjusted past even.
+                  Amounts must add up to <ExactAllocationAmount value={formatCurrency(Math.abs(difference))} />. No player can be adjusted past even.
                 </p>
                 <div className="space-y-3">
                   {allocationEligible.map((player) => (
-                    <div key={player.playerId} className={`${styles.cashOutRow} gap-3 rounded-lg border border-gray-200 bg-white px-[12px] py-3`}>
+                    <div key={player.playerId} className={`${styles.cashOutRow} ${styles.exactAllocationRow} gap-3 rounded-lg border border-gray-200 bg-white px-[12px] py-3`}>
                       <div className="min-w-0 flex-1 basis-[10em]">
                         <p className="text-sm font-medium text-gray-900">{player.name}</p>
-                        <p className="mt-0.5 text-xs text-gray-500">Up to {formatCurrency(Math.abs(player.net))}</p>
+                        <p className="mt-0.5 text-xs text-gray-500">Up to <ExactAllocationAmount value={formatCurrency(Math.abs(player.net))} /></p>
                       </div>
-                      <div className={`${styles.cashOutField} min-w-0`}>
-                        <Input
-                          aria-label={`Exact discrepancy adjustment for ${player.name}`}
-                          className={styles.moneyInput}
-                          prefix="$"
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          max={Math.abs(player.net)}
-                          step="0.01"
-                          placeholder="0.00"
-                          value={customAmounts[player.playerId] ?? ""}
-                          onChange={(event) => setCustomAmounts((current) => ({
-                            ...current,
-                            [player.playerId]: event.target.value,
-                          }))}
-                        />
-                      </div>
+                      <ExactAllocationField
+                        name={player.name}
+                        limit={Math.abs(player.net)}
+                        value={customAmounts[player.playerId] ?? ""}
+                        onChange={(value) => setCustomAmounts((current) => ({
+                          ...current,
+                          [player.playerId]: value,
+                        }))}
+                      />
                     </div>
                   ))}
                 </div>
                 <p className={allocationValid ? "text-sm text-emerald-700" : "text-sm text-red-700"}>
-                  Assigned {formatCurrency(customAllocatedTotal)} of {formatCurrency(Math.abs(difference))}
+                  Assigned <ExactAllocationAmount value={formatCurrency(customAllocatedTotal)} />
+                  {" of "}<ExactAllocationAmount value={formatCurrency(Math.abs(difference))} />
                   {customHasInvalidAmount ? ". Use at most two decimal places and stay within each player’s result." : "."}
                 </p>
               </fieldset>

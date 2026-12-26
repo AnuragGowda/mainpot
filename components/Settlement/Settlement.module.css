@@ -9,6 +9,17 @@
   max-width: 100%;
 }
 
+.exactAllocationField {
+  position: relative;
+}
+
+.exactAllocationAmount {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Keep number-input semantics and decimal validation while giving the
    saved value the space normally reserved for native steppers. */
 .moneyInput {
@@ -23,6 +34,18 @@
 }
 
 @media (max-width: 359px) {
+  .exactAllocationRow {
+    border: 0;
+    border-block-start: 1px solid var(--ante-border);
+    border-radius: 0;
+    padding-inline: 0;
+  }
+
+  .exactAllocationField {
+    flex: 1 1 100%;
+  }
+
+  .exactAllocationField,
   .moneyInput {
     font-size: max(16px, 0.9375rem);
   }

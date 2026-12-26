@@ -331,7 +331,7 @@ test.describe("exact discrepancy at 320px", () => {
     const fixture = stressGame();
     fixture.cashOuts = fixture.cashOuts.slice(0, 6);
     await seed(page, fixture);
-    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const enlarged = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     const reconciliation = page.locator("dl");
     await expect(reconciliation.locator("dd")).toHaveText([total, "$0.00", total]);
@@ -353,17 +353,123 @@ test.describe("exact discrepancy at 320px", () => {
     await page.getByRole("radio", { name: /Enter exact amounts/ }).check();
     const fields = page.getByRole("spinbutton", { name: /^Exact discrepancy adjustment/ });
     await expect(fields).toHaveCount(6);
+    const submit = page.getByRole("button", { name: "Review adjusted settlement" });
     await fields.first().fill("100000000");
-    await expect(page.getByRole("button", { name: "Review adjusted settlement" })).toBeDisabled();
+    await expect(submit).toBeDisabled();
+    await expect(page.getByText(/Use at most two decimal places and stay within/)).toBeVisible();
     for (const field of await fields.all()) await field.fill("99999999.99");
-    await expect(page.getByText(`Assigned ${total} of ${total}.`)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Review adjusted settlement" })).toBeEnabled();
+    await fields.nth(4).focus();
+    await page.keyboard.press("Tab");
+    const last = fields.last();
+    await expect(last).toBeFocused();
+    await last.fill("");
+    await last.pressSequentially("99999999.98");
+    await expect(submit).toBeDisabled();
+    await expect(page.getByText(`Assigned $599,999,999.93 of ${total}.`)).toBeVisible();
+    await last.fill("99999999.99");
+    const assigned = page.getByText(`Assigned ${total} of ${total}.`);
+    await expect(assigned).toBeVisible();
+    await expect(submit).toBeEnabled();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(last).toHaveCSS("font-size", "30px");
+    const fieldWidth = await last.evaluate((field: HTMLInputElement) => {
+      const style = getComputedStyle(field);
+      const canvas = document.createElement("canvas").getContext("2d")!;
+      canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const content = field.getBoundingClientRect().width
+        - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd)
+        - parseFloat(style.borderInlineStartWidth) - parseFloat(style.borderInlineEndWidth);
+      return { content, digits: canvas.measureText(field.value).width };
+    });
+    expect(fieldWidth.content, `Width for the full value: ${JSON.stringify(fieldWidth)}`).toBeGreaterThanOrEqual(fieldWidth.digits);
+    for (const amount of [
+      ...await assigned.locator("span").all(),
+      page.getByText(`Up to ${maxAmount}`, { exact: true }).last().locator("span"),
+    ]) {
+      expect(await amount.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => rect.top)).size;
+      })).toBe(1);
+    }
     await noHorizontalScroll(page);
-    await fields.last().blur();
-    await fields.last().scrollIntoViewIfNeeded();
+    await expect(page.getByText(`Entered ${maxAmount}`, { exact: true })).toHaveCount(0);
+    await last.blur();
+    await last.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath("exact-adjustments-200.png"), animations: "disabled", scale: "css" });
+    const extreme = await page.addStyleTag({ content: "html { font-size: 300% !important; }" });
+    const overflow = page.getByText(`Entered ${maxAmount}`, { exact: true }).last();
+    await expect(overflow).toBeVisible();
+    expect(await overflow.locator("span").evaluate((element) => {
+      const centsGroup = element.lastChild!;
+      const range = document.createRange();
+      range.selectNodeContents(centsGroup);
+      return range.getClientRects().length;
+    })).toBe(1);
+    await expect(last).toHaveValue("99999999.99");
+    await last.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("exact-adjustments-overflow.png"), animations: "disabled", scale: "css" });
+    await extreme.evaluate((element) => element.parentNode?.removeChild(element));
+    await expect(overflow).toHaveCount(0);
+    await submit.press("Enter");
+    const review = page.getByRole("heading", { name: "Review who pays whom" });
+    await expect(review).toBeFocused();
+    await expect(page.getByRole("region", { name: "Agreed adjustment" })).toContainText(total);
+    await enlarged.evaluate((element) => element.parentNode?.removeChild(element));
   });
 });
+
+for (const width of [320, 390, 1440]) {
+  test(`chooses and resets a one-cent exact adjustment at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    const fixture = earlyReviewGame([30, 15, 14.99], 0);
+    await seed(page, fixture);
+    if (width === 320) await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.getByRole("button", { name: "Resolve $0.01 difference" }).press("Enter");
+    const proportional = page.getByRole("radio", { name: /^Adjust all losing players proportionally/ });
+    const label = page.getByText("Adjust all losing players proportionally", { exact: true });
+    const fragmented = await label.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const word = "proportionally";
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const start = node.textContent!.indexOf(word);
+        if (start < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, start + word.length);
+        return range.getClientRects().length;
+      }
+      return 0;
+    });
+    await label.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("adjustment-method.png"), animations: "disabled", scale: "css" });
+    expect(fragmented).toBe(1);
+    await label.click();
+    await expect(proportional).toBeChecked();
+    await proportional.press("ArrowRight");
+    await expect(page.getByRole("radio", { name: /^Choose affected players/ })).toBeChecked();
+    await page.getByText("Enter exact amounts", { exact: true }).click();
+    const fields = page.getByRole("spinbutton", { name: /^Exact discrepancy adjustment/ });
+    const submit = page.getByRole("button", { name: "Review adjusted settlement" });
+    await expect(submit).toBeDisabled();
+    await fields.first().fill("0.02");
+    await expect(page.getByText("Assigned $0.02 of $0.01.")).toBeVisible();
+    await expect(submit).toBeDisabled();
+    await fields.first().fill("0.01");
+    await expect(submit).toBeEnabled();
+    await fields.first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("one-cent-exact.png"), animations: "disabled", scale: "css" });
+    await submit.press("Enter");
+    await expect(page.getByRole("region", { name: "Agreed adjustment" })).toContainText("$0.01");
+    await page.getByRole("button", { name: "Edit cash-outs" }).press("Enter");
+    const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Player 3 OberhauserWettsten" });
+    await cashOut.fill("15");
+    await cashOut.blur();
+    await page.getByRole("button", { name: "Review settlement", exact: true }).press("Enter");
+    await expect(page.getByRole("region", { name: "Agreed adjustment" })).toHaveCount(0);
+    await noHorizontalScroll(page);
+  });
+}
 
 test.describe("compact recap at enlarged text", () => {
   test.use({ viewport: { width: 320, height: 568 }, reducedMotion: "reduce" });
