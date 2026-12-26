@@ -195,7 +195,7 @@ function GameRecapEditor({
                 />
               </figure>
 
-              <div className="min-w-0 border-t border-gray-200 bg-(--ante-surface) px-[16px] py-2 lg:border-l lg:border-t-0 lg:px-6 lg:py-4">
+              <div className={`${recapStyles.stats} min-w-0 border-t border-gray-200 bg-(--ante-surface) px-[16px] py-2 lg:border-l lg:border-t-0 lg:px-6 lg:py-4`}>
                 <details className="group">
                   <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-lg py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
                     <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none group-open:rotate-90" />

@@ -310,8 +310,13 @@ for (const width of [320, 390, 1440]) {
       await share.focus();
       const shareBox = (await share.boundingBox())!;
       expect(shareBox.y + shareBox.height).toBeLessThan(height);
-      const editor = dialog.locator("figure").locator("..");
-      expect((await editor.boundingBox())!.height).toBeGreaterThan(height * 0.45);
+      const previewViewportHeight = await preview.evaluate((svg) => {
+        for (let node = svg.parentElement; node; node = node.parentElement) {
+          if (node.clientHeight > 0 && getComputedStyle(node).overflowY === "auto") return node.clientHeight;
+        }
+        return 0;
+      });
+      expect(previewViewportHeight).toBeGreaterThan(height * 0.45);
       await page.screenshot({ path: info.outputPath("recap-options-200.png") });
       await amounts.check();
       await page.keyboard.press("Escape");
@@ -556,6 +561,49 @@ test.describe("recap trigger focus on phone", () => {
     await expect(close).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+  });
+});
+
+test.describe("desktop recap control group", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+
+  test("keeps stats, privacy and Share together through disclosure and resize", async ({ page }) => {
+    await seed(page);
+    await page.getByRole("button", { name: "Review settlement" }).click();
+    await lockSettlement(page);
+
+    const open = page.getByRole("button", { name: "Customize and share your game card" });
+    await open.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Your game card" });
+    const summary = dialog.locator("summary");
+    const details = dialog.locator("details");
+    const amounts = dialog.getByRole("checkbox", { name: "Show amounts and losses" });
+    const share = dialog.getByRole("button", { name: "Share game card" });
+    const duration = dialog.getByRole("checkbox", { name: "Show game duration" });
+
+    await expect(amounts).not.toBeChecked();
+    await expect(details).not.toHaveAttribute("open", "");
+    const summaryBox = (await summary.boundingBox())!;
+    const shareBox = (await share.boundingBox())!;
+    expect(shareBox.x).toBeCloseTo(summaryBox.x);
+    expect(shareBox.y - summaryBox.y).toBeLessThan(160);
+
+    await summary.press("Enter");
+    await expect(details).toHaveAttribute("open", "");
+    await duration.press("Space");
+    await expect(duration).not.toBeChecked();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(details).toHaveAttribute("open", "");
+    await expect(duration).not.toBeChecked();
+    await page.setViewportSize({ width: 1024, height: 620 });
+    await expect(details).toHaveAttribute("open", "");
+    await expect(duration).not.toBeChecked();
+    await expect(amounts).not.toBeChecked();
+
+    await summary.press("Enter");
+    await expect(details).not.toHaveAttribute("open", "");
+    await page.keyboard.press("Escape");
     await expect(open).toBeFocused();
   });
 });

@@ -52,12 +52,51 @@
   }
 }
 
-/* On wide displays the preview and customization column share the same height.
-   Cap the paper to the scroll area's actual block size, including enlarged text. */
+/* On desktop the preview spans the controls, which keep their mobile DOM order.
+   One scroll area keeps the controls together if enlarged text needs more room. */
 @media (min-width: 1024px) and (min-height: 601px) {
-  .body { container-type: size; }
+  .available {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 8px;
+    background: var(--ante-surface);
+  }
+
+  .flow,
+  .body {
+    display: contents;
+  }
+
+  .available::before {
+    content: "";
+    grid-area: 1 / 1 / -1 / 2;
+    background: var(--ante-canvas);
+    border-inline-end: 1px solid var(--ante-border);
+  }
 
   .preview {
-    max-width: clamp(232px, calc((100cqh - 24px) * 9 / 16 + 32px), 386px);
+    grid-area: 1 / 1 / -1 / 2;
+    /* Retain the card's previous desktop scale when the controls move beside it. */
+    max-width: clamp(232px, calc((100cqh - 154px) * 9 / 16 + 32px), 386px);
+  }
+
+  .stats,
+  .privacy,
+  .footer {
+    grid-column: 2;
+    width: min(100%, 432px);
+    border: 0;
+  }
+
+  .stats {
+    padding-bottom: 8px;
+  }
+
+  .privacy > div,
+  .footer > div {
+    margin-inline: 0;
   }
 }
