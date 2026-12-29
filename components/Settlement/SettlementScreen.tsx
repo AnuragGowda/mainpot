@@ -656,7 +656,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   ) : null;
 
   return (
-    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-4 pt-5 [overflow-wrap:anywhere] focus:outline-none sm:px-6 md:pt-8 ${isHost && mode === "entry" ? "" : "pb-16"}`}>
+    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-4 pt-5 [overflow-wrap:anywhere] focus:outline-none sm:px-6 md:pt-8 ${showEntryFooter ? "pb-8" : "pb-16"}`}>
       <header>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -678,7 +678,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           <p className="text-sm text-gray-500">No players.</p>
         </Card>
       ) : mode === "entry" ? (
-        <div className="mt-6 space-y-6">
+        <div className={`mt-6 space-y-6 ${showEntryFooter ? "pb-[var(--settlement-scroll-margin,6rem)]" : ""}`}>
           <h2 ref={setStageHeadingRef} tabIndex={-1} className="scroll-mt-6 sr-only">
             Enter cash-outs
           </h2>
@@ -704,14 +704,14 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           {guestExpiryNotice}
           {startAnotherTableAction}
           {isHost ? (
-            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} @container sticky bottom-0 z-20 -mx-[16px] border-t border-(--ante-border) bg-(--ante-surface) px-[16px] pt-2 sm:-mx-6 sm:px-6`}>
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5">
-                <p role="status" className="flex-1 basis-[12em] text-sm text-gray-600">
+            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} fixed inset-x-0 bottom-0 z-20 border-t border-(--ante-border) bg-(--ante-surface) pt-2.5 backdrop-blur`}>
+              <div className="@container mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-4 sm:px-6">
+                <p role="status" className="min-w-0 flex-1 basis-[10em] text-sm text-gray-600">
                   {cashOutCount} of {players.length} <span className="sr-only @min-[14rem]:not-sr-only">cash-outs </span>entered
                 </p>
                 <Button
                   size="md"
-                  className="h-auto min-h-[44px] max-w-full flex-1 basis-[13em] px-[12px] py-1.5 sm:grow-0"
+                  className="h-auto min-h-[44px] max-w-full flex-1 basis-[13em] px-4 py-1.5 sm:flex-none sm:basis-auto sm:whitespace-nowrap"
                   disabled={!allCashOutsEntered}
                   onClick={() => setMode(balanced ? "results" : "allocation")}
                 >
