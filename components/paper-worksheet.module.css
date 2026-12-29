@@ -82,7 +82,39 @@
   margin-bottom: 0.25rem;
 }
 
-.field,
+.field {
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  width: 100%;
+  border: 1px solid var(--ante-field-border);
+  border-radius: 0.5rem;
+  padding: 0.36em 0.75rem;
+  background: var(--ante-surface);
+  box-shadow: none;
+  color: var(--ink);
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.field::placeholder {
+  color: var(--ante-field-hint);
+}
+
+.field:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px rgb(23 44 66 / 0.1);
+}
+
+.field[aria-invalid="true"] {
+  border-color: #b91c1c;
+}
+
+.field[aria-invalid="true"]:focus {
+  border-color: #b91c1c;
+  box-shadow: 0 0 0 2px rgb(185 28 28 / 0.2);
+}
+
 .worksheet .paperInput {
   min-width: 0;
   min-height: 44px;
@@ -97,13 +129,11 @@
   color: var(--ink);
 }
 
-.field:focus,
 .worksheet .paperInput:focus {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
-.field[aria-invalid="true"],
 .worksheet .paperInput[aria-invalid="true"] {
   border-color: var(--orange);
 }
@@ -115,14 +145,14 @@
 .money > span {
   position: absolute;
   top: 50%;
-  inset-inline-start: 0.55em;
+  inset-inline-start: 0.75rem;
   transform: translateY(-50%);
-  color: var(--muted);
+  color: var(--ante-field-hint);
   pointer-events: none;
 }
 
 .money .field {
-  padding-inline-start: 1.5em;
+  padding-inline-start: 1.75rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }

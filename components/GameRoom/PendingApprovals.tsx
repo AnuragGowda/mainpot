@@ -108,7 +108,7 @@ export default function PendingApprovals({
                 <h2
                   id="approvals-heading"
                   tabIndex={-1}
-                  className="rounded-sm text-base font-semibold text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="app-display-title rounded-sm text-[1.375rem] leading-[1.15] tracking-[-0.025em] focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   Needs approval
                 </h2>

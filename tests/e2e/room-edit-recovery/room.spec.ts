@@ -34,7 +34,7 @@ async function openTable(page: Page, requestBuyIn: boolean) {
   if (requestBuyIn) {
     await button(page, "Request buy-in · $20.00").click();
     await button(page.getByRole("alertdialog"), "Request buy-in").click();
-    await expect(page.getByRole("region", { name: "Activity" })).toContainText(`${guest} requested a buy-in for $20.00`);
+    await expect(page.getByRole("region", { name: "Activity" }).getByRole("listitem").filter({ hasText: `${guest} requested a buy-in` })).toContainText("$20.00");
   }
   async function switchSeat(session: string) {
     await page.evaluate((id) => localStorage.setItem("ante_session_id", id), session);
@@ -153,10 +153,10 @@ test.describe("room amount and seat recovery", () => {
     await save.click();
     await expect(queue).toHaveCount(0);
     const activity = page.getByRole("region", { name: "Activity" });
-    await expect(activity).toContainText(`to ${maxLabel} and confirmed it`);
+    await expect(activity.getByRole("listitem").filter({ hasText: "and confirmed it" })).toContainText(maxLabel);
     await page.reload();
-    await expect(activity).toContainText(`${guest} requested a buy-in for $20.00`);
-    await expect(activity).toContainText(`to ${maxLabel} and confirmed it`);
+    await expect(activity.getByRole("listitem").filter({ hasText: `${guest} requested a buy-in` })).toContainText("$20.00");
+    await expect(activity.getByRole("listitem").filter({ hasText: "and confirmed it" })).toContainText(maxLabel);
   });
 
   test("Manage player recovers from invalid amounts and records the cent limit immediately", async ({ page }) => {
@@ -182,9 +182,9 @@ test.describe("room amount and seat recovery", () => {
     await save.click();
     await expect(dialog).toHaveCount(0);
     const activity = page.getByRole("region", { name: "Activity" });
-    await expect(activity).toContainText(`${guest} recorded a buy-in for ${maxLabel}`);
+    await expect(activity.getByRole("listitem").filter({ hasText: `${guest} bought in` })).toContainText(maxLabel);
     await page.reload();
-    await expect(activity).toContainText(`${guest} recorded a buy-in for ${maxLabel}`);
+    await expect(activity.getByRole("listitem").filter({ hasText: `${guest} bought in` })).toContainText(maxLabel);
     await expect(page.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
   });
 
@@ -219,11 +219,11 @@ test.describe("room amount and seat recovery", () => {
     await expect(activity.getByRole("alert").filter({ hasText: storageError })).toBeVisible();
     await expect(field).not.toHaveAttribute("aria-invalid");
     await save.press("Enter");
-    await expect(activity).toContainText(`to ${maxLabel}`);
+    await expect(activity.getByRole("listitem").filter({ hasText: "edited" })).toContainText(maxLabel);
     await expect(field).toHaveCount(0);
     await page.reload();
-    await expect(activity).toContainText(`${guest} requested a buy-in for $20.00`);
-    await expect(activity).toContainText(`to ${maxLabel}`);
+    await expect(activity.getByRole("listitem").filter({ hasText: `${guest} requested a buy-in` })).toContainText("$20.00");
+    await expect(activity.getByRole("listitem").filter({ hasText: "edited" })).toContainText(maxLabel);
   });
 
   test("invalid guest rebuy focuses its full amount and error, then submits the exact corrected request", async ({ page }) => {
@@ -245,7 +245,7 @@ test.describe("room amount and seat recovery", () => {
     await submit.click();
     await expect(dialog).toHaveCount(0);
     const activity = page.getByRole("region", { name: "Activity" });
-    await expect(activity).toContainText(`${guest} requested a rebuy for ${maxLabel}`);
+    await expect(activity.getByRole("listitem").filter({ hasText: `${guest} requested a rebuy` })).toContainText(maxLabel);
   });
 
   for (const role of ["host", "guest"] as const) {
@@ -303,9 +303,9 @@ test.describe("room amount and seat recovery", () => {
       await page.reload();
       const activity = page.getByRole("region", { name: "Activity" });
       const entry = role === "guest"
-        ? `${guest} requested a rebuy for $19.99`
-        : `${host} recorded a rebuy for $19.99`;
-      await expect(activity.getByText(entry, { exact: true })).toHaveCount(1);
+        ? `${guest} requested a rebuy`
+        : `${host} rebought`;
+      await expect(activity.getByRole("listitem").filter({ hasText: entry }).filter({ hasText: "$19.99" })).toHaveCount(1);
     });
   }
 
@@ -467,13 +467,13 @@ test.describe("room amount Home and End", () => {
           await button(queue, /^Edit .*buy-in/).press("Enter");
           field = queue.getByRole("textbox", { name: "Correct amount" });
           save = button(queue, "Save and approve");
-          savedText = `to ${maxLabel} and confirmed it`;
+          savedText = "and confirmed it";
         } else if (editor === "Manage") {
           await button(page, `Manage ${guest}`).press("Enter");
           const sheet = page.getByRole("dialog", { name: `Manage ${guest}` });
           field = sheet.getByRole("textbox", { name: "Buy-in amount" });
           save = button(sheet, "Record buy-in");
-          savedText = `${guest} recorded a buy-in for ${maxLabel}`;
+          savedText = `${guest} bought in`;
         } else {
           await button(queue, "Approve").click();
           await expect(queue).toHaveCount(0);
@@ -483,14 +483,14 @@ test.describe("room amount Home and End", () => {
             await button(activity, "Edit buy-in").press("Enter");
             field = activity.getByRole("spinbutton", { name: `Edit buy-in amount for ${guest}` });
             save = button(activity, "Save");
-            savedText = `to ${maxLabel}`;
+            savedText = "edited";
           } else {
             await seats.asGuest();
             await button(page, "Request a rebuy").press("Enter");
             const sheet = page.getByRole("dialog", { name: "Request a rebuy" });
             field = sheet.getByRole("spinbutton", { name: "Rebuy amount" });
             save = button(sheet, "Request rebuy");
-            savedText = `${guest} requested a rebuy for ${maxLabel}`;
+            savedText = `${guest} requested a rebuy`;
           }
         }
         await tabTo(page, field);
@@ -518,7 +518,7 @@ test.describe("room amount Home and End", () => {
         await page.keyboard.insertText(maxAmount);
         await tabTo(page, save);
         await page.keyboard.press("Enter");
-        await expect(activity).toContainText(savedText);
+        await expect(activity.getByRole("listitem").filter({ hasText: savedText })).toContainText(maxLabel);
         await expect(field).toHaveCount(0);
         if (editor === "Rebuy") {
           const open = button(page, "Request a rebuy");

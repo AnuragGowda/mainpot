@@ -203,7 +203,7 @@ function SettlementSummaryContents({
 
   return (
     <Card padding="none" className="p-3 sm:p-6">
-      <h2 className="break-words text-lg font-semibold tracking-tight text-gray-900">Settlement summary</h2>
+      <h2 className="app-display-title break-words text-[1.375rem] leading-[1.15] tracking-[-0.025em]">Settlement summary</h2>
       <pre className="mt-3 whitespace-pre-wrap rounded-lg border border-gray-200 bg-gray-50/80 p-3 font-mono text-sm leading-6 text-gray-800 [overflow-wrap:anywhere]">{summaryText}</pre>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
         <Button variant="secondary" size="md" onClick={handleCopy} style={{ height: "auto" }} className="min-h-11 flex-wrap py-2 [overflow-wrap:anywhere] sm:flex-1">

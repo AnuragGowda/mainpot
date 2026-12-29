@@ -90,41 +90,64 @@ function approvedGuestRequestIds(newestFirst: GameEvent[]) {
   return requestedIds;
 }
 
-function eventText(event: GameEvent, actorName: string | null, requested: boolean, declined: boolean): string {
+function eventDisplay(
+  event: GameEvent,
+  actorName: string | null,
+  requested: boolean,
+  declined: boolean,
+): { text: string; amount: string | null } {
   const playerName = event.metadata.player_name ?? "A player";
   const amount = event.amount == null ? null : formatCurrency(event.amount);
   const actor = actorName ?? "The host";
   const possession = actorName === playerName ? "their" : `${playerName}’s`;
   const entryType = event.metadata.buy_in_type === "rebuy" ? "rebuy" : "buy-in";
+  const fronted = event.metadata.fronted_by_name ? ` · ${event.metadata.fronted_by_name} paid` : "";
 
   switch (event.event_type) {
     case "game_created":
-      return `${playerName} opened the table`;
+      return { text: `${playerName} opened the table`, amount: null };
     case "player_joined":
-      if (event.metadata.returned_to_table === true) return `${playerName} returned to the table`;
-      return event.metadata.added_by_host ? `${actor} added ${playerName} to the table` : `${playerName} joined`;
+      if (event.metadata.returned_to_table === true) return { text: `${playerName} returned to the table`, amount: null };
+      return {
+        text: event.metadata.added_by_host ? `${actor} added ${playerName}` : `${playerName} joined`,
+        amount: null,
+      };
     case "buy_in_added":
-      return `${playerName} ${requested ? "requested" : "recorded"} a ${entryType} for ${amount}${event.metadata.fronted_by_name ? ` — ${event.metadata.fronted_by_name} advanced the cash and is still owed` : ""}`;
+      return {
+        text: requested
+          ? `${playerName} requested a ${entryType}${fronted}`
+          : `${playerName} ${entryType === "rebuy" ? "rebought" : "bought in"}${fronted}`,
+        amount,
+      };
     case "buy_in_advance_repaid":
-      return `${actor} marked ${playerName}’s ${amount} advance from ${event.metadata.fronted_by_name ?? "another player"} repaid`;
+      return {
+        text: `${actor} marked ${playerName}’s advance from ${event.metadata.fronted_by_name ?? "another player"} repaid`,
+        amount,
+      };
     case "buy_in_updated":
-      return `${actor} edited ${possession} ${entryType} from ${formatCurrency(Number(event.metadata.previous_amount ?? 0))} to ${amount}${event.metadata.verified_by_correction === true ? " and confirmed it" : ""}`;
+      return {
+        text: `${actor} edited ${possession} ${entryType} from ${formatCurrency(Number(event.metadata.previous_amount ?? 0))}${event.metadata.verified_by_correction === true ? " and confirmed it" : ""}`,
+        amount,
+      };
     case "buy_in_removed":
-      return declined
-        ? `${actor} declined ${possession} ${amount} ${entryType} request`
-        : `${actor} removed ${possession} ${amount} ${entryType}`;
+      return {
+        text: declined
+          ? `${actor} declined ${possession} ${entryType} request`
+          : `${actor} removed ${possession} ${entryType}`,
+        amount,
+      };
     case "buy_in_verified":
-      return `${actor} approved ${possession} ${amount} ${entryType}`;
+      return { text: `${actor} approved ${possession} ${entryType}`, amount };
     case "player_left":
-      return `${playerName} left the table`;
+      return { text: `${playerName} left the table`, amount: null };
     case "player_removed":
-      return `${actor} removed ${playerName} from the table`;
+      return { text: `${actor} removed ${playerName} from the table`, amount: null };
     case "host_transferred":
-      return `${actor} made ${playerName} the host`;
+      return { text: `${actor} made ${playerName} the host`, amount: null };
     case "early_cash_out_requested":
-      return `${playerName} requested an early cash-out at ${amount}`;
+      return { text: `${playerName} requested early cash-out`, amount };
     case "early_cash_out_cancelled":
-      return `${actor} cancelled ${playerName}’s early cash-out`;
+      return { text: `${actor} cancelled ${playerName}’s early cash-out`, amount: null };
     case "early_cash_out_locked": {
       const net = Number(event.metadata.net_amount ?? 0);
       const payment = net > 0.005
@@ -132,18 +155,18 @@ function eventText(event: GameEvent, actorName: string | null, requested: boolea
         : net < -0.005
           ? `${playerName} pays ${event.metadata.bank_player_name ?? "the host"} ${formatCurrency(Math.abs(net))}`
           : "no payment needed";
-      return `${actor} locked ${playerName}’s ${amount} early cash-out — ${payment}`;
+      return { text: `${actor} locked ${playerName}’s early cash-out — ${payment}`, amount };
     }
     case "cash_out_updated":
-      return `${playerName} recorded a ${amount} cash-out`;
+      return { text: `${playerName} cashed out`, amount };
     case "game_settling":
-      return `${actorName ?? "The host"} closed the table for settlement`;
+      return { text: `${actor} closed the table for settlement`, amount: null };
     case "game_finalized":
-      return `${actorName ?? "The host"} finalized the game`;
+      return { text: `${actor} finalized the game`, amount: null };
     case "host_returned_to_create":
-      return `${actorName ?? "The host"} started another game`;
+      return { text: `${actor} started another game`, amount: null };
     default:
-      return "Updated the game";
+      return { text: "Updated the game", amount: null };
   }
 }
 
@@ -281,10 +304,11 @@ export default function ActivityFeed({
             const subject = snapshot.players.find((player) => player.id === event.subject_player_id);
             const buyInId = event.metadata.buy_in_id;
             const buyIn = buyInId ? snapshot.buyIns.find((item) => item.id === buyInId) : null;
-            const description = eventText(event, actor?.name ?? null,
+            const { text: description, amount: eventAmount } = eventDisplay(event, actor?.name ?? null,
               Boolean(buyInId && (buyIn?.verified === false || requestEvidence.requestedIds.has(buyInId)
                 || historicalRequests.has(buyInId))),
               requestEvidence.declinedEventIds.has(event.id));
+            const actionDescription = eventAmount ? `${description} ${eventAmount}` : description;
             const canManageBuyIn = Boolean(
               isHost && buyIn?.verified && buyInId && latestByBuyIn.get(buyInId) === event.id
             );
@@ -298,24 +322,31 @@ export default function ActivityFeed({
             const showMenu = canManageBuyIn || canRemovePlayer;
             const editing = editingId === event.id;
             return (
-              <li key={event.id} className="px-4 py-3.5 sm:px-5">
-                <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+              <li key={event.id} className="px-4 py-3 sm:px-5">
+                <div className="flex items-center gap-x-3 gap-y-1">
                   <EventMark type={event.event_type} />
-                  <div className="min-w-0 flex-[1_1_min(9em,55%)] @max-[10rem]/activity:basis-full">
-                    <p className="wrap-anywhere text-sm leading-6 tabular-nums text-gray-800">
-                      {description}
-                    </p>
-                    <time dateTime={event.created_at} className="mt-0.5 block text-xs text-gray-600">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <p className="min-w-0 wrap-anywhere text-sm leading-5 text-gray-900">
+                        {description}
+                      </p>
+                      {eventAmount ? (
+                        <span className="ms-auto shrink-0 text-sm font-semibold tabular-nums text-gray-950">
+                          {eventAmount}
+                        </span>
+                      ) : null}
+                    </div>
+                    <time dateTime={event.created_at} className="mt-0.5 block text-xs text-gray-500">
                       {new Date(event.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                     </time>
                   </div>
                   {showMenu ? (
                     <button
                       type="button"
-                      aria-label={`Actions for ${description}`}
+                      aria-label={`Actions for ${actionDescription}`}
                       aria-expanded={openEventId === event.id}
                       onClick={() => setOpenEventId((current) => current === event.id ? null : event.id)}
-                      className="ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-md text-lg leading-none text-gray-600 transition hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-lg leading-none text-gray-600 transition hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
                     >
                       ···
                     </button>

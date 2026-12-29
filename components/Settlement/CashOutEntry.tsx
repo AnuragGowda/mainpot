@@ -334,7 +334,7 @@ export default function CashOutEntry({
       <section aria-labelledby="cash-out-heading" className="space-y-6">
         <div>
           <h2 id="cash-out-heading" className="sr-only">Cash-outs</h2>
-          <h3 className="text-sm font-medium uppercase tracking-widest text-gray-500">
+          <h3 className="app-display-title text-[1.375rem] leading-[1.15] tracking-[-0.025em]">
             Your cash-out
           </h3>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
@@ -353,7 +353,7 @@ export default function CashOutEntry({
         </Card>
 
         <div>
-          <h3 className="text-sm font-medium uppercase tracking-widest text-gray-500">Table cash-outs</h3>
+          <h3 className="app-display-title text-[1.375rem] leading-[1.15] tracking-[-0.025em]">Table cash-outs</h3>
         </div>
         <Card padding="none" className="overflow-hidden">
           <ul className="divide-y divide-gray-100" aria-label="Table cash-outs">
@@ -378,7 +378,7 @@ export default function CashOutEntry({
     <section aria-labelledby="cash-out-heading">
       <h2
         id="cash-out-heading"
-        className="mb-1 text-base font-semibold text-gray-950"
+        className="app-display-title mb-1 text-[1.375rem] leading-[1.15] tracking-[-0.025em]"
       >
         Cash-outs
       </h2>

@@ -149,7 +149,7 @@ export default function PlayerSettlementSummary({
   return (
     <section aria-labelledby="your-settlement-heading">
       <Card padding="sm">
-        <h2 id="your-settlement-heading" className="text-lg font-semibold tracking-tight tabular-nums text-gray-950">
+        <h2 id="your-settlement-heading" className="app-display-title text-[1.5rem] leading-[1.15] tracking-[-0.025em] tabular-nums">
           {heading}
         </h2>
         <div className="mt-2 space-y-2">

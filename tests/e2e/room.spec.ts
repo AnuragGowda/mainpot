@@ -109,7 +109,7 @@ test("guest requests stay outside the pot until approved and can be declined", a
   await page.getByRole("button", { name: "Request buy-in · $20.00" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Request buy-in", exact: true }).click();
   await expect(toast).toContainText("Buy-in requested. Waiting for the host.");
-  await expect(activity).toContainText(`${player} requested a buy-in for $20.00`);
+  await expect(activity.getByRole("listitem").filter({ hasText: `${player} requested a buy-in` })).toContainText("$20.00");
   await expect(pot).toContainText("$40.00");
   await expect(pot).toContainText("+$20.00 pending");
 
@@ -117,12 +117,12 @@ test("guest requests stay outside the pot until approved and can be declined", a
   const queue = page.getByRole("region", { name: "Needs approval" });
   await queue.getByRole("button", { name: "Approve", exact: true }).press("Enter");
   await expect(toast).toContainText("Buy-in approved");
-  await expect(activity).toContainText(`${host} approved ${player}’s $20.00 buy-in`);
+  await expect(activity.getByRole("listitem").filter({ hasText: `${host} approved ${player}’s buy-in` })).toContainText("$20.00");
   await expect(pot).toHaveText("Pot$60.00");
   await expect(page.locator("#active-table-heading")).toBeFocused();
 
   await become("guest-1");
-  await expect(activity).toContainText(`${player} requested a buy-in for $20.00`);
+  await expect(activity.getByRole("listitem").filter({ hasText: `${player} requested a buy-in` })).toContainText("$20.00");
   const rebuy = page.getByRole("dialog", { name: "Request a rebuy" });
   const requestRebuy = async () => {
     await page.getByRole("button", { name: "Request a rebuy" }).click();
@@ -131,7 +131,7 @@ test("guest requests stay outside the pot until approved and can be declined", a
   };
   await requestRebuy();
   await expect(toast).toContainText("Rebuy requested. Waiting for the host.");
-  await expect(activity).toContainText(`${player} requested a rebuy for $15.00`);
+  await expect(activity.getByRole("listitem").filter({ hasText: `${player} requested a rebuy` })).toContainText("$15.00");
   await expect(pot).toContainText("$60.00");
   await expect(pot).toContainText("+$15.00 pending");
   await requestRebuy();
@@ -143,15 +143,15 @@ test("guest requests stay outside the pot until approved and can be declined", a
   await queue.getByRole("button", { name: /^Decline / }).click();
   await page.getByRole("alertdialog", { name: "Decline this request?" }).getByRole("button", { name: "Decline request" }).click();
   await expect(toast).toContainText("Rebuy request declined");
-  await expect(activity).toContainText(`${host} declined ${player}’s $15.00 rebuy request`);
+  await expect(activity.getByRole("listitem").filter({ hasText: `${host} declined ${player}’s rebuy request` })).toContainText("$15.00");
   await expect(pot).toHaveText("Pot$75.00");
 
   await become("guest-1");
-  await expect(activity.getByText(`${player} requested a rebuy for $15.00`, { exact: true })).toHaveCount(1);
-  await expect(activity.getByText(`${player} recorded a rebuy for $15.00`, { exact: true })).toHaveCount(1);
-  await expect(activity).toContainText(`${host} approved ${player}’s $15.00 rebuy`);
-  await expect(activity).toContainText(`${host} removed ${player}’s $15.00 rebuy`);
-  await expect(activity).toContainText(`${host} approved ${player}’s $20.00 buy-in`);
+  await expect(activity.getByText(`${player} requested a rebuy`, { exact: true })).toHaveCount(1);
+  await expect(activity.getByText(`${player} rebought`, { exact: true })).toHaveCount(1);
+  await expect(activity.getByRole("listitem").filter({ hasText: `${host} approved ${player}’s rebuy` })).toContainText("$15.00");
+  await expect(activity.getByRole("listitem").filter({ hasText: `${host} removed ${player}’s rebuy` })).toContainText("$15.00");
+  await expect(activity.getByRole("listitem").filter({ hasText: `${host} approved ${player}’s buy-in` })).toContainText("$20.00");
 });
 
 test("historical request wording follows exact approvals and the host at submission", async ({ page }) => {
@@ -185,10 +185,10 @@ test("historical request wording follows exact approvals and the host at submiss
   ] });
 
   const activity = page.getByRole("region", { name: "Activity" });
-  await expect(activity.getByText(`${player} requested a rebuy for $15.00`, { exact: true })).toHaveCount(1);
-  await expect(activity.getByText(`${player} recorded a rebuy for $15.00`, { exact: true })).toHaveCount(3);
-  await expect(activity.getByText(`${host} recorded a rebuy for $15.00`, { exact: true })).toBeVisible();
-  await expect(activity).toContainText("removed their $15.00 rebuy");
+  await expect(activity.getByText(`${player} requested a rebuy`, { exact: true })).toHaveCount(1);
+  await expect(activity.getByText(`${player} rebought`, { exact: true })).toHaveCount(3);
+  await expect(activity.getByText(`${host} rebought`, { exact: true })).toBeVisible();
+  await expect(activity.getByRole("listitem").filter({ hasText: "removed their rebuy" })).toContainText("$15.00");
   await expect(activity).not.toContainText("declined");
 });
 

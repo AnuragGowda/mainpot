@@ -737,7 +737,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       ) : mode === "allocation" ? (
         <div className="mt-6 space-y-6">
           <Card padding="md" className="max-[359px]:p-[12px]">
-            <h2 ref={setStageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">Resolve the {formatCurrency(Math.abs(difference))} difference</h2>
+            <h2 ref={setStageHeadingRef} tabIndex={-1} className="app-display-title scroll-mt-6 text-[1.375rem] leading-[1.15] tracking-[-0.025em] focus:outline-none">Resolve the {formatCurrency(Math.abs(difference))} difference</h2>
             <p className="mt-2 text-sm leading-6 text-gray-700">
               {difference < 0 ? "Cash-outs exceed buy-ins." : "Cash-outs are short of buy-ins."} Recheck the entries or agree with the table on an adjustment.
             </p>
@@ -826,7 +826,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         <div className="mt-6 space-y-6">
           {reviewing ? (
             <section aria-labelledby="proposed-payments-heading" className="space-y-4">
-              <h2 id="proposed-payments-heading" ref={setStageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
+              <h2 id="proposed-payments-heading" ref={setStageHeadingRef} tabIndex={-1} className="app-display-title scroll-mt-6 text-[1.375rem] leading-[1.15] tracking-[-0.025em] focus:outline-none">
                 Review who pays whom
               </h2>
               <SettlementReviewPayments
@@ -878,7 +878,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
             <>
               <section aria-labelledby="finalization-heading" className="rounded-xl border border-(--ante-border) bg-(--ante-surface) p-4 sm:p-5">
                 <div>
-                  <h2 id="finalization-heading" className="text-lg font-semibold text-gray-950">Ready to settle?</h2>
+                  <h2 id="finalization-heading" className="app-display-title text-[1.375rem] leading-[1.15] tracking-[-0.025em]">Ready to settle?</h2>
                   <p role="status" className="mt-1 text-sm leading-6 text-gray-700">
                     Locking makes cash-outs final and opens payment tracking. Players send payments separately.
                   </p>

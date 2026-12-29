@@ -91,7 +91,7 @@ test("announces pending requests in flow while keeping the narrow guest dock com
   await expect(pendingRebuy).toHaveCSS("position", "static");
 
   const activity = page.getByRole("region", { name: "Activity" });
-  const event = activity.getByRole("listitem").filter({ hasText: `${guestName} requested a rebuy for $20.00` });
+  const event = activity.getByRole("listitem").filter({ hasText: `${guestName} requested a rebuy` }).filter({ hasText: "$20.00" });
   await event.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
   await expect.poll(async () => {
     const [entry, dock] = await Promise.all([

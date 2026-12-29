@@ -31,6 +31,7 @@ vi.mock("@/lib/data", async () => {
 });
 
 import { AcquisitionPromptCard } from "../components/GameRoom/AcquisitionPrompt";
+import ActivityFeed from "../components/GameRoom/ActivityFeed";
 import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
 import PlayerSettlementSummary from "../components/Settlement/PlayerSettlementSummary";
 import ReconciliationBar from "../components/Settlement/ReconciliationBar";
@@ -286,6 +287,24 @@ describe("Polish pass UI contracts", () => {
     const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
     expect(endedHtml).not.toContain("w-[30px]");
     expect(endedHtml).toContain("w-[min(100%,176px)]");
+  });
+
+  it("uses short single-line activity wording with right-aligned amounts", () => {
+    const html = renderToStaticMarkup(
+      <ActivityFeed
+        snapshot={buildSnapshot("active")}
+        isHost
+        requestEvidence={{ requestedIds: new Set(), declinedEventIds: new Set() }}
+        onEdit={vi.fn()}
+        onRemoveBuyIn={vi.fn()}
+        onRemovePlayer={vi.fn()}
+      />,
+    );
+    expect(html).toContain("Jordan bought in");
+    expect(html).toContain("Jordan rebought");
+    expect(html).toContain("$20.00");
+    expect(html).not.toContain("recorded a buy-in for");
+    expect(html).not.toContain("recorded a rebuy for");
   });
 
   it("renders a single status landmark in Your payments while payment status is loading", () => {
