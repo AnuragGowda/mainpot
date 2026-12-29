@@ -19,7 +19,7 @@ export default function HeroGameDemo() {
     playback.getView,
     () => HERO_DEMO_FINISHED,
   );
-  const ticketRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
   const resultId = useId();
@@ -39,22 +39,28 @@ export default function HeroGameDemo() {
           : null;
 
   useEffect(() => {
-    const ticket = ticketRef.current;
-    if (!ticket) return;
+    const stage = stageRef.current;
+    if (!stage) return;
     // A field focused before hydration never fires onFocus.
-    if (ticket.contains(document.activeElement) && document.activeElement?.tagName === "INPUT") {
+    if (stage.contains(document.activeElement)) {
       playback.takeOver();
     }
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const syncMotion = () => playback.setEnvironment({ reducedMotion: motion.matches });
     const syncHidden = () => playback.setEnvironment({ hidden: document.visibilityState === "hidden" });
+    // Play only when the chip rows and payments are on screen together. A stage
+    // taller than the screen (very large text) counts once it fills the screen.
     const observer = new IntersectionObserver(
-      ([entry]) => playback.setEnvironment({ inView: entry.isIntersecting }),
-      { threshold: 0.15 },
+      ([entry]) => {
+        const screenHeight = entry.rootBounds?.height ?? window.innerHeight;
+        const needed = Math.min(entry.boundingClientRect.height * 0.97, screenHeight * 0.9);
+        playback.setEnvironment({ inView: entry.intersectionRect.height >= needed });
+      },
+      { threshold: Array.from({ length: 101 }, (_, step) => step / 100) },
     );
     syncMotion();
     syncHidden();
-    observer.observe(ticket);
+    observer.observe(stage);
     motion.addEventListener("change", syncMotion);
     document.addEventListener("visibilitychange", syncHidden);
     return () => {
@@ -81,20 +87,29 @@ export default function HeroGameDemo() {
         unoptimized
         preload
       />
-      <div ref={ticketRef} className={styles.ticket}>
+      <div className={styles.ticket}>
         <div className={styles.ticketHeading}>
-          <div className={styles.ticketTitleGroup}>
-            <h2 id={titleId}>Example game</h2>
+          <h2 id={titleId}>Example game</h2>
+          <div className={styles.demoInvite}>
+            <p>Change anyone&apos;s chips to try it</p>
             {!playing && demo.changed ? (
               <button
                 type="button"
                 onClick={handleReset}
                 aria-controls={resultId}
-                className={styles.demoReset}
+                className={styles.demoControl}
               >
                 Reset
               </button>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                onClick={playback.togglePause}
+                className={`${styles.demoControl} ${canPause ? "" : "invisible"}`}
+              >
+                {paused ? "Play" : "Pause"}
+              </button>
+            )}
           </div>
           <p
             key={demo.badgeText}
@@ -107,85 +122,93 @@ export default function HeroGameDemo() {
           </p>
         </div>
 
-        <div className={styles.demoTable}>
-          <div className={styles.demoColumns} aria-hidden="true">
-            <span>Player</span>
-            <span>Buy-in</span>
-            <span>Final chips</span>
+        <div ref={stageRef}>
+          <div className={styles.demoTable}>
+            <div className={styles.demoColumns} aria-hidden="true">
+              <span>Player</span>
+              <span>Buy-in</span>
+              <span>Final chips</span>
+            </div>
+            <ul className={styles.demoRows}>
+              {demo.rows.map((row, index) => (
+                <li key={row.id} className={styles.demoRow}>
+                  <span className={styles.demoName}>{row.name}</span>
+                  <span className={styles.demoIn}>
+                    <span className="sr-only">Bought in </span>
+                    {formatDemoAmount(row.boughtIn)}
+                  </span>
+                  <div className={styles.demoFieldWrap}>
+                    <span aria-hidden="true" className={styles.demoPrefix}>$</span>
+                    <input
+                      ref={index === 0 ? firstInputRef : undefined}
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      aria-label={`Final chips for ${row.name}`}
+                      aria-invalid={(!playing && row.invalid) || undefined}
+                      aria-controls={resultId}
+                      value={row.raw}
+                      onFocus={playback.takeOver}
+                      onChange={(event) => playback.edit(row.id, event.target.value)}
+                      className={styles.demoInput}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className={styles.demoRows}>
-            {demo.rows.map((row, index) => (
-              <li key={row.id} className={styles.demoRow}>
-                <span className={styles.demoName}>{row.name}</span>
-                <span className={styles.demoIn}>
-                  <span className="sr-only">Bought in </span>
-                  {formatDemoAmount(row.boughtIn)}
-                </span>
-                <div className={styles.demoFieldWrap}>
-                  <span aria-hidden="true" className={styles.demoPrefix}>$</span>
-                  <input
-                    ref={index === 0 ? firstInputRef : undefined}
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    aria-label={`Final chips for ${row.name}`}
-                    aria-invalid={(!playing && row.invalid) || undefined}
-                    aria-controls={resultId}
-                    value={row.raw}
-                    onFocus={playback.takeOver}
-                    onChange={(event) => playback.edit(row.id, event.target.value)}
-                    className={styles.demoInput}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
 
-        <div
-          id={resultId}
-          role="status"
-          aria-live={playing ? "off" : undefined}
-          className={styles.demoResult}
-        >
-          <span className="sr-only">{demo.badgeText}. </span>
-          <div className={styles.demoResultHeader}>
-            <h3>Who pays whom</h3>
-            <span className={styles.demoTotals}>
-              {demo.totalOut === null
-                ? `${formatDemoAmount(demo.totalIn)} in`
-                : `${formatDemoAmount(demo.totalIn)} in · ${formatDemoAmount(demo.totalOut)} out`}
-            </span>
-          </div>
-          <div className={styles.demoOutcome}>
-            {playing || !message ? (
-              <ul aria-label="Suggested payments" className={styles.transfers}>
-                {transfers.map(({ from, to, amount }, index) => (
-                  <li
-                    key={`${from}-${to}`}
-                    className={frame && index >= frame.payments ? styles.transferPending : undefined}
-                  >
-                    <span>{from} pays {to}</span>
-                    <strong>{formatDemoAmount(amount)}</strong>
+          <div
+            id={resultId}
+            role="status"
+            aria-live={playing ? "off" : undefined}
+            className={styles.demoResult}
+          >
+            {/* Invisible three-payment result: holds the height for every state. */}
+            <div aria-hidden="true" className="invisible">
+              <div className={styles.demoResultHeader}>
+                <span className={styles.demoHeading}>Who pays whom</span>
+                <span className={styles.demoTotals}>$160 in · $160 out</span>
+              </div>
+              <ul className={styles.transfers}>
+                {[0, 1, 2].map((row) => (
+                  <li key={row}>
+                    <span>Jordan pays Morgan</span>
+                    <strong>$160</strong>
                   </li>
                 ))}
               </ul>
-            ) : null}
-            {message ? (
-              <p className={`${styles.demoMessage} ${playing ? styles.demoMessageOver : ""}`}>{message}</p>
-            ) : null}
+            </div>
+            <div>
+              <span className="sr-only">{demo.badgeText}. </span>
+              <div className={styles.demoResultHeader}>
+                <h3 className={styles.demoHeading}>Who pays whom</h3>
+                <span className={styles.demoTotals}>
+                  {demo.totalOut === null
+                    ? `${formatDemoAmount(demo.totalIn)} in`
+                    : `${formatDemoAmount(demo.totalIn)} in · ${formatDemoAmount(demo.totalOut)} out`}
+                </span>
+              </div>
+              <div className={styles.demoOutcome}>
+                {playing || !message ? (
+                  <ul aria-label="Suggested payments" className={styles.transfers}>
+                    {transfers.map(({ from, to, amount }, index) => (
+                      <li
+                        key={`${from}-${to}`}
+                        className={frame && index >= frame.payments ? styles.transferPending : undefined}
+                      >
+                        <span>{from} pays {to}</span>
+                        <strong>{formatDemoAmount(amount)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {message ? (
+                  <p className={`${styles.demoMessage} ${playing ? styles.demoMessageOver : ""}`}>{message}</p>
+                ) : null}
+              </div>
+            </div>
           </div>
-        </div>
-
-        <div className={styles.demoFooter}>
-          <p>Change anyone&apos;s chips to try it</p>
-          <button
-            type="button"
-            onClick={playback.togglePause}
-            className={`${styles.demoReset} ${styles.demoPause} ${canPause ? "" : "invisible"}`}
-          >
-            {paused ? "Play" : "Pause"}
-          </button>
         </div>
       </div>
     </section>
