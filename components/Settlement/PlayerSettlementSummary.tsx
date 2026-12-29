@@ -2,7 +2,7 @@
 
 import Card from "@/components/ui/Card";
 import { formatCurrency, formatSignedNet, round2 } from "@/lib/format";
-import { getPlayerPaymentTransfers, summarizePlayerSettlement } from "@/lib/settlement";
+import { getPlayerPaymentTransfers, sumUnsettledPayments } from "@/lib/settlement";
 import type { SettlementPaymentTransfer } from "@/lib/settlement";
 import { settlementPaymentKey } from "@/lib/payments";
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
@@ -91,24 +91,31 @@ export default function PlayerSettlementSummary({
   const resultBeforeDiscrepancy = beforeDiscrepancyNet ?? finalNet ?? 0;
   const discrepancyAdjustment = round2((finalNet ?? resultBeforeDiscrepancy) - resultBeforeDiscrepancy);
   const hasFreshPaymentStatus = paymentStatus.phase === "known";
-  const headline = summarizePlayerSettlement(
-    outgoing,
-    incoming,
-    ({ mode, transfer }) => paymentStatus.settledKeys.has(settlementPaymentKey(mode, transfer)),
-    hasFreshPaymentStatus && !hasMissingPaymentDetails,
-    finalNet,
-  );
+  const statusKnown = hasFreshPaymentStatus && !hasMissingPaymentDetails;
+  const isSettled = ({ mode, transfer }: SettlementPaymentTransfer) =>
+    paymentStatus.settledKeys.has(settlementPaymentKey(mode, transfer));
+  const remainingOutgoing = statusKnown ? sumUnsettledPayments(outgoing, isSettled) : 0;
+  const remainingIncoming = statusKnown ? sumUnsettledPayments(incoming, isSettled) : 0;
+  const hasOwe = remainingOutgoing >= 0.005;
+  const hasOwed = remainingIncoming >= 0.005;
 
-  const heading =
-    headline.status === "both"
-      ? `You owe ${formatCurrency(headline.remainingOutgoing)} · You're owed ${formatCurrency(headline.remainingIncoming)}`
-      : headline.status === "owe"
-        ? `You owe ${formatCurrency(headline.remainingOutgoing)}`
-        : headline.status === "owed"
-          ? `You're owed ${formatCurrency(headline.remainingIncoming)}`
-          : headline.status === "square"
-            ? "You're square"
-            : "Your payments";
+  const heading = !statusKnown
+    ? "Your payments"
+    : hasOwe && hasOwed
+      ? `You owe ${formatCurrency(remainingOutgoing)} · You're owed ${formatCurrency(remainingIncoming)}`
+      : hasOwe
+        ? `You owe ${formatCurrency(remainingOutgoing)}`
+        : hasOwed
+          ? `You're owed ${formatCurrency(remainingIncoming)}`
+          : "You're square";
+
+  const hasFinalNet = typeof finalNet === "number" && Number.isFinite(finalNet);
+  const headlineMatchesNet =
+    statusKnown &&
+    hasFinalNet &&
+    !(hasOwe && hasOwed) &&
+    Math.abs(round2(remainingIncoming - remainingOutgoing) - round2(finalNet)) < 0.005;
+  const showNetResult = hasFinalNet && !headlineMatchesNet;
 
   let progress: string | undefined;
   if (hasMissingPaymentDetails) {
@@ -125,7 +132,7 @@ export default function PlayerSettlementSummary({
       ? "Mark sent after you pay outside Mainpot."
       : "Record payments after you receive them outside Mainpot.";
 
-  const netResult = headline.showNetResult && typeof finalNet === "number" ? (
+  const netResult = showNetResult && typeof finalNet === "number" ? (
     <>Your net result: <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(finalNet)}</span></>
   ) : null;
   const adjustment = Math.abs(discrepancyAdjustment) >= 0.005 ? (
