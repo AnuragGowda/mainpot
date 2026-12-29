@@ -656,7 +656,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   ) : null;
 
   return (
-    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-4 pt-5 [overflow-wrap:anywhere] focus:outline-none sm:px-6 md:pt-8 ${showEntryFooter ? "pb-8" : "pb-16"}`}>
+    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-[16px] pt-5 [overflow-wrap:anywhere] focus:outline-none sm:px-6 md:pt-8 ${showEntryFooter ? "pb-8" : "pb-16"}`}>
       <header>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -704,14 +704,14 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           {guestExpiryNotice}
           {startAnotherTableAction}
           {isHost ? (
-            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} fixed inset-x-0 bottom-0 z-20 border-t border-(--ante-border) bg-(--ante-surface) pt-2.5 backdrop-blur`}>
-              <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-y-1.5 px-4 sm:flex-row sm:items-center sm:justify-between sm:gap-x-6 sm:px-6">
+            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} fixed inset-x-0 bottom-0 z-20 border-t border-(--ante-border) bg-(--ante-surface) pt-2 backdrop-blur`}>
+              <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-y-1.5 px-[16px] sm:flex-row sm:items-center sm:justify-between sm:gap-x-6 sm:px-6">
                 <p role="status" className="min-w-0 text-sm text-gray-600">
                   {cashOutCount} of {players.length} <span className="sr-only @min-[14rem]:not-sr-only">cash-outs </span>entered
                 </p>
                 <Button
                   size="md"
-                  className="h-auto min-h-[44px] w-full max-w-full px-4 py-1.5 sm:w-auto sm:flex-none sm:whitespace-nowrap"
+                  className="h-auto min-h-[44px] w-full max-w-full px-[12px] py-1.5 sm:w-auto sm:flex-none sm:px-4 sm:whitespace-nowrap"
                   disabled={!allCashOutsEntered}
                   onClick={() => setMode(balanced ? "results" : "allocation")}
                 >
