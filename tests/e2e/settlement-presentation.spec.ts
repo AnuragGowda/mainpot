@@ -934,7 +934,7 @@ test("wraps feedback scores and exposes every choice to the keyboard at 320px an
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(0);
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-  await page.getByText("How did game night go?", { exact: true }).click();
+  await expect(page.getByText("How easy was Mainpot to use?", { exact: true })).toBeVisible();
   const scores = page.getByRole("radiogroup", { name: "Ease of use score" }).getByRole("radio");
   await scores.first().focus();
   for (let index = 0; index < 5; index++) {

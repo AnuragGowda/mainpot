@@ -1066,36 +1066,56 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
 
         </div>
       )}
+      {isEnded ? <div className="mt-4">{startAnotherTableAction}</div> : null}
+      {(players.length === 0 || mode !== "entry") && guestExpiryNotice ? <div className="mt-2">{guestExpiryNotice}</div> : null}
       {snapshot.game.status === "ended" && !feedbackSent && !feedbackDismissed ? (
-        <section aria-labelledby="feedback-heading" className="relative mt-6 rounded-xl border border-dashed border-(--ante-border) bg-(--ante-surface) p-4 wrap-break-word">
-          <div className="pr-10">
-            <h2 id="feedback-heading" className="text-sm font-semibold text-gray-950">How did game night go?</h2>
-            <p className="mt-0.5 text-xs text-gray-500">Optional · one tap to rate</p>
-          </div>
-          <button type="button" onClick={dismissFeedback} aria-label="Dismiss feedback prompt" className="absolute top-2 right-2 grid h-10 w-10 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
-            <X aria-hidden size={18} />
-          </button>
-          <form onSubmit={handleFeedbackSubmit} className="mt-3 space-y-4">
-            <fieldset className="min-w-0">
-              <legend className="max-w-full text-sm font-medium text-gray-700">How easy was Mainpot to use?</legend>
-              <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Ease of use score">
-                {[1, 2, 3, 4, 5].map((score) => (
-                  <label key={score} className="relative cursor-pointer">
-                    <input type="radio" name="feedback-score" value={score} checked={feedbackScore === score}
-                      aria-label={`${score} of 5${score === 1 ? ": difficult" : score === 5 ? ": easy" : ""}`}
-                      onChange={() => setFeedbackScore(score)} className="peer sr-only" />
-                    <span className="grid h-11 w-11 place-items-center rounded-lg border border-(--ante-border) bg-(--ante-surface) text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-gray-950 peer-focus-visible:ring-offset-2">{score}</span>
-                  </label>
-                ))}
+        <section aria-labelledby="feedback-heading" className="mt-8 border-t border-(--ante-border) pt-4 wrap-break-word">
+          <form onSubmit={handleFeedbackSubmit} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2 id="feedback-heading" className="text-sm font-medium text-gray-600">
+                How easy was Mainpot to use?
+              </h2>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Ease of use score">
+                  {[1, 2, 3, 4, 5].map((score) => (
+                    <label key={score} className="relative cursor-pointer">
+                      <input
+                        type="radio"
+                        name="feedback-score"
+                        value={score}
+                        checked={feedbackScore === score}
+                        aria-label={`${score} of 5${score === 1 ? ": difficult" : score === 5 ? ": easy" : ""}`}
+                        onChange={() => setFeedbackScore(score)}
+                        className="peer sr-only"
+                      />
+                      <span className="grid h-11 w-11 place-items-center rounded-lg border border-(--ante-border) bg-(--ante-surface) text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-gray-950 peer-focus-visible:ring-offset-2">
+                        {score}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissFeedback}
+                  aria-label="Dismiss feedback prompt"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
+                >
+                  <X aria-hidden size={16} />
+                </button>
               </div>
-              <p className="mt-2 text-xs text-gray-500">1 = difficult · 5 = easy</p>
-            </fieldset>
+            </div>
             {feedbackScore !== null ? (
-              <div className="space-y-3 border-t border-dashed border-(--ante-border) pt-3">
+              <div className="space-y-3 pt-1">
                 <label className="block text-sm font-medium text-gray-700" htmlFor="feedback-confusing">
                   What was confusing? <span className="font-normal text-gray-600">(optional)</span>
-                  <textarea id="feedback-confusing" value={confusing} onChange={(event) => setConfusing(event.target.value)} maxLength={1000} rows={3}
-                    className="mt-2 w-full rounded-lg border border-(--ante-field-border) bg-(--ante-surface) px-3 py-2 font-normal text-gray-900 focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10" />
+                  <textarea
+                    id="feedback-confusing"
+                    value={confusing}
+                    onChange={(event) => setConfusing(event.target.value)}
+                    maxLength={1000}
+                    rows={3}
+                    className="mt-2 w-full rounded-lg border border-(--ante-field-border) bg-(--ante-surface) px-3 py-2 font-normal text-gray-900 focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10"
+                  />
                 </label>
                 <Button type="submit" size="md" className="h-auto min-h-11 max-w-full py-2" loading={feedbackSaving}>Send feedback</Button>
               </div>
@@ -1103,8 +1123,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           </form>
         </section>
       ) : null}
-      {isEnded ? <div className="mt-4">{startAnotherTableAction}</div> : null}
-      {(players.length === 0 || mode !== "entry") && guestExpiryNotice ? <div className="mt-2">{guestExpiryNotice}</div> : null}
     </main>
   );
 }

@@ -358,20 +358,19 @@ test.describe("public local-mode experience", () => {
     await ledgerSummary.click();
     await expect(ledger.getByText("Casey collects and pays.")).toBeVisible();
     await ledgerSummary.click();
-    const feedbackPrompt = page.getByText("How did game night go?", { exact: true });
+    const feedbackPrompt = page.getByText("How easy was Mainpot to use?", { exact: true });
     await expect(feedbackPrompt).toBeVisible();
-    const gameHeading = page.getByRole("heading", { name: "Friday test game" });
-    expect(await feedbackPrompt.evaluate((prompt, heading) => Boolean(
-      prompt.compareDocumentPosition(heading as Node) & Node.DOCUMENT_POSITION_PRECEDING,
-    ), await gameHeading.elementHandle())).toBe(true);
-    await feedbackPrompt.click();
+    const startAnother = page.getByRole("button", { name: "Start another table", exact: true });
+    expect(await feedbackPrompt.evaluate((prompt, button) => Boolean(
+      prompt.compareDocumentPosition(button as Node) & Node.DOCUMENT_POSITION_PRECEDING,
+    ), await startAnother.elementHandle())).toBe(true);
     const feedbackRating = page.getByRole("radio", { name: "3 of 5", exact: true });
     await feedbackRating.locator("..").click();
     await feedbackRating.focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("radio", { name: "4 of 5", exact: true })).toBeChecked();
     await page.getByRole("button", { name: "Dismiss feedback prompt" }).click();
-    await expect(page.getByText("How did game night go?", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("How easy was Mainpot to use?", { exact: true })).toHaveCount(0);
     await ledgerSummary.click();
     await expect(ledger).toHaveJSProperty("open", true);
     await expect(page.getByText("Settlement locked", { exact: true })).toBeVisible();
