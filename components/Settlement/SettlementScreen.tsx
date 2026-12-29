@@ -153,7 +153,7 @@ function ExactAllocationField({ name, limit, value, onChange }: {
 export default function SettlementScreen({ snapshot, onRefresh }: SettlementScreenProps) {
   const { toast, clearSuccess } = useToast();
 
-  const { sessionId, userId } = usePlayerIdentity();
+  const { sessionId, userId, resolved: identityResolved } = usePlayerIdentity();
   const [mode, setMode] = useState<SettlementMode>(() =>
     snapshot.game.status === "ended" ? "results" : "entry"
   );
@@ -949,7 +949,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           ) : null}
 
           {!trackingFirst ? personalSummary : null}
-          {isEnded && !currentPlayerId ? (
+          {isEnded && identityResolved && !currentPlayerId ? (
             <p className="text-sm text-gray-600">
               You weren&apos;t seated at this table. View all table payments below.
             </p>
@@ -1072,9 +1072,12 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         <section aria-labelledby="feedback-heading" className="mt-8 border-t border-(--ante-border) pt-4 wrap-break-word">
           <form onSubmit={handleFeedbackSubmit} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 id="feedback-heading" className="text-sm font-medium text-gray-600">
-                How easy was Mainpot to use?
-              </h2>
+              <div>
+                <h2 id="feedback-heading" className="text-sm font-medium text-gray-600">
+                  How easy was Mainpot to use?
+                </h2>
+                <p className="text-xs text-gray-600">1 difficult · 5 easy</p>
+              </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Ease of use score">
                   {[1, 2, 3, 4, 5].map((score) => (
