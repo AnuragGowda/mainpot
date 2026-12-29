@@ -935,15 +935,41 @@ test("wraps feedback scores and exposes every choice to the keyboard at 320px an
   await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(0);
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await expect(page.getByText("How easy was Mainpot to use?", { exact: true })).toBeVisible();
-  const scores = page.getByRole("radiogroup", { name: "Ease of use score" }).getByRole("radio");
+  const scores = page.getByRole("group", { name: "Ease of use score" }).getByRole("button");
+  await expect(scores).toHaveCount(5);
   await scores.first().focus();
   for (let index = 0; index < 5; index++) {
-    if (index) await page.keyboard.press("ArrowRight");
+    if (index) await page.keyboard.press("Tab");
     await expect(scores.nth(index)).toBeFocused();
-    const box = (await scores.nth(index).locator("..").boundingBox())!;
+    const box = (await scores.nth(index).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
   }
+});
+
+test("saves a feedback score once, and offers another tap after a failed save", async ({ page }) => {
+  const fixture = earlyReviewGame([20, 20], 1);
+  fixture.game.status = "ended";
+  await seed(page, fixture);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!).feedback.length);
+  const score = page.getByRole("button", { name: "4 of 5", exact: true });
+  await expect(score).toBeVisible();
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "ante_store") {
+        Storage.prototype.setItem = setItem;
+        throw new DOMException("Synthetic failed write", "QuotaExceededError");
+      }
+      setItem.call(this, key, value);
+    };
+  });
+  await score.click();
+  await expect(page.getByText("Couldn't save your rating. Tap a score to try again.")).toBeVisible();
+  expect(await saved()).toBe(0);
+  await score.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+  await expect(page.getByRole("link", { name: "Tell us more" })).toBeVisible();
+  expect(await saved()).toBe(1);
 });
 
 for (const path of ["correct", "agree"] as const) {

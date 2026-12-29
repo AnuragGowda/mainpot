@@ -364,13 +364,12 @@ test.describe("public local-mode experience", () => {
     expect(await feedbackPrompt.evaluate((prompt, button) => Boolean(
       prompt.compareDocumentPosition(button as Node) & Node.DOCUMENT_POSITION_PRECEDING,
     ), await startAnother.elementHandle())).toBe(true);
-    const feedbackRating = page.getByRole("radio", { name: "3 of 5", exact: true });
-    await feedbackRating.locator("..").click();
-    await feedbackRating.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: "4 of 5", exact: true })).toBeChecked();
-    await page.getByRole("button", { name: "Dismiss feedback prompt" }).click();
-    await expect(page.getByText("How easy was Mainpot to use?", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "4 of 5", exact: true }).click();
+    const feedback = page.getByRole("region", { name: "Feedback" });
+    await expect(feedback.getByRole("status")).toContainText("Thanks for the rating.");
+    await expect(feedback.getByRole("link", { name: "Tell us more" })).toHaveAttribute("href", "/feedback");
+    await expect(feedbackPrompt).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!).feedback.map((entry: { score: number }) => entry.score))).toEqual([4]);
     await ledgerSummary.click();
     await expect(ledger).toHaveJSProperty("open", true);
     await expect(page.getByText("Settlement locked", { exact: true })).toBeVisible();

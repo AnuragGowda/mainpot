@@ -181,7 +181,7 @@ describe("Polish pass UI contracts", () => {
     expect(html).not.toContain("Payment calculation");
   });
 
-  it("renders post-game 1-5 feedback as a quiet compact row last on the page, defers textarea until scored, uses display title, and hides guest expiry on local tables", () => {
+  it("renders post-game 1-5 feedback as a quiet compact row last on the page, saves from a score button without a comment form, uses display title, and hides guest expiry on local tables", () => {
     const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
 
     expect(endedHtml).toContain("How easy was Mainpot to use?");
@@ -190,11 +190,12 @@ describe("Polish pass UI contracts", () => {
     expect(endedHtml).not.toContain("one tap");
     expect(endedHtml).not.toContain("border-dashed");
     expect(endedHtml.indexOf("Start another table")).toBeLessThan(endedHtml.indexOf("How easy was Mainpot to use?"));
-    expect(endedHtml).toContain('role="radiogroup"');
+    expect(endedHtml).toContain('role="group" aria-label="Ease of use score"');
     expect(endedHtml).toContain('aria-label="1 of 5: difficult"');
     expect(endedHtml).toContain('aria-label="5 of 5: easy"');
     expect(endedHtml).not.toContain("feedback-confusing");
     expect(endedHtml).not.toContain("Send feedback");
+    expect(endedHtml).not.toContain("<textarea");
     expect(endedHtml).not.toContain("Guest room access ends");
     expect(endedHtml).toContain("app-display-title");
 

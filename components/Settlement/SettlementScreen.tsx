@@ -1,8 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
 import { ChevronRight, X } from "lucide-react";
+import Link from "next/link";
 import Badge from "@/components/ui/Badge";
 import type { BadgeVariant } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -176,11 +176,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     )
   );
   const [allocationSaving, setAllocationSaving] = useState(false);
-  const [feedbackScore, setFeedbackScore] = useState<number | null>(null);
-  const [confusing, setConfusing] = useState("");
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackDismissed, setFeedbackDismissed] = useState(false);
-  const [feedbackSaving, setFeedbackSaving] = useState(false);
+  const feedbackSaveStarted = useRef(false);
   const [trackingFirstGame, setTrackingFirstGame] = useState<string | null>(null);
   const trackingLayoutChosenFor = useRef<string | null>(null);
   const paymentLedgerRef = useRef<HTMLDetailsElement>(null);
@@ -552,18 +550,17 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     }
   }
 
-  async function handleFeedbackSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (feedbackScore == null) return;
-    setFeedbackSaving(true);
+  async function saveFeedbackScore(score: number) {
+    // A ref, so a second tap in the same frame cannot write twice.
+    if (feedbackSaveStarted.current) return;
+    feedbackSaveStarted.current = true;
     try {
-      await submitGameFeedback(snapshot.game.id, feedbackScore, confusing);
+      await submitGameFeedback(snapshot.game.id, score);
+      setTabHint(feedbackDismissalKey(snapshot.game.id), "true");
       setFeedbackSent(true);
-      toast("Thanks — that helps us improve.", "success");
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Couldn't save feedback.", "error");
-    } finally {
-      setFeedbackSaving(false);
+    } catch {
+      feedbackSaveStarted.current = false;
+      toast("Couldn't save your rating. Tap a score to try again.", "error");
     }
   }
 
@@ -1068,33 +1065,35 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       )}
       {isEnded ? <div className="mt-4">{startAnotherTableAction}</div> : null}
       {(players.length === 0 || mode !== "entry") && guestExpiryNotice ? <div className="mt-2">{guestExpiryNotice}</div> : null}
-      {snapshot.game.status === "ended" && !feedbackSent && !feedbackDismissed ? (
-        <section aria-labelledby="feedback-heading" className="mt-8 border-t border-(--ante-border) pt-4 wrap-break-word">
-          <form onSubmit={handleFeedbackSubmit} className="space-y-3">
+      {snapshot.game.status === "ended" && !feedbackDismissed ? (
+        <section aria-label="Feedback" className="mt-8 border-t border-(--ante-border) pt-4 wrap-break-word">
+          {feedbackSent ? (
+            <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
+              Thanks for the rating.
+              <Link href="/feedback" className="inline-flex min-h-11 items-center font-semibold text-gray-950 underline underline-offset-4">
+                Tell us more
+              </Link>
+            </p>
+          ) : (
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div>
-                <h2 id="feedback-heading" className="text-sm font-medium text-gray-600">
+                <h2 className="text-sm font-medium text-gray-600">
                   How easy was Mainpot to use?
                 </h2>
                 <p className="text-xs text-gray-600">1 difficult · 5 easy</p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Ease of use score">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Ease of use score">
                   {[1, 2, 3, 4, 5].map((score) => (
-                    <label key={score} className="relative cursor-pointer">
-                      <input
-                        type="radio"
-                        name="feedback-score"
-                        value={score}
-                        checked={feedbackScore === score}
-                        aria-label={`${score} of 5${score === 1 ? ": difficult" : score === 5 ? ": easy" : ""}`}
-                        onChange={() => setFeedbackScore(score)}
-                        className="peer sr-only"
-                      />
-                      <span className="grid h-11 w-11 place-items-center rounded-lg border border-(--ante-border) bg-(--ante-surface) text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-gray-950 peer-focus-visible:ring-offset-2">
-                        {score}
-                      </span>
-                    </label>
+                    <button
+                      key={score}
+                      type="button"
+                      onClick={() => void saveFeedbackScore(score)}
+                      aria-label={`${score} of 5${score === 1 ? ": difficult" : score === 5 ? ": easy" : ""}`}
+                      className="grid h-11 w-11 place-items-center rounded-lg border border-(--ante-border) bg-(--ante-surface) text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
+                    >
+                      {score}
+                    </button>
                   ))}
                 </div>
                 <button
@@ -1107,23 +1106,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 </button>
               </div>
             </div>
-            {feedbackScore !== null ? (
-              <div className="space-y-3 pt-1">
-                <label className="block text-sm font-medium text-gray-700" htmlFor="feedback-confusing">
-                  What was confusing? <span className="font-normal text-gray-600">(optional)</span>
-                  <textarea
-                    id="feedback-confusing"
-                    value={confusing}
-                    onChange={(event) => setConfusing(event.target.value)}
-                    maxLength={1000}
-                    rows={3}
-                    className="mt-2 w-full rounded-lg border border-(--ante-field-border) bg-(--ante-surface) px-3 py-2 font-normal text-gray-900 focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10"
-                  />
-                </label>
-                <Button type="submit" size="md" className="h-auto min-h-11 max-w-full py-2" loading={feedbackSaving}>Send feedback</Button>
-              </div>
-            ) : null}
-          </form>
+          )}
         </section>
       ) : null}
     </main>
