@@ -199,7 +199,7 @@ test("locks an early cash-out against the host and carries it out of final settl
 
     await expect(guest.getByText("You cashed out early. Your payment record is above.", { exact: true })).toBeVisible({ timeout: 15_000 });
     const guestEarlyCashOuts = guest.getByRole("region", { name: "Early cash-outs" });
-    await expect(guestEarlyCashOuts).toContainText("Casey → Jordan");
+    await expect(guestEarlyCashOuts).toContainText("Casey pays Jordan");
     await expect(guestEarlyCashOuts).toContainText("$10.00");
     await guestEarlyCashOuts.getByTitle("Mark sent").click();
     await expect(guest.getByText("Payment marked sent", { exact: true })).toBeVisible();
@@ -222,7 +222,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     await expect(fullPlan.getByRole("region", { name: "Early cash-outs" })).toBeHidden();
     await fullPlan.locator(":scope > summary").click();
     await expect(fullPlan.getByRole("region", { name: "Early cash-outs" })).toBeVisible();
-    await expect(fullPlan).toContainText("Casey → Jordan");
+    await expect(fullPlan).toContainText("Casey pays Jordan");
     const proposed = host.getByRole("region", { name: "Review who pays whom" });
     const earlyPayment = proposed.getByRole("region", { name: "Locked early cash-outs" }).getByRole("listitem");
     await expect(earlyPayment).toHaveCount(1);
@@ -427,7 +427,7 @@ test("records a player's rebuy in the shared ledger", async ({ browser }) => {
     await expect(pending.getByRole("listitem")).toHaveCount(1);
     await expect(pending.getByRole("listitem")).toContainText("Rebuy");
     await expect(pending.getByRole("listitem")).toContainText("$15.00");
-    await expect(pending.getByRole("listitem")).toContainText("Outstanding advance owed to Casey");
+    await expect(pending.getByRole("listitem")).toContainText("Advance owed to Casey");
   } finally {
     await guestContext.close();
     await hostContext.close();
@@ -737,7 +737,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     const guestLedger = guest.locator('[data-testid="payment-ledger"]');
     await expect(guestLedger.locator(":scope > summary")).toContainText("0 of 1 payment marked sent");
     await guestLedger.locator(":scope > summary").click();
-    await expect(guestLedger.getByRole("listitem")).toContainText("Jordan pays Casey");
+    await expect(guestLedger.getByRole("region", { name: "Final settlement" }).getByRole("listitem")).toContainText("Jordan pays Casey");
     const markSent = guestSettlement.getByRole("checkbox", { name: "Mark sent: $10.00 from Jordan to Casey", exact: true });
     const [paymentWrite] = await Promise.all([
       guest.waitForResponse((response) =>

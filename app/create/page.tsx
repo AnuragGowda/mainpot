@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ResumeGameCard } from "@/components/ResumeBanner";
 import Card from "@/components/ui/Card";
@@ -76,8 +76,16 @@ export default function CreateGamePage() {
   const [loading, setLoading] = useState(false);
   const [creationError, setCreationError] = useState<string | null>(null);
   const [showNewTable, setShowNewTable] = useState(false);
+  const pendingFocusId = useRef<string | null>(null);
   const resumeGames = useResumableGames();
   const showResume = resumeGames.length > 0 && !showNewTable && !loading;
+
+  useLayoutEffect(() => {
+    const targetId = pendingFocusId.current;
+    if (!targetId) return;
+    pendingFocusId.current = null;
+    document.getElementById(targetId)?.focus();
+  }, [showResume]);
 
   useEffect(() => {
     setName((current) => current || getPlayerName() || "");
@@ -287,8 +295,8 @@ export default function CreateGamePage() {
             aria-expanded={false}
             aria-controls="new-table-form"
             onClick={() => {
+              pendingFocusId.current = "create-name";
               setShowNewTable(true);
-              window.requestAnimationFrame(() => document.getElementById("create-name")?.focus());
             }}
           >
             Start a new table
@@ -311,8 +319,8 @@ export default function CreateGamePage() {
               className="px-2"
               disabled={loading}
               onClick={() => {
+                pendingFocusId.current = "start-new-table";
                 setShowNewTable(false);
-                window.requestAnimationFrame(() => document.getElementById("start-new-table")?.focus());
               }}
             >
               Back to unfinished tables

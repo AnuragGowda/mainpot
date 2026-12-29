@@ -131,7 +131,7 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     await expect(pending).toContainText(/casey/i);
     await expect(playerList(host)).toHaveCount(2);
     await expect(pot(host)).toContainText("$20.00");
-    await expect(pot(host)).toContainText("(+$20.00)");
+    await expect(pot(host)).toContainText("+$20.00 pending");
 
     await navigate(winner, "winner reload", () => winner.reload());
     setPhase("winner reload assertions");

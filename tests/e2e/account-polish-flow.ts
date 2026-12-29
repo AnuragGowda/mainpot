@@ -167,7 +167,8 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: `docs/audits/2026-09-26/evidence/template-edit-${test.info().project.name}.png`, fullPage: true });
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText(updatedTemplateName, { exact: true }).last()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Edit template" })).toHaveCount(0);
+    await expect(page.getByRole("listitem").filter({ hasText: updatedTemplateName })).toBeVisible();
 
     await page.reload();
     await expect(page.locator("#create-template")).toBeVisible();

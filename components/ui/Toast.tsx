@@ -92,6 +92,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
+  useEffect(() => {
+    if (!announcement) return;
+    const timeout = window.setTimeout(() => setAnnouncement(null), TOAST_DURATION_MS);
+    return () => window.clearTimeout(timeout);
+  }, [announcement]);
+
   const toast = useCallback((message: string, type: ToastType = "info", inlineTarget?: HTMLElement | null) => {
     nextId.current += 1;
     const item = { id: nextId.current, message, type, inlineTarget };

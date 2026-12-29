@@ -135,10 +135,13 @@ export default function PlayerSettlementSummary({
           Your payments
         </h2>
         <div className="mt-2 space-y-2">
-          <p role="status" className="text-sm font-medium text-gray-700 empty:!m-0">
-            {hasFreshPaymentStatus ? progress : undefined}
-          </p>
-          {!hasFreshPaymentStatus ? <PaymentStatusNotice status={paymentStatus} /> : null}
+          {hasFreshPaymentStatus ? (
+            <p role="status" className="text-sm font-medium text-gray-700 empty:!m-0">
+              {progress}
+            </p>
+          ) : (
+            <PaymentStatusNotice status={paymentStatus} />
+          )}
         </div>
         {hasPayments ? (
           <div className="mt-3">

@@ -1,6 +1,5 @@
 import type { BuyIn, EarlyCashOut, GameSnapshot, Player } from "./types";
 import type { SettlementMode } from "./payments";
-import { playerVerifiedInvested } from "./game";
 
 export interface Transfer {
   from: string;
@@ -72,15 +71,19 @@ export function getPlayerFundingAdjustment(
   }, 0));
 }
 
+function verifiedBuyInTotal(buyIns: BuyIn[], playerId: string): number {
+  return buyIns
+    .filter((buyIn) => buyIn.verified && buyIn.player_id === playerId)
+    .reduce((total, buyIn) => total + buyIn.amount, 0);
+}
+
 /** Calculates the amount a departing player settles with the table host. */
 export function calculateEarlyCashOutNet(
   buyIns: BuyIn[],
   playerId: string,
   cashOutAmount: number
 ): number {
-  const invested = buyIns
-    .filter((buyIn) => buyIn.verified && buyIn.player_id === playerId)
-    .reduce((total, buyIn) => total + buyIn.amount, 0);
+  const invested = verifiedBuyInTotal(buyIns, playerId);
   return round2(cashOutAmount - invested + getPlayerFundingAdjustment(buyIns, playerId));
 }
 
@@ -92,7 +95,7 @@ export function getEarlyCashOutCarry(earlyCashOuts: EarlyCashOut[], playerId: st
 
 export function getEarlyCashOutReview(snapshot: GameSnapshot, request: EarlyCashOut) {
   const playerId = request.player_id;
-  const buyInAmount = round2(playerVerifiedInvested(snapshot, playerId));
+  const buyInAmount = round2(verifiedBuyInTotal(snapshot.buyIns, playerId));
   const fundingAdjustment = getPlayerFundingAdjustment(snapshot.buyIns, playerId);
   const priorCarry = getEarlyCashOutCarry(snapshot.earlyCashOuts, playerId);
   return {

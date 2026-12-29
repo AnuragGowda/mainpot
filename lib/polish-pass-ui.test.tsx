@@ -30,6 +30,7 @@ vi.mock("@/lib/data", async () => {
 
 import { AcquisitionPromptCard } from "../components/GameRoom/AcquisitionPrompt";
 import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
+import PlayerSettlementSummary from "../components/Settlement/PlayerSettlementSummary";
 import SettlementScreen from "../components/Settlement/SettlementScreen";
 
 function buildSnapshot(status: "active" | "settling" | "ended"): GameSnapshot {
@@ -184,5 +185,31 @@ describe("Polish pass UI contracts", () => {
     const settlingHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("settling")} />);
     expect(settlingHtml).toContain("app-display-title");
     expect(settlingHtml).not.toContain("Guest room access ends");
+  });
+
+  it("renders a single status landmark in Your payments while payment status is loading", () => {
+    const loadingHtml = renderToStaticMarkup(
+      <PlayerSettlementSummary
+        payments={[]}
+        gameId="game-1"
+        currentPlayerId="p-host"
+        finalNet={0}
+        paymentStatus={{ phase: "loading", settledKeys: new Set(), canMutate: false, retry: vi.fn() }}
+      />,
+    );
+    expect(loadingHtml.match(/role="status"/g)).toHaveLength(1);
+    expect(loadingHtml).toContain("Checking payment status");
+
+    const knownHtml = renderToStaticMarkup(
+      <PlayerSettlementSummary
+        payments={[]}
+        gameId="game-1"
+        currentPlayerId="p-host"
+        finalNet={0}
+        paymentStatus={{ phase: "known", settledKeys: new Set(), canMutate: true, retry: vi.fn() }}
+      />,
+    );
+    expect(knownHtml.match(/role="status"/g)).toHaveLength(1);
+    expect(knownHtml).toContain("No payment needed.");
   });
 });

@@ -183,7 +183,7 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await expect(friend.getByRole("button", { name: "Accept", exact: true })).toBeVisible();
     await captureCopyAudit(friend, "friends-incoming-request");
     await friend.getByRole("button", { name: "Accept", exact: true }).click();
-    await expect(friend.getByText("Friends · 1", { exact: true })).toBeVisible();
+    await expect(friend.getByRole("heading", { name: "Your players", exact: true }).locator("..")).toContainText(names[0]);
     await host.goto("/create");
     await host.locator("#create-name").fill(names[0]);
     await host.locator("#create-game-name").fill("Invited game regression");

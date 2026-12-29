@@ -100,11 +100,13 @@ async function run() {
   })).error, "replay rejects changed roster details");
   assert((await other.client.rpc("create_game_idempotent", rosterInput)).error, "another account cannot replay roster creation");
 
-  const duplicateGame = await owner.client.rpc("create_game_idempotent", {
-    ...rosterInput, input_code: "CREA44", input_operation_key: randomUUID(),
+  // Use a separate guest because `owner` already holds the two-table guest limit (CREA42 and CREA43).
+  const duplicateOwner = await guest("duplicate roster owner");
+  const duplicateGame = await duplicateOwner.client.rpc("create_game_idempotent", {
+    ...rosterInput, input_code: "CREA44", input_session_id: randomUUID(), input_operation_key: randomUUID(),
     input_regular_names: ["Jordan Doe", "Ｊｏｒｄａｎ  Doe"],
   });
-  assert(duplicateGame.error?.code === "23505", "equivalent roster names are rejected");
+  assert(duplicateGame.error?.code === "23505", `equivalent roster names are rejected (got ${duplicateGame.error?.code ?? "ok"}: ${duplicateGame.error?.message ?? ""})`);
   const rolledBack = await admin.from("games").select("id").eq("code", "CREA44");
   assert(!rolledBack.error && rolledBack.data.length === 0, "a roster failure rolls back the entire table");
 
