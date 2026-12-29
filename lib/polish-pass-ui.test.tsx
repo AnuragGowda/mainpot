@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { GameSnapshot } from "./types";
 
+const mockIdentity = vi.hoisted(() => ({ sessionId: "host-session" as string | null, userId: null as string | null }));
+
 vi.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ toast: vi.fn(), clearSuccess: vi.fn() }),
 }));
 
 vi.mock("@/lib/use-player-identity", () => ({
-  usePlayerIdentity: () => ({ sessionId: "host-session", userId: null }),
+  usePlayerIdentity: () => mockIdentity,
 }));
 
 vi.mock("@/lib/use-settlement-payment-status", () => ({
@@ -187,6 +189,82 @@ describe("Polish pass UI contracts", () => {
     expect(settlingHtml).not.toContain("Guest room access ends");
   });
 
+  it("leads the ended summary with You owe / You're owed / You're square and only keeps Your net result when it differs", () => {
+    const known = { phase: "known" as const, settledKeys: new Set<string>(), canMutate: true, retry: vi.fn() };
+    const oweTransfer = {
+      mode: "min" as const,
+      transfer: { from: "Sam", to: "Riley", amount: 24.5, fromPlayerId: "p-sam", toPlayerId: "p-riley" },
+    };
+    const owedTransfer = {
+      mode: "min" as const,
+      transfer: { from: "Casey", to: "Sam", amount: 31, fromPlayerId: "p-casey", toPlayerId: "p-sam" },
+    };
+
+    const oweHtml = renderToStaticMarkup(
+      <PlayerSettlementSummary payments={[oweTransfer]} gameId="g1" currentPlayerId="p-sam" finalNet={-24.5} paymentStatus={known} />,
+    );
+    expect(oweHtml).toContain("You owe $24.50");
+    expect(oweHtml).not.toContain("Your payments");
+    expect(oweHtml).not.toContain("Your net result");
+
+    const owedHtml = renderToStaticMarkup(
+      <PlayerSettlementSummary payments={[owedTransfer]} gameId="g1" currentPlayerId="p-sam" finalNet={31} paymentStatus={known} />,
+    );
+    expect(owedHtml).toContain("You&#x27;re owed $31.00");
+    expect(owedHtml).not.toContain("Your net result");
+
+    const zeroHtml = renderToStaticMarkup(
+      <PlayerSettlementSummary payments={[]} gameId="g1" currentPlayerId="p-sam" finalNet={0} paymentStatus={known} />,
+    );
+    expect(zeroHtml).toContain("You&#x27;re square");
+    expect(zeroHtml).not.toContain("Your net result");
+
+    const paidOweHtml = renderToStaticMarkup(
+      <PlayerSettlementSummary
+        payments={[oweTransfer]}
+        gameId="g1"
+        currentPlayerId="p-sam"
+        finalNet={-24.5}
+        paymentStatus={{ ...known, settledKeys: new Set(["min:p-sam:p-riley:24.50"]) }}
+      />,
+    );
+    expect(paidOweHtml).toContain("You&#x27;re square");
+    expect(paidOweHtml).toContain("Your net result:");
+    expect(paidOweHtml).toContain("-$24.50");
+
+    const bothWaysHtml = renderToStaticMarkup(
+      <PlayerSettlementSummary
+        payments={[oweTransfer, owedTransfer]}
+        gameId="g1"
+        currentPlayerId="p-sam"
+        finalNet={6.5}
+        paymentStatus={known}
+      />,
+    );
+    expect(bothWaysHtml).toContain("You owe $24.50 · You&#x27;re owed $31.00");
+    expect(bothWaysHtml).toContain("Your net result:");
+    expect(bothWaysHtml).toContain("+$6.50");
+  });
+
+  it("demotes Settlement locked and handles an ended-screen viewer with no seat", () => {
+    const previousSession = mockIdentity.sessionId;
+    try {
+      const seatedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
+      expect(seatedHtml).toContain("Settlement locked");
+      expect(seatedHtml).not.toMatch(/<h[1-6][^>]*>Settlement locked<\/h[1-6]>/);
+
+      mockIdentity.sessionId = "unseated-viewer";
+      const unseatedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
+      expect(unseatedHtml).toContain("Settlement locked");
+      expect(unseatedHtml).toContain("You weren&#x27;t seated at this table");
+      expect(unseatedHtml).not.toContain("You owe");
+      expect(unseatedHtml).not.toContain("You&#x27;re owed");
+      expect(unseatedHtml).not.toContain("You&#x27;re square");
+    } finally {
+      mockIdentity.sessionId = previousSession;
+    }
+  });
+
   it("renders a single status landmark in Your payments while payment status is loading", () => {
     const loadingHtml = renderToStaticMarkup(
       <PlayerSettlementSummary
@@ -199,6 +277,7 @@ describe("Polish pass UI contracts", () => {
     );
     expect(loadingHtml.match(/role="status"/g)).toHaveLength(1);
     expect(loadingHtml).toContain("Checking payment status");
+    expect(loadingHtml).toContain("Your payments");
 
     const knownHtml = renderToStaticMarkup(
       <PlayerSettlementSummary
@@ -211,5 +290,6 @@ describe("Polish pass UI contracts", () => {
     );
     expect(knownHtml.match(/role="status"/g)).toHaveLength(1);
     expect(knownHtml).toContain("No payment needed.");
+    expect(knownHtml).toContain("You&#x27;re square");
   });
 });

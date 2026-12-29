@@ -318,7 +318,7 @@ test.describe("public local-mode experience", () => {
     await expect(fullPlan).toHaveJSProperty("open", false);
     await expect(page.getByText("Locking makes cash-outs final and opens payment tracking.")).toBeVisible();
     await expect(editCashOutsButton).toBeVisible();
-    await expect(page.getByRole("region", { name: "Your payments" })).toHaveCount(0);
+    await expect(page.locator('section[aria-labelledby="your-settlement-heading"]')).toHaveCount(0);
     await fullPlanSummary.click();
     await expect(fullPlan.getByRole("heading", { name: "Net results" })).toBeVisible();
     await fullPlanSummary.click();
@@ -338,8 +338,8 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByRole("alertdialog", { name: "Lock the final settlement?" })).toBeVisible();
     await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
     await expect(page.getByText("Ended", { exact: true })).toBeVisible();
-    const personalPayments = page.getByRole("region", { name: "Your payments" });
-    await expect(personalPayments).toContainText("Your net result: $0.00");
+    const personalPayments = page.getByRole("region", { name: "You're square" });
+    await expect(personalPayments).not.toContainText("Your net result");
     await expect(personalPayments.getByRole("status")).toHaveText("No payment needed.");
     const gameCardButton = page.getByRole("button", { name: "Customize and share your game card" });
     await expect(gameCardButton).toBeVisible();
@@ -513,8 +513,8 @@ test.describe("public local-mode experience", () => {
     await expect(fullPlan).toHaveJSProperty("open", false);
     await page.getByRole("button", { name: "Lock settlement" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
-    const personalPayments = page.getByRole("region", { name: "Your payments" });
-    await expect(personalPayments).toContainText("Your net result: $0.00");
+    const personalPayments = page.getByRole("region", { name: "You're square" });
+    await expect(personalPayments).not.toContainText("Your net result");
     await expect(personalPayments.getByRole("status")).toHaveText("No payment needed.");
     await expect(page.getByText("+$1.00 discrepancy adjustment · was -$1.00", { exact: true })).toBeVisible();
 

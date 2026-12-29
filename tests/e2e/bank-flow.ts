@@ -128,8 +128,10 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
 
     phase = "verify bank plan";
-    const personal = banker.getByRole("region", { name: "Your payments" });
-    const winnerPayments = winner.getByRole("region", { name: "Your payments" });
+    const personal = banker.locator('section[aria-labelledby="your-settlement-heading"]');
+    const winnerPayments = winner.locator('section[aria-labelledby="your-settlement-heading"]');
+    await expect(personal.getByRole("heading")).toHaveText("You owe $40.00 · You're owed $20.00");
+    await expect(winnerPayments.getByRole("heading")).toHaveText("You're owed $20.00");
     for (const direction of ["Casey owes you", "You owe Jordan", "You owe Riley"]) {
       const row = personal.getByRole("listitem").filter({ hasText: direction });
       await expect(row.getByText("$20.00", { exact: true })).toBeVisible();
@@ -191,7 +193,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await expect(collection).not.toBeChecked();
     await expect(personal.getByRole("checkbox", { checked: false })).toHaveCount(1);
     await expect(banker.locator('[data-testid="payment-ledger"]')).toContainText("2 of 3 payments marked sent");
-    await host.getByRole("region", { name: "Your payments" }).getByTitle("Mark sent").click();
+    await host.getByRole("region", { name: "You owe $20.00" }).getByTitle("Mark sent").click();
     await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
     await winner.reload();
     await expect(winnerPayments.getByRole("status")).toHaveText("All payments to you are marked sent.");

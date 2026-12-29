@@ -199,9 +199,12 @@ for (const width of [320, 390, 1440]) {
       const mark = personal.getByRole("checkbox", { name: /^Mark(?:ed)? sent:/ });
       await expect(personal.getByText("Mark sent", { exact: true })).toBeVisible();
       await expect(personal.getByText(trackingHelp, { exact: true })).toBeVisible();
-      await expect(personal).toContainText(`Your net result: -${maxAmount}`);
+      await expect(personal.getByRole("heading")).toHaveText(`You owe ${maxAmount}`);
+      await expect(personal).not.toContainText("Your net result");
       await mark.press("Space");
+      await expect(personal.getByRole("heading")).toHaveText("You're square");
       await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
+      await expect(personal).toContainText(`Your net result: -${maxAmount}`);
       await expect(ledger.locator("summary").first()).toContainText("1 of 6 payments marked sent");
       await page.screenshot({ path: info.outputPath("ended.png"), fullPage: true });
       await ledger.locator(":scope > summary").click();
@@ -925,9 +928,9 @@ test("wraps feedback scores and exposes every choice to the keyboard at 320px an
   const fixture = earlyReviewGame([20, 20], 1);
   fixture.game.status = "ended";
   await seed(page, fixture);
-  const personal = page.getByRole("region", { name: "Your payments" });
+  const personal = page.getByRole("region", { name: "You're square" });
   await expect(personal).toContainText("No payment needed.");
-  await expect(personal).toContainText("Your net result: $0.00");
+  await expect(personal).not.toContainText("Your net result");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByText(/Uncheck to undo\.$/)).toHaveCount(0);
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
@@ -1003,7 +1006,8 @@ test.describe("locked table payment hierarchy", () => {
     fixture.game.status = "ended";
     await seed(page, fixture);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-    const personal = page.getByRole("region", { name: "Your payments" });
+    const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
+    await expect(personal.getByRole("heading")).toHaveText("You owe $10.00 · You're owed $16.00");
     const ledger = page.getByTestId("payment-ledger");
     const summary = ledger.locator(":scope > summary");
     const outgoing = personal.getByRole("checkbox", { name: /from Aleksandra.*to Player 2/ });
@@ -1030,12 +1034,14 @@ test.describe("locked table payment hierarchy", () => {
 
     await outgoing.press("Space");
     await expect(outgoing).toBeFocused();
+    await expect(personal.getByRole("heading")).toHaveText("You're owed $16.00");
     await expect(outgoingRow).not.toContainText(outgoingLabel);
     await expect(outgoingRow).toContainText("Marked sent");
     await expect(incomingRow).toContainText(incomingLabel);
     await expect(personal).toContainText("Your net result: +$6.00");
     await expect(outgoing).toHaveAccessibleName(/^Marked sent:/);
     await incoming.press("Space");
+    await expect(personal.getByRole("heading")).toHaveText("You're square");
     await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");
     await expect(personal).toContainText("Your net result: +$6.00");
     await expect(summary).toContainText("2 of 2 payments marked sent");
@@ -1088,15 +1094,17 @@ for (const recipient of [false, true]) {
     fixture.players[1].session_id = "bank-recipient";
     await seed(page, fixture, session);
 
-    const personal = page.getByRole("region", { name: "Your payments" });
+    const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
     const ledger = page.getByTestId("payment-ledger");
     const summary = ledger.locator(":scope > summary");
     const help = (recipient ? personal : ledger).getByText(recipient ? incomingHelp : tableTrackingHelp, { exact: true });
     await expect(ledger).toHaveJSProperty("open", false);
     if (recipient) {
       await expect(help).toBeVisible();
-      await expect(personal).toContainText("Your net result: +$10.00");
+      await expect(personal.getByRole("heading")).toHaveText("You're owed $10.00");
+      await expect(personal).not.toContainText("Your net result");
     } else {
+      await expect(personal.getByRole("heading")).toHaveText("You're square");
       await expect(personal.getByText(trackingHelp, { exact: true })).toHaveCount(0);
       await expect(help).toBeHidden();
       await expect(personal).toContainText("You have no payments.");
@@ -1149,7 +1157,7 @@ for (const width of [320, 390]) {
     fixture.game.settlement_bank_player_id = "seat-2";
     await seed(page, fixture);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-    const personal = page.getByRole("region", { name: "Your payments" });
+    const personal = page.getByRole("region", { name: "You're square" });
     const ledger = page.getByTestId("payment-ledger");
     const summary = ledger.locator(":scope > summary");
     await expect(summary).toContainText("Track 2 unmarked payments");
@@ -1208,7 +1216,7 @@ test("leaves host tracking counts hidden during a delayed or unavailable read", 
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
   });
   await seed(page, fixture);
-  const personal = page.getByRole("region", { name: "Your payments" });
+  const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
   const ledger = page.getByTestId("payment-ledger");
   const summary = ledger.locator(":scope > summary");
   await expect(summary).toContainText("Checking payment status");
@@ -1243,7 +1251,7 @@ test("uses the bank player's two real obligations even when their game net is ze
   fixture.players[2].name = "Morgan";
   fixture.players[3].name = "Casey";
   await seed(page, fixture, "bank-player");
-  const personal = page.getByRole("region", { name: "Your payments" });
+  const personal = page.getByRole("region", { name: "You owe $9.75 · You're owed $9.75" });
   await expect(personal).toContainText("Your net result: $0.00");
   for (const [direction, action] of [["You owe Morgan", /^Mark sent:/], ["Casey owes you", /^Record payment:/]] as const) {
     const row = personal.getByRole("listitem").filter({ hasText: direction });
@@ -1260,7 +1268,8 @@ test("wraps a long personal name by words beside a full-size payment action", as
   const name = "Morgan Alexandra Fernández del Castillo";
   fixture.players[1].name = name;
   await seed(page, fixture);
-  const personal = page.getByRole("region", { name: "Your payments" });
+  const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
+  await expect(personal.getByRole("heading")).toHaveText("You owe $15.00");
   const row = personal.getByRole("listitem").filter({ hasText: `You owe ${name}` });
   const checkbox = row.getByRole("checkbox", { name: /^Mark sent: \$15\.00 from/ });
   await expect(row.getByText("$15.00", { exact: true })).toBeVisible();
@@ -1306,7 +1315,7 @@ test.describe("first reliable host tracking read", () => {
       await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
       const ledger = page.getByTestId("payment-ledger");
       const summary = ledger.locator(":scope > summary");
-      const personal = page.getByRole("region", { name: "Your payments" });
+      const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
       const retry = personal.getByRole("button", { name: "Retry payment status" });
       const recap = page.getByRole("button", { name: "Customize and share your game card" });
 

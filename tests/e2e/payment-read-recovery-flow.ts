@@ -69,9 +69,10 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     await host.getByRole("button", { name: "Lock settlement", exact: true }).click();
     await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
 
-    const personal = payer.getByRole("region", { name: "Your payments" });
+    const personal = payer.locator('section[aria-labelledby="your-settlement-heading"]');
     const ledger = payer.locator('[data-testid="payment-ledger"]');
-    await expect(personal).toContainText("Your net result: -$20.00");
+    await expect(personal.getByRole("heading")).toHaveText("You owe $20.00");
+    await expect(personal).not.toContainText("Your net result");
     for (const name of ["Casey", "Taylor"]) {
       const payment = personal.getByRole("listitem").filter({ hasText: `You owe ${name}` });
       await expect(payment.getByText("$10.00", { exact: true })).toBeVisible();
@@ -126,7 +127,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
 
     setPhase("recipient failure/resume");
     // Recipient-side refresh failures use the same neutral, non-actionable state.
-    const recipientPersonal = recipient.getByRole("region", { name: "Your payments" });
+    const recipientPersonal = recipient.locator('section[aria-labelledby="your-settlement-heading"]');
     await expect(recipientPersonal.getByRole("status")).toHaveText("All payments to you are marked sent.");
     failedReaders.add(recipient);
     await recipient.route(paymentStatusRead, paymentReadFailure);
@@ -143,7 +144,8 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     failedReaders.delete(recipient);
     await recipient.evaluate(() => window.dispatchEvent(new Event("online")));
     const recipientPayment = recipientPersonal.getByRole("checkbox", { name: "Record payment: $10.00 from Jordan to Taylor", exact: true });
-    await expect(recipientPersonal).toContainText("Your net result: +$10.00");
+    await expect(recipientPersonal.getByRole("heading")).toHaveText("You're owed $10.00");
+    await expect(recipientPersonal).not.toContainText("Your net result");
     await expect(recipientPayment).not.toBeChecked();
     await taylorPayment.locator("..").click();
     await expect(personal.getByRole("status")).toHaveText("All your payments are marked sent.");

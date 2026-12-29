@@ -27,6 +27,60 @@ export interface PlayerPaymentTransfers {
   incoming: SettlementPaymentTransfer[];
 }
 
+export interface PlayerSettlementHeadline {
+  remainingOutgoing: number;
+  remainingIncoming: number;
+  status: "unknown" | "owe" | "owed" | "both" | "square";
+  showNetResult: boolean;
+}
+
+/** Computes remaining totals and whether the full-night net adds new information. */
+export function summarizePlayerSettlement(
+  outgoing: SettlementPaymentTransfer[],
+  incoming: SettlementPaymentTransfer[],
+  isSettled: (payment: SettlementPaymentTransfer) => boolean,
+  statusKnown: boolean,
+  finalNet?: number,
+): PlayerSettlementHeadline {
+  const hasFinalNet = typeof finalNet === "number" && Number.isFinite(finalNet);
+  if (!statusKnown) {
+    return {
+      remainingOutgoing: 0,
+      remainingIncoming: 0,
+      status: "unknown",
+      showNetResult: hasFinalNet,
+    };
+  }
+
+  const remainingOutgoing = round2(
+    outgoing.reduce((sum, item) => (isSettled(item) ? sum : sum + item.transfer.amount), 0),
+  );
+  const remainingIncoming = round2(
+    incoming.reduce((sum, item) => (isSettled(item) ? sum : sum + item.transfer.amount), 0),
+  );
+
+  let status: PlayerSettlementHeadline["status"] = "square";
+  if (remainingOutgoing >= EPSILON && remainingIncoming >= EPSILON) {
+    status = "both";
+  } else if (remainingOutgoing >= EPSILON) {
+    status = "owe";
+  } else if (remainingIncoming >= EPSILON) {
+    status = "owed";
+  }
+
+  const headlineMatchesNet =
+    hasFinalNet &&
+    status !== "both" &&
+    Math.abs(round2(remainingIncoming - remainingOutgoing) - round2(finalNet)) < EPSILON;
+
+  return {
+    remainingOutgoing,
+    remainingIncoming,
+    status,
+    showNetResult: hasFinalNet && !headlineMatchesNet,
+  };
+}
+
 export interface PlayerNet {
   playerId: string;
   name: string;

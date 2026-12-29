@@ -42,11 +42,12 @@ export async function runSettlementUxFlow(page: Page) {
   await lock.click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
 
-  const personal = page.getByRole("region", { name: "Your payments" });
+  const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
   const progress = personal.getByRole("status");
   const ledger = page.locator('[data-testid="payment-ledger"]');
   await ledger.locator(":scope > summary").click();
-  await expect(personal).toContainText("Your net result: -$20.00");
+  await expect(personal.getByRole("heading")).toHaveText("You owe $20.00");
+  await expect(personal).not.toContainText("Your net result");
   for (const recipient of ["Jordan", "Taylor"]) {
     const payment = personal.getByRole("listitem").filter({ hasText: `You owe ${recipient}` });
     await expect(payment.getByText("$10.00", { exact: true })).toBeVisible();
@@ -57,12 +58,15 @@ export async function runSettlementUxFlow(page: Page) {
   await jordan.locator("..").click();
   const jordanRecorded = personal.getByRole("checkbox", { name: "Marked sent: $10.00 from Casey to Jordan", exact: true });
   await expect(jordanRecorded).toBeChecked();
+  await expect(personal.getByRole("heading")).toHaveText("You owe $10.00");
+  await expect(personal).toContainText("Your net result: -$20.00");
   await expect(taylor).not.toBeChecked();
   await expect(personal.getByRole("checkbox", { checked: false })).toHaveCount(1);
   await expect(ledger.locator(":scope > summary")).toContainText("1 of 2 payments marked sent");
   await expect(ledger.getByRole("checkbox")).toHaveCount(0);
   await expect(ledger.getByRole("listitem").filter({ hasText: "Marked sent" })).toHaveCount(1);
   await taylor.locator("..").click();
+  await expect(personal.getByRole("heading")).toHaveText("You're square");
   await expect(progress).toHaveText("All your payments are marked sent.");
   await expect(personal).toContainText("Your net result: -$20.00");
   await expect(ledger.locator(":scope > summary")).toContainText("2 of 2 payments marked sent");

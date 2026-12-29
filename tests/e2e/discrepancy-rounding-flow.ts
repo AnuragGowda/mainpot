@@ -65,7 +65,8 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
   const ledger = page.locator('[data-testid="payment-ledger"]');
-  const personal = page.getByRole("region", { name: "Your payments" });
+  const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
+  await expect(personal.getByRole("heading")).toHaveText("You owe $0.99");
   await ledger.locator(":scope > summary").click();
   for (const [i, name] of names.slice(0, 4).entries()) {
     const group = i === 0 ? personal : ledger;

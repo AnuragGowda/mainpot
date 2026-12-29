@@ -185,7 +185,10 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const trackingLayoutChosenFor = useRef<string | null>(null);
   const paymentLedgerRef = useRef<HTMLDetailsElement>(null);
   const trackingRetryFocus = useRef<{ gameId: string; button: HTMLButtonElement; controller: AbortController } | null>(null);
-  const stageHeadingRef = useRef<HTMLHeadingElement>(null);
+  const stageHeadingRef = useRef<HTMLElement | null>(null);
+  const setStageHeadingRef = (element: HTMLElement | null) => {
+    stageHeadingRef.current = element;
+  };
   const entryFooterRef = useRef<HTMLDivElement>(null);
   const previousStageRef = useRef<{ mode: SettlementMode; status: GameStatus } | null>(null);
 
@@ -676,7 +679,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         </Card>
       ) : mode === "entry" ? (
         <div className="mt-6 space-y-6">
-          <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 sr-only">
+          <h2 ref={setStageHeadingRef} tabIndex={-1} className="scroll-mt-6 sr-only">
             Enter cash-outs
           </h2>
           <ReconciliationBar
@@ -734,7 +737,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       ) : mode === "allocation" ? (
         <div className="mt-6 space-y-6">
           <Card padding="md" className="max-[359px]:p-[12px]">
-            <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">Resolve the {formatCurrency(Math.abs(difference))} difference</h2>
+            <h2 ref={setStageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">Resolve the {formatCurrency(Math.abs(difference))} difference</h2>
             <p className="mt-2 text-sm leading-6 text-gray-700">
               {difference < 0 ? "Cash-outs exceed buy-ins." : "Cash-outs are short of buy-ins."} Recheck the entries or agree with the table on an adjustment.
             </p>
@@ -823,7 +826,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         <div className="mt-6 space-y-6">
           {reviewing ? (
             <section aria-labelledby="proposed-payments-heading" className="space-y-4">
-              <h2 id="proposed-payments-heading" ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
+              <h2 id="proposed-payments-heading" ref={setStageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
                 Review who pays whom
               </h2>
               <SettlementReviewPayments
@@ -863,9 +866,13 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               ) : null}
             </section>
           ) : (
-            <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">
+            <p
+              ref={setStageHeadingRef}
+              tabIndex={-1}
+              className="scroll-mt-6 text-sm text-gray-600 focus:outline-none"
+            >
               Settlement locked
-            </h2>
+            </p>
           )}
           {reviewing ? (
             <>
@@ -942,6 +949,11 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           ) : null}
 
           {!trackingFirst ? personalSummary : null}
+          {isEnded && !currentPlayerId ? (
+            <p className="text-sm text-gray-600">
+              You weren&apos;t seated at this table. View all table payments below.
+            </p>
+          ) : null}
 
           {snapshot.game.status === "ended" ? (
             <details
