@@ -1,5 +1,4 @@
 vi.mock("@/lib/request-origin", async () => import("./request-origin"));
-vi.mock("@/lib/referrer-source", async () => import("./referrer-source"));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

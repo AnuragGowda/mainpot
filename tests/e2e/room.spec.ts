@@ -241,7 +241,7 @@ test("host can reach the approval queue and see complete names and currency at l
   })).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   const activityTitle = page.getByRole("region", { name: "Activity" }).getByRole("heading", { name: "Activity", exact: true });
-  await expect(activityTitle).toHaveCSS("font-size", "32px");
+  await expect(activityTitle).toHaveCSS("font-size", "44px");
   expect(await activityTitle.evaluate((element) => {
     const line = document.createRange();
     line.selectNodeContents(element);

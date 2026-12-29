@@ -142,7 +142,7 @@ function SettlementSummaryContents({
             variant="secondary"
             onClick={() => setShowGameRecap(true)}
             aria-label="Customize and share your game card"
-            className="h-auto min-h-11 w-full justify-between! gap-3 rounded-xl border-(--ante-border) bg-(--ante-surface) px-4 py-3 text-left"
+            className="h-auto min-h-11 w-full justify-between! gap-3 rounded-xl border-(--ante-border)! bg-(--ante-surface) px-4 py-3 text-left"
           >
             <span className="flex min-w-0 items-center gap-3">
               <span aria-hidden className="w-[30px] shrink-0">
