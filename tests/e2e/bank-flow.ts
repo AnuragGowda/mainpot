@@ -102,6 +102,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     }
     phase = "approve join buy-ins";
     await host.getByRole("region", { name: "Needs approval" }).getByRole("button", { name: "Approve all" }).click();
+    await expect(host.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
     phase = "add host player";
     await host.getByRole("button", { name: "Add player", exact: true }).click();
     const add = host.getByRole("dialog", { name: "Add a player" });

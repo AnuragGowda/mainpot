@@ -54,6 +54,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     await joinGame(payer, host.url(), "Jordan");
     await joinGame(recipient, host.url(), "Taylor");
     await host.getByRole("region", { name: "Needs approval" }).getByRole("button", { name: "Approve all" }).click();
+    await expect(host.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
 
     setPhase("finalize");
     await host.getByRole("button", { name: "End game", exact: true }).click();

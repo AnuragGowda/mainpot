@@ -174,6 +174,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     await joinGame(guest, host.url(), "Jordan");
     await expectAutomaticOpeningBuyIn(guest);
     await host.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(host.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
 
     await guest.getByRole("button", { name: "Cash out", exact: true }).click();
     const requestDialog = guest.getByRole("alertdialog", { name: "Cash out & leave" });
@@ -411,6 +412,8 @@ test("records a player's rebuy in the shared ledger", async ({ browser }) => {
 
     await expectAutomaticOpeningBuyIn(guest);
     await host.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(host.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
+    await expect(playerCard(guest, "Jordan")).toContainText("$20.00");
     await guest.getByRole("button", { name: "Request a rebuy" }).click();
     const rebuyDialog = guest.getByRole("dialog", { name: "Request a rebuy" });
     await rebuyDialog.getByRole("spinbutton", { name: "Rebuy amount" }).fill("15");
@@ -678,6 +681,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expectAutomaticOpeningBuyIn(guest);
     await expect(host.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
     await host.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(host.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
 
     await host.getByRole("button", { name: "End game" }).click();
     await host.getByRole("button", { name: "Start cash-outs" }).click();

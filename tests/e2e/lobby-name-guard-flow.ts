@@ -11,11 +11,18 @@ function pot(page: Page) {
   return page.getByText("Pot", { exact: true }).locator("..");
 }
 
-async function createGame(host: Page, gameName: string, hostName: string, navigate: ReturnType<typeof failureDiagnostics>["navigate"]) {
+async function createGame(
+  host: Page,
+  gameName: string,
+  hostName: string,
+  navigate: ReturnType<typeof failureDiagnostics>["navigate"],
+  existingTable?: string,
+) {
   await navigate(host, "host create navigation", () => host.goto("/create"));
-  await host.waitForLoadState("networkidle");
-  const newTable = host.getByRole("button", { name: "Start a new table" });
-  if (await newTable.isVisible()) await newTable.click();
+  if (existingTable) {
+    await expect(host.getByRole("region", { name: "Resume active game" })).toContainText(existingTable);
+    await host.getByRole("button", { name: "Start a new table" }).click();
+  }
   await host.locator("#create-name").fill(hostName);
   await host.locator("#create-game-name").fill(gameName);
   await host.locator("#create-buy-in").fill("20");
@@ -92,7 +99,7 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
       fullPage: true,
     });
 
-    await createGame(host, "Lobby name race", "Morgan", navigate);
+    await createGame(host, "Lobby name race", "Morgan", navigate, "Lobby name guards");
     const raceGameUrl = host.url();
     await Promise.all([
       navigate(firstGuest, "race guest navigation", () => firstGuest.goto(raceGameUrl)),
