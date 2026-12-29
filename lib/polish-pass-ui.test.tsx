@@ -33,6 +33,8 @@ vi.mock("@/lib/data", async () => {
 import { AcquisitionPromptCard } from "../components/GameRoom/AcquisitionPrompt";
 import ActivityFeed from "../components/GameRoom/ActivityFeed";
 import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
+import HeroGameDemo from "../components/HeroGameDemo";
+import { evaluateHeroDemo, HERO_DEMO_INITIAL_CHIPS } from "./settlement-example";
 import PlayerSettlementSummary from "../components/Settlement/PlayerSettlementSummary";
 import ReconciliationBar from "../components/Settlement/ReconciliationBar";
 import SettlementScreen from "../components/Settlement/SettlementScreen";
@@ -305,6 +307,52 @@ describe("Polish pass UI contracts", () => {
     expect(html).toContain("$20.00");
     expect(html).not.toContain("recorded a buy-in for");
     expect(html).not.toContain("recorded a rebuy for");
+  });
+
+  it("opens the homepage demo on a balanced settlement and recalculates match, mismatch, and reset", () => {
+    const html = renderToStaticMarkup(<HeroGameDemo />);
+    expect(html).toContain("Example game");
+    expect(html).toContain("Even");
+    expect(html).toContain("Alex pays Morgan");
+    expect(html).toContain("Sam pays Jordan");
+    expect(html).toContain("Final chips for Sam");
+    expect(html).not.toContain("Recount the chips");
+    expect(html).not.toContain("Play demo");
+    expect(html).not.toContain("View player ledger");
+    expect(html).not.toContain(">Reset<");
+
+    const initial = evaluateHeroDemo(HERO_DEMO_INITIAL_CHIPS);
+    expect(initial.balanced).toBe(true);
+    expect(initial.changed).toBe(false);
+    expect(initial.badgeText).toBe("Even");
+    expect(initial.transfers).toEqual([
+      { from: "Alex", to: "Morgan", amount: 20, fromPlayerId: "alex", toPlayerId: "morgan" },
+      { from: "Sam", to: "Jordan", amount: 10, fromPlayerId: "sam", toPlayerId: "jordan" },
+    ]);
+
+    const short = evaluateHeroDemo({ ...HERO_DEMO_INITIAL_CHIPS, sam: "25" });
+    expect(short.balanced).toBe(false);
+    expect(short.changed).toBe(true);
+    expect(short.badgeText).toBe("$5 short");
+    expect(short.transfers).toEqual([]);
+
+    const over = evaluateHeroDemo({ ...HERO_DEMO_INITIAL_CHIPS, sam: "35.50" });
+    expect(over.balanced).toBe(false);
+    expect(over.badgeText).toBe("$5.50 over");
+    expect(over.transfers).toEqual([]);
+
+    const rebalanced = evaluateHeroDemo({ ...HERO_DEMO_INITIAL_CHIPS, sam: "25", jordan: "55" });
+    expect(rebalanced.balanced).toBe(true);
+    expect(rebalanced.changed).toBe(true);
+    expect(rebalanced.badgeText).toBe("Even");
+    expect(rebalanced.transfers).toEqual([
+      { from: "Alex", to: "Morgan", amount: 20, fromPlayerId: "alex", toPlayerId: "morgan" },
+      { from: "Sam", to: "Jordan", amount: 15, fromPlayerId: "sam", toPlayerId: "jordan" },
+    ]);
+
+    const reset = evaluateHeroDemo(HERO_DEMO_INITIAL_CHIPS);
+    expect(reset.changed).toBe(false);
+    expect(reset.balanced).toBe(true);
   });
 
   it("renders a single status landmark in Your payments while payment status is loading", () => {

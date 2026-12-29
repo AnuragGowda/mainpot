@@ -84,9 +84,9 @@ for (const viewport of sizes) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
 
       await page.goto("/");
-      const play = page.getByRole("button", { name: "Play demo" });
-      await expect(play).toBeVisible();
-      expect((await play.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const samChips = page.getByRole("textbox", { name: "Final chips for Sam" });
+      await expect(samChips).toBeVisible();
+      expect((await samChips.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
     } finally {
       await context.close();
@@ -95,66 +95,28 @@ for (const viewport of sizes) {
 }
 
 for (const viewport of [...sizes, { width: 767, height: 844 }, { width: 768, height: 844 }]) {
-  test(`the landing example has one stage, pauses and holds its final payments at ${viewport.width}px`, async ({ browser, baseURL }) => {
+  test(`the landing example updates live without layout jump at ${viewport.width}px`, async ({ browser, baseURL }) => {
     const mobile = viewport.width < 600;
     const context = await createDeviceContext(browser, { baseURL, viewport, hasTouch: mobile, isMobile: mobile, reducedMotion: "no-preference" });
     const page = await context.newPage();
     try {
-      await page.clock.install();
       await page.goto("/");
       const demo = page.getByRole("region", { name: "Example game" });
-      const play = demo.getByRole("button", { name: "Play demo" });
-      const pause = demo.getByRole("button", { name: "Pause demo" });
-      const replay = demo.getByRole("button", { name: "Replay demo" });
-      const stage = demo.locator(`[id="${await play.getAttribute("aria-controls")}"]`);
-      const stageLabels = ["Check the count before settling up.", "Sam found a $5 chip. His cash-out goes from $25 to $30.", "Both totals are $160. The table can settle up.", "Players send these payments directly."];
+      const sam = demo.getByRole("textbox", { name: "Final chips for Sam" });
+      const payments = demo.getByRole("list", { name: "Suggested payments" }).getByRole("listitem");
+      await expect(demo.getByRole("status")).toHaveText("Even");
+      await expect(payments).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
 
-      async function expectPhase(index: number, status: string) {
-        await expect(demo.getByRole("status")).toHaveText(status);
-        await expect(stage.getByText(stageLabels[index], { exact: true })).toBeVisible();
-        for (const label of stageLabels.filter((_, i) => i !== index)) {
-          await expect(stage.getByText(label, { exact: true })).toHaveCount(0);
-        }
-      }
+      const beforeHeight = (await demo.boundingBox())!.height;
+      await sam.fill("25");
+      await expect(demo.getByRole("status")).toHaveText("$5 short");
+      await expect(demo.getByText("Totals must match before settling up.", { exact: true })).toBeVisible();
+      const mismatchHeight = (await demo.boundingBox())!.height;
+      expect(Math.abs(mismatchHeight - beforeHeight)).toBeLessThanOrEqual(2);
 
-      await expect(play).toHaveAttribute("aria-controls", (await stage.getAttribute("id"))!);
-      await play.scrollIntoViewIfNeeded();
-      await expect(play).toBeInViewport();
-      await page.clock.fastForward(4400);
-      await expectPhase(0, "$5 short");
-      await play.focus();
-      await page.keyboard.press("Enter");
-      await expect(pause).toBeFocused();
-      await page.clock.fastForward(3900);
-      await expectPhase(1, "$5 short");
-      await page.keyboard.press("Space");
-      await expect(play).toBeFocused();
-      await page.clock.fastForward(5000);
-      await expectPhase(1, "$5 short");
-      await page.keyboard.press("Enter");
-      await expect(pause).toBeFocused();
-      await page.clock.fastForward(2600);
-      await expectPhase(2, "Balanced");
-      const progress = demo.locator("[style*=animation-play-state]");
-      await expect(progress).toHaveCSS("animation-play-state", "running");
-      await page.keyboard.press("Space");
-      await expect(progress).toHaveCSS("animation-play-state", "paused");
-      await page.clock.fastForward(1600);
-      await expectPhase(2, "Balanced");
-      await page.keyboard.press("Enter");
-      await expect(progress).toHaveCSS("animation-play-state", "running");
-      await page.clock.fastForward(1300);
-      await expectPhase(3, "Balanced");
-      await expect(replay).toBeFocused();
-
-      const rows = stage.getByRole("listitem");
-      await expect(rows).toHaveCount(2);
-      await expect(rows).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
-      await page.clock.fastForward(12_000);
-      await expectPhase(3, "Balanced");
-      await page.keyboard.press("Enter");
-      await expect(pause).toBeFocused();
-      await expectPhase(0, "$5 short");
+      await demo.getByRole("button", { name: "Reset" }).click();
+      await expect(demo.getByRole("status")).toHaveText("Even");
+      await expect(payments).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
     } finally {
       await context.close();
     }
@@ -169,14 +131,14 @@ test("public home keeps its hero controls within the screen at 200% text", async
   await expect(page.locator("html")).toHaveCSS("font-size", "32px");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
   const demo = page.getByRole("region", { name: "Example game" });
-  const play = demo.getByRole("button", { name: "Play demo" });
-  await play.scrollIntoViewIfNeeded();
-  for (const control of [demo, play]) {
+  const sam = demo.getByRole("textbox", { name: "Final chips for Sam" });
+  await sam.scrollIntoViewIfNeeded();
+  for (const control of [demo, sam]) {
     const bounds = (await control.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
   }
-  await expect(play).toBeInViewport();
+  await expect(sam).toBeInViewport();
 });
 
 test("public planner shows stack results before inventory and prints the selected plan", async ({ page }) => {

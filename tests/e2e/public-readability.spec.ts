@@ -129,15 +129,11 @@ test("keeps the demo's dollar amounts and the feedback address readable at 320px
     await page.evaluate(() => document.fonts.ready);
     await expectContentFits(page.locator("main h1"));
     if (path === "/") {
-      await page.getByText("View player ledger").click();
-      const table = page.getByRole("table");
-      await expect(table).toHaveCSS("font-size", "28px");
-      const rows = table.locator("tbody").getByRole("row");
+      const demo = page.getByRole("region", { name: "Example game" });
+      const rows = demo.getByRole("list").first().getByRole("listitem");
       await expect(rows).toHaveCount(4);
       await expectContentFits(rows);
-      const amount = rows.getByRole("cell", { name: "$60", exact: true });
-      await expect(amount).toHaveCSS("white-space", "nowrap");
-      await expectContentFits(amount);
+      await expectContentFits(demo.getByRole("list", { name: "Suggested payments" }).getByRole("listitem"));
     } else if (path === "/feedback") {
       await expectContentFits(page.locator('main a[href^="mailto:"]'));
     }
@@ -145,27 +141,37 @@ test("keeps the demo's dollar amounts and the feedback address readable at 320px
   }
 });
 
-test("reconciles the example manually and only then reveals direct payments", async ({ page }) => {
+test("homepage demo opens settled, updates live on chip edit, flags mismatch, and resets", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const demo = page.getByRole("region", { name: "Example game" });
-  const step = demo.getByRole("button", { name: "Recount the chips" });
-  await expect(demo.getByRole("status")).toHaveText("$5 short");
-  await expect(demo.getByText("$155", { exact: true })).toBeVisible();
-  await expect(demo.getByRole("list", { name: "Suggested payments" })).toHaveCount(0);
-  await step.focus();
-  await page.keyboard.press("Enter");
-  await expect(demo.getByText("Sam found a $5 chip.", { exact: false })).toBeVisible();
-  await expect(demo.getByRole("button", { name: "Add $5" })).toBeFocused();
-  await page.keyboard.press("Space");
-  await expect(demo.getByRole("status")).toHaveText("Balanced");
-  await expect(demo.getByText("$160", { exact: true })).toHaveCount(2);
-  await page.keyboard.press("Enter");
   const transfers = demo.getByRole("list", { name: "Suggested payments" }).getByRole("listitem");
+  await expect(demo.getByRole("status")).toHaveText("Even");
   await expect(transfers).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
-  await expect(demo.getByRole("button", { name: "Reset example" })).toBeFocused();
-  await page.keyboard.press("Enter");
+  await expect(demo.getByRole("button", { name: "Reset" })).toHaveCount(0);
+  await expect(demo.getByRole("button", { name: "Recount the chips" })).toHaveCount(0);
+  await expect(demo.getByRole("button", { name: "Play demo" })).toHaveCount(0);
+  await expect(demo.getByText("View player ledger")).toHaveCount(0);
+
+  const samChips = demo.getByRole("textbox", { name: "Final chips for Sam" });
+  const jordanChips = demo.getByRole("textbox", { name: "Final chips for Jordan" });
+  await samChips.fill("25");
   await expect(demo.getByRole("status")).toHaveText("$5 short");
+  await expect(demo.getByRole("list", { name: "Suggested payments" })).toHaveCount(0);
+  await expect(demo.getByText("Totals must match before settling up.", { exact: true })).toBeVisible();
+  const reset = demo.getByRole("button", { name: "Reset" });
+  await expect(reset).toBeVisible();
+
+  await jordanChips.fill("55");
+  await expect(demo.getByRole("status")).toHaveText("Even");
+  await expect(transfers).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$15/]);
+
+  await reset.focus();
+  await page.keyboard.press("Enter");
+  await expect(demo.getByRole("button", { name: "Reset" })).toHaveCount(0);
+  await expect(samChips).toHaveValue("30");
+  await expect(jordanChips).toHaveValue("50");
+  await expect(transfers).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
 });
 
 test("returning home puts the named saved game before host and join", async ({ page, browserName }) => {
