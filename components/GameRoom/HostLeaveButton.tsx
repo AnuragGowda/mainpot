@@ -110,7 +110,7 @@ export default function HostLeaveButton({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 aria-describedby={descriptionId}
-                className="w-full rounded-t-2xl border border-gray-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-w-sm sm:rounded-2xl sm:p-6"
+                className="w-full rounded-t-2xl border border-(--ante-border) bg-(--ante-surface) p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-w-sm sm:rounded-2xl sm:p-6"
               >
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Before you leave</p>
                 <h2 id={titleId} className="mt-1 text-xl font-semibold tracking-tight text-gray-950">Choose the next host</h2>

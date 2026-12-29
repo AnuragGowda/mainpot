@@ -9,7 +9,7 @@ export function ResumeGameCard({ game }: { game: ResumableGame }) {
   const isSettling = game.status === "settling";
 
   return (
-    <section aria-label={isSettling ? "Finish game cash-outs" : "Resume active game"} className="@container w-full min-w-0 max-w-md rounded-xl border border-gray-300 bg-white p-[16px]">
+    <section aria-label={isSettling ? "Finish game cash-outs" : "Resume active game"} className="@container w-full min-w-0 max-w-md rounded-xl border border-(--ante-border) bg-(--ante-surface) p-[16px]">
       <div className="flex items-start gap-3">
         <span className={`mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg @min-[15rem]:flex ${isSettling ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>
           {isSettling ? <CircleDollarSign aria-hidden size={18} /> : <Play aria-hidden size={17} />}

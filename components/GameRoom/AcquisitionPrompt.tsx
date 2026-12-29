@@ -17,6 +17,60 @@ const options: Array<{ label: string; value: AcquisitionSource }> = [
   { label: "Other", value: "other" },
 ];
 
+export interface AcquisitionPromptCardProps {
+  saving: AcquisitionSource | null;
+  onSelect: (source: AcquisitionSource) => void;
+  onDismiss: () => void;
+}
+
+export function AcquisitionPromptCard({ saving, onSelect, onDismiss }: AcquisitionPromptCardProps) {
+  return (
+    <section
+      aria-labelledby="acquisition-heading"
+      className="mt-4 rounded-xl border border-dashed border-(--ante-border) bg-(--ante-surface) p-4"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2
+            id="acquisition-heading"
+            className="text-sm font-semibold text-gray-950"
+          >
+            How did you hear about Mainpot?
+          </h2>
+          <p className="mt-0.5 text-xs text-gray-500">
+            Optional · one tap
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss acquisition question"
+          className="-mr-2 -mt-2 grid h-10 w-10 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
+        >
+          <X aria-hidden size={18} />
+        </button>
+      </div>
+      <div
+        id="acquisition-options"
+        className="mt-3 flex flex-wrap gap-2"
+      >
+        {options.map((option) => (
+          <Button
+            key={option.value}
+            size="sm"
+            variant="secondary"
+            loading={saving === option.value}
+            disabled={saving !== null}
+            onClick={() => onSelect(option.value)}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function AcquisitionPrompt({ game }: { game: Game }) {
   const { toast } = useToast();
   const [visible, setVisible] = useState(false);
@@ -37,66 +91,26 @@ export default function AcquisitionPrompt({ game }: { game: Game }) {
   if (!visible) return null;
 
   return (
-    <section
-      aria-labelledby="acquisition-heading"
-      className="mt-4 rounded-xl border border-dashed border-gray-300 bg-gray-50/60 p-1"
-    >
-      <div className="flex items-start gap-2">
-        <details className="min-w-0 flex-1">
-          <summary className="cursor-pointer list-none px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
-            <span
-              id="acquisition-heading"
-              className="block text-sm font-semibold text-gray-950"
-            >
-              How did you hear about Mainpot?
-            </span>
-            <span className="mt-0.5 block text-xs text-gray-500">
-              Optional · one tap
-            </span>
-          </summary>
-          <div
-            id="acquisition-options"
-            className="flex flex-wrap gap-2 border-t border-dashed border-gray-300 px-4 pb-4 pt-3"
-          >
-            {options.map((option) => (
-              <Button
-                key={option.value}
-                size="sm"
-                variant="secondary"
-                loading={saving === option.value}
-                disabled={saving !== null}
-                onClick={async () => {
-                  setSaving(option.value);
-                  try {
-                    await setGameAcquisitionSource(game.id, option.value);
-                    dismiss();
-                    toast("Thanks — game on.", "success");
-                  } catch (error) {
-                    toast(
-                      error instanceof Error
-                        ? error.message
-                        : "Could not save that answer.",
-                      "error",
-                    );
-                  } finally {
-                    setSaving(null);
-                  }
-                }}
-              >
-                {option.label}
-              </Button>
-            ))}
-          </div>
-        </details>
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Dismiss acquisition question"
-          className="mr-1 mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-white hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
-        >
-          <X aria-hidden size={18} />
-        </button>
-      </div>
-    </section>
+    <AcquisitionPromptCard
+      saving={saving}
+      onDismiss={dismiss}
+      onSelect={async (value) => {
+        setSaving(value);
+        try {
+          await setGameAcquisitionSource(game.id, value);
+          dismiss();
+          toast("Thanks — game on.", "success");
+        } catch (error) {
+          toast(
+            error instanceof Error
+              ? error.message
+              : "Could not save that answer.",
+            "error",
+          );
+        } finally {
+          setSaving(null);
+        }
+      }}
+    />
   );
 }

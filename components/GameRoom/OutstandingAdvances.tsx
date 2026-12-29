@@ -31,7 +31,7 @@ export default function OutstandingAdvances({
   return (
     <section aria-labelledby="outstanding-advances-heading">
       <div className="mb-3">
-        <h2 id="outstanding-advances-heading" className="text-base font-semibold text-gray-950">
+        <h2 id="outstanding-advances-heading" className="app-display-title text-[1.375rem] leading-[1.15] tracking-[-0.025em]">
           Outstanding advances
         </h2>
         <p className="text-sm text-gray-500">

@@ -272,7 +272,7 @@ export default function GameHeader({
               (event.shiftKey ? last : first)?.focus();
             }
           }}
-          className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-dvh w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl border border-gray-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-950 shadow-xl backdrop:bg-gray-950/45 sm:inset-0 sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl sm:p-6"
+          className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-dvh w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl border border-(--ante-border) bg-(--ante-surface) p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-gray-950 shadow-xl backdrop:bg-gray-950/45 sm:inset-0 sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl sm:p-6"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 id={inviteTitleId} className="min-w-0 wrap-anywhere text-xl font-semibold tracking-tight">

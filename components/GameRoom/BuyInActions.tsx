@@ -297,7 +297,7 @@ export default function BuyInActions({
           id="rebuy-panel"
           role="dialog"
           aria-label={rebuyAction}
-          className="fixed inset-x-0 bottom-0 z-40 grid max-h-[min(80dvh,32rem)] grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto [overflow-anchor:none] rounded-t-2xl border border-gray-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl shadow-gray-950/20 sm:static sm:mb-3 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:p-3 sm:shadow-lg sm:shadow-gray-950/5"
+          className="fixed inset-x-0 bottom-0 z-40 grid max-h-[min(80dvh,32rem)] grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto [overflow-anchor:none] rounded-t-2xl border border-(--ante-border) bg-(--ante-surface) p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl shadow-gray-950/20 sm:static sm:mb-3 sm:max-h-none sm:overflow-visible sm:rounded-xl sm:p-3 sm:shadow-lg sm:shadow-gray-950/5"
         >
           <div>
             <p className="text-base font-semibold text-gray-950">{rebuyAction}</p>

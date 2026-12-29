@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ResumeGameCard } from "@/components/ResumeBanner";
+import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import GameSetupShell from "@/components/GameSetupShell";
@@ -319,7 +320,7 @@ export default function CreateGamePage() {
           </div>
         ) : null}
         {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="peer-open/templates:hidden rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <div className={`peer-open/templates:hidden border-t border-(--ante-border) py-4 sm:py-6 ${styles.formSection}`}>
+        <Card padding="none" className={`peer-open/templates:hidden px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6 ${styles.formSection}`}>
           <form aria-label="Game details" onSubmit={handleSubmit} onChange={() => setShowNewTable(true)} noValidate className="min-w-0 space-y-3">
             {templates.length ? (
               <Suspense fallback={null}>
@@ -449,9 +450,9 @@ export default function CreateGamePage() {
             <div
               data-focus-obstacle="bottom"
               className={[
-                "fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-(--ante-surface) px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none",
+                "fixed inset-x-0 bottom-0 z-20 border-t border-(--ante-border) bg-(--ante-surface) px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none",
                 showReturningControls && styles.returningDock,
-                rematch && "[@media(min-width:1024px)_and_(min-height:760px)]:sticky [@media(min-width:1024px)_and_(min-height:760px)]:border-t [@media(min-width:1024px)_and_(min-height:760px)]:bg-(--ante-surface) [@media(min-width:1024px)_and_(min-height:760px)]:py-3",
+                rematch && "[@media(min-width:1024px)_and_(min-height:760px)]:sticky [@media(min-width:1024px)_and_(min-height:760px)]:border-t [@media(min-width:1024px)_and_(min-height:760px)]:border-(--ante-border) [@media(min-width:1024px)_and_(min-height:760px)]:bg-(--ante-surface) [@media(min-width:1024px)_and_(min-height:760px)]:py-3",
               ].filter(Boolean).join(" ")}
             >
               {showReturningControls ? (
@@ -476,7 +477,7 @@ export default function CreateGamePage() {
               </Button>
             </div>
           </form>
-        </div>
+        </Card>
         <div className="peer-open/templates:hidden text-sm leading-5 text-gray-600">
           <p>Mainpot suggests who owes whom. If someone collected cash buy-ins, work out that payout separately.</p>
           <details className="mt-1">

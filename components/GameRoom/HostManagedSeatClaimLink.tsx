@@ -80,7 +80,7 @@ export default function HostManagedSeatClaimLink({
         <div className="mt-3 space-y-2">
           <textarea
             aria-label="Seat link"
-            className="w-full resize-none break-all rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700"
+            className="w-full resize-none break-all rounded-md border border-(--ante-field-border) bg-(--ante-surface) px-2 py-1.5 text-xs text-gray-700"
             readOnly
             rows={3}
             value={link}

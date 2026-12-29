@@ -2,19 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { productOpsEnabled, trackProductOpsEvent } from "@/lib/product-ops";
+import { classifyReferrerSource } from "@/lib/referrer-source";
 
 const key = "mainpot_product_ops_acquisition_recorded";
-
-function source(): "direct" | "github" | "documentation" | "self_hosted" | "other" {
-  const explicit = new URLSearchParams(window.location.search).get("utm_source")?.toLowerCase();
-  if (explicit === "github" || explicit === "documentation" || explicit === "self_hosted") return explicit;
-  try {
-    const host = new URL(document.referrer).hostname;
-    if (host === "github.com") return "github";
-    if (host.includes("mainpot")) return "documentation";
-    return host ? "other" : "direct";
-  } catch { return "direct"; }
-}
 
 export default function ProductOpsAcquisition() {
   const submitting = useRef(false);
@@ -28,7 +18,9 @@ export default function ProductOpsAcquisition() {
     }
 
     submitting.current = true;
-    void trackProductOpsEvent("acquisition.referrer_attributed", { source: source() })
+    void trackProductOpsEvent("acquisition.referrer_attributed", {
+      source: classifyReferrerSource(window.location.search, document.referrer),
+    })
       .then((accepted) => {
         if (!accepted) return;
         try {

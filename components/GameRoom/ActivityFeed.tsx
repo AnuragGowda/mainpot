@@ -269,7 +269,7 @@ export default function ActivityFeed({
     <section aria-labelledby="activity-heading">
       <div className="mb-3 flex items-end justify-between">
         <div>
-          <h2 id="activity-heading" className="text-base font-semibold text-gray-950">Activity</h2>
+          <h2 id="activity-heading" className="app-display-title text-[1.375rem] leading-[1.15] tracking-[-0.025em]">Activity</h2>
           <p className="text-sm text-gray-500">Newest first.</p>
         </div>
         <span className="text-xs text-gray-600">{events.length} {events.length === 1 ? "event" : "events"}</span>

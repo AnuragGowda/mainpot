@@ -152,7 +152,7 @@ export default function GameNotifications({
         className={`mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 ${
           subscription
             ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-            : "bg-white text-gray-700 shadow-sm ring-1 ring-gray-200 hover:bg-gray-50 hover:text-gray-950"
+            : "bg-(--ante-surface) text-gray-700 shadow-sm ring-1 ring-(--ante-border) hover:bg-gray-50 hover:text-gray-950"
         }`}
       >
         {subscription ? <BellRing aria-hidden size={17} /> : <Bell aria-hidden size={17} />}

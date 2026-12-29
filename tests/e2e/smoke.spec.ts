@@ -542,7 +542,7 @@ test.describe("public local-mode experience", () => {
     expect(await acquisition.evaluate((survey, button) => Boolean(
       survey.compareDocumentPosition(button as Node) & Node.DOCUMENT_POSITION_PRECEDING,
     ), await invite.elementHandle())).toBe(true);
-    await expect(page.getByRole("button", { name: "Personal invite" })).toHaveCount(0);
+    await expect(acquisition.getByRole("button", { name: "Personal invite" })).toBeVisible();
 
     await invite.click();
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });

@@ -210,7 +210,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     await host.getByRole("button", { name: "Start cash-outs" }).click();
     await expect(host.getByRole("heading", { name: "Cash-outs", exact: true })).toBeVisible();
     const lockedJordan = host.getByText("Jordan", { exact: true }).locator("../..");
-    await expect(lockedJordan).toContainText("cashed out early");
+    await expect(lockedJordan).toContainText("Cashed out early");
     await expect(host.getByRole("spinbutton", { name: "Cash-out amount for Jordan" })).toBeDisabled();
 
     const hostCashOut = host.getByRole("spinbutton", { name: "Cash-out amount for Casey" });

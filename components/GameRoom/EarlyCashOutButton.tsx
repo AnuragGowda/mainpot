@@ -146,7 +146,7 @@ export default function EarlyCashOutButton({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 aria-describedby={descriptionId}
-                className="max-h-dvh w-full min-w-0 overflow-y-auto overscroll-contain wrap-anywhere rounded-t-2xl border border-gray-200 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl sm:p-6"
+                className="max-h-dvh w-full min-w-0 overflow-y-auto overscroll-contain wrap-anywhere rounded-t-2xl border border-(--ante-border) bg-(--ante-surface) p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl sm:p-6"
               >
                 {mode === "cash-out" ? (
                   <>

@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/components/ui/Toast";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import EarlyCashOuts from "@/components/GameRoom/EarlyCashOuts";
-import { addCashOut, markEnded, saveDiscrepancyAllocation, submitGameFeedback } from "@/lib/data";
+import { addCashOut, markEnded, saveDiscrepancyAllocation, submitGameFeedback, usingLocalStorage } from "@/lib/data";
 import { formatCurrency, round2 } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
@@ -475,7 +475,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   }, [canRestoreTrackingRetryFocus, paymentStatus.phase, snapshot.game.id]);
 
   const status = statusMeta[snapshot.game.status];
-  const guestExpiry = snapshot.game.host_is_anonymous && snapshot.game.expires_at
+  const guestExpiry = !usingLocalStorage() && snapshot.game.host_is_anonymous && snapshot.game.expires_at
     ? new Date(snapshot.game.expires_at)
     : null;
 
@@ -658,7 +658,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className={`min-w-0 break-words text-2xl ${isEnded ? "app-display-title max-[359px]:-mx-[8px]" : "font-semibold tracking-tight text-gray-900"}`}>
+              <h1 className={`app-display-title min-w-0 break-words text-2xl min-[360px]:text-[clamp(1.875rem,4.5vw,2.5rem)] ${isEnded ? "max-[359px]:-mx-[8px]" : ""}`}>
                 {snapshot.game.name}
               </h1>
               <Badge variant={status.variant}>{status.label}</Badge>
@@ -701,7 +701,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           {guestExpiryNotice}
           {startAnotherTableAction}
           {isHost ? (
-            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} @container sticky bottom-0 z-20 -mx-[16px] border-t border-gray-200 bg-white px-[16px] pt-2 sm:-mx-6 sm:px-6`}>
+            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} @container sticky bottom-0 z-20 -mx-[16px] border-t border-(--ante-border) bg-(--ante-surface) px-[16px] pt-2 sm:-mx-6 sm:px-6`}>
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5">
                 <p role="status" className="flex-1 basis-[12em] text-sm text-gray-600">
                   {cashOutCount} of {players.length} <span className="sr-only @min-[14rem]:not-sr-only">cash-outs </span>entered
@@ -733,7 +733,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         </div>
       ) : mode === "allocation" ? (
         <div className="mt-6 space-y-6">
-          <Card padding="md" className="border-gray-300 bg-white max-[359px]:p-[12px]">
+          <Card padding="md" className="max-[359px]:p-[12px]">
             <h2 ref={stageHeadingRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-tight text-gray-950 focus:outline-none">Resolve the {formatCurrency(Math.abs(difference))} difference</h2>
             <p className="mt-2 text-sm leading-6 text-gray-700">
               {difference < 0 ? "Cash-outs exceed buy-ins." : "Cash-outs are short of buy-ins."} Recheck the entries or agree with the table on an adjustment.
@@ -744,15 +744,15 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
 
             <fieldset className="mt-5 min-w-0 space-y-3">
               <legend className="text-sm font-semibold text-gray-900">How should the difference be split?</legend>
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 bg-white p-4 max-[359px]:gap-[8px] max-[359px]:p-[12px]">
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-(--ante-border) bg-(--ante-surface) p-4 max-[359px]:gap-[8px] max-[359px]:p-[12px]">
                 <input type="radio" name="allocation-method" checked={allocationMethod === "proportional"} onChange={() => setAllocationMethod("proportional")} className="mt-0.5 size-4 shrink-0 accent-gray-950 max-[359px]:size-[20px]" />
                 <span className="min-w-0"><span className="block text-sm font-semibold text-gray-900">Adjust all {difference < 0 ? "winners" : "losing players"} proportionally</span><span className="mt-1 block text-sm text-gray-600">{difference < 0 ? "Larger wins are reduced more. Losing results stay unchanged." : "Larger losses receive more of the adjustment. Winning results stay unchanged."}</span></span>
               </label>
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 bg-white p-4 max-[359px]:gap-[8px] max-[359px]:p-[12px]">
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-(--ante-border) bg-(--ante-surface) p-4 max-[359px]:gap-[8px] max-[359px]:p-[12px]">
                 <input type="radio" name="allocation-method" checked={allocationMethod === "selected"} onChange={() => setAllocationMethod("selected")} className="mt-0.5 size-4 shrink-0 accent-gray-950 max-[359px]:size-[20px]" />
                 <span className="min-w-0"><span className="block text-sm font-semibold text-gray-900">Choose affected players</span><span className="mt-1 block text-sm text-gray-600">Split it proportionally between the players you select.</span></span>
               </label>
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 bg-white p-4 max-[359px]:gap-[8px] max-[359px]:p-[12px]">
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-(--ante-border) bg-(--ante-surface) p-4 max-[359px]:gap-[8px] max-[359px]:p-[12px]">
                 <input type="radio" name="allocation-method" checked={allocationMethod === "custom"} onChange={() => setAllocationMethod("custom")} className="mt-0.5 size-4 shrink-0 accent-gray-950 max-[359px]:size-[20px]" />
                 <span className="min-w-0"><span className="block text-sm font-semibold text-gray-900">Enter exact amounts</span><span className="mt-1 block text-sm text-gray-600">Set each eligible player&apos;s share.</span></span>
               </label>
@@ -763,7 +763,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 <legend className="text-sm font-semibold text-gray-900">Players sharing the adjustment</legend>
                 {allocationEligible.map((player) => {
                   const checked = selectedPlayerIds.includes(player.playerId);
-                  return <label key={player.playerId} className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800"><span>{player.name} <span className="text-gray-500">({formatCurrency(Math.abs(player.net))})</span></span><input type="checkbox" checked={checked} onChange={() => setSelectedPlayerIds((current) => checked ? current.filter((id) => id !== player.playerId) : [...current, player.playerId])} className="h-4 w-4 accent-gray-950" /></label>;
+                  return <label key={player.playerId} className="flex items-center justify-between rounded-lg border border-(--ante-border) bg-(--ante-surface) px-4 py-3 text-sm text-gray-800"><span>{player.name} <span className="text-gray-500">({formatCurrency(Math.abs(player.net))})</span></span><input type="checkbox" checked={checked} onChange={() => setSelectedPlayerIds((current) => checked ? current.filter((id) => id !== player.playerId) : [...current, player.playerId])} className="h-4 w-4 accent-gray-950" /></label>;
                 })}
                 {!allocationValid ? <p className="text-sm text-red-700">Select players with at least {formatCurrency(Math.abs(difference))} in eligible results.</p> : null}
               </fieldset>
@@ -777,7 +777,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 </p>
                 <div className="space-y-3">
                   {allocationEligible.map((player) => (
-                    <div key={player.playerId} className={`${styles.cashOutRow} ${styles.exactAllocationRow} gap-3 rounded-lg border border-gray-200 bg-white px-[12px] py-3`}>
+                    <div key={player.playerId} className={`${styles.cashOutRow} ${styles.exactAllocationRow} gap-3 rounded-lg border border-(--ante-border) bg-(--ante-surface) px-[12px] py-3`}>
                       <div className="min-w-0 flex-1 basis-[10em]">
                         <p className="text-sm font-medium text-gray-900">{player.name}</p>
                         <p className="mt-0.5 text-xs text-gray-500">Up to <ExactAllocationAmount value={formatCurrency(Math.abs(player.net))} /></p>
@@ -869,7 +869,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           )}
           {reviewing ? (
             <>
-              <section aria-labelledby="finalization-heading" className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
+              <section aria-labelledby="finalization-heading" className="rounded-xl border border-(--ante-border) bg-(--ante-surface) p-4 sm:p-5">
                 <div>
                   <h2 id="finalization-heading" className="text-lg font-semibold text-gray-950">Ready to settle?</h2>
                   <p role="status" className="mt-1 text-sm leading-6 text-gray-700">
@@ -895,19 +895,19 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   </Button>
                 </div>
               </section>
-              <details className="group rounded-xl border border-gray-200 bg-white">
+              <details className="group rounded-xl border border-(--ante-border) bg-(--ante-surface)">
                 <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
                   <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
                   Change payment method
                 </summary>
-                <fieldset className="min-w-0 border-t border-gray-200 p-4">
+                <fieldset className="min-w-0 border-t border-(--ante-border) p-4">
                   <legend className="sr-only">Payment method</legend>
                   <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 p-3 has-[:checked]:border-gray-950 has-[:checked]:bg-gray-50">
+                    <label className="flex cursor-pointer gap-3 rounded-lg border border-(--ante-border) p-3 has-[:checked]:border-gray-950 has-[:checked]:bg-gray-50">
                       <input type="radio" name="settlement-method" checked={tab === "min"} onChange={() => setTab("min")} className="mt-0.5 h-4 w-4 shrink-0 accent-gray-950" />
                       <span className="min-w-0 flex-1 break-words"><span className="block text-sm font-semibold text-gray-900">Direct payments</span><span className="mt-1 block text-xs leading-5 text-gray-600">Match players who owe with players who are owed.</span></span>
                     </label>
-                    <label className="flex cursor-pointer gap-3 rounded-lg border border-gray-200 p-3 has-[:checked]:border-gray-950 has-[:checked]:bg-gray-50">
+                    <label className="flex cursor-pointer gap-3 rounded-lg border border-(--ante-border) p-3 has-[:checked]:border-gray-950 has-[:checked]:bg-gray-50">
                       <input type="radio" name="settlement-method" checked={tab === "bank"} onChange={() => setTab("bank")} className="mt-0.5 h-4 w-4 shrink-0 accent-gray-950" />
                       <span className="min-w-0 flex-1 break-words"><span className="block text-sm font-semibold text-gray-900">Payments through one player</span><span className="mt-1 block text-xs leading-5 text-gray-600">One player collects what others owe and pays those who won. This settles end-of-game wins and losses; it does not pay out buy-ins already collected in cash.</span></span>
                     </label>
@@ -928,12 +928,12 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   ) : null}
                 </fieldset>
               </details>
-              <details data-testid="full-settlement-plan" className="group rounded-xl border border-gray-200 bg-white">
+              <details data-testid="full-settlement-plan" className="group rounded-xl border border-(--ante-border) bg-(--ante-surface)">
                 <summary className="app-touch-row flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-sm font-medium text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
                   <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
                   Settlement details
                 </summary>
-                <div className="space-y-4 border-t border-gray-200 p-3 sm:p-5">
+                <div className="space-y-4 border-t border-(--ante-border) p-3 sm:p-5">
                   {earlyCashOutLedger}
                   {hostRecord}
                 </div>
@@ -980,7 +980,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                   ) : null}
                 </span>
               </summary>
-              <div className="space-y-4 border-t border-gray-200 p-3 sm:p-5">
+              <div className="space-y-4 border-t border-(--ante-border) p-3 sm:p-5">
                 {!currentPlayerId && paymentStatus.phase !== "known" ? <PaymentStatusNotice status={paymentStatus} /> : null}
                 {hasTableOnlyTracking ? (
                   <p className="text-sm text-gray-700">Check after players pay each other outside Mainpot. Uncheck to undo.</p>
@@ -1055,40 +1055,40 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         </div>
       )}
       {snapshot.game.status === "ended" && !feedbackSent && !feedbackDismissed ? (
-        <section aria-labelledby="feedback-heading" className="relative mt-6 rounded-xl border border-dashed border-gray-300 bg-gray-50/60 p-1 wrap-break-word">
-          <div className="[overflow-wrap:break-word]">
-            <details className="min-w-0 flex-1">
-              <summary className="cursor-pointer list-none py-3 pr-[calc(16px+2.5rem)] pl-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
-                <span id="feedback-heading" className="block text-sm font-semibold text-gray-950">How did game night go?</span>
-                <span className="mt-0.5 block text-xs text-gray-500">Optional · about 30 seconds</span>
-              </summary>
-              <form onSubmit={handleFeedbackSubmit} className="space-y-4 border-t border-dashed border-gray-300 px-4 pb-4 pt-3">
-                <fieldset className="min-w-0">
-                  <legend className="max-w-full text-sm font-medium text-gray-700">How easy was Mainpot to use?</legend>
-                  <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Ease of use score">
-                    {[1, 2, 3, 4, 5].map((score) => (
-                      <label key={score} className="relative cursor-pointer">
-                        <input type="radio" name="feedback-score" value={score} checked={feedbackScore === score}
-                          aria-label={`${score} of 5${score === 1 ? ": difficult" : score === 5 ? ": easy" : ""}`}
-                          onChange={() => setFeedbackScore(score)} className="peer sr-only" />
-                        <span className="grid h-11 w-11 place-items-center rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-700 peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-gray-950 peer-focus-visible:ring-offset-2">{score}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-xs text-gray-500">1 = difficult · 5 = easy</p>
-                </fieldset>
+        <section aria-labelledby="feedback-heading" className="relative mt-6 rounded-xl border border-dashed border-(--ante-border) bg-(--ante-surface) p-4 wrap-break-word">
+          <div className="pr-10">
+            <h2 id="feedback-heading" className="text-sm font-semibold text-gray-950">How did game night go?</h2>
+            <p className="mt-0.5 text-xs text-gray-500">Optional · one tap to rate</p>
+          </div>
+          <button type="button" onClick={dismissFeedback} aria-label="Dismiss feedback prompt" className="absolute top-2 right-2 grid h-10 w-10 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
+            <X aria-hidden size={18} />
+          </button>
+          <form onSubmit={handleFeedbackSubmit} className="mt-3 space-y-4">
+            <fieldset className="min-w-0">
+              <legend className="max-w-full text-sm font-medium text-gray-700">How easy was Mainpot to use?</legend>
+              <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Ease of use score">
+                {[1, 2, 3, 4, 5].map((score) => (
+                  <label key={score} className="relative cursor-pointer">
+                    <input type="radio" name="feedback-score" value={score} checked={feedbackScore === score}
+                      aria-label={`${score} of 5${score === 1 ? ": difficult" : score === 5 ? ": easy" : ""}`}
+                      onChange={() => setFeedbackScore(score)} className="peer sr-only" />
+                    <span className="grid h-11 w-11 place-items-center rounded-lg border border-(--ante-border) bg-(--ante-surface) text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-gray-950 peer-focus-visible:ring-offset-2">{score}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-gray-500">1 = difficult · 5 = easy</p>
+            </fieldset>
+            {feedbackScore !== null ? (
+              <div className="space-y-3 border-t border-dashed border-(--ante-border) pt-3">
                 <label className="block text-sm font-medium text-gray-700" htmlFor="feedback-confusing">
                   What was confusing? <span className="font-normal text-gray-600">(optional)</span>
                   <textarea id="feedback-confusing" value={confusing} onChange={(event) => setConfusing(event.target.value)} maxLength={1000} rows={3}
-                    className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal text-gray-900 focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10" />
+                    className="mt-2 w-full rounded-lg border border-(--ante-field-border) bg-(--ante-surface) px-3 py-2 font-normal text-gray-900 focus:border-gray-950 focus:outline-none focus:ring-2 focus:ring-gray-950/10" />
                 </label>
-                <Button type="submit" size="md" className="h-auto min-h-11 max-w-full py-2" disabled={feedbackScore == null} loading={feedbackSaving}>Send feedback</Button>
-              </form>
-            </details>
-            <button type="button" onClick={dismissFeedback} aria-label="Dismiss feedback prompt" className="absolute top-2 right-2 grid h-10 w-10 place-items-center rounded-lg text-gray-500 transition hover:bg-white hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
-              <X aria-hidden size={18} />
-            </button>
-          </div>
+                <Button type="submit" size="md" className="h-auto min-h-11 max-w-full py-2" loading={feedbackSaving}>Send feedback</Button>
+              </div>
+            ) : null}
+          </form>
         </section>
       ) : null}
       {isEnded ? <div className="mt-4">{startAnotherTableAction}</div> : null}

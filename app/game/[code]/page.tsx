@@ -861,8 +861,8 @@ function GameRoom({ code }: { code: string }) {
         <div
           data-focus-obstacle={reviewing ? undefined : "bottom"}
           className={reviewing
-            ? "mt-5 rounded-xl border border-gray-200 bg-white p-3"
-            : "fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-(--ante-surface) p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"}
+            ? "mt-5 rounded-xl border border-(--ante-border) bg-(--ante-surface) p-3"
+            : "fixed inset-x-0 bottom-0 z-10 border-t border-(--ante-border) bg-(--ante-surface) p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"}
         >
           <div className="mx-auto flex w-full max-w-3xl gap-2" role="group" aria-label="Your seat">
             <BuyInActions
@@ -930,7 +930,7 @@ function GameRoom({ code }: { code: string }) {
       </div>
 
       {currentPlayer && leftGame ? (
-        <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 wrap-anywhere border-t border-gray-200 bg-gray-50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm text-gray-500">
+        <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 wrap-anywhere border-t border-(--ante-border) bg-(--ante-surface) p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm text-gray-500">
           {currentEarlyCashOut?.status === "locked"
             ? "You cashed out early. Your payment record is above."
             : `You left this game. Ask ${snapshot.game.host_name} to return your existing seat to the table.`}

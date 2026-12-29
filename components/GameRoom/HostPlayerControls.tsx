@@ -54,7 +54,7 @@ function PlayerSheet({ title, description, busy, error, submitLabel, onSubmit, o
   return createPortal(
     <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId}
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-[clamp(16px,4vw,24px)] pb-[calc(clamp(16px,4vw,24px)+env(safe-area-inset-bottom))] text-gray-950 shadow-2xl backdrop:bg-gray-950/45 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:max-w-sm sm:rounded-2xl">
+      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-2xl border border-(--ante-border) bg-(--ante-surface) p-[clamp(16px,4vw,24px)] pb-[calc(clamp(16px,4vw,24px)+env(safe-area-inset-bottom))] text-gray-950 shadow-2xl backdrop:bg-gray-950/45 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:max-w-sm sm:rounded-2xl">
       <h2 id={titleId} ref={heading} tabIndex={-1} className="wrap-anywhere text-xl font-semibold tracking-tight">{title}</h2>
       <p id={descriptionId} className="mt-2 wrap-anywhere text-sm leading-6 text-gray-600">{description}</p>
       <form onSubmit={onSubmit} className="mt-5 space-y-4" noValidate>
@@ -229,7 +229,7 @@ function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: Ga
     <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1" role="group" aria-label="Entry type">
       {(["buy-in", "cash-out"] as const).map((value) => <button key={value} type="button" aria-pressed={mode === value} disabled={busy || (value === "cash-out" && pendingCashOut)}
         onClick={() => { setMode(value); setAmount(value === "buy-in" ? String(snapshot.game.buy_in_amount) : ""); setBuyInError(""); setError(""); }}
-        className={`min-h-10 rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 disabled:opacity-50 ${mode === value ? "bg-white text-gray-950 shadow-sm" : "text-gray-600"}`}>
+        className={`min-h-10 rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 disabled:opacity-50 ${mode === value ? "bg-(--ante-surface) text-gray-950 shadow-sm" : "text-gray-600"}`}>
         {value === "buy-in" ? "Buy-in" : "Cash-out"}
       </button>)}
     </div>

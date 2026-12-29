@@ -86,7 +86,7 @@ export default function EarlyCashOuts({
   return (
     <section aria-labelledby={headingId}>
       <div className="mb-3">
-        <h2 id={headingId} tabIndex={-1} className="rounded-sm text-base font-semibold text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2">Early cash-outs</h2>
+        <h2 id={headingId} tabIndex={-1} className={`rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 ${sectionHeadingId ? "app-display-title text-[1.375rem] leading-[1.15] tracking-[-0.025em]" : "text-sm font-semibold text-gray-950"}`}>Early cash-outs</h2>
         {visible.some((item) => item.status === "locked") ? (
           <p className="text-sm text-gray-500">Locked results settle with the host separately from the final settlement.</p>
         ) : null}
@@ -104,8 +104,12 @@ export default function EarlyCashOuts({
           const ownRequest = player.id === currentPlayerId;
           const confirmedPayment = reviewedPayment?.request.id === earlyCashOut.id ? reviewedPayment : null;
 
+          const buyInsDisplay = earlyCashOut.status === "requested"
+            ? review.buyInAmount
+            : earlyCashOut.verified_buy_in_amount;
+
           return (
-            <Card key={earlyCashOut.id} role="article" aria-labelledby={`${headingId}-${earlyCashOut.id}`} padding="none" className={`wrap-anywhere p-[clamp(16px,4vw,24px)] ${earlyCashOut.status === "requested" ? "border-amber-200 bg-amber-50/40 shadow-none" : "border-gray-300"}`}>
+            <Card key={earlyCashOut.id} role="article" aria-labelledby={`${headingId}-${earlyCashOut.id}`} padding="none" className={`wrap-anywhere p-[clamp(16px,4vw,24px)] ${earlyCashOut.status === "requested" ? "border-amber-200 bg-amber-50/40 shadow-none" : ""}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -114,6 +118,12 @@ export default function EarlyCashOuts({
                     {earlyCashOut.status === "locked" ? <Badge variant="gray">Cashed out</Badge> : null}
                   </div>
                   <p className="mt-1 text-sm text-gray-600">
+                    {buyInsDisplay != null ? (
+                      <>
+                        Buy-ins <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(buyInsDisplay)}</strong>
+                        <span aria-hidden="true"> · </span>
+                      </>
+                    ) : null}
                     Final chips <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(earlyCashOut.cash_out_amount)}</strong>
                   </p>
                 </div>
@@ -138,15 +148,11 @@ export default function EarlyCashOuts({
                       Waiting for <bdi>{snapshot.game.host_name}</bdi> to confirm your early cash-out. Your seat stays active until then.
                     </p>
                   ) : null}
-                  {isHost ? (
-                    <details className="text-sm text-gray-600">
-                      <summary className="app-touch-row w-fit cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2">Payment calculation</summary>
-                      <div className="space-y-1 pb-2">
-                        <p>Verified buy-ins <strong className="whitespace-nowrap tabular-nums">{formatCurrency(review.buyInAmount)}</strong></p>
-                        {review.fundingAdjustment !== 0 && <p>Funding adjustment <span className="whitespace-nowrap tabular-nums">{formatSignedNet(review.fundingAdjustment)}</span></p>}
-                        {review.priorCarry !== 0 && <p>Prior early payments <span className="whitespace-nowrap tabular-nums">{formatSignedNet(review.priorCarry)}</span></p>}
-                      </div>
-                    </details>
+                  {isHost && (review.fundingAdjustment !== 0 || review.priorCarry !== 0) ? (
+                    <div className="mt-1.5 space-y-0.5 text-xs text-gray-600">
+                      {review.fundingAdjustment !== 0 && <p>Funding adjustment <span className="whitespace-nowrap tabular-nums">{formatSignedNet(review.fundingAdjustment)}</span></p>}
+                      {review.priorCarry !== 0 && <p>Prior early payments <span className="whitespace-nowrap tabular-nums">{formatSignedNet(review.priorCarry)}</span></p>}
+                    </div>
                   ) : null}
                   {review.pendingCount ? (
                     <p role="alert" className="mt-2 text-sm font-medium text-amber-900">
@@ -162,6 +168,21 @@ export default function EarlyCashOuts({
                         confirmationDescription={confirmedPayment ? (
                           <div className="space-y-2">
                             <p className="text-gray-700">This finalizes the result and marks <bdi>{confirmedPayment.player}</bdi> as cashed out.</p>
+                            <p className="text-sm text-gray-600">
+                              Buy-ins <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(confirmedPayment.review.buyInAmount)}</strong>
+                              <span aria-hidden="true"> · </span>
+                              Final chips <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(confirmedPayment.request.cash_out_amount)}</strong>
+                            </p>
+                            {confirmedPayment.review.fundingAdjustment !== 0 ? (
+                              <p className="text-xs text-gray-600">
+                                Funding adjustment <span className="whitespace-nowrap tabular-nums">{formatSignedNet(confirmedPayment.review.fundingAdjustment)}</span>
+                              </p>
+                            ) : null}
+                            {confirmedPayment.review.priorCarry !== 0 ? (
+                              <p className="text-xs text-gray-600">
+                                Prior early payments <span className="whitespace-nowrap tabular-nums">{formatSignedNet(confirmedPayment.review.priorCarry)}</span>
+                              </p>
+                            ) : null}
                             <p className="text-base font-semibold text-gray-950">
                               <PaymentDirection host={confirmedPayment.host} player={confirmedPayment.player} net={confirmedPayment.review.net} />
                             </p>
@@ -237,7 +258,7 @@ export default function EarlyCashOuts({
                   </details>
                 </div>
               ) : (
-                <div className="mt-4 border-t border-gray-200 pt-4">
+                <div className="mt-4 border-t border-(--ante-border) pt-4">
                   <p className="mb-3 text-sm leading-6 text-gray-600">
                     Confirmed by {bank?.name ?? "the host"}. This result is excluded from the remaining payment calculation.
                   </p>

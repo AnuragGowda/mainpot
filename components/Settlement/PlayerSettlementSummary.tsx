@@ -130,7 +130,7 @@ export default function PlayerSettlementSummary({
 
   return (
     <section aria-labelledby="your-settlement-heading">
-      <Card padding="sm" className="border-gray-300 bg-gray-50/60">
+      <Card padding="sm">
         <h2 id="your-settlement-heading" className="text-lg font-semibold tracking-tight text-gray-950">
           Your payments
         </h2>

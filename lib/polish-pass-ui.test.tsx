@@ -1,0 +1,188 @@
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { GameSnapshot } from "./types";
+
+vi.mock("@/components/ui/Toast", () => ({
+  useToast: () => ({ toast: vi.fn(), clearSuccess: vi.fn() }),
+}));
+
+vi.mock("@/lib/use-player-identity", () => ({
+  usePlayerIdentity: () => ({ sessionId: "host-session", userId: null }),
+}));
+
+vi.mock("@/lib/use-settlement-payment-status", () => ({
+  canReadPaymentStatuses: () => true,
+  useSettlementPaymentStatus: () => ({
+    phase: "known",
+    settledKeys: new Set<string>(),
+    canMutate: true,
+    retry: vi.fn(),
+  }),
+}));
+
+vi.mock("@/lib/data", async () => {
+  const actual = await vi.importActual<typeof import("./data")>("./data");
+  return {
+    ...actual,
+    usingLocalStorage: () => true,
+  };
+});
+
+import { AcquisitionPromptCard } from "../components/GameRoom/AcquisitionPrompt";
+import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
+import SettlementScreen from "../components/Settlement/SettlementScreen";
+
+function buildSnapshot(status: "active" | "settling" | "ended"): GameSnapshot {
+  return {
+    game: {
+      id: "game-1",
+      code: "ABC234",
+      name: "Friday Home Game",
+      host_user_id: null,
+      host_session_id: "host-session",
+      host_name: "Casey",
+      buy_in_amount: 20,
+      status,
+      host_is_anonymous: true,
+      expires_at: "2026-12-31T23:59:59.000Z",
+      created_at: "2026-12-28T20:00:00.000Z",
+      ended_at: status === "ended" ? "2026-12-28T23:00:00.000Z" : null,
+      settlement_mode: "min",
+      settlement_bank_player_id: null,
+      acquisition_source: null,
+      discrepancy_allocation: null,
+    },
+    players: [
+      {
+        id: "p-host",
+        game_id: "game-1",
+        session_id: "host-session",
+        user_id: null,
+        name: "Casey",
+        is_host: true,
+        joined_at: "2026-12-28T20:00:00.000Z",
+        left_at: null,
+      },
+      {
+        id: "p-guest",
+        game_id: "game-1",
+        session_id: "guest-session",
+        user_id: null,
+        name: "Jordan",
+        is_host: false,
+        joined_at: "2026-12-28T20:05:00.000Z",
+        left_at: null,
+      },
+    ],
+    buyIns: [
+      {
+        id: "b-1",
+        game_id: "game-1",
+        player_id: "p-host",
+        amount: 20,
+        type: "buy_in",
+        fronted_by_player_id: null,
+        verified: true,
+        created_at: "2026-12-28T20:00:00.000Z",
+      },
+      {
+        id: "b-2",
+        game_id: "game-1",
+        player_id: "p-guest",
+        amount: 20,
+        type: "buy_in",
+        fronted_by_player_id: null,
+        verified: true,
+        created_at: "2026-12-28T20:05:00.000Z",
+      },
+      {
+        id: "b-3",
+        game_id: "game-1",
+        player_id: "p-guest",
+        amount: 20,
+        type: "rebuy",
+        fronted_by_player_id: null,
+        verified: true,
+        created_at: "2026-12-28T21:00:00.000Z",
+      },
+    ],
+    cashOuts: status === "active"
+      ? []
+      : [
+          { id: "c-1", game_id: "game-1", player_id: "p-host", amount: 30, created_at: "2026-12-28T22:50:00.000Z" },
+          { id: "c-2", game_id: "game-1", player_id: "p-guest", amount: 30, created_at: "2026-12-28T22:50:00.000Z" },
+        ],
+    earlyCashOuts: status === "active"
+      ? [
+          {
+            id: "eco-1",
+            game_id: "game-1",
+            player_id: "p-guest",
+            bank_player_id: null,
+            cash_out_amount: 65,
+            verified_buy_in_amount: null,
+            funding_adjustment: null,
+            net_amount: null,
+            status: "requested",
+            requested_at: "2026-12-28T21:30:00.000Z",
+            locked_at: null,
+            cancelled_at: null,
+            updated_at: "2026-12-28T21:30:00.000Z",
+          },
+        ]
+      : [],
+    events: [],
+  };
+}
+
+describe("Polish pass UI contracts", () => {
+  it("renders AcquisitionPrompt options inline for 1-tap selection without a details disclosure", () => {
+    const html = renderToStaticMarkup(
+      <AcquisitionPromptCard saving={null} onSelect={vi.fn()} onDismiss={vi.fn()} />,
+    );
+
+    expect(html).not.toContain("<details");
+    expect(html).toContain("How did you hear about Mainpot?");
+    expect(html).toContain("Personal invite");
+    expect(html).toContain("Poker group");
+    expect(html).toContain("Search");
+    expect(html).toContain("Other");
+    expect(html).toContain("Dismiss acquisition question");
+  });
+
+  it("shows verified buy-ins upfront alongside final chips on EarlyCashOuts review cards", () => {
+    const html = renderToStaticMarkup(
+      <EarlyCashOuts
+        snapshot={buildSnapshot("active")}
+        currentPlayerId="p-host"
+        isHost
+        onApprove={vi.fn()}
+        onCancel={vi.fn()}
+        sectionHeadingId="early-review-heading"
+      />,
+    );
+
+    expect(html).toContain("Buy-ins");
+    expect(html).toContain("$40.00");
+    expect(html).toContain("Final chips");
+    expect(html).toContain("$65.00");
+    expect(html).not.toContain("Payment calculation");
+  });
+
+  it("renders post-game 1-5 feedback inline without details, defers textarea until scored, uses display title, and hides guest expiry on local tables", () => {
+    const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
+
+    expect(endedHtml).toContain("How did game night go?");
+    expect(endedHtml).toContain('role="radiogroup"');
+    expect(endedHtml).toContain('aria-label="1 of 5: difficult"');
+    expect(endedHtml).toContain('aria-label="5 of 5: easy"');
+    expect(endedHtml).not.toContain("feedback-confusing");
+    expect(endedHtml).not.toContain("Send feedback");
+    expect(endedHtml).not.toContain("Guest room access ends");
+    expect(endedHtml).toContain("app-display-title");
+
+    const settlingHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("settling")} />);
+    expect(settlingHtml).toContain("app-display-title");
+    expect(settlingHtml).not.toContain("Guest room access ends");
+  });
+});

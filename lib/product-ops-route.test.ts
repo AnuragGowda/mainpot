@@ -1,4 +1,5 @@
 vi.mock("@/lib/request-origin", async () => import("./request-origin"));
+vi.mock("@/lib/referrer-source", async () => import("./referrer-source"));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -254,6 +255,45 @@ describe("Product Ops relay", () => {
     });
     expect(JSON.stringify([selfReportedRow, referrerRow])).not.toContain("never-forward");
   });
+
+  it.each(["search", "reddit", "ai", "social"] as const)(
+    "accepts privacy-safe referrer bucket %s and rejects arbitrary values",
+    async (bucket) => {
+      const valid = new Request("https://mainpot.app/api/product-ops/events", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://mainpot.app" },
+        body: JSON.stringify({
+          event: "acquisition.referrer_attributed",
+          actorId,
+          sessionId,
+          idempotencyKey: "55555555-5555-4555-8555-555555555555",
+          properties: { source: bucket, raw_url: "never-forward" },
+        }),
+      });
+      const invalid = new Request("https://mainpot.app/api/product-ops/events", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://mainpot.app" },
+        body: JSON.stringify({
+          event: "acquisition.referrer_attributed",
+          actorId,
+          sessionId,
+          idempotencyKey: "66666666-6666-4666-8666-666666666666",
+          properties: { source: "https://evil.example/secret" },
+        }),
+      });
+
+      const validResponse = await POST(valid);
+      const invalidResponse = await POST(invalid);
+
+      expect(validResponse.status).toBe(204);
+      expect(invalidResponse.status).toBe(204);
+      expect(mocks.insert).toHaveBeenCalledTimes(1);
+      expect(mocks.insert.mock.calls[0][0]).toMatchObject({
+        event_name: "acquisition.referrer_attributed",
+        properties: { source: bucket },
+      });
+    },
+  );
 
   it("does not acknowledge a non-duplicate database error as a durable append", async () => {
     mocks.insert.mockResolvedValueOnce({ error: { code: "never-forward" } });

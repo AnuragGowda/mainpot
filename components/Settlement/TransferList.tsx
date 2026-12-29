@@ -108,7 +108,7 @@ function PaymentDetailsDialog({ details, onClose }: { details: PaymentDetails; o
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         onKeyDown={handleKeyDown}
-        className="w-full rounded-t-2xl border border-gray-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-w-sm sm:rounded-2xl sm:p-6"
+        className="w-full rounded-t-2xl border border-(--ante-border) bg-(--ante-surface) p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:max-w-sm sm:rounded-2xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -216,7 +216,7 @@ export default function TransferList({
             : hasPersonalDirection && recipient ? "Record payment" : "Mark sent";
           const statusControl = canManage ? (
             <label
-              className={`flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait ${personalSettlement ? "min-w-11 py-[6px]" : ""}`}
+              className={`flex min-h-11 max-w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait ${personalSettlement ? "min-w-11 py-[6px]" : ""}`}
               title={settled ? "Reopen payment" : statusLabel}
             >
               <input
@@ -265,10 +265,10 @@ export default function TransferList({
           }
           return (
             <li key={key} className={personalSettlement
-              ? "flex flex-wrap items-center gap-x-[12px] gap-y-1 py-2"
-              : "flex flex-wrap items-center gap-x-4 gap-y-1 py-2"}>
+              ? "flex flex-wrap items-center justify-between gap-x-[12px] gap-y-1 py-2"
+              : "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"}>
               <div className={personalSettlement
-                ? "min-w-0 flex-[1_1_9rem] space-y-0.5 text-base text-gray-950 md:min-w-[min(10rem,100%)] md:flex-[0_1_auto]"
+                ? "min-w-0 flex-[1_1_8rem] space-y-0.5 text-base text-gray-950"
                 : "flex min-w-0 flex-[1_1_14rem] flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-base text-gray-900"}>
                 <span className={`min-w-0 font-medium ${personalSettlement ? "block wrap-break-word" : "wrap-anywhere"}`}>{actionsEnabled ? direction : <><bdi>{transfer.from}</bdi> → <bdi>{transfer.to}</bdi></>}</span>
                 <span className={`min-w-0 max-w-full font-semibold tabular-nums wrap-anywhere ${personalSettlement ? "block text-lg" : ""}`}>{formatCurrency(transfer.amount)}</span>

@@ -142,23 +142,25 @@ function SettlementSummaryContents({
             variant="secondary"
             onClick={() => setShowGameRecap(true)}
             aria-label="Customize and share your game card"
-            className="h-auto min-h-11 max-w-full justify-start gap-[8px] px-[12px] py-2 text-left"
+            className="h-auto min-h-11 w-full justify-between! gap-3 rounded-xl border-(--ante-border) bg-(--ante-surface) px-4 py-3 text-left"
           >
-            <span aria-hidden className="w-[30px] shrink-0">
-              <RecapStoryCard
-                data={recapData}
-                privacy={privateRecapShare}
-                mode="summary"
-                featuredPlayerId={featuredPlayer?.id}
-                sharePreview
-                decorative
-              />
+            <span className="flex min-w-0 items-center gap-3">
+              <span aria-hidden className="w-[30px] shrink-0">
+                <RecapStoryCard
+                  data={recapData}
+                  privacy={privateRecapShare}
+                  mode="summary"
+                  featuredPlayerId={featuredPlayer?.id}
+                  sharePreview
+                  decorative
+                />
+              </span>
+              <span className="min-w-0 wrap-break-word">
+                <span className="block font-semibold text-gray-950">Game card</span>
+                <span className="block text-xs text-gray-600">Customize &amp; share</span>
+              </span>
             </span>
-            <span className="min-w-0 wrap-break-word">
-              <span className="block font-semibold">Game card</span>
-              <span className="block text-xs text-gray-600">Customize &amp; share</span>
-            </span>
-            <ChevronRight aria-hidden className="h-4 w-4 shrink-0" />
+            <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-gray-500" />
           </Button>
         </section>
         {showGameRecap ? <GameRecapDialog snapshot={snapshot} nets={nets} transfers={recapTransfers} featuredPlayerId={featuredPlayer?.id} triggerRef={recapTriggerRef} onClose={() => setShowGameRecap(false)} /> : null}

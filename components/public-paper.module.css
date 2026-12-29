@@ -5,10 +5,16 @@
   --muted: var(--ante-muted);
   --rule: var(--ante-border);
   --orange: var(--ante-accent);
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
   background: var(--paper);
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+
+.page > main {
+  flex: 1 0 auto;
 }
 
 .frame {

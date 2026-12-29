@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import GameSetupShell from "@/components/GameSetupShell";
 import { JoinTableActions, JoinTableDetails } from "@/components/GameRoom/JoinPrompt";
@@ -197,44 +198,48 @@ export default function JoinGamePage() {
       description={preview ? undefined : "Enter your host’s code or paste their invite link."}
     >
       {preview ? (
-        <section aria-label="Confirm table details" className="space-y-3 border-t border-(--ante-border) py-4 sm:py-6">
-          <h2 ref={previewTitle} tabIndex={-1} className="app-display-title scroll-mt-20 text-[1.375rem] leading-[1.15] tracking-[-0.025em] wrap-anywhere focus:outline-none">
-            <bdi>{preview.name}</bdi>
-          </h2>
-          <JoinTableDetails game={preview} id="join-preview-details" />
-          {nameField}
-          {errorMessage}
-          {localScope}
-          <JoinTableActions amount={preview.buy_in_amount} loading={loading} onJoin={(request) => void confirmJoin(request)} />
-          <div className="flex flex-wrap items-center gap-x-2 border-t border-gray-200 text-sm">
-            <span className="sr-only">Room code</span>
-            <span className="font-mono text-gray-600">{preview.code}</span>
-            <Button variant="ghost" className="px-2" disabled={loading} onClick={changeCode}>Change code</Button>
-          </div>
-        </section>
+        <Card padding="none" className="px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
+          <section aria-label="Confirm table details" className="space-y-3">
+            <h2 ref={previewTitle} tabIndex={-1} className="app-display-title scroll-mt-20 text-[1.375rem] leading-[1.15] tracking-[-0.025em] wrap-anywhere focus:outline-none">
+              <bdi>{preview.name}</bdi>
+            </h2>
+            <JoinTableDetails game={preview} id="join-preview-details" />
+            {nameField}
+            {errorMessage}
+            {localScope}
+            <JoinTableActions amount={preview.buy_in_amount} loading={loading} onJoin={(request) => void confirmJoin(request)} />
+            <div className="flex flex-wrap items-center gap-x-2 border-t border-(--ante-border) text-sm">
+              <span className="sr-only">Room code</span>
+              <span className="font-mono text-gray-600">{preview.code}</span>
+              <Button variant="ghost" className="px-2" disabled={loading} onClick={changeCode}>Change code</Button>
+            </div>
+          </section>
+        </Card>
       ) : (
-        <form
-          aria-label="Join a game"
-          onSubmit={handleSubmit}
-          noValidate
-          className="space-y-3 rounded-xl border border-(--ante-border) bg-(--ante-surface) px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6"
-        >
-          {nameField}
-          <RoomCodeField
-            disabled={!ready || loading}
-            id="join-code"
-            required
-            value={code}
-            onChange={(event) => handleCodeChange(event.target.value)}
-            error={errors.code}
-            aria-describedby={joinError ? "join-attempt-error" : undefined}
-          />
-          {errorMessage}
-          {localScope}
-          <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-11 py-2">
-            {!ready ? "Loading join form…" : seatClaimPath ? "Open private seat link" : "View table details"}
-          </Button>
-        </form>
+        <Card padding="none" className="px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6">
+          <form
+            aria-label="Join a game"
+            onSubmit={handleSubmit}
+            noValidate
+            className="space-y-3"
+          >
+            {nameField}
+            <RoomCodeField
+              disabled={!ready || loading}
+              id="join-code"
+              required
+              value={code}
+              onChange={(event) => handleCodeChange(event.target.value)}
+              error={errors.code}
+              aria-describedby={joinError ? "join-attempt-error" : undefined}
+            />
+            {errorMessage}
+            {localScope}
+            <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-11 py-2">
+              {!ready ? "Loading join form…" : seatClaimPath ? "Open private seat link" : "View table details"}
+            </Button>
+          </form>
+        </Card>
       )}
     </GameSetupShell>
   );

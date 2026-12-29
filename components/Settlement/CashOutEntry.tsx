@@ -224,9 +224,9 @@ function CashOutRow({
             <h3 className="min-w-0 max-w-full text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{player.name}</h3>
             {player.is_host ? <Badge variant="gray">Host</Badge> : null}
             {earlyCashOutLocked
-              ? <Badge variant="gray">cashed out early</Badge>
+              ? <Badge variant="gray">Cashed out early</Badge>
               : player.left_at
-                ? <Badge variant="amber">left early</Badge>
+                ? <Badge variant="amber">Left early</Badge>
                 : null}
             {isCurrentUser ? <Badge variant="green">You</Badge> : null}
           </div>
@@ -292,9 +292,9 @@ function ReadOnlyCashOutRow({ player, snapshot }: ReadOnlyCashOutRowProps) {
           <h3 className="font-semibold text-gray-900">{player.name}</h3>
           {player.is_host ? <Badge variant="gray">Host</Badge> : null}
           {earlyCashOutLocked
-            ? <Badge variant="gray">cashed out early</Badge>
+            ? <Badge variant="gray">Cashed out early</Badge>
             : player.left_at
-              ? <Badge variant="amber">left early</Badge>
+              ? <Badge variant="amber">Left early</Badge>
               : null}
         </div>
         <p className="mt-0.5 text-sm text-gray-500">Bought in {formatCurrency(invested)}</p>

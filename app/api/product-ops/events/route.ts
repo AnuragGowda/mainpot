@@ -1,4 +1,5 @@
 import { requestIsSameOrigin } from "@/lib/request-origin";
+import { REFERRER_SOURCES } from "@/lib/referrer-source";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -14,7 +15,7 @@ const events = new Set([
   "acquisition.self_reported",
   "feedback.submitted",
 ]);
-const referrerSources = new Set(["direct", "github", "documentation", "self_hosted", "other"]);
+const referrerSources = new Set<string>(REFERRER_SOURCES);
 const selfReportedSources = new Set(["personal_invite", "poker_group", "search", "other"]);
 const storageModes = new Set(["local_storage", "supabase"]);
 const failureReasons = new Set(["auth", "guardrail", "network", "database", "unknown"]);
