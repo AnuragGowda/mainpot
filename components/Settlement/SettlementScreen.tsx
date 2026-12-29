@@ -705,13 +705,13 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           {startAnotherTableAction}
           {isHost ? (
             <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} fixed inset-x-0 bottom-0 z-20 border-t border-(--ante-border) bg-(--ante-surface) pt-2.5 backdrop-blur`}>
-              <div className="@container mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-4 sm:px-6">
-                <p role="status" className="min-w-0 flex-1 basis-[10em] text-sm text-gray-600">
+              <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-y-1.5 px-4 sm:flex-row sm:items-center sm:justify-between sm:gap-x-6 sm:px-6">
+                <p role="status" className="min-w-0 text-sm text-gray-600">
                   {cashOutCount} of {players.length} <span className="sr-only @min-[14rem]:not-sr-only">cash-outs </span>entered
                 </p>
                 <Button
                   size="md"
-                  className="h-auto min-h-[44px] max-w-full flex-1 basis-[13em] px-4 py-1.5 sm:flex-none sm:basis-auto sm:whitespace-nowrap"
+                  className="h-auto min-h-[44px] w-full max-w-full px-4 py-1.5 sm:w-auto sm:flex-none sm:whitespace-nowrap"
                   disabled={!allCashOutsEntered}
                   onClick={() => setMode(balanced ? "results" : "allocation")}
                 >

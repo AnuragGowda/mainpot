@@ -107,16 +107,22 @@ for (const viewport of [...sizes, { width: 767, height: 844 }, { width: 768, hei
       await expect(demo.getByRole("status")).toHaveText("Even");
       await expect(payments).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
 
+      const h1 = page.getByRole("heading", { level: 1 });
       const beforeHeight = (await demo.boundingBox())!.height;
+      const beforeH1Y = (await h1.boundingBox())!.y;
       await sam.fill("25");
       await expect(demo.getByRole("status")).toHaveText("$5 short");
       await expect(demo.getByText("Totals must match before settling up.", { exact: true })).toBeVisible();
       const mismatchHeight = (await demo.boundingBox())!.height;
-      expect(Math.abs(mismatchHeight - beforeHeight)).toBeLessThanOrEqual(2);
+      const mismatchH1Y = (await h1.boundingBox())!.y;
+      expect(Math.abs(mismatchHeight - beforeHeight)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(mismatchH1Y - beforeH1Y)).toBeLessThanOrEqual(0.5);
 
       await demo.getByRole("button", { name: "Reset" }).click();
       await expect(demo.getByRole("status")).toHaveText("Even");
       await expect(payments).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
+      expect(Math.abs((await demo.boundingBox())!.height - beforeHeight)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs((await h1.boundingBox())!.y - beforeH1Y)).toBeLessThanOrEqual(0.5);
     } finally {
       await context.close();
     }
