@@ -108,6 +108,17 @@ for (const viewport of [...sizes, { width: 767, height: 844 }, { width: 768, hei
       const morgan = demo.getByRole("textbox", { name: "Final chips for Morgan" });
       const status = demo.getByRole("status");
       const payments = demo.getByRole("list", { name: "Suggested payments" }).getByRole("listitem");
+      const pause = demo.getByRole("button", { name: "Pause" });
+      await demo.scrollIntoViewIfNeeded();
+      await expect(pause).toBeVisible();
+      const playingHeight = (await demo.boundingBox())!.height;
+      await sam.focus();
+      await expect(pause).toHaveCount(0);
+      await expect(sam).toBeFocused();
+      for (const [input, value] of [[alex, "20"], [morgan, "60"], [sam, "30"], [jordan, "50"]] as const) {
+        await expect(input).toHaveValue(value);
+      }
+      expect(Math.abs((await demo.boundingBox())!.height - playingHeight)).toBeLessThanOrEqual(0.5);
       await expect(status).toHaveCount(1);
       await expect(status).toContainText("Even");
       await expect(payments).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);

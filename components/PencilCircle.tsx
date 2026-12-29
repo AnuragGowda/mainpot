@@ -23,6 +23,7 @@ export default function PencilCircle({
       >
         <path
           d={PENCIL_CIRCLE_PATH}
+          pathLength={1}
           stroke="currentColor"
           strokeLinecap="round"
           strokeWidth="1.65"
