@@ -352,7 +352,8 @@ describe("Polish pass UI contracts", () => {
     );
     expect(html).toContain("Jordan bought in");
     expect(html).toContain("Jordan rebought · Casey paid (still owed)");
-    expect(html).toContain("Casey edited Jordan’s rebuy from $20.00 to $25.00 and confirmed it");
+    const text = html.replace(/<\/?span[^>]*>/g, "");
+    expect(text).toContain("Casey edited Jordan’s rebuy from $20.00 to $25.00 and confirmed it");
     expect(html).toContain("$20.00");
     expect(html).not.toContain("recorded a buy-in for");
     expect(html).not.toContain("recorded a rebuy for");

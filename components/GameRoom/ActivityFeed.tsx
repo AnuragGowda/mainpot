@@ -170,6 +170,13 @@ function eventDisplay(
   }
 }
 
+/** Keeps each money amount in a description on one line while names still wrap. */
+function wholeAmounts(text: string) {
+  return text.split(/(\$[\d,]+(?:\.\d+)?)/).map((part, index) =>
+    index % 2 ? <span key={index} className="whitespace-nowrap">{part}</span> : part,
+  );
+}
+
 function EventMark({ type }: { type: GameEvent["event_type"] }) {
   const symbol = type.includes("buy_in")
     ? "$"
@@ -322,16 +329,16 @@ export default function ActivityFeed({
             const showMenu = canManageBuyIn || canRemovePlayer;
             const editing = editingId === event.id;
             return (
-              <li key={event.id} className="px-4 py-3 sm:px-5">
-                <div className="flex items-center gap-x-3 gap-y-1">
+              <li key={event.id} className="px-4 py-3 @max-[10rem]/activity:px-[12px] sm:px-5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <EventMark type={event.event_type} />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-[1_1_min(9em,55%)] @max-[10rem]/activity:basis-full">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                       <p className="min-w-0 wrap-anywhere text-sm leading-5 text-gray-900">
-                        {description}
+                        {wholeAmounts(description)}
                       </p>
                       {eventAmount ? (
-                        <span className="ms-auto shrink-0 text-sm font-semibold tabular-nums text-gray-950">
+                        <span className="ms-auto shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-gray-950">
                           {eventAmount}
                         </span>
                       ) : null}
@@ -346,7 +353,7 @@ export default function ActivityFeed({
                       aria-label={`Actions for ${actionDescription}`}
                       aria-expanded={openEventId === event.id}
                       onClick={() => setOpenEventId((current) => current === event.id ? null : event.id)}
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-lg leading-none text-gray-600 transition hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
+                      className="ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-md text-lg leading-none text-gray-600 transition hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
                     >
                       ···
                     </button>
