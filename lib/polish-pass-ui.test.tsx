@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { GameSnapshot } from "./types";
 
-const mockIdentity = vi.hoisted(() => ({ sessionId: "host-session" as string | null, userId: null as string | null }));
+const mockIdentity = vi.hoisted(() => ({
+  sessionId: "host-session" as string | null,
+  userId: null as string | null,
+  resolved: true,
+}));
 
 vi.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ toast: vi.fn(), clearSuccess: vi.fn() }),
@@ -181,7 +185,9 @@ describe("Polish pass UI contracts", () => {
     const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
 
     expect(endedHtml).toContain("How easy was Mainpot to use?");
+    expect(endedHtml).toContain("1 difficult · 5 easy");
     expect(endedHtml).not.toContain("How did game night go?");
+    expect(endedHtml).not.toContain("one tap");
     expect(endedHtml).not.toContain("border-dashed");
     expect(endedHtml.indexOf("Start another table")).toBeLessThan(endedHtml.indexOf("How easy was Mainpot to use?"));
     expect(endedHtml).toContain('role="radiogroup"');
@@ -254,14 +260,20 @@ describe("Polish pass UI contracts", () => {
     expect(bothWaysHtml).toContain("+$6.50");
   });
 
-  it("demotes Settlement locked and handles an ended-screen viewer with no seat", () => {
+  it("demotes Settlement locked and only tells an unseated viewer once identity has resolved", () => {
     const previousSession = mockIdentity.sessionId;
+    const previousResolved = mockIdentity.resolved;
     try {
       const seatedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
       expect(seatedHtml).toContain("Settlement locked");
       expect(seatedHtml).not.toMatch(/<h[1-6][^>]*>Settlement locked<\/h[1-6]>/);
 
       mockIdentity.sessionId = "unseated-viewer";
+      mockIdentity.resolved = false;
+      const resolvingHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
+      expect(resolvingHtml).not.toContain("You weren&#x27;t seated at this table");
+
+      mockIdentity.resolved = true;
       const unseatedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
       expect(unseatedHtml).toContain("Settlement locked");
       expect(unseatedHtml).toContain("You weren&#x27;t seated at this table");
@@ -270,6 +282,7 @@ describe("Polish pass UI contracts", () => {
       expect(unseatedHtml).not.toContain("You&#x27;re square");
     } finally {
       mockIdentity.sessionId = previousSession;
+      mockIdentity.resolved = previousResolved;
     }
   });
 
@@ -289,12 +302,47 @@ describe("Polish pass UI contracts", () => {
     const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
     expect(endedHtml).not.toContain("w-[30px]");
     expect(endedHtml).toContain("w-[min(100%,176px)]");
+    expect(endedHtml).toContain("Names are never included; amounts stay off until you turn them on.");
+    expect(endedHtml).not.toContain("Amounts and names stay hidden");
   });
 
-  it("uses short single-line activity wording with right-aligned amounts", () => {
+  it("uses short single-line activity wording with clear edits and cash-advance debt status", () => {
+    const snapshot = buildSnapshot("active");
+    snapshot.events = [
+      {
+        id: "ev-buy",
+        game_id: "game-1",
+        event_type: "buy_in_added",
+        actor_player_id: "p-host",
+        subject_player_id: "p-guest",
+        amount: 20,
+        metadata: { player_name: "Jordan", buy_in_id: "b-2", buy_in_type: "buy_in" },
+        created_at: "2026-12-28T20:05:00.000Z",
+      },
+      {
+        id: "ev-rebuy",
+        game_id: "game-1",
+        event_type: "buy_in_added",
+        actor_player_id: "p-host",
+        subject_player_id: "p-guest",
+        amount: 20,
+        metadata: { player_name: "Jordan", buy_in_id: "b-3", buy_in_type: "rebuy", fronted_by_name: "Casey" },
+        created_at: "2026-12-28T21:00:00.000Z",
+      },
+      {
+        id: "ev-edit",
+        game_id: "game-1",
+        event_type: "buy_in_updated",
+        actor_player_id: "p-host",
+        subject_player_id: "p-guest",
+        amount: 25,
+        metadata: { player_name: "Jordan", buy_in_id: "b-3", buy_in_type: "rebuy", previous_amount: 20, verified_by_correction: true },
+        created_at: "2026-12-28T21:05:00.000Z",
+      },
+    ];
     const html = renderToStaticMarkup(
       <ActivityFeed
-        snapshot={buildSnapshot("active")}
+        snapshot={snapshot}
         isHost
         requestEvidence={{ requestedIds: new Set(), declinedEventIds: new Set() }}
         onEdit={vi.fn()}
@@ -303,7 +351,8 @@ describe("Polish pass UI contracts", () => {
       />,
     );
     expect(html).toContain("Jordan bought in");
-    expect(html).toContain("Jordan rebought");
+    expect(html).toContain("Jordan rebought · Casey paid (still owed)");
+    expect(html).toContain("Casey edited Jordan’s rebuy from $20.00 to $25.00 and confirmed it");
     expect(html).toContain("$20.00");
     expect(html).not.toContain("recorded a buy-in for");
     expect(html).not.toContain("recorded a rebuy for");

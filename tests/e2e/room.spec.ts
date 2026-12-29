@@ -147,8 +147,8 @@ test("guest requests stay outside the pot until approved and can be declined", a
   await expect(pot).toHaveText("Pot$75.00");
 
   await become("guest-1");
-  await expect(activity.getByText(`${player} requested a rebuy`, { exact: true })).toHaveCount(1);
-  await expect(activity.getByText(`${player} rebought`, { exact: true })).toHaveCount(1);
+  await expect(activity.getByRole("listitem").filter({ has: page.getByText(`${player} requested a rebuy`, { exact: true }) }).filter({ hasText: "$15.00" })).toHaveCount(1);
+  await expect(activity.getByRole("listitem").filter({ has: page.getByText(`${player} rebought`, { exact: true }) }).filter({ hasText: "$15.00" })).toHaveCount(1);
   await expect(activity.getByRole("listitem").filter({ hasText: `${host} approved ${player}’s rebuy` })).toContainText("$15.00");
   await expect(activity.getByRole("listitem").filter({ hasText: `${host} removed ${player}’s rebuy` })).toContainText("$15.00");
   await expect(activity.getByRole("listitem").filter({ hasText: `${host} approved ${player}’s buy-in` })).toContainText("$20.00");
@@ -185,9 +185,9 @@ test("historical request wording follows exact approvals and the host at submiss
   ] });
 
   const activity = page.getByRole("region", { name: "Activity" });
-  await expect(activity.getByText(`${player} requested a rebuy`, { exact: true })).toHaveCount(1);
-  await expect(activity.getByText(`${player} rebought`, { exact: true })).toHaveCount(3);
-  await expect(activity.getByText(`${host} rebought`, { exact: true })).toBeVisible();
+  await expect(activity.getByRole("listitem").filter({ has: page.getByText(`${player} requested a rebuy`, { exact: true }) }).filter({ hasText: "$15.00" })).toHaveCount(1);
+  await expect(activity.getByRole("listitem").filter({ has: page.getByText(`${player} rebought`, { exact: true }) }).filter({ hasText: "$15.00" })).toHaveCount(3);
+  await expect(activity.getByRole("listitem").filter({ has: page.getByText(`${host} rebought`, { exact: true }) }).filter({ hasText: "$15.00" })).toBeVisible();
   await expect(activity.getByRole("listitem").filter({ hasText: "removed their rebuy" })).toContainText("$15.00");
   await expect(activity).not.toContainText("declined");
 });

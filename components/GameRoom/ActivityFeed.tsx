@@ -101,7 +101,7 @@ function eventDisplay(
   const actor = actorName ?? "The host";
   const possession = actorName === playerName ? "their" : `${playerName}’s`;
   const entryType = event.metadata.buy_in_type === "rebuy" ? "rebuy" : "buy-in";
-  const fronted = event.metadata.fronted_by_name ? ` · ${event.metadata.fronted_by_name} paid` : "";
+  const fronted = event.metadata.fronted_by_name ? ` · ${event.metadata.fronted_by_name} paid (still owed)` : "";
 
   switch (event.event_type) {
     case "game_created":
@@ -126,8 +126,8 @@ function eventDisplay(
       };
     case "buy_in_updated":
       return {
-        text: `${actor} edited ${possession} ${entryType} from ${formatCurrency(Number(event.metadata.previous_amount ?? 0))}${event.metadata.verified_by_correction === true ? " and confirmed it" : ""}`,
-        amount,
+        text: `${actor} edited ${possession} ${entryType} from ${formatCurrency(Number(event.metadata.previous_amount ?? 0))} to ${amount ?? formatCurrency(0)}${event.metadata.verified_by_correction === true ? " and confirmed it" : ""}`,
+        amount: null,
       };
     case "buy_in_removed":
       return {
