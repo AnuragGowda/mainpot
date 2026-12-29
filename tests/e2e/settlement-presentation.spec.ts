@@ -1418,7 +1418,7 @@ test.describe("slow host payment retry focus", () => {
         await seed(page, fixture);
         // Equal scroll bounds prevent a shorter success screen from clamping
         // the scroll offset and obscuring a focus-induced scroll.
-        await page.addStyleTag({ content: `html { overflow-anchor: none; ${intent === "none" ? "font-size: 200% !important;" : ""} } body { min-height: 280vh; }` });
+        await page.addStyleTag({ content: `html { overflow-anchor: none; ${intent === "none" ? "font-size: 200% !important;" : ""} } body { min-height: 400vh; }` });
         const ledger = page.getByTestId("payment-ledger");
         const summary = ledger.locator(":scope > summary");
         const retry = page.getByRole("button", { name: "Retry payment status" });
