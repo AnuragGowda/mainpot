@@ -810,7 +810,7 @@ function GameRoom({ code }: { code: string }) {
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl px-[16px] pb-32 focus:outline-none md:pb-24">
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl px-4 pb-32 focus:outline-none sm:px-6 md:pb-24">
       <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
       {shortcutMissing && (
         <p role="status" className="mt-3 text-sm text-gray-700">
@@ -862,9 +862,9 @@ function GameRoom({ code }: { code: string }) {
           data-focus-obstacle={reviewing ? undefined : "bottom"}
           className={reviewing
             ? "mt-5 rounded-xl border border-(--ante-border) bg-(--ante-surface) p-3"
-            : "fixed inset-x-0 bottom-0 z-10 border-t border-(--ante-border) bg-(--ante-surface) p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"}
+            : "fixed inset-x-0 bottom-0 z-10 border-t border-(--ante-border) bg-(--ante-surface) py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur"}
         >
-          <div className="mx-auto flex w-full max-w-3xl gap-2" role="group" aria-label="Your seat">
+          <div className={reviewing ? "flex w-full gap-2" : "mx-auto flex w-full max-w-3xl gap-2 px-4 sm:px-6"} role="group" aria-label="Your seat">
             <BuyInActions
               game={snapshot.game}
               players={snapshot.players}

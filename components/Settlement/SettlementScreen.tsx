@@ -656,7 +656,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   ) : null;
 
   return (
-    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-5xl px-[16px] pt-5 [overflow-wrap:anywhere] focus:outline-none sm:px-6 md:pt-8 ${isEnded ? "min-[920px]:max-w-[46rem]" : ""} ${isHost && mode === "entry" ? "" : "pb-16"}`}>
+    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-4 pt-5 [overflow-wrap:anywhere] focus:outline-none sm:px-6 md:pt-8 ${isHost && mode === "entry" ? "" : "pb-16"}`}>
       <header>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
