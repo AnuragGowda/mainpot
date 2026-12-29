@@ -132,8 +132,16 @@ test("keeps the demo's dollar amounts and the feedback address readable at 320px
       const demo = page.getByRole("region", { name: "Example game" });
       const rows = demo.getByRole("list").first().getByRole("listitem");
       await expect(rows).toHaveCount(4);
+      await expect(rows.first()).toHaveCSS("font-size", "28px");
       await expectContentFits(rows);
-      await expectContentFits(demo.getByRole("list", { name: "Suggested payments" }).getByRole("listitem"));
+      const buyIn = rows.first().getByText("$40");
+      await expect(buyIn).toHaveCSS("white-space", "nowrap");
+      await expectContentFits(buyIn);
+      const transfers = demo.getByRole("list", { name: "Suggested payments" }).getByRole("listitem");
+      await expectContentFits(transfers);
+      const transferAmount = transfers.first().locator("strong");
+      await expect(transferAmount).toHaveCSS("white-space", "nowrap");
+      await expectContentFits(transferAmount);
     } else if (path === "/feedback") {
       await expectContentFits(page.locator('main a[href^="mailto:"]'));
     }
@@ -145,8 +153,11 @@ test("homepage demo opens settled, updates live on chip edit, flags mismatch, an
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const demo = page.getByRole("region", { name: "Example game" });
+  const status = demo.getByRole("status");
   const transfers = demo.getByRole("list", { name: "Suggested payments" }).getByRole("listitem");
-  await expect(demo.getByRole("status")).toHaveText("Even");
+  await expect(status).toHaveCount(1);
+  await expect(demo.getByText("Even", { exact: true })).toBeVisible();
+  await expect(status).toContainText("Even");
   await expect(transfers).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
   await expect(demo.getByRole("button", { name: "Reset" })).toHaveCount(0);
   await expect(demo.getByRole("button", { name: "Recount the chips" })).toHaveCount(0);
@@ -156,14 +167,16 @@ test("homepage demo opens settled, updates live on chip edit, flags mismatch, an
   const samChips = demo.getByRole("textbox", { name: "Final chips for Sam" });
   const jordanChips = demo.getByRole("textbox", { name: "Final chips for Jordan" });
   await samChips.fill("25");
-  await expect(demo.getByRole("status")).toHaveText("$5 short");
+  await expect(demo.getByText("$5 short", { exact: true })).toBeVisible();
+  await expect(status).toContainText("$5 short");
   await expect(demo.getByRole("list", { name: "Suggested payments" })).toHaveCount(0);
   await expect(demo.getByText("Totals must match before settling up.", { exact: true })).toBeVisible();
   const reset = demo.getByRole("button", { name: "Reset" });
   await expect(reset).toBeVisible();
 
   await jordanChips.fill("55");
-  await expect(demo.getByRole("status")).toHaveText("Even");
+  await expect(demo.getByText("Even", { exact: true })).toBeVisible();
+  await expect(status).toContainText("Even");
   await expect(transfers).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$15/]);
 
   await reset.focus();

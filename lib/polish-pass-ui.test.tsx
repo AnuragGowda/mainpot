@@ -320,6 +320,8 @@ describe("Polish pass UI contracts", () => {
     expect(html).not.toContain("Play demo");
     expect(html).not.toContain("View player ledger");
     expect(html).not.toContain(">Reset<");
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(html).not.toContain("aria-live=");
 
     const initial = evaluateHeroDemo(HERO_DEMO_INITIAL_CHIPS);
     expect(initial.balanced).toBe(true);
@@ -340,6 +342,16 @@ describe("Polish pass UI contracts", () => {
     expect(over.balanced).toBe(false);
     expect(over.badgeText).toBe("$5.50 over");
     expect(over.transfers).toEqual([]);
+
+    const threePayments = evaluateHeroDemo({ sam: "10", jordan: "60", alex: "35", morgan: "55" });
+    expect(threePayments.balanced).toBe(true);
+    expect(threePayments.changed).toBe(true);
+    expect(threePayments.badgeText).toBe("Even");
+    expect(threePayments.transfers).toEqual([
+      { from: "Sam", to: "Jordan", amount: 20, fromPlayerId: "sam", toPlayerId: "jordan" },
+      { from: "Sam", to: "Morgan", amount: 10, fromPlayerId: "sam", toPlayerId: "morgan" },
+      { from: "Alex", to: "Morgan", amount: 5, fromPlayerId: "alex", toPlayerId: "morgan" },
+    ]);
 
     const rebalanced = evaluateHeroDemo({ ...HERO_DEMO_INITIAL_CHIPS, sam: "25", jordan: "55" });
     expect(rebalanced.balanced).toBe(true);

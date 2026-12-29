@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { Check } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { PENCIL_CIRCLE_PATH } from "@/components/PencilCircle";
+import PencilCircle from "@/components/PencilCircle";
 import {
   evaluateHeroDemo,
   formatDemoAmount,
@@ -49,15 +49,11 @@ export default function HeroGameDemo() {
               </button>
             ) : null}
           </div>
-          <p
-            role="status"
-            className={`${styles.pencilBadge} ${demo.balanced ? styles.badgeEven : styles.badgeOff}`}
-          >
-            {demo.balanced ? <Check aria-hidden="true" size={14} strokeWidth={2.75} /> : null}
-            <span>{demo.badgeText}</span>
-            <svg className={styles.pencilRing} aria-hidden="true" viewBox="0 0 100 40" preserveAspectRatio="none" fill="none">
-              <path d={PENCIL_CIRCLE_PATH} stroke="currentColor" strokeLinecap="round" strokeWidth="1.65" />
-            </svg>
+          <p className={`${styles.pencilBadge} ${demo.balanced ? styles.badgeEven : styles.badgeOff}`}>
+            <PencilCircle>
+              {demo.balanced ? <Check aria-hidden="true" size={14} strokeWidth={2.75} /> : null}
+              <span>{demo.badgeText}</span>
+            </PencilCircle>
           </p>
         </div>
 
@@ -98,7 +94,8 @@ export default function HeroGameDemo() {
           </ul>
         </div>
 
-        <div id={resultId} aria-live="polite" className={styles.demoResult}>
+        <div id={resultId} role="status" className={styles.demoResult}>
+          <span className="sr-only">{demo.badgeText}. </span>
           <div className={styles.demoResultHeader}>
             <h3>Who pays whom</h3>
             <span className={styles.demoTotals}>

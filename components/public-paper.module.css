@@ -138,12 +138,12 @@
   flex-wrap: wrap;
   min-height: 2.75rem;
   gap: 0.35rem 0.75rem;
-  padding-inline-end: 6rem;
+  padding-top: 0.25rem;
 }
 
 .ticketTitleGroup {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.25rem 0.65rem;
   min-width: 0;
@@ -154,6 +154,7 @@
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .demoReset {
@@ -179,13 +180,8 @@
   position: absolute;
   top: -0.65em;
   right: 6%;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding-inline: 0.35em;
   background: var(--sheet);
   font-size: 0.875rem;
-  font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
 }
@@ -196,14 +192,6 @@
 
 .badgeOff {
   color: var(--orange);
-}
-
-.pencilBadge .pencilRing {
-  position: absolute;
-  inset: -0.4em -0.6em;
-  width: calc(100% + 1.2em);
-  height: calc(100% + 0.8em);
-  pointer-events: none;
 }
 
 .demoTable {
@@ -305,7 +293,7 @@
   margin-top: 0.65rem;
   padding-top: 0.65rem;
   border-top: 1px solid var(--rule);
-  min-height: 6.75rem;
+  min-height: 9rem;
 }
 
 .demoResultHeader {
@@ -350,6 +338,10 @@
 
 .transfers li:first-child {
   border-top: 0;
+}
+
+.transfers li strong {
+  white-space: nowrap;
 }
 
 .demoMessage {
@@ -552,8 +544,15 @@
 
 @container (inline-size < 16rem) {
   .ticketHeading {
-    padding-inline-end: 0;
     padding-top: 0.85rem;
+  }
+
+  .ticketTitleGroup {
+    flex-wrap: wrap;
+  }
+
+  .ticketHeading h2 {
+    white-space: normal;
   }
 
   .demoColumns {

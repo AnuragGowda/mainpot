@@ -103,26 +103,44 @@ for (const viewport of [...sizes, { width: 767, height: 844 }, { width: 768, hei
       await page.goto("/");
       const demo = page.getByRole("region", { name: "Example game" });
       const sam = demo.getByRole("textbox", { name: "Final chips for Sam" });
+      const jordan = demo.getByRole("textbox", { name: "Final chips for Jordan" });
+      const alex = demo.getByRole("textbox", { name: "Final chips for Alex" });
+      const morgan = demo.getByRole("textbox", { name: "Final chips for Morgan" });
+      const status = demo.getByRole("status");
       const payments = demo.getByRole("list", { name: "Suggested payments" }).getByRole("listitem");
-      await expect(demo.getByRole("status")).toHaveText("Even");
+      await expect(status).toHaveCount(1);
+      await expect(status).toContainText("Even");
       await expect(payments).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
 
       const h1 = page.getByRole("heading", { level: 1 });
+      const documentTop = (locator: typeof h1) =>
+        locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
       const beforeHeight = (await demo.boundingBox())!.height;
-      const beforeH1Y = (await h1.boundingBox())!.y;
+      const beforeH1Top = await documentTop(h1);
       await sam.fill("25");
-      await expect(demo.getByRole("status")).toHaveText("$5 short");
+      await expect(status).toContainText("$5 short");
       await expect(demo.getByText("Totals must match before settling up.", { exact: true })).toBeVisible();
-      const mismatchHeight = (await demo.boundingBox())!.height;
-      const mismatchH1Y = (await h1.boundingBox())!.y;
-      expect(Math.abs(mismatchHeight - beforeHeight)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(mismatchH1Y - beforeH1Y)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs((await demo.boundingBox())!.height - beforeHeight)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs((await documentTop(h1)) - beforeH1Top)).toBeLessThanOrEqual(0.5);
+
+      await sam.fill("10");
+      await jordan.fill("60");
+      await alex.fill("35");
+      await morgan.fill("55");
+      await expect(status).toContainText("Even");
+      await expect(payments).toHaveText([
+        /Sam pays Jordan.*\$20/,
+        /Sam pays Morgan.*\$10/,
+        /Alex pays Morgan.*\$5/,
+      ]);
+      expect(Math.abs((await demo.boundingBox())!.height - beforeHeight)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs((await documentTop(h1)) - beforeH1Top)).toBeLessThanOrEqual(0.5);
 
       await demo.getByRole("button", { name: "Reset" }).click();
-      await expect(demo.getByRole("status")).toHaveText("Even");
+      await expect(status).toContainText("Even");
       await expect(payments).toHaveText([/Alex pays Morgan.*\$20/, /Sam pays Jordan.*\$10/]);
       expect(Math.abs((await demo.boundingBox())!.height - beforeHeight)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs((await h1.boundingBox())!.y - beforeH1Y)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs((await documentTop(h1)) - beforeH1Top)).toBeLessThanOrEqual(0.5);
     } finally {
       await context.close();
     }
