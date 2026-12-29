@@ -696,7 +696,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).fill("10");
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).blur();
 
-    await expect(host.getByText(/\$[\d,.]+ (short in|extra in) cash-outs/)).toBeVisible();
+    await expect(host.getByText(/\$[\d,.]+ (short|over) in cash-outs/)).toBeVisible();
     await expect(host.getByRole("button", { name: /^Resolve .* difference$/ })).toBeEnabled();
 
     await host.getByRole("spinbutton", { name: "Cash-out amount for Casey" }).fill("30");
@@ -707,7 +707,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).fill("20");
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).blur();
     await expect(host.getByRole("spinbutton", { name: "Cash-out amount for Jordan" })).toHaveValue("20");
-    await expect(host.getByText(/\$[\d,.]+ (short in|extra in) cash-outs/)).toBeVisible();
+    await expect(host.getByText(/\$[\d,.]+ (short|over) in cash-outs/)).toBeVisible();
 
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).fill("10");
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).blur();

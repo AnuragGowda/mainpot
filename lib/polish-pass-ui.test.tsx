@@ -33,7 +33,9 @@ vi.mock("@/lib/data", async () => {
 import { AcquisitionPromptCard } from "../components/GameRoom/AcquisitionPrompt";
 import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
 import PlayerSettlementSummary from "../components/Settlement/PlayerSettlementSummary";
+import ReconciliationBar from "../components/Settlement/ReconciliationBar";
 import SettlementScreen from "../components/Settlement/SettlementScreen";
+import { PENCIL_CIRCLE_PATH } from "../components/PencilCircle";
 
 function buildSnapshot(status: "active" | "settling" | "ended"): GameSnapshot {
   return {
@@ -263,6 +265,24 @@ describe("Polish pass UI contracts", () => {
     } finally {
       mockIdentity.sessionId = previousSession;
     }
+  });
+
+  it("marks short and over cash-out differences with the red pencil circle and renders a readable game card on ended screens", () => {
+    const shortHtml = renderToStaticMarkup(
+      <ReconciliationBar totalBoughtIn={200} totalCashedOut={195} difference={5} balanced={false} cashOutCount={4} playerCount={4} />,
+    );
+    expect(shortHtml).toContain("$5.00 short");
+    expect(shortHtml).toContain(PENCIL_CIRCLE_PATH);
+
+    const overHtml = renderToStaticMarkup(
+      <ReconciliationBar totalBoughtIn={200} totalCashedOut={205} difference={-5} balanced={false} cashOutCount={4} playerCount={4} />,
+    );
+    expect(overHtml).toContain("$5.00 over");
+    expect(overHtml).toContain(PENCIL_CIRCLE_PATH);
+
+    const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
+    expect(endedHtml).not.toContain("w-[30px]");
+    expect(endedHtml).toContain("w-[min(100%,176px)]");
   });
 
   it("renders a single status landmark in Your payments while payment status is loading", () => {

@@ -481,7 +481,7 @@ test.describe("public local-mode experience", () => {
     await cashOut.fill("19");
     await cashOut.blur();
 
-    await expect(page.getByText(/\$[\d,.]+ (short in|extra in) cash-outs/)).toBeVisible();
+    await expect(page.getByText(/\$[\d,.]+ (short|over) in cash-outs/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Resolve $1.00 difference" })).toBeEnabled();
     await page.getByRole("button", { name: "Resolve $1.00 difference" }).click();
 
