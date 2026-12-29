@@ -65,7 +65,7 @@ export default function ReconciliationBar({
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-medium text-gray-900">
               <PencilCircle className="mx-1.5 my-0.5 text-(--ante-accent)">
                 {formatCurrency(Math.abs(difference))} {difference > 0 ? "short" : "over"}
-              </PencilCircle>
+              </PencilCircle>{" "}
               <span className="text-gray-600">in cash-outs</span>
             </p>
             <p className="mt-1.5 text-xs leading-5 text-gray-600">

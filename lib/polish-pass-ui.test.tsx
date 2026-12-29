@@ -277,13 +277,13 @@ describe("Polish pass UI contracts", () => {
     const shortHtml = renderToStaticMarkup(
       <ReconciliationBar totalBoughtIn={200} totalCashedOut={195} difference={5} balanced={false} cashOutCount={4} playerCount={4} />,
     );
-    expect(shortHtml).toContain("$5.00 short");
+    expect(shortHtml.replace(/<[^>]+>/g, "")).toContain("$5.00 short in cash-outs");
     expect(shortHtml).toContain(PENCIL_CIRCLE_PATH);
 
     const overHtml = renderToStaticMarkup(
       <ReconciliationBar totalBoughtIn={200} totalCashedOut={205} difference={-5} balanced={false} cashOutCount={4} playerCount={4} />,
     );
-    expect(overHtml).toContain("$5.00 over");
+    expect(overHtml.replace(/<[^>]+>/g, "")).toContain("$5.00 over in cash-outs");
     expect(overHtml).toContain(PENCIL_CIRCLE_PATH);
 
     const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
