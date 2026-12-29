@@ -123,7 +123,7 @@ export function HostPlayerActions({ snapshot, player, onSaved }: { snapshot: Gam
   if (player.left_at) return <ReturnToTableButton snapshot={snapshot} player={player} onSaved={onSaved} />;
   return <>
     <button type="button" aria-label={`Manage ${player.name}`} aria-haspopup="dialog" aria-expanded={open}
-      onClick={(event) => { event.currentTarget.focus(); setOpen(true); }} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
+      onClick={(event) => { event.currentTarget.focus(); setOpen(true); }} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-2 text-xs font-semibold whitespace-nowrap text-gray-600 hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
       Manage
     </button>
     {open ? <ManagePlayerForm snapshot={snapshot} player={player} onSaved={onSaved} onClose={() => setOpen(false)} /> : null}

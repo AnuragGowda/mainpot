@@ -80,7 +80,7 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
               return current;
             }, []);
             return (
-              <li key={player.id} className="flex flex-wrap items-center gap-3 px-1 py-3">
+              <li key={player.id} className="flex flex-wrap items-center gap-3 px-1 py-2.5">
                 <Avatar profile={{ display_name: player.name, username: null, avatar_url: null }} size="sm" />
                 <div className="min-w-0 flex-[1_1_8rem] wrap-anywhere">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -104,11 +104,11 @@ export default function PlayerList({ players, snapshot, currentPlayerId, onHostP
                     </p>
                   ))}
                 </div>
-                <div className="ms-auto flex min-w-0 max-w-full shrink-0 flex-col items-end text-end">
-                <p className="text-base font-semibold tabular-nums wrap-anywhere text-gray-950">{formatCurrency(verified)}</p>
-                {canManage && onHostPlayerSaved && player.id !== currentPlayerId && !earlyCashOutLocked ? (
-                  <HostPlayerActions snapshot={snapshot} player={player} onSaved={onHostPlayerSaved} />
-                ) : null}
+                <div className="ms-auto flex min-h-11 min-w-0 max-w-full shrink-0 items-center justify-end gap-2 text-end">
+                  <p className="text-base font-semibold tabular-nums wrap-anywhere text-gray-950">{formatCurrency(verified)}</p>
+                  {canManage && onHostPlayerSaved && player.id !== currentPlayerId && !earlyCashOutLocked ? (
+                    <HostPlayerActions snapshot={snapshot} player={player} onSaved={onHostPlayerSaved} />
+                  ) : null}
                 </div>
               </li>
             );
