@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { rolldown } from "rolldown";
 
 let script: string;
@@ -27,21 +27,25 @@ test.beforeAll(async () => {
   }
 });
 
+async function openFixture(page: Page, baseURL: string) {
+  const origin = new URL(baseURL).origin;
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route("**/*", (route) => {
+    switch (route.request().url()) {
+      case origin + "/__rebuy-fixture":
+        return route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en" style="font-size: 200%"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="fixture"></div><script>window.process={env:{},browser:true}</script><script src="/__rebuy-fixture.js"></script></html>` });
+      case origin + "/__rebuy-fixture.js":
+        return route.fulfill({ contentType: "text/javascript", body: script });
+      default:
+        return route.abort();
+    }
+  });
+  await page.goto("/__rebuy-fixture");
+}
+
 for (const intent of ["stay", "hold Enter", "repeat Enter", "tab", "Enter then tab", "click away", "scroll", "Space scroll"] as const) {
   test(`delayed rebuy failure with keyboard intent to ${intent}`, async ({ page, baseURL }) => {
-    const origin = new URL(baseURL!).origin;
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.route("**/*", (route) => {
-      switch (route.request().url()) {
-        case origin + "/__rebuy-fixture":
-          return route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en" style="font-size: 200%"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="fixture"></div><script>window.process={env:{},browser:true}</script><script src="/__rebuy-fixture.js"></script></html>` });
-        case origin + "/__rebuy-fixture.js":
-          return route.fulfill({ contentType: "text/javascript", body: script });
-        default:
-          return route.abort();
-      }
-    });
-    await page.goto("/__rebuy-fixture");
+    await openFixture(page, baseURL!);
 
     const trigger = page.getByRole("button", { name: "Request a rebuy", exact: true });
     const dialog = page.getByRole("dialog", { name: "Request a rebuy" });
@@ -123,3 +127,33 @@ for (const intent of ["stay", "hold Enter", "repeat Enter", "tab", "Enter then t
     await expect(trigger).toBeFocused();
   });
 }
+
+test("delayed rebuy success returns focus after content above moves the page", async ({ page, baseURL }) => {
+  await openFixture(page, baseURL!);
+  const trigger = page.getByRole("button", { name: "Request a rebuy", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Request a rebuy" });
+  const submit = dialog.getByRole("button", { name: "Request rebuy" });
+  await trigger.press("Enter");
+  await expect(dialog.getByRole("spinbutton", { name: "Rebuy amount" })).toBeFocused();
+  await page.evaluate(() => scrollTo(0, 200));
+  await submit.press("Enter");
+  await expect(submit).toBeDisabled();
+
+  // Another row arriving above moves the page by scroll anchoring, with no input from the visitor.
+  const [before, after] = await page.evaluate(async () => {
+    const frame = () => new Promise<void>((next) => requestAnimationFrame(() => next()));
+    await frame();
+    const start = scrollY;
+    const row = document.createElement("div");
+    row.style.height = "80px";
+    document.querySelector("main")!.prepend(row);
+    await frame();
+    await frame();
+    return [start, scrollY];
+  });
+  expect(after).toBeGreaterThan(before);
+
+  await page.evaluate(() => window.finishRebuy(true));
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

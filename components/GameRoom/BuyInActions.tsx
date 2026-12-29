@@ -154,7 +154,7 @@ export default function BuyInActions({
   useLayoutEffect(() => {
     if (rebuyOpen || submitting || !restoreRebuyFocus.current) return;
     restoreRebuyFocus.current = false;
-    if (document.activeElement === document.body) rebuyTriggerRef.current?.focus();
+    if (document.activeElement === document.body) rebuyTriggerRef.current?.focus({ preventScroll: true });
   }, [rebuyOpen, submitting]);
 
   useLayoutEffect(() => {
@@ -163,7 +163,7 @@ export default function BuyInActions({
     rebuyAttention.current = null;
     if (!attention.signal.aborted && rebuyOpen && retryFocus.isConnected
       && document.activeElement === document.body && document.hasFocus()) {
-      retryFocus.focus();
+      retryFocus.focus({ preventScroll: true });
     }
     attention.abort();
   }, [rebuyOpen, retryFocus, submitting]);
@@ -237,17 +237,8 @@ export default function BuyInActions({
       stopFollowing();
     }, options);
     window.addEventListener("blur", stopFollowing, { signal: attention.signal });
-
-    // A focus scroll before submission can deliver its scroll event afterward.
-    const panel = submit.closest("#rebuy-panel");
-    const panelTop = panel?.scrollTop;
-    const { scrollX, scrollY } = window;
-    window.addEventListener("scroll", (scrollEvent) => {
-      if (scrollEvent.target === panel && panel?.scrollTop === panelTop) return;
-      if ((scrollEvent.target === document || scrollEvent.target === window)
-        && window.scrollX === scrollX && window.scrollY === scrollY) return;
-      stopFollowing();
-    }, options);
+    // Scroll events are not intent: layout changes fire them through scroll
+    // anchoring. Restoring with preventScroll leaves a moved page where it is.
 
     let restoreRetry = false;
     try {
