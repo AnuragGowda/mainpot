@@ -172,7 +172,7 @@ describe("Polish pass UI contracts", () => {
     expect(owing).toContain("You’re getting $10");
     expect(owing).toContain("I got $10 from Jordan");
     expect(owing).toContain('role="checkbox" aria-checked="false"');
-    expect(owing).toContain("0 of 1 payments done");
+    expect(owing).toContain("0 of 1 payment done");
     expect(owing).not.toContain("How easy was Mainpot tonight?");
     expect(owing).not.toContain("Play again");
     expect(owing).not.toContain("Guest room access ends");
