@@ -52,22 +52,29 @@ function fakeSupabase(answer: (url: URL) => Response) {
 }
 
 describe("getPlayedGames", () => {
-  const row = {
-    net_result: "-10.00", player_id: "me",
-    games: { created_at: "2026-03-06T19:00:00Z", ended_at: null, buy_ins: [
-      { player_id: "me", amount: "20.00" }, { player_id: "other", amount: "99.00" }, { player_id: "me", amount: "12.50" },
-    ] },
-  };
+  const row = { game_id: "g1", net_result: "-10.00", games: { created_at: "2026-03-06T19:00:00Z", ended_at: null } };
+  const older = { ...row, game_id: "g2" };
+  const answer = (rows: unknown[], money: Response, range = `0-0/${rows.length}`) => fakeSupabase((url) =>
+    url.pathname.endsWith("/get_my_money_in") ? money.clone() : Response.json(rows, { headers: { "content-range": range } }));
 
-  it("puts in only the player's own buy-ins", async () => {
-    fakeSupabase(() => Response.json([row], { headers: { "content-range": "0-0/1" } }));
-    expect(await getPlayedGames("user")).toEqual([{ net: -10, moneyIn: 32.5, startedAt: row.games.created_at, endedAt: null }]);
+  it("takes money in from the account's own totals, whatever rooms it can open", async () => {
+    answer([row, older], Response.json([{ game_id: "g1", money_in: "32.50" }, { game_id: "g2", money_in: "40.00" }]));
+    const games = await getPlayedGames("user");
+    expect(games.map((game) => game.moneyIn)).toEqual([32.5, 40]);
+    expect(computeUserStats(games).moneyIn).toBe(72.5);
+  });
+
+  it("gives no money in rather than a short one", async () => {
+    answer([row, older], Response.json([{ game_id: "g1", money_in: 32.5 }]));
+    expect(computeUserStats(await getPlayedGames("user"))).toMatchObject({ moneyIn: null, totalPL: -20 });
+    answer([row], Response.json({ message: "Could not find the function" }, { status: 404 }));
+    expect(computeUserStats(await getPlayedGames("user")).moneyIn).toBeNull();
   });
 
   it("refuses to total a cut-off list or an unreadable game", async () => {
-    fakeSupabase(() => Response.json([row], { headers: { "content-range": "0-0/2" } }));
+    answer([row], Response.json([]), "0-0/2");
     await expect(getPlayedGames("user")).rejects.toThrow("Not every result");
-    fakeSupabase(() => Response.json([{ ...row, games: null }]));
+    answer([{ ...row, games: null }], Response.json([]));
     await expect(getPlayedGames("user")).rejects.toThrow("Not every result");
   });
 });

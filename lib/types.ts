@@ -195,7 +195,8 @@ export interface GameHistory {
 export interface UserStats {
   gamesPlayed: number;
   totalPL: number;
-  moneyIn: number;
+  /** Null when it could not be read in full. */
+  moneyIn: number | null;
   winningNights: number;
   bestNight: number;
   /** Null when too few games have believable start and end times. */
