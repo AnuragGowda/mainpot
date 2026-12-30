@@ -54,6 +54,10 @@ export async function updateSession(request: NextRequest) {
       .filter(({ name, value }) => sessionCookie.test(name) && value)
       .forEach(({ name, value }) => response.cookies.set(name, value, DEFAULT_COOKIE_OPTIONS));
   }
+  // A prerendered page is otherwise publicly cacheable, session and all.
+  if (response.cookies.getAll().some(({ name }) => sessionCookie.test(name))) {
+    response.headers.set("Cache-Control", "private, no-store");
+  }
   return response;
 }
 

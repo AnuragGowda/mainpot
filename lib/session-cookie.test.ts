@@ -46,6 +46,16 @@ describe("session cookie lifetime", () => {
     ]) expect(response.cookies.get("sb-test-auth-token")).toBeUndefined();
   });
 
+  it("keeps every response that sets the session out of shared caches", async () => {
+    auth.user = { id: "user" };
+    auth.signOut = false;
+    expect((await visit("/")).headers.get("cache-control")).toBe("private, no-store");
+    auth.signOut = true;
+    expect((await visit("/")).headers.get("cache-control")).toBe("private, no-store");
+    auth.signOut = false;
+    expect((await visit("/", {}, "theme=dark")).headers.get("cache-control")).toBeNull();
+  });
+
   it("never brings back a signed-out session", async () => {
     auth.signOut = true;
     expect((await visit("/")).cookies.get("sb-test-auth-token")).toMatchObject({ value: "", maxAge: 0 });
