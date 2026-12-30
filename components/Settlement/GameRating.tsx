@@ -48,7 +48,7 @@ export function RatingThanks({ score, supportUrl = SUPPORT_URL }: { score: numbe
   );
 }
 
-/** A score saved on the first tap, then one optional question. */
+/** A score saved on the first tap and changeable while one optional question shows. */
 export default function GameRating({ gameId }: { gameId: string }) {
   const key = `mainpot_game_rating_${gameId}`;
   const { toast } = useToast();
@@ -81,9 +81,10 @@ export default function GameRating({ gameId }: { gameId: string }) {
   }
 
   function saveScore(score: number) {
+    if (score === rating?.score) return;
     // One id for every try, so a save that lands late is not stored again.
     const id = (ratingId.current ??= randomUUID());
-    keepRating(key, { id });
+    keepRating(key, { ...rating, id });
     void save(async () => {
       await withTimeout(submitGameFeedback(gameId, score, id), STALLED);
       keep({ id, score });
@@ -103,28 +104,32 @@ export default function GameRating({ gameId }: { gameId: string }) {
   if (answeredBefore) return null;
   const score = rating?.score;
   const question = score && score <= 3 ? "What was hard?" : "Anything you’d change?";
+  const scores = (
+    <div className="flex flex-wrap gap-1.5 min-[360px]:gap-2" role="group" aria-label="Ease of use score">
+      {[1, 2, 3, 4, 5].map((value) => (
+        <button key={value} type="button" onClick={() => saveScore(value)} aria-disabled={saving || undefined}
+          aria-label={`${value} of 5${value === 1 ? ": hard" : value === 5 ? ": easy" : ""}`} aria-pressed={value === score}
+          className="min-h-[50px] min-w-11 flex-1 rounded-[10px] bg-white font-semibold focus-visible:outline-2 focus-visible:outline-(--ante-accent) aria-disabled:cursor-wait aria-disabled:opacity-50 aria-pressed:bg-(--ante-accent) aria-pressed:text-white">
+          {value}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <section aria-label="Feedback" className="rounded-2xl bg-(--ante-soft) p-4 wrap-break-word">
       {!score ? (
         <>
           <h2 className="font-semibold">How easy was Mainpot tonight?</h2>
-          <div className="mt-3 flex flex-wrap gap-1.5 min-[360px]:gap-2" role="group" aria-label="Ease of use score">
-            {[1, 2, 3, 4, 5].map((value) => (
-              <button key={value} type="button" onClick={() => saveScore(value)} aria-disabled={saving || undefined}
-                aria-label={`${value} of 5${value === 1 ? ": hard" : value === 5 ? ": easy" : ""}`}
-                className="min-h-[50px] min-w-11 flex-1 rounded-[10px] bg-white font-semibold focus-visible:outline-2 focus-visible:outline-(--ante-accent) aria-disabled:cursor-wait aria-disabled:opacity-50">
-                {value}
-              </button>
-            ))}
-          </div>
+          <div className="mt-3">{scores}</div>
           <p className="mt-1.5 flex justify-between text-sm text-gray-600"><span>Hard</span><span>Easy</span></p>
         </>
       ) : rating.answered ? (
         <RatingThanks score={score} />
       ) : (
         <form onSubmit={send}>
-          <label className="block font-semibold">
+          {scores}
+          <label className="mt-3 block font-semibold">
             {question}
             <textarea rows={2} maxLength={COMMENT_MAX_LENGTH} placeholder="Optional" value={comment} onChange={(event) => setComment(event.target.value)}
               className="mt-2 block w-full rounded-[10px] border border-(--ante-field-border) bg-white p-3 text-base font-normal" />

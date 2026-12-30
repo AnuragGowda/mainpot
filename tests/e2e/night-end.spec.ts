@@ -170,6 +170,12 @@ for (const { score, question, text } of [
     const field = card.getByRole("textbox", { name: question });
     await expect(field).toBeVisible();
     expect((await stored(page)).feedback).toHaveLength(1);
+    // A wrong tap is changed in place.
+    await card.getByRole("button", { name: "4 of 5", exact: true }).click();
+    await expect(card.getByRole("button", { name: "4 of 5", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await stored(page)).feedback.map((entry: { score: number }) => entry.score)).toEqual([4]);
+    await card.getByRole("button", { name: score, exact: true }).click();
+    await expect.poll(async () => (await stored(page)).feedback.map((entry: { score: number }) => entry.score)).toEqual([Number(score[0])]);
     if (text) {
       await field.fill(text);
       await card.getByRole("button", { name: "Send" }).click();

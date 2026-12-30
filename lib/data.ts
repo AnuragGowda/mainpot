@@ -2211,7 +2211,9 @@ export async function submitGameFeedback(
     : await currentSupabasePlayerId(assertSupabase(), gameId);
   if (usingLocalStorage()) {
     const store = loadStore();
-    store.feedback.push({
+    const saved = store.feedback.find((item) => item.id === ratingId);
+    if (saved) saved.score = score;
+    else store.feedback.push({
       id: ratingId, game_id: gameId, player_id: playerId,
       score, confusing: null, created_at: new Date().toISOString(),
     });
@@ -2222,8 +2224,12 @@ export async function submitGameFeedback(
   const { error } = await assertSupabase().from("game_feedback").insert({
     id: ratingId, game_id: gameId, player_id: playerId, score,
   });
-  // The primary key already holds this id: an earlier try landed.
-  if (error?.code === "23505" && error.message.includes("game_feedback_pkey")) return;
+  // The primary key already holds this id: an earlier tap landed, so the score is changed.
+  if (error?.code === "23505" && error.message.includes("game_feedback_pkey")) {
+    const changed = await assertSupabase().from("game_feedback").update({ score }).eq("id", ratingId);
+    if (changed.error) throw changed.error;
+    return;
+  }
   if (error) throw error;
   trackProductOpsEvent("feedback.submitted", { score, feedback_present: false }, gameId);
 }

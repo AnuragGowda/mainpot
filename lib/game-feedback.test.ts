@@ -10,10 +10,12 @@ vi.mock("./auth-client", () => ({ ensureCurrentUser: async () => ({ id: "user-1"
 vi.mock("./product-ops", () => ({ productOpsEnabled: () => false, trackProductOpsEvent: vi.fn() }));
 
 const inserts: unknown[] = [];
+const changes: unknown[] = [];
 let conflict: string | null;
 
 beforeEach(() => {
   inserts.length = 0;
+  changes.length = 0;
   conflict = null;
   vi.mocked(trackProductOpsEvent).mockClear();
   vi.mocked(getBrowserSupabase).mockReturnValue(createClient("https://fixture.invalid", "fixture", {
@@ -21,6 +23,10 @@ beforeEach(() => {
     global: { fetch: async (input, init) => {
       const url = new URL(String(input));
       if (url.pathname.endsWith("/players")) return Response.json([{ id: "p1", user_id: "user-1", session_id: "s1" }]);
+      if (init?.method === "PATCH") {
+        changes.push(JSON.parse(String(init.body)));
+        return new Response(null, { status: 204 });
+      }
       inserts.push(JSON.parse(String(init?.body)));
       if (conflict) return Response.json({ code: "23505", message: `duplicate key value violates unique constraint "${conflict}"` }, { status: 409 });
       return new Response(null, { status: 201 });
@@ -35,9 +41,10 @@ describe("game rating saves", () => {
     expect(trackProductOpsEvent).toHaveBeenCalledTimes(1);
   });
 
-  it("counts a repeat of the same id as saved, without reporting it twice", async () => {
+  it("changes the score of the same rating, without reporting it twice", async () => {
     conflict = "game_feedback_pkey";
     await expect(submitGameFeedback("game-1", 4, "rating-1")).resolves.toBeUndefined();
+    expect(changes).toEqual([{ score: 4 }]);
     expect(trackProductOpsEvent).not.toHaveBeenCalled();
   });
 

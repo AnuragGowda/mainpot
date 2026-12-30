@@ -121,6 +121,9 @@ async function run() {
   const readComment = (client: SupabaseClient) => client.from("game_feedback").select("confusing").eq("id", feedbackOwn.data.id);
   assert((await readComment(hostA.client)).data?.length === 1, "the author can read their own rating comment");
   await expectDenied(() => readComment(hostB.client), "another player reading a rating comment");
+  const rescore = (client: SupabaseClient) => client.from("game_feedback").update({ score: 2 }).eq("id", feedbackOwn.data.id).select("id");
+  assert((await rescore(hostA.client)).data?.length === 1, "the author can change their score");
+  await expectDenied(() => rescore(hostB.client), "another player changing a score");
   await expectDenied(() => hostA.client.from("game_feedback").insert({
     game_id: gameA.game_id, player_id: hostBInGameA.player_id, score: 4,
   }).select("id"), "another participant's feedback attribution");
