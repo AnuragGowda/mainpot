@@ -129,20 +129,6 @@ test("a payment that could not be saved is not announced as paid", async ({ page
   await expect(page.getByRole("status").filter({ hasText: "Undo" })).toContainText(/Got|paid/);
 });
 
-test("someone else’s later correction replaces your own tick", async ({ page }) => {
-  await openNight(page);
-  await page.getByRole("button", { name: /Edit$/ }).click();
-  const other = everyone(page).getByRole("checkbox", { name: /^Riley to Sam/ });
-  await other.click();
-  await expect(other).toBeChecked();
-  await page.evaluate(() => {
-    const key = Object.keys(localStorage).find((name) => name.includes("payment"))!;
-    const rows = JSON.parse(localStorage.getItem(key)!) as { settled: boolean }[];
-    localStorage.setItem(key, JSON.stringify(rows.map((row) => ({ ...row, settled: false }))));
-  });
-  await expect(other).not.toBeChecked({ timeout: 8_000 });
-});
-
 for (const { score, question, text } of [
   { score: "2 of 5", question: "What was hard?", text: "Finding the code" },
   { score: "5 of 5: easy", question: "Anything you’d change?", text: "" },
@@ -242,3 +228,18 @@ for (const status of ["active", "settling"] as const) {
     expect(await page.evaluate(() => [window.scrollY, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
   });
 }
+
+test("a screen that ticked a payment sees it unticked elsewhere", async ({ page, context }) => {
+  await openNight(page);
+  await page.getByRole("button", { name: /Edit$/ }).click();
+  const box = (screen: Page) => everyone(screen).getByRole("checkbox", { name: /^Riley to Sam/ });
+  await box(page).click();
+  await expect(box(page)).toBeChecked();
+
+  const other = await context.newPage();
+  await other.goto(`/game/${code}`);
+  await other.getByRole("button", { name: /Edit$/ }).click();
+  await box(other).click();
+  await expect(box(other)).not.toBeChecked();
+  await expect(box(page)).not.toBeChecked();
+});

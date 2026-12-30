@@ -33,12 +33,32 @@ export async function approveAll(page: Page) {
   }
 }
 
+/** Wide rooms show the log beside the table; narrow ones open it in a sheet. */
+export async function openLog(page: Page) {
+  if ((page.viewportSize()?.width ?? 0) >= 1024) return page.getByRole("region", { name: "Game log" });
+  await page.getByRole("button", { name: /See log/ }).click();
+  return page.getByRole("dialog", { name: "Game log" });
+}
+
 /** The log holds one line for each confirmed buy-in or rebuy. */
 export async function expectEntries(page: Page, name: string, count: number) {
-  await page.getByRole("button", { name: /See log/ }).click();
-  const log = page.getByRole("dialog", { name: "Game log" });
+  const log = await openLog(page);
   await expect(log.getByRole("listitem").filter({ hasText: new RegExp(`^${name} (bought in|rebought)`) })).toHaveCount(count);
-  await log.getByRole("button", { name: "Close" }).click();
+  const close = log.getByRole("button", { name: "Close" });
+  if (await close.count()) await close.click();
+}
+
+/** A finished game's payments that involve the viewer. */
+export function yourPayment(page: Page, label: string) {
+  return page.getByRole("list", { name: "Your payments" }).getByRole("checkbox", { name: new RegExp(`^${label}`) });
+}
+
+export function allPayments(page: Page) {
+  return page.getByRole("region", { name: "All payments" });
+}
+
+export function title(page: Page) {
+  return page.getByRole("heading", { level: 1 });
 }
 
 /** A player's own confirmed total. */

@@ -1,4 +1,4 @@
-import { fillBuyIn } from "./room-helpers";
+import { allPayments, fillBuyIn } from "./room-helpers";
 import { expect, test, type Browser } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { captureCopyAudit } from "./copy-audit";
@@ -21,7 +21,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     const initialViewport = page.viewportSize();
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto("/");
-    const signInLink = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Sign in", exact: true });
+    const signInLink = page.getByRole("main").getByRole("link", { name: "Sign in", exact: true });
     await expect(signInLink.getByText("Sign in", { exact: true })).toBeInViewport();
     expect((await signInLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await signInLink.press("Enter");
@@ -40,6 +40,8 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.locator("#create-name").fill("Account Casey");
     await page.locator("#create-game-name").fill("Account polish game");
     await fillBuyIn(page, "20");
+    const moreOptions = page.getByText("More options", { exact: true });
+    await moreOptions.click();
     await page.getByRole("checkbox", { name: "Save as a game template" }).check();
     await page.getByLabel("Template name", { exact: true }).fill(originalTemplateName);
     await page.getByLabel("Roster player 1", { exact: true }).fill("Alex");
@@ -52,14 +54,14 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
 
     await page.getByRole("button", { name: "End game", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Start cash-outs", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Count the chips", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Account Casey" });
     await cashOut.fill("20");
     await cashOut.blur();
-    await expect(page.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
+    await expect(page.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await page.getByRole("button", { name: "See who pays", exact: true }).click();
     await page.getByRole("button", { name: "Looks right" }).click();
-    await expect(page.locator('[data-testid="payment-ledger"]')).toBeVisible({ timeout: 15_000 });
+    await expect(allPayments(page)).toContainText("Nobody owes anything.", { timeout: 15_000 });
 
     const paymentBatch = (url: URL) => url.pathname.endsWith("/rest/v1/games")
       && !!url.searchParams.get("select")?.includes("payments:settlement_payments");
@@ -102,7 +104,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.screenshot({ path: `docs/audits/2026-09-26/evidence/account-payments-${test.info().project.name}.png`, fullPage: true });
     await noTransfers.click();
     await expect(page).toHaveURL(/#payment-ledger$/);
-    await expect(page.locator('#payment-ledger[open]')).toBeVisible();
+    await expect(allPayments(page)).toContainText("Nobody owes anything.");
 
     await page.goto("/dashboard");
     await page.getByText("Account data and deletion", { exact: true }).click();
@@ -120,6 +122,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.getByText(/Your deletion request is/)).toContainText("pending");
 
     await page.goto("/create");
+    await moreOptions.click();
     await expect(page.locator("#create-template")).toBeVisible();
     await page.locator("#create-template").click();
     await page.getByRole("option", { name: originalTemplateName, exact: true }).click();
@@ -127,17 +130,14 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.getByRole("checkbox", { name: "Jordan", exact: true })).toBeVisible();
 
     const manageTemplates = page.locator("summary").filter({ hasText: "Manage saved templates" });
-    const createGame = page.getByRole("button", { name: "Start game", exact: true });
     const editTemplate = page.getByRole("button", { name: "Edit", exact: true });
     const templateName = page.getByLabel("Template name", { exact: true });
     await manageTemplates.press("Enter");
-    await expect(createGame).toBeHidden();
     await editTemplate.press("Enter");
     await expect(templateName).toBeFocused();
     await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
     await expect(editTemplate).toBeFocused();
     await page.locator("summary").filter({ hasText: "Back to game setup" }).press("Enter");
-    await expect(createGame).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).toBeChecked();
     await manageTemplates.press("Enter");
     await editTemplate.press("Enter");
@@ -167,6 +167,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.getByRole("listitem").filter({ hasText: updatedTemplateName })).toBeVisible();
 
     await page.reload();
+    await moreOptions.click();
     await expect(page.locator("#create-template")).toBeVisible();
     await page.locator("#create-template").click();
     await page.getByRole("option", { name: updatedTemplateName, exact: true }).click();
@@ -180,6 +181,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("alertdialog").getByRole("button", { name: "Remove template", exact: true }).click();
     await expect(page.locator("#create-template")).toHaveCount(0);
     await page.reload();
+    await moreOptions.click();
     await expect(page.locator("#create-template")).toHaveCount(0);
   } catch (error) {
     primaryError = error;

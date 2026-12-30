@@ -53,7 +53,7 @@ test("with reduced motion the example shows its final state", async ({ page }) =
 
 test("keeps public pages readable at 320px and 200% text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const path of ["/", "/feedback", "/signin", "/privacy", "/terms"]) {
+  for (const path of ["/", "/feedback", "/signin", "/privacy", "/delete-account", "/terms"]) {
     await page.goto(path);
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");

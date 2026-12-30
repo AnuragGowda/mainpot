@@ -1,4 +1,4 @@
-import { approveAll, requests, fillBuyIn } from "./room-helpers";
+import { allPayments, approveAll, fillBuyIn, requests, title, yourPayment } from "./room-helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { writeFile } from "node:fs/promises";
@@ -65,30 +65,25 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
       await input.fill(amount);
       await input.blur();
     }
-    await expect(host.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
+    await expect(host.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await host.getByRole("button", { name: "See who pays", exact: true }).click();
     await host.getByRole("button", { name: "Looks right" }).click();
 
-    const personal = payer.locator('section[aria-labelledby="your-settlement-heading"]');
-    const ledger = payer.locator('[data-testid="payment-ledger"]');
-    await expect(personal.getByRole("heading")).toHaveText("You owe $20");
-    await expect(personal).not.toContainText("Your net result");
-    for (const name of ["Casey", "Taylor"]) {
-      const payment = personal.getByRole("listitem").filter({ hasText: name });
-      await expect(payment.getByText("$10", { exact: true })).toBeVisible();
-      await expect(payment.getByRole("button", { name: `I paid ${name}` })).toBeVisible();
-    }
-    const caseyPayment = personal.getByRole("button", { name: "I paid Casey" });
-    const taylorPayment = personal.getByRole("button", { name: "I paid Taylor" });
-    const unpaid = personal.getByRole("button", { name: /^I paid |paid me$/ });
-    const paymentControls = personal.getByRole("button", { name: /^I paid |paid me$|^Undo/ });
+    const ledger = allPayments(payer);
+    const everyone = ledger.getByRole("list", { name: "Everyone’s payments" });
+    const caseyPayment = yourPayment(payer, "Pay Casey");
+    const taylorPayment = yourPayment(payer, "Pay Taylor");
+    const notice = (page: Page) => page.getByRole("alert").filter({ hasText: /Payment status/ });
+    await expect(title(payer)).toHaveText("You owe $20");
+    for (const payment of [caseyPayment, taylorPayment]) await expect(payment).toContainText("$10");
+    // One payment marked, one open: both kinds must survive a failed read.
     await caseyPayment.click();
-    await expect(personal.getByRole("button", { name: "Undo: $10 from Jordan to Casey" })).toBeVisible();
-    await expect(taylorPayment).toBeVisible();
-    await expect(unpaid).toHaveCount(1);
-    await taylorPayment.click();
-    await expect(personal.getByRole("heading")).toHaveText("You’re all settled");
-    await expect(ledger.locator(":scope > summary")).toContainText("2 of 2 payments marked sent");
+    await expect(caseyPayment).toBeChecked();
+    // Reload so the mark shown is one a status read confirmed.
+    await navigate(payer, "payer confirmed reload", () => payer.reload());
+    await expect(caseyPayment).toBeChecked();
+    await expect(title(payer)).toHaveText("You owe $10");
+    await expect(ledger).toContainText("1 of 2 payments done");
 
     let writesAfterFailure = 0;
     payer.on("request", (request) => {
@@ -101,63 +96,71 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     // A refresh failure after a confirmed response must keep the last record,
     // label it stale, and remove mutation controls.
     await payer.evaluate(() => window.dispatchEvent(new StorageEvent("storage")));
-    await expect(personal.getByRole("alert")).toContainText("Payment status needs refresh");
-    await expect(personal.getByRole("alert")).toContainText("last recorded payment status");
-    await expect(personal.getByRole("listitem").filter({ hasText: "Last recorded as sent" })).toHaveCount(2);
-    await expect(paymentControls).toHaveCount(0);
-    await expect(ledger.locator(":scope > summary")).toContainText("2 of 2 payments marked sent · status needs refresh");
-    await expect(payer.getByTitle(/Mark sent|Reopen payment/)).toHaveCount(0);
+    await expect(notice(payer)).toContainText("Payment status needs refresh");
+    await expect(notice(payer)).toContainText("last recorded payment status");
+    await expect(caseyPayment).toBeChecked();
+    await expect(caseyPayment).toBeDisabled();
+    await expect(taylorPayment).toBeDisabled();
+    await expect(payer.getByRole("button", { name: "I paid Taylor $10" })).toBeDisabled();
+    await ledger.getByRole("button", { name: /See all$/ }).click();
+    await expect(everyone.getByRole("listitem").filter({ hasText: "Last recorded as sent" })).toHaveCount(1);
+    await expect(everyone.getByRole("listitem").filter({ hasText: "Last recorded as unpaid" })).toHaveCount(1);
     await payer.screenshot({ path: test.info().outputPath("payment-status-stale.png"), fullPage: true });
 
     // A reload has no in-memory last read. It must remain unknown, rather than
     // becoming a confidently unpaid $20 debt or a zero-sent ledger.
     await navigate(payer, "payer reload", () => payer.reload());
     setPhase("payer recovery");
-    await expect(personal.getByRole("alert")).toContainText("Payment status unavailable");
-    await expect(personal.getByRole("listitem").filter({ hasText: "Status unavailable" })).toHaveCount(2);
-    await expect(paymentControls).toHaveCount(0);
-    await expect(ledger.locator(":scope > summary")).not.toContainText("0 of 2 payments marked sent");
-    await expect(ledger.locator(":scope > summary")).toContainText("Payment status unavailable");
-    await expect(payer.getByTitle(/Mark sent|Reopen payment/)).toHaveCount(0);
+    await expect(notice(payer)).toContainText("Payment status unavailable");
+    await expect(title(payer)).toHaveText("Your payments");
+    await expect(caseyPayment).toBeDisabled();
+    await expect(taylorPayment).toBeDisabled();
+    await expect(ledger).not.toContainText("of 2 payments done");
+    await ledger.getByRole("button", { name: /See all$/ }).click();
+    await expect(everyone.getByRole("listitem").filter({ hasText: "Status unavailable" })).toHaveCount(2);
 
     await payer.screenshot({ path: test.info().outputPath("payment-status-unavailable.png"), fullPage: true });
     failedReaders.delete(payer);
-    await personal.getByRole("button", { name: "Retry payment status" }).click();
-    await expect(personal.getByRole("heading")).toHaveText("You’re all settled");
-    await expect(ledger.locator(":scope > summary")).toContainText("2 of 2 payments marked sent");
+    await payer.getByRole("button", { name: "Retry payment status" }).click();
+    await expect(caseyPayment).toBeChecked();
+    await expect(taylorPayment).not.toBeChecked();
+    await expect(ledger).toContainText("1 of 2 payments done");
     expect(writesAfterFailure).toBe(0);
+    await taylorPayment.click();
+    await expect(title(payer)).toHaveText("Down $20");
+    await expect(ledger).toContainText("All 2 payments done");
 
     setPhase("recipient failure/resume");
     // Recipient-side refresh failures use the same neutral, non-actionable state.
-    const recipientPersonal = recipient.locator('section[aria-labelledby="your-settlement-heading"]');
-    await expect(recipientPersonal.getByRole("heading")).toHaveText("You’re all settled");
+    await expect(title(recipient)).toHaveText("Up $10");
     failedReaders.add(recipient);
     await recipient.route(paymentStatusRead, paymentReadFailure);
     await recipient.evaluate(() => window.dispatchEvent(new StorageEvent("storage")));
-    await expect(recipientPersonal.getByRole("alert")).toContainText("Payment status needs refresh");
-    // The payer changes the authoritative state while the recipient cannot
+    await expect(notice(recipient)).toContainText("Payment status needs refresh");
+    // The host changes the authoritative state while the recipient cannot
     // read it. Recovery must not depend on another Realtime event or a click.
-    const marked = personal.getByRole("button", { name: "Undo: $10 from Jordan to Taylor" });
-    await expect(marked).toBeVisible();
+    await expect(title(host)).toHaveText("Up $10");
+    await allPayments(host).getByRole("button", { name: /Edit$/ }).click();
+    const marked = allPayments(host).getByRole("checkbox", { name: /^Jordan to Taylor/ });
+    await expect(marked).toBeChecked();
     await marked.click();
-    await expect(taylorPayment).toBeVisible();
-    await expect(unpaid).toHaveCount(1);
-    await expect(recipientPersonal.getByRole("alert")).toContainText("Payment status needs refresh");
+    await expect(marked).not.toBeChecked();
+    await expect(notice(recipient)).toContainText("Payment status needs refresh");
     failedReaders.delete(recipient);
     await recipient.evaluate(() => window.dispatchEvent(new Event("online")));
-    const recipientPayment = recipientPersonal.getByRole("button", { name: "Jordan paid me" });
-    await expect(recipientPersonal.getByRole("heading")).toHaveText("You’re owed $10");
-    await expect(recipientPersonal).not.toContainText("Your net result");
-    await expect(recipientPayment).toBeVisible();
-    await taylorPayment.click();
-    await expect(personal.getByRole("heading")).toHaveText("You’re all settled");
+    const recipientPayment = recipient.getByRole("button", { name: "I got $10 from Jordan" });
+    await expect(title(recipient)).toHaveText("You’re getting $10");
+    await expect(recipientPayment).toBeEnabled();
+    await marked.click();
+    await expect(title(recipient)).toHaveText("Up $10", { timeout: 15_000 });
     failedReaders.add(recipient);
 
     await recipient.evaluate(() => window.dispatchEvent(new StorageEvent("storage")));
-    await expect(recipientPersonal.getByRole("alert")).toContainText("Payment status needs refresh");
+    await expect(notice(recipient)).toContainText("Payment status needs refresh");
     failedReaders.delete(recipient);
     await recipient.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect(recipientPersonal.getByRole("heading")).toHaveText("You’re all settled");
+    await expect(notice(recipient)).toHaveCount(0);
+    await expect(title(recipient)).toHaveText("Up $10");
 
     // Keep this recipient foreground and online while forwarding its Realtime
     // subscription except for payment-table frames. Its next state must come
@@ -182,9 +185,9 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     });
     await navigate(recipient, "recipient reload", () => recipient.reload());
     setPhase("recipient dropped-frame reconciliation");
-    await expect(recipientPersonal.getByRole("heading")).toHaveText("You’re all settled");
+    await expect(title(recipient)).toHaveText("Up $10");
     await expect.poll(() => paymentChannelReady, { timeout: 15_000 }).toBe(true);
-    await expect(marked).toBeVisible();
+    await expect(marked).toBeChecked();
     await marked.click();
     await expect.poll(() => droppedPaymentFrames, { timeout: 15_000 }).toBeGreaterThan(0);
     await expect(recipientPayment).toBeVisible({ timeout: 12_000 });

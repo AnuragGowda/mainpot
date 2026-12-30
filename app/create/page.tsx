@@ -19,6 +19,7 @@ import { classifyProductOpsFailure, trackProductOpsEvent } from "@/lib/product-o
 import { getActiveGames, getPlayerName, getSessionId, setActiveGame, setPlayerName, setTabHint } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { navigateToFreshAppPage } from "@/lib/navigation";
+import { onPageRestored } from "@/lib/restore";
 import {
   TEMPLATE_NAME_MAX_LENGTH,
   lobbyNameKey,
@@ -74,6 +75,10 @@ export default function CreateGamePage() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
   const [creationError, setCreationError] = useState<string | null>(null);
+  useEffect(() => onPageRestored(() => {
+    creationInFlight.current = false;
+    setLoading(false);
+  }), []);
   useEffect(() => {
     setName((current) => current || getPlayerName() || "");
     setReady(true);

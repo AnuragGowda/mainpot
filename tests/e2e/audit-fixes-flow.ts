@@ -1,4 +1,4 @@
-import { players, fillBuyIn } from "./room-helpers";
+import { allPayments, players, fillBuyIn, title } from "./room-helpers";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
 import { createDeviceContext } from "./device-context";
@@ -86,10 +86,11 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     const cashout = resumed.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
     await cashout.fill("20");
     await cashout.blur();
-    await expect(host.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
+    await expect(host.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await resumed.getByRole("button", { name: "See who pays" }).click();
     await resumed.getByRole("button", { name: "Looks right" }).click();
-    await expect(resumed.getByRole("heading", { name: "You’re all settled" })).toBeVisible();
+    await expect(title(resumed)).toHaveText("Even");
+    await expect(allPayments(resumed)).toContainText("Nobody owes anything.");
     await resumed.goto("/dashboard");
     await expect(resumed.getByRole("region", { name: "Your unfinished games" })).toHaveCount(0);
     // An optional endpoint failure must not hide history or the user's profile.
@@ -105,7 +106,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await resumed.getByRole("button", { name: "Retry dashboard" }).click();
     await expect(resumed.getByText("Some dashboard sections are unavailable")).toHaveCount(0);
     await resumed.getByRole("link", { name: "Recovery regression", exact: true }).click();
-    await expect(resumed.getByRole("heading", { name: "You’re all settled" })).toBeVisible();
+    await expect(title(resumed)).toHaveText("Even");
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
     await resumed.goto("/dashboard");
     await resumed.getByText("Account data and deletion", { exact: true }).click();

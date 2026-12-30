@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.mainpot",
+      "sha256_cert_fingerprints": [
+        "DC:0E:56:1C:E9:16:9B:A0:DF:FD:B9:19:CC:E1:A0:32:D6:70:32:89:83:82:2A:7F:C7:F7:D3:1B:E9:FD:48:5A"
+      ]
+    }
+  }
+]
