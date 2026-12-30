@@ -17,7 +17,24 @@ export function createBrowserSupabase(): SupabaseClient | null {
   if (!isSupabaseConfigured || !supabaseUrl || !supabaseAnonKey) {
     return null;
   }
-  return createBrowserClient(supabaseUrl, supabaseAnonKey, { global: { fetch: fetchWithFutureJwtRetry } });
+  const client = createBrowserClient(supabaseUrl, supabaseAnonKey, { global: { fetch: fetchWithFutureJwtRetry } });
+  keepSession(client);
+  return client;
+}
+
+/**
+ * Asks the server to resend the session cookie after this page wrote a new one
+ * (see proxy.ts). Without it a renewal during a game, with no page load after
+ * it, would still expire in seven days.
+ */
+function keepSession(client: SupabaseClient) {
+  if (typeof window === "undefined") return;
+  let seen: string | undefined;
+  client.auth.onAuthStateChange((event, session) => {
+    if ((event !== "SIGNED_IN" && event !== "TOKEN_REFRESHED") || !session || session.access_token === seen) return;
+    seen = session.access_token;
+    void fetch("/", { method: "HEAD", headers: { accept: "text/html" }, cache: "no-store" }).catch(() => undefined);
+  });
 }
 
 let cachedBrowserSupabase: SupabaseClient | null | undefined;
