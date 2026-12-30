@@ -15,7 +15,7 @@ import { linkSessionToUser } from "@/lib/accounts";
 import { cancelAccountDeletion, exportMyAccountData, getAccountDeletionRequest, requestAccountDeletion } from "@/lib/account-data";
 import type { AccountDeletionRequest } from "@/lib/account-data";
 import { getCurrentUser, signOutUser } from "@/lib/auth-client";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatSignedMoney } from "@/lib/format";
 import { getProfileById, isUsernameTaken, updateProfile } from "@/lib/friends";
 import { withinOpenWindow } from "@/lib/game-open";
 import { friendLabel, getIncomingGameInvites, respondToGameInvite, type IncomingGameInviteMetadata } from "@/lib/invites";
@@ -37,7 +37,6 @@ const PAST_GAMES_SHOWN = 5;
 const quiet = "min-h-11 rounded-lg px-2 font-semibold text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-50";
 const smallLink = `${quiet} text-sm underline underline-offset-4`;
 
-const signed = (net: number) => `${net > 0 ? "+" : net < 0 ? "−" : ""}${formatMoney(Math.abs(net))}`;
 const games = (count: number) => `${count} ${count === 1 ? "game" : "games"}`;
 
 /** The line under a past game that can still be paid. */
@@ -53,14 +52,14 @@ function paymentLabel(progress: GameHistory["paymentProgress"]) {
 
 function Results({ stats }: { stats: UserStats }) {
   const { totalPL, moneyIn } = stats;
-  const percent = moneyIn > 0 ? Math.round((totalPL / moneyIn) * 100) : null;
+  const percent = moneyIn ? Math.round((totalPL / moneyIn) * 100) : null;
   const rows: [string, string][] = [
     ["Games", String(stats.gamesPlayed)],
     ["Winning nights", `${stats.winningNights} of ${stats.gamesPlayed}`],
-    ...(stats.bestNight > 0 ? [["Best night", signed(stats.bestNight)] as [string, string]] : []),
+    ...(stats.bestNight > 0 ? [["Best night", formatSignedMoney(stats.bestNight)] as [string, string]] : []),
     ...(stats.timed ? [
       ["Time played", `${stats.timed.hours} ${stats.timed.hours === 1 ? "hour" : "hours"}`] as [string, string],
-      ["Per hour", signed(Math.round(stats.timed.perHour))] as [string, string],
+      ["Per hour", formatSignedMoney(Math.round(stats.timed.perHour))] as [string, string],
     ] : []),
   ];
   return (
@@ -68,7 +67,7 @@ function Results({ stats }: { stats: UserStats }) {
       <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5">
         <span>{totalPL > 0 ? "You’re up" : totalPL < 0 ? "You’re down" : "You’re even"}</span>
         <strong className="text-[2.125rem] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(Math.abs(totalPL))}</strong>
-        {percent === null ? null : (
+        {percent === null || moneyIn === null ? null : (
           <span className="w-full text-sm text-gray-600">{percent < 0 ? "−" : ""}{Math.abs(percent)}% return on {formatMoney(moneyIn)} in</span>
         )}
       </div>
@@ -99,7 +98,7 @@ function Leaderboard({ you, friends }: { you: { name: string; totalPL: number; g
             <strong className="block text-lg font-semibold"><bdi>{row.name}</bdi>{row.you ? " (you)" : ""}</strong>
             <span className="block text-sm text-gray-600">{games(row.gamesPlayed)}</span>
           </span>
-          <span className="font-semibold tabular-nums">{signed(row.totalPL)}</span>
+          <span className="shrink-0 font-semibold tabular-nums">{formatSignedMoney(row.totalPL)}</span>
         </li>
       ))}
     </ol>
@@ -116,7 +115,7 @@ function PastGame({ game, onRetry }: { game: GameHistory; onRetry: () => void })
             {game.date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(game.date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}, {game.playerCount} {game.playerCount === 1 ? "player" : "players"}
           </span>
         </span>
-        <span className="font-semibold tabular-nums">{signed(game.netResult)}</span>
+        <span className="shrink-0 font-semibold tabular-nums">{formatSignedMoney(game.netResult)}</span>
       </Link>
       {canStillBePaid(game) ? (
         <div role="group" aria-label={`Payment status for ${game.gameName}`} tabIndex={-1} className="flex flex-wrap items-center gap-x-2 text-sm text-gray-600">
