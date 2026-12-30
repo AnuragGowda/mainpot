@@ -1,0 +1,190 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { BuyIn, CashOut, Game, Player } from "../../lib/types";
+
+const code = "END234";
+const gameId = "night-end";
+const DAY = 24 * 60 * 60 * 1000;
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+/** A table kept on this device: everyone put in $20 and finished with `chips`. */
+async function openNight(page: Page, {
+  as = "Maya", status = "ended" as Game["status"], age = 0,
+  chips = { Maya: 40, Sam: 30, Jordan: 0, Riley: 10 } as Record<string, number>,
+} = {}) {
+  const at = new Date(Date.now() - age).toISOString();
+  const names = Object.keys(chips);
+  const game: Game = {
+    id: gameId, code, name: "Friday Night", host_name: names[0], host_session_id: "seat-0", host_user_id: null,
+    host_is_anonymous: false, buy_in_amount: 20, status, created_at: at, expires_at: null,
+    ended_at: status === "ended" ? at : null, settlement_mode: status === "ended" ? "min" : null,
+  };
+  const players: Player[] = names.map((name, index) => ({
+    id: String(index), game_id: gameId, name, joined_at: at, is_host: index === 0, left_at: null,
+    session_id: `seat-${index}`, user_id: null,
+  }));
+  const buyIns: BuyIn[] = players.map(({ id }) => ({
+    id: `entry-${id}`, game_id: gameId, player_id: id, amount: 20, type: "buy_in", verified: true,
+    fronted_by_player_id: null, created_at: at,
+  }));
+  const cashOuts: CashOut[] = status === "active" ? [] : players.map(({ id, name }) => (
+    { id: `out-${id}`, game_id: gameId, player_id: id, amount: chips[name], created_at: at }
+  ));
+  await page.addInitScript(({ store, session, key }) => {
+    if (location.pathname === key && !localStorage.getItem("ante_store")) {
+      localStorage.setItem("ante_store", JSON.stringify(store));
+      localStorage.setItem("ante_session_id", session);
+    }
+  }, {
+    store: { games: [game], players, buyIns, earlyCashOuts: [], cashOuts, events: [], feedback: [] },
+    session: `seat-${names.indexOf(as)}`,
+    key: `/game/${code}`,
+  });
+  await page.goto(`/game/${code}`);
+  // The wait before the payments can be tapped away.
+  const working = page.getByText("Working out who pays who");
+  if (status === "ended" && age < 2 * DAY) {
+    await working.click();
+    await expect(working).toHaveCount(0);
+  }
+}
+
+const title = (page: Page) => page.getByRole("heading", { level: 1 });
+const mine = (page: Page) => page.getByRole("list", { name: "Your payments" });
+const everyone = (page: Page) => page.getByRole("list", { name: "Everyone’s payments" });
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!));
+
+for (const { as, owes, next, row, result } of [
+  { as: "Jordan", owes: "You owe $20", next: "I paid Maya $20", row: /^Pay Maya/, result: "Down $20" },
+  { as: "Sam", owes: "You’re getting $10", next: "I got $10 from Riley", row: /^From Riley/, result: "Up $10" },
+]) {
+  test(`${as} marks, undoes and unticks a payment before the result shows`, async ({ page }) => {
+    await openNight(page, { as });
+    await expect(title(page)).toHaveText(owes);
+    await expect(page.getByRole("region", { name: "Feedback" })).toHaveCount(0);
+    const box = mine(page).getByRole("checkbox", { name: row });
+
+    await page.getByRole("button", { name: next }).click();
+    await expect(box).toBeChecked();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(box).not.toBeChecked();
+
+    await box.click();
+    await expect(box).toBeChecked();
+    // Unticked before the end screen takes over.
+    await box.click();
+    await expect(box).not.toBeChecked();
+    await expect(page.getByText("0 of 2 payments done")).toBeVisible();
+
+    await page.getByRole("button", { name: next }).click();
+    await expect(title(page)).toHaveText(result);
+    await expect(page.getByText("1 of 2 payments done")).toBeVisible();
+    await page.reload();
+    await expect(title(page)).toHaveText(result);
+  });
+}
+
+test("the host ticks and unticks anyone’s payment, then ticks all", async ({ page }) => {
+  await openNight(page);
+  await expect(title(page)).toHaveText("You’re getting $20");
+  await page.getByRole("button", { name: /Edit$/ }).click();
+  const other = everyone(page).getByRole("checkbox", { name: /^Riley to Sam/ });
+  await other.click();
+  await expect(other).toBeChecked();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(other).not.toBeChecked();
+  await other.click();
+  await expect(other).toBeChecked();
+  await other.click();
+  await expect(other).not.toBeChecked();
+  // Someone else's payments never open the host's own result.
+  await expect(title(page)).toHaveText("You’re getting $20");
+
+  await page.getByRole("button", { name: "Tick all" }).click();
+  await expect(title(page)).toHaveText("Up $20");
+  await expect(page.getByText("All 2 payments done")).toBeVisible();
+});
+
+for (const { score, question, text } of [
+  { score: "2 of 5", question: "What was hard?", text: "Finding the code" },
+  { score: "5 of 5: easy", question: "Anything you’d change?", text: "" },
+]) {
+  test(`a ${score.slice(0, 1)} saves at once and asks “${question}”`, async ({ page }) => {
+    await openNight(page, { as: "Jordan" });
+    await page.getByRole("button", { name: "I paid Maya $20" }).click();
+    const card = page.getByRole("region", { name: "Feedback" });
+    await card.getByRole("button", { name: score }).click();
+    const field = card.getByRole("textbox", { name: question });
+    await expect(field).toBeVisible();
+    expect((await stored(page)).feedback).toHaveLength(1);
+    if (text) {
+      await field.fill(text);
+      await card.getByRole("button", { name: "Send" }).click();
+    } else {
+      await card.getByRole("button", { name: "Skip" }).click();
+    }
+    await expect(card).toContainText("Thanks, that helps.");
+    const { feedback } = await stored(page);
+    expect(feedback).toHaveLength(1);
+    expect(feedback[0].confusing ?? "").toBe(text);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Feedback" })).toHaveCount(0);
+  });
+}
+
+test("after 48 hours unmarked payments read Not marked and can still be marked", async ({ page }) => {
+  await openNight(page, { as: "Jordan", age: 3 * DAY });
+  const box = mine(page).getByRole("checkbox", { name: /^Pay Maya/ });
+  await expect(box).toContainText("Not marked");
+  await expect(page.getByText(/The game closes/)).toHaveCount(0);
+  await box.click();
+  await expect(box).toBeChecked();
+});
+
+test("a $5 difference is split to the cent without changing anyone’s count", async ({ page }) => {
+  await openNight(page, { status: "settling", chips: { Maya: 31, Sam: 27, Jordan: 27, Riley: 0 } });
+  const card = page.getByRole("region", { name: "The count does not add up" });
+  await expect(card).toContainText("$5 too much");
+  await expect(card).toContainText("Recount the stacks, or split it.");
+  await card.getByRole("button", { name: "Split the $5" }).click();
+  const sheet = page.getByRole("dialog", { name: "Split the $5" });
+  const shares = await sheet.getByRole("listitem").locator("span:last-child").allTextContents();
+  const cents = shares.map((share) => Math.round(Number(share.replace(/[^\d.]/g, "")) * 100));
+  expect(cents).toHaveLength(3);
+  expect(cents.reduce((total, share) => total + share, 0)).toBe(500);
+  await sheet.getByRole("button", { name: "Split it" }).click();
+  await expect(page.getByRole("button", { name: "See who pays" })).toBeEnabled();
+  expect((await stored(page)).cashOuts.map((row: CashOut) => row.amount)).toEqual([31, 27, 27, 0]);
+});
+
+test("a forgotten rebuy is added at the count and the typed counts stay", async ({ page }) => {
+  await openNight(page, { status: "settling", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 30 } });
+  const card = page.getByRole("region", { name: "The count does not add up" });
+  await expect(card).toContainText("$20 too much");
+  await expect(card).toContainText("Did someone forget a rebuy?");
+  await card.getByRole("button", { name: "Add a rebuy" }).click();
+  await page.getByRole("dialog", { name: "Who forgot a rebuy?" }).getByRole("button", { name: /^Jordan/ }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("spinbutton", { name: "Cash-out amount for Riley" })).toHaveValue("30");
+  await expect(page.getByRole("button", { name: "See who pays" })).toBeEnabled();
+  const { buyIns, events } = await stored(page);
+  expect(buyIns.filter((entry: BuyIn) => entry.player_id === "2")).toHaveLength(2);
+  expect(events.length).toBeGreaterThan(0);
+});
+
+for (const status of ["active", "settling"] as const) {
+  test(`with 14 players only the list scrolls while the game is ${status}`, async ({ page }) => {
+    const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`Player ${index + 1}`, 20]));
+    await openNight(page, { as: "Player 1", status, chips });
+    const bottom = page.getByRole("button", { name: status === "active" ? "End game" : "See who pays" });
+    const heading = title(page);
+    const before = [await heading.boundingBox(), await bottom.boundingBox()];
+    await expect(bottom).toBeInViewport();
+    const list = page.locator("[data-room-scroll]");
+    await list.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(page.getByRole("listitem").filter({ hasText: "Player 14" }).first()).toBeInViewport();
+    expect([await heading.boundingBox(), await bottom.boundingBox()]).toEqual(before);
+    expect(await page.evaluate(() => [window.scrollY, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
+  });
+}

@@ -371,11 +371,12 @@ function GameRoom({ code }: { code: string }) {
   const requests = isHost ? snapshot?.buyIns.filter((entry) => !entry.verified && !declining.has(entry.id)) ?? [] : [];
 
   useEffect(() => {
-    if (focusRequestedCashOut.current && hasRequestedCashOut) {
+    // Waits for the sheet to close, which would otherwise take focus back.
+    if (focusRequestedCashOut.current && hasRequestedCashOut && !sheet) {
       focusRequestedCashOut.current = false;
       document.getElementById("early-cash-out-waiting")?.focus();
     }
-  }, [hasRequestedCashOut]);
+  }, [hasRequestedCashOut, sheet]);
 
   useEffect(() => {
     currentPlayerRef.current = Boolean(currentPlayer);
@@ -823,7 +824,8 @@ function GameRoom({ code }: { code: string }) {
       <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
       <div className="flex min-h-0 flex-1 gap-10">
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="shrink-0 px-5 pt-4 pb-2">
+          {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
+          <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-[20px] pt-4 pb-2">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <h1 id="active-table-heading" tabIndex={-1} className="app-display-title min-w-0 wrap-anywhere text-[1.75rem]">{game.name}</h1>
               {isHost ? (
@@ -840,7 +842,7 @@ function GameRoom({ code }: { code: string }) {
             {localMode ? <p className="text-sm text-gray-600">Saved on this device. Live sync is off.</p> : null}
           </header>
 
-          <div data-room-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+          <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-[20px] pb-4">
             {shortcutMissing && (
               <p role="status" className="mb-3 text-sm text-gray-700">
                 This browser couldn’t save a shortcut. Bookmark this page to reopen the table here.
@@ -899,7 +901,7 @@ function GameRoom({ code }: { code: string }) {
             <PwaInstallCard gameCode={game.code} />
           </div>
 
-          <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+          <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-[20px] pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
             <div role="status">
               {undoable ? (
                 <div className="mb-2 flex min-h-[50px] items-center justify-between gap-3 rounded-xl bg-gray-950 pr-1.5 pl-4 text-white">

@@ -48,3 +48,9 @@ export async function addForSeat(page: Page, name: string, amount: string) {
   await sheet.getByRole("button", { name: "Add", exact: true }).click();
   await expect(sheet).toHaveCount(0);
 }
+
+/** The buy-in is a row of amounts; any other figure is typed under "Other". */
+export async function fillBuyIn(page: Page, amount: string) {
+  await page.getByRole("button", { name: "Other", exact: true }).click();
+  await page.locator("#create-buy-in").fill(amount);
+}
