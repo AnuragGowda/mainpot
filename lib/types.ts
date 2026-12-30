@@ -119,6 +119,7 @@ export type GameEventType =
   | "early_cash_out_locked"
   | "cash_out_updated"
   | "game_settling"
+  | "game_resumed"
   | "game_finalized"
   | "discrepancy_allocated"
   | "host_returned_to_create";

@@ -1,0 +1,120 @@
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const cli = process.platform === "win32" ? "supabase.cmd" : "supabase";
+const workdir = process.env.SUPABASE_WORKDIR;
+const expected = process.env.SUPABASE_EXPECTED_API_URL;
+const status = JSON.parse(execFileSync(cli, [...(workdir ? ["--workdir", workdir] : []), "status", "--output", "json"], { encoding: "utf8" }));
+const url = status.API_URL, anon = status.PUBLISHABLE_KEY ?? status.ANON_KEY, service = status.SERVICE_ROLE_KEY;
+if (url !== "http://127.0.0.1:55321" || expected !== url || !anon || !service) throw new Error("Back-to-game checks require the disposable mainpot-e2e stack.");
+const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
+const games: string[] = [], users: string[] = [];
+const assert: (ok: unknown, message: string) => asserts ok = (ok, message) => { if (!ok) throw new Error(`Assertion failed: ${message}`); };
+const anonymous = createClient(url, anon, { auth: { autoRefreshToken: false, persistSession: false } });
+async function user(label: string) {
+  const email = `resume-${label}-${randomUUID()}@example.test`, password = `Resume-${randomUUID()}`;
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !data.user) throw error ?? new Error("Could not create fixture user");
+  users.push(data.user.id);
+  const client = createClient(url, anon, { auth: { autoRefreshToken: false, persistSession: false } });
+  const signedIn = await client.auth.signInWithPassword({ email, password });
+  if (signedIn.error) throw signedIn.error;
+  return client;
+}
+async function ok<T>(work: PromiseLike<{ data: T; error: unknown }>) {
+  const { data, error } = await work;
+  if (error) throw error;
+  return data as NonNullable<T>;
+}
+
+async function run() {
+  const host = await user("host"), guest = await user("guest"), outsider = await user("outsider");
+  const end = (gameId: string) => host.rpc("start_settlement_guarded", { input_game_id: gameId });
+  const resume = (gameId: string, client: SupabaseClient = host) => client.rpc("resume_game_guarded", { input_game_id: gameId });
+  const finalize = (gameId: string) => host.rpc("finalize_settlement_guarded", { input_game_id: gameId, input_mode: "min", input_bank_player_id: null });
+  const count = (gameId: string, playerId: string, amount: number, key: string = randomUUID()) =>
+    host.rpc("save_cash_out", { input_game_id: gameId, input_player_id: playerId, input_amount: amount, input_operation_key: key });
+  const buyIn = async (gameId: string, playerId: string, amount: number) => {
+    const rows = await ok(host.rpc("create_buy_in_idempotent", { input_game_id: gameId, input_player_id: playerId, input_amount: amount, input_type: "rebuy", input_fronted_by_player_id: null, input_operation_key: randomUUID() }));
+    return (rows as { id: string }[])[0].id;
+  };
+  const counts = async (gameId: string) => Object.fromEntries((await ok(admin.from("cash_outs").select("player_id,amount").eq("game_id", gameId))).map((row) => [row.player_id, Number(row.amount)]));
+  const status = async (gameId: string) => (await ok(admin.from("games").select("status,ended_at,discrepancy_allocation").eq("id", gameId).single()));
+  const events = async (gameId: string, type: string) => (await ok(admin.from("game_events").select("id").eq("game_id", gameId).eq("event_type", type))).length;
+
+  async function table(label: string, hostIsPlaying = true) {
+    const gameCode = Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 30)]).join("");
+    const rows = await ok(host.rpc("create_game_guarded", { input_code: gameCode, input_game_name: label, input_host_name: "Sam", input_buy_in: 20, input_session_id: randomUUID(), input_host_is_playing: hostIsPlaying }));
+    const { game_id: gameId, player_id: hostId } = (rows as { game_id: string; player_id: string }[])[0];
+    games.push(gameId);
+    const seat = await ok(guest.rpc("join_game_guarded", { input_code: gameCode, input_player_name: "Guest", input_session_id: randomUUID() }));
+    const guestId = (seat as { player_id: string }[])[0].player_id;
+    for (const pending of await ok(admin.from("buy_ins").select("id").eq("game_id", gameId).eq("verified", false))) {
+      await ok(host.rpc("apply_host_buy_in_action", { input_buy_in_id: pending.id, input_action: "verify" }));
+    }
+    await ok(end(gameId));
+    const key = randomUUID();
+    if (hostIsPlaying) await ok(count(gameId, hostId, 15));
+    await ok(count(gameId, guestId, 25, key));
+    return { gameId, hostId, guestId, key };
+  }
+
+  const main = await table("Back to game");
+  assert((await resume(main.gameId, guest)).error, "a player cannot go back");
+  assert((await resume(main.gameId, outsider)).error, "an outsider cannot go back");
+  assert((await resume(main.gameId, anonymous)).error, "anon cannot go back");
+  assert((await status(main.gameId)).status === "settling", "refused calls leave counting open");
+  await ok(host.rpc("save_discrepancy_allocation_guarded", { input_game_id: main.gameId, input_allocation: { method: "proportional", amount: 0, player_ids: [], player_allocations: [] } }));
+
+  const twice = await Promise.all([resume(main.gameId), resume(main.gameId)]);
+  assert(twice.every((result) => !result.error), "a double call succeeds");
+  const reopened = await status(main.gameId);
+  assert(reopened.status === "active" && reopened.ended_at === null && reopened.discrepancy_allocation === null, "the game is active again with no stale decision");
+  assert(await events(main.gameId, "game_resumed") === 1, "one activity entry for a double call");
+  assert(Object.keys(await counts(main.gameId)).length === 0, "no cash-outs sit in the active ledger");
+
+  const added = await buyIn(main.gameId, main.guestId, 10);
+  await ok(host.rpc("correct_buy_in_as_host", { input_buy_in_id: added, input_amount: 12, input_operation_key: randomUUID() }));
+  const removed = await buyIn(main.gameId, main.guestId, 99);
+  await ok(host.rpc("apply_host_buy_in_action", { input_buy_in_id: removed, input_action: "remove" }));
+  await ok(end(main.gameId));
+  const restored = await counts(main.gameId);
+  assert(restored[main.hostId] === 15 && restored[main.guestId] === 25, "typed counts come back");
+  await ok(count(main.gameId, main.guestId, 25, main.key));
+  assert(await events(main.gameId, "cash_out_updated") === 2, "an old retry is still recognised");
+  assert((await finalize(main.gameId)).error, "the added rebuy is counted against the chips");
+  await ok(count(main.gameId, main.guestId, 37));
+  await ok(finalize(main.gameId));
+  assert((await resume(main.gameId)).error && (await status(main.gameId)).status === "ended", "a finalized game stays closed");
+
+  const observer = await table("Observer host", false);
+  await ok(resume(observer.gameId));
+  await buyIn(observer.gameId, observer.hostId, 20);
+  await ok(end(observer.gameId));
+  assert(!(observer.hostId in await counts(observer.gameId)), "the automatic host zero is not restored once they play");
+
+  const early = await table("Early exit after going back");
+  await ok(resume(early.gameId));
+  const request = await ok(host.rpc("request_early_cash_out", { input_game_id: early.gameId, input_player_id: early.guestId, input_cash_out_amount: 30, input_session_id: randomUUID() }));
+  await ok(host.rpc("approve_early_cash_out", { input_early_cash_out_id: (request as { id: string }).id }));
+  await ok(end(early.gameId));
+  assert((await counts(early.gameId))[early.guestId] === 30, "the early exit replaces the old count");
+  await ok(resume(early.gameId));
+  assert((await counts(early.gameId))[early.guestId] === 30, "a locked early exit stays in the ledger");
+
+  const gone = await table("Removal after going back");
+  await ok(resume(gone.gameId));
+  await ok(host.rpc("remove_player_guarded", { input_game_id: gone.gameId, input_player_id: gone.guestId }));
+  await ok(end(gone.gameId));
+  assert(Object.keys(await counts(gone.gameId)).join() === gone.hostId, "a removed player's count goes with them");
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const race = await table(`Race ${attempt}`);
+    const [back, locked] = await Promise.all([resume(race.gameId), finalize(race.gameId)]);
+    assert(Boolean(back.error) !== Boolean(locked.error), "exactly one of going back and finalizing wins");
+    assert((await status(race.gameId)).status === (back.error ? "ended" : "active"), "the winner decides the phase");
+  }
+  console.log("✓ only the host can go back to the game, counts survive, and finalized games stay closed");
+}
+try { await run(); } finally { for (const id of games) await admin.from("games").delete().eq("id", id); for (const id of users) await admin.auth.admin.deleteUser(id); }

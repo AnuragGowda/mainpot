@@ -171,6 +171,8 @@ interface LocalStore {
   players: Player[];
   buyIns: BuyIn[];
   cashOuts: CashOut[];
+  /** Typed chip counts set aside while the host is back in the game. */
+  heldCashOuts: CashOut[];
   earlyCashOuts: EarlyCashOut[];
   events: GameEvent[];
   feedback: GameFeedback[];
@@ -179,7 +181,7 @@ interface LocalStore {
 const subscribers = new Map<string, Set<(snapshot: GameSnapshot) => void>>();
 
 function emptyStore(): LocalStore {
-  return { games: [], players: [], buyIns: [], cashOuts: [], earlyCashOuts: [], events: [], feedback: [] };
+  return { games: [], players: [], buyIns: [], cashOuts: [], heldCashOuts: [], earlyCashOuts: [], events: [], feedback: [] };
 }
 
 function loadStore(): LocalStore {
@@ -195,7 +197,7 @@ function loadStore(): LocalStore {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error("Invalid saved ledger.");
     }
-    for (const key of ["games", "players", "buyIns", "cashOuts", "earlyCashOuts", "events", "feedback"] as const) {
+    for (const key of ["games", "players", "buyIns", "cashOuts", "heldCashOuts", "earlyCashOuts", "events", "feedback"] as const) {
       if (parsed[key] !== undefined && !Array.isArray(parsed[key])) {
         throw new Error("Invalid saved ledger.");
       }
@@ -205,6 +207,7 @@ function loadStore(): LocalStore {
       players: parsed.players ?? [],
       buyIns: parsed.buyIns ?? [],
       cashOuts: parsed.cashOuts ?? [],
+      heldCashOuts: parsed.heldCashOuts ?? [],
       earlyCashOuts: parsed.earlyCashOuts ?? [],
       events: parsed.events ?? [],
       feedback: parsed.feedback ?? [],
@@ -1262,6 +1265,13 @@ async function updateCashOutLocal(
 async function endGameLocal(gameId: string): Promise<void> {
   const store = loadStore();
   const game = requireLocalGameStatus(store, gameId, "active");
+  const held = store.heldCashOuts.filter((row) => row.game_id === gameId);
+  store.heldCashOuts = store.heldCashOuts.filter((row) => row.game_id !== gameId);
+  // A removed player or an early exit since going back supersedes the old count.
+  store.cashOuts.push(...held.filter((row) =>
+    store.players.some((player) => player.id === row.player_id)
+    && !store.cashOuts.some((cashOut) => cashOut.game_id === gameId && cashOut.player_id === row.player_id)
+  ));
   const host = store.players.find(
     (player) => player.game_id === gameId && player.is_host && !player.left_at,
   );
@@ -1286,6 +1296,29 @@ async function endGameLocal(gameId: string): Promise<void> {
     actorPlayerId: currentLocalPlayerId(store, gameId),
     createdAt: game.ended_at,
   });
+  persistStore(store);
+  emitSnapshot(gameId, store);
+}
+
+async function resumeGameLocal(gameId: string): Promise<void> {
+  const store = loadStore();
+  const game = store.games.find((item) => item.id === gameId);
+  if (!game) throw new Error("Game not found.");
+  const actorPlayerId = currentLocalPlayerId(store, gameId);
+  const host = store.players.find((player) => player.id === actorPlayerId && player.is_host && !player.left_at);
+  if (!host) throw new Error("Only the host can go back to the game.");
+  if (game.status === "active") return;
+  requireLocalGameStatus(store, gameId, "settling");
+  const hostBoughtIn = store.buyIns.some((buyIn) => buyIn.game_id === gameId && buyIn.player_id === host.id);
+  const taken = store.cashOuts.filter((row) =>
+    row.game_id === gameId && !lockedEarlyCashOutForPlayer(store, gameId, row.player_id)
+  );
+  store.cashOuts = store.cashOuts.filter((row) => !taken.includes(row));
+  store.heldCashOuts.push(...taken.filter((row) => row.player_id !== host.id || row.amount !== 0 || hostBoughtIn));
+  game.status = "active";
+  game.ended_at = null;
+  game.discrepancy_allocation = null;
+  addLocalEvent(store, { gameId, eventType: "game_resumed", actorPlayerId: host.id });
   persistStore(store);
   emitSnapshot(gameId, store);
 }
@@ -1981,6 +2014,15 @@ async function endGameSupabase(gameId: string): Promise<void> {
   if (error) throw error;
 }
 
+async function resumeGameSupabase(gameId: string): Promise<void> {
+  const { client } = await ensureSupabaseReady();
+  const { error } = await client.rpc("resume_game_guarded", { input_game_id: gameId });
+  if (error?.code === "PGRST202") {
+    throw new Error("Update this game database to go back to the game.");
+  }
+  if (error) throw error;
+}
+
 async function markEndedSupabase(gameId: string, plan?: FinalSettlementPlan): Promise<void> {
   const { client } = await ensureSupabaseReady();
   const normalizedPlan = normalizedSettlementPlan(plan);
@@ -2436,6 +2478,10 @@ export async function endGame(gameId: string): Promise<void> {
   await (localStorageMode ? endGameLocal(gameId) : endGameSupabase(gameId));
   trackProductOpsEvent("game.entered_settling", { storage_mode: localStorageMode ? "local_storage" : "supabase" }, gameId);
   if (!localStorageMode) dispatchGamePush(gameId, "game_settling");
+}
+
+export async function resumeGame(gameId: string): Promise<void> {
+  return usingLocalStorage() ? resumeGameLocal(gameId) : resumeGameSupabase(gameId);
 }
 
 export async function markEnded(gameId: string, plan?: FinalSettlementPlan): Promise<void> {

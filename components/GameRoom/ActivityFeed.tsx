@@ -161,6 +161,8 @@ function eventDisplay(
       return { text: `${playerName} cashed out`, amount };
     case "game_settling":
       return { text: `${actor} closed the table for settlement`, amount: null };
+    case "game_resumed":
+      return { text: `${actor} went back to the game`, amount: null };
     case "game_finalized":
       return { text: `${actor} finalized the game`, amount: null };
     case "host_returned_to_create":

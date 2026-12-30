@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/components/ui/Toast";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import EarlyCashOuts from "@/components/GameRoom/EarlyCashOuts";
-import { addCashOut, markEnded, saveDiscrepancyAllocation, usingLocalStorage } from "@/lib/data";
+import { addCashOut, markEnded, resumeGame, saveDiscrepancyAllocation, usingLocalStorage } from "@/lib/data";
 import { formatCurrency, round2 } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
@@ -159,6 +159,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     defaultBankId(snapshot.players)
   );
   const [finalizing, setFinalizing] = useState(false);
+  const [resuming, setResuming] = useState(false);
   const [allocationMethod, setAllocationMethod] = useState<DiscrepancyAllocationMethod>(
     snapshot.game.discrepancy_allocation?.method ?? "proportional"
   );
@@ -514,6 +515,18 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     }
   }
 
+  async function handleResume() {
+    setResuming(true);
+    try {
+      await resumeGame(snapshot.game.id);
+      await onRefresh?.();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to go back to the game.", "error");
+    } finally {
+      setResuming(false);
+    }
+  }
+
   async function handleAllocationContinue() {
     if (!allocationValid) return;
     setAllocationSaving(true);
@@ -670,6 +683,11 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           />
 
           {guestExpiryNotice}
+          {isHost ? (
+            <Button variant="secondary" className="h-auto min-h-11 py-2" onClick={handleResume} loading={resuming}>
+              Back to game
+            </Button>
+          ) : null}
           {startAnotherTableAction}
           {isHost ? (
             <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} fixed inset-x-0 bottom-0 z-20 border-t border-(--ante-border) bg-(--ante-surface) pt-2 backdrop-blur`}>
