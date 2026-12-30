@@ -2354,10 +2354,19 @@ export async function withdrawBuyIn(buyInId: string): Promise<void> {
   return removeBuyInLocal(buyInId, true);
 }
 
+// A read that overlaps an approval may be older than it, and would put the card back.
+let approvalsSent = 0;
+let approving: Promise<unknown> | null = null;
+
 export async function verifyBuyIn(buyInId: string): Promise<void> {
-  return usingLocalStorage()
-    ? verifyBuyInLocal(buyInId)
-    : verifyBuyInSupabase(buyInId);
+  if (usingLocalStorage()) return verifyBuyInLocal(buyInId);
+  approvalsSent++;
+  const sent = verifyBuyInSupabase(buyInId);
+  const settled: Promise<unknown> = Promise.allSettled([approving, sent]).then(() => {
+    if (approving === settled) approving = null;
+  });
+  approving = settled;
+  return sent;
 }
 
 export async function updateBuyIn(
@@ -2479,7 +2488,11 @@ export async function saveDiscrepancyAllocation(
 }
 
 export async function getGameSnapshot(gameId: string): Promise<GameSnapshot> {
-  return usingLocalStorage()
-    ? getGameSnapshotLocal(gameId)
-    : getGameSnapshotSupabase(gameId);
+  if (usingLocalStorage()) return getGameSnapshotLocal(gameId);
+  for (;;) {
+    if (approving) await approving;
+    const sentBefore = approvalsSent;
+    const snapshot = await getGameSnapshotSupabase(gameId);
+    if (approvalsSent === sentBefore) return snapshot;
+  }
 }
