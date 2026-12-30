@@ -17,6 +17,7 @@ export default defineConfig({
     ? "**/realtime.spec.ts"
     : [
         "**/smoke.spec.ts",
+        "**/home-arrival.spec.ts",
         "**/entry-ux.spec.ts",
         "**/design-regression.spec.ts",
         "**/room.spec.ts",

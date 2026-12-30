@@ -9,8 +9,8 @@ type Character = ReturnType<typeof createAce>;
 
 interface AceProps {
   pose?: AcePose;
-  /** How it arrives: walking in from the right, or acting out "won" and "lost". */
-  entrance?: "walk" | "react";
+  /** How it arrives: after the rest of its section, walking in or popping up; or acting out "won" and "lost". */
+  entrance?: "walk" | "pop" | "react";
   /** A tap plays a jump, or replays the reaction. */
   tappable?: boolean;
   /** Read by screen readers. Without it the character is decoration. */
@@ -18,8 +18,12 @@ interface AceProps {
   className?: string;
 }
 
-function arrive(ace: Character, pose: AcePose, entrance: AceProps["entrance"]) {
-  if (entrance === "walk") return void ace.walk();
+function arrive(element: SVGSVGElement, ace: Character, pose: AcePose, entrance: AceProps["entrance"]) {
+  if (entrance === "walk" || entrance === "pop") {
+    const rest = element.closest("section")?.getAnimations?.({ subtree: true })
+      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity) ?? [];
+    return void ace.arrive(entrance === "walk", Promise.allSettled(rest.map((animation) => animation.finished)));
+  }
   if (entrance === "react" && (pose === "won" || pose === "lost")) {
     ace.set("neutral");
     window.setTimeout(() => void (pose === "won" ? ace.win() : ace.lose()), 350);
@@ -47,7 +51,7 @@ export default function Ace({ pose = "neutral", entrance, tappable = false, labe
     void import("./ace/animate").then(({ createAce }) => {
       if (cancelled) return;
       character.current = createAce(element, wanted.current, () => !offScreen.current && !document.hidden);
-      arrive(character.current, wanted.current, entrance);
+      arrive(element, character.current, wanted.current, entrance);
     });
     return () => {
       cancelled = true;
