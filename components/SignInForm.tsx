@@ -55,7 +55,9 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedNext = params.get("next");
-    if (!nextPath && requestedNext?.startsWith("/") && !requestedNext.startsWith("//")) {
+    // Resolved as the browser would, since a backslash or tab can leave the site.
+    if (!nextPath && requestedNext?.startsWith("/")
+      && new URL(requestedNext, window.location.origin).origin === window.location.origin) {
       setNext(requestedNext);
     }
     if (params.get("error")) setAuthError("Sign-in could not be completed. Please try again.");

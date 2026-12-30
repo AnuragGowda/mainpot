@@ -305,3 +305,23 @@ for (const [kind, logoutStatus] of [["normal", 200], ["local-only", 500]] as con
     expect((await context.cookies()).filter((cookie) => cookie.name.startsWith(name) && cookie.value)).toEqual([]);
   });
 }
+
+for (const next of ["/%5Cevil.invalid", "/%09/evil.invalid", "//evil.invalid"]) {
+  test(`sign-in does not leave the site for next=${next}`, async ({ page, context, baseURL }) => {
+    const user = { ...guestUser, is_anonymous: false, email: "fixture@example.invalid" };
+    await context.addCookies([{
+      name: `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`,
+      value: `base64-${encode({ ...fixtureSession(), user })}`,
+      url: baseURL!,
+    }]);
+    await context.route(`${fixtureApi.origin}/**`, (route) => route.fulfill({
+      headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: new URL(route.request().url()).pathname === "/auth/v1/user" ? user : [],
+    }));
+    await context.route("https://evil.invalid/**", (route) => route.fulfill({ body: "elsewhere" }));
+    await page.goto(`/signin?account_recovery=expired&next=${next}`);
+    await page.getByRole("button", { name: "Continue to your account" }).click();
+    await expect(page).not.toHaveURL(/\/signin/, { timeout: 30_000 });
+    expect(new URL(page.url()).origin).toBe(new URL(baseURL!).origin);
+  });
+}
