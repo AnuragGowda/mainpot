@@ -33,16 +33,17 @@ export default function TermsPage() {
         <p>During the public beta, features are free subject to fair-use limits that protect the shared service. We may limit excessive room creation, automated requests, player counts, or ledger activity.</p>
       </LegalSection>
 
-      <LegalSection title="Open-source software">
-        <p>The Mainpot source code is available under the MIT License. That license governs your use of the code; these terms govern your use of the hosted service.</p>
-      </LegalSection>
-
       <LegalSection title="Availability and liability">
-        <p>The service is provided “as is” and may change, become unavailable, or contain errors. To the extent permitted by law, Mainpot&apos;s contributors are not liable for losses arising from incorrect entries, settlements, payments, game activity, or use of the service.</p>
+        <p>The service is provided “as is” and may change, become unavailable, or contain errors. To the extent permitted by law, Mainpot is not liable for losses arising from incorrect entries, settlements, payments, game activity, or use of the service.</p>
       </LegalSection>
 
       <LegalSection title="Changes and contact">
         <p>We may update these terms as the product evolves. Material changes will be reflected by a new effective date. Questions can be raised through the <a className="font-medium text-gray-950 underline underline-offset-4" href={GITHUB_URL} target="_blank" rel="noreferrer">public project repository</a>.</p>
+      </LegalSection>
+
+      <LegalSection title="Open-source software">
+        <p>The Mainpot source code is available under the GNU Affero General Public License, version 3. That license governs your use of the code; these terms govern your use of the hosted service.</p>
+        <p><a className="font-medium text-gray-950 underline underline-offset-4" href={GITHUB_URL} target="_blank" rel="noreferrer">Source code</a></p>
       </LegalSection>
     </LegalPage>
   );

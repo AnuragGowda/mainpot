@@ -77,7 +77,7 @@ export default function HomeSwitch({ children }: { children: ReactNode }) {
   if (!signedIn && !openGames.length) return children;
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5">
+    <div className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-[20px]">
       <header className="flex min-h-[60px] items-center justify-between">
         <BrandHomeLink />
         <Link href={signedIn ? "/dashboard" : "/signin"} className="inline-flex min-h-11 items-center rounded-[10px] px-2 font-semibold text-gray-600">

@@ -60,7 +60,3 @@ div:has(> .moneyInput) > span {
   appearance: none;
   margin: 0;
 }
-
-.entryFooter {
-  padding-bottom: max(10px, var(--settlement-safe-area-bottom, env(safe-area-inset-bottom)));
-}

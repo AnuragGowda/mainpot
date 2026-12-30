@@ -26,16 +26,6 @@ export function playerVerifiedInvested(
     .reduce((sum, buyIn) => sum + buyIn.amount, 0);
 }
 
-/** Amount awaiting host approval for a player. */
-export function playerPendingAmount(
-  snapshot: GameSnapshot,
-  playerId: string
-): number {
-  return getPlayerBuyIns(snapshot, playerId)
-    .filter((buyIn) => !buyIn.verified)
-    .reduce((sum, buyIn) => sum + buyIn.amount, 0);
-}
-
 /** Sum of ALL buy-ins in the game — the total pot. */
 export function totalPot(snapshot: { buyIns: Pick<BuyIn, "amount">[] }): number {
   return snapshot.buyIns.reduce((sum, buyIn) => sum + buyIn.amount, 0);
@@ -45,13 +35,6 @@ export function totalPot(snapshot: { buyIns: Pick<BuyIn, "amount">[] }): number 
 export function verifiedPot(snapshot: GameSnapshot): number {
   return snapshot.buyIns
     .filter((buyIn) => buyIn.verified)
-    .reduce((sum, buyIn) => sum + buyIn.amount, 0);
-}
-
-/** Money recorded by players but not yet approved by the host. */
-export function pendingPot(snapshot: GameSnapshot): number {
-  return snapshot.buyIns
-    .filter((buyIn) => !buyIn.verified)
     .reduce((sum, buyIn) => sum + buyIn.amount, 0);
 }
 

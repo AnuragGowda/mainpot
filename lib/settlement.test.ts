@@ -5,8 +5,6 @@ import {
   calculateBankSettlement,
   calculateMinTransfers,
   getPlayerNetChanges,
-  getPlayerPaymentTransfers,
-  getPlayerTransfers,
   calculateEarlyCashOutNet,
   getEarlyCashOutTransfer,
   getPlayerFundingAdjustment,
@@ -86,36 +84,11 @@ describe("player settlement views", () => {
     { from: "D", to: "E", amount: 10, fromPlayerId: "D", toPlayerId: "E" },
   ];
 
-  it("prioritizes only a player's outgoing and incoming payments", () => {
-    expect(getPlayerTransfers(transfers, "A")).toEqual({
-      outgoing: [transfers[0]],
-      incoming: [],
-    });
-    expect(getPlayerTransfers(transfers, "B")).toEqual({
-      outgoing: [],
-      incoming: [transfers[0], transfers[1]],
-    });
-  });
-
   it("recognizes only payers and recipients as parties to a payment", () => {
     expect(isPlayerInTransfer(transfers[0], "A")).toBe(true);
     expect(isPlayerInTransfer(transfers[0], "B")).toBe(true);
     expect(isPlayerInTransfer(transfers[0], "C")).toBe(false);
     expect(isPlayerInTransfer(transfers[0], null)).toBe(false);
-  });
-
-  it("keeps final-plan and locked early-exit obligations distinct for a player", () => {
-    const earlyExit = { transfer: transfers[0], mode: "early_exit" as const };
-    const finalPlan = { transfer: transfers[0], mode: "min" as const };
-
-    expect(getPlayerPaymentTransfers([earlyExit, finalPlan], "A")).toEqual({
-      outgoing: [earlyExit, finalPlan],
-      incoming: [],
-    });
-    expect(getPlayerPaymentTransfers([earlyExit, finalPlan], "B")).toEqual({
-      outgoing: [],
-      incoming: [earlyExit, finalPlan],
-    });
   });
 });
 

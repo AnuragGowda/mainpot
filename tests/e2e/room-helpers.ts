@@ -22,9 +22,15 @@ export function requests(page: Page) {
   return page.getByRole("region", { name: "Requests" });
 }
 
+/** Answers every waiting request, one card at a time. */
 export async function approveAll(page: Page) {
-  await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("button", { name: /^Approve all \d+ requests$/ }).click();
+  const approve = requests(page).getByRole("button", { name: /^Approve / });
+  await expect(approve).toBeVisible();
+  while (await approve.count()) {
+    const name = await approve.getAttribute("aria-label");
+    await approve.click();
+    await expect(requests(page).getByRole("button", { name: name!, exact: true })).toHaveCount(0);
+  }
 }
 
 /** The log holds one line for each confirmed buy-in or rebuy. */
@@ -44,9 +50,16 @@ export function ownTotal(page: Page) {
 export async function addForSeat(page: Page, name: string, amount: string) {
   await seat(page, name).click();
   const sheet = page.getByRole("dialog", { name });
+  await sheet.getByRole("button", { name: "Add a different amount" }).click();
   await sheet.getByRole("textbox", { name: "Amount" }).fill(amount);
   await sheet.getByRole("button", { name: "Add", exact: true }).click();
   await expect(sheet).toHaveCount(0);
+}
+
+/** From the count screen to the other ways of sharing out a difference. */
+export async function chooseWhoSplits(page: Page) {
+  await page.getByRole("button", { name: /^Split the \$/ }).click();
+  await page.getByRole("button", { name: "Choose who instead" }).click();
 }
 
 /** The buy-in is a row of amounts; any other figure is typed under "Other". */

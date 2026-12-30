@@ -62,32 +62,6 @@ export function computeUserStats(nets: number[]): UserStats {
 // Data functions (Supabase-backed; empty/zeroed when unconfigured)
 // ---------------------------------------------------------------------------
 
-/**
- * Fetches the user's aggregate stats from their game_participants rows.
- * Returns a zeroed UserStats when Supabase is unconfigured.
- */
-export async function getUserStats(userId: string): Promise<UserStats> {
-  const supabase = getBrowserSupabase();
-  if (!supabase) {
-    return zeroStats();
-  }
-
-  const { data, error } = await supabase
-    .from("game_participants")
-    .select("net_result")
-    .eq("user_id", userId);
-
-  if (error) {
-    throw new Error(`Failed to load user stats: ${error.message}`);
-  }
-
-  const nets = ((data ?? []) as Array<{
-    net_result: number | string | null;
-  }>).map((row) => Number(row.net_result ?? 0));
-
-  return computeUserStats(nets);
-}
-
 interface ParticipantWithGameRow {
   game_id: string;
   net_result: number | string | null;

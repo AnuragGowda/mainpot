@@ -97,7 +97,7 @@ for (const [profile, engine, options] of profiles) {
     // Check that this server is really local-storage mode before creating data.
     await page.goto("/signin", { waitUntil: "networkidle" });
     await expect(page.getByText("Accounts are off in local mode", { exact: true })).toBeVisible();
-    for (const path of ["/", "/create", "/join", "/signin", "/feedback", "/self-host", "/privacy", "/terms", "/missing-branding-page", "/offline.html", "/recover.html"]) {
+    for (const path of ["/", "/create", "/join", "/signin", "/feedback", "/privacy", "/terms", "/missing-branding-page", "/offline.html", "/recover.html"]) {
       await page.goto(path, { waitUntil: "networkidle" });
       const footer = page.getByRole("navigation", { name: "Footer navigation" });
       supportLinkCheck = "no-footer";

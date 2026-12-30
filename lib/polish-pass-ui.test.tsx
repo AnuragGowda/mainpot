@@ -8,6 +8,9 @@ const mockIdentity = vi.hoisted(() => ({
   resolved: true,
 }));
 
+const mockApp = vi.hoisted(() => ({ android: false }));
+vi.mock("@/lib/android-app", () => ({ useInAndroidApp: () => mockApp.android }));
+
 const mockSettled = vi.hoisted(() => new Set<string>());
 
 vi.mock("@/components/ui/Toast", () => ({
@@ -172,7 +175,7 @@ describe("Polish pass UI contracts", () => {
     expect(owing).toContain("You’re getting $10");
     expect(owing).toContain("I got $10 from Jordan");
     expect(owing).toContain('role="checkbox" aria-checked="false"');
-    expect(owing).toContain("0 of 1 payments done");
+    expect(owing).toContain("0 of 1 payment done");
     expect(owing).not.toContain("How easy was Mainpot tonight?");
     expect(owing).not.toContain("Play again");
     expect(owing).not.toContain("Guest room access ends");
@@ -199,6 +202,12 @@ describe("Polish pass UI contracts", () => {
     expect(thanks(5, "https://example.test/coffee")).toContain('href="https://example.test/coffee" target="_blank"');
     expect(thanks(4, "https://example.test/coffee")).not.toContain("Buy me a coffee");
     expect(thanks(5, null)).not.toContain("Buy me a coffee");
+    mockApp.android = true;
+    try {
+      expect(thanks(5, "https://example.test/coffee")).not.toContain("Buy me a coffee");
+    } finally {
+      mockApp.android = false;
+    }
   });
 
   it("only tells an unseated viewer once identity has resolved, and never asks them to rate", () => {

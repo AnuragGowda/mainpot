@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Button from "@/components/ui/Button";
+import SupportLink from "@/components/SupportLink";
 import { useToast } from "@/components/ui/Toast";
 import { submitFeedbackComment, submitGameFeedback } from "@/lib/data";
 import { SUPPORT_URL } from "@/lib/product";
@@ -40,10 +41,8 @@ export function RatingThanks({ score, supportUrl = SUPPORT_URL }: { score: numbe
   return (
     <p role="status" className="flex flex-wrap items-center justify-between gap-x-3 font-semibold">
       Thanks, that helps.
-      {score === 5 && supportUrl ? (
-        <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-gray-600 underline underline-offset-4">
-          Buy me a coffee
-        </a>
+      {score === 5 ? (
+        <SupportLink href={supportUrl} className="inline-flex min-h-11 items-center text-gray-600 underline underline-offset-4">Buy me a coffee</SupportLink>
       ) : null}
     </p>
   );
@@ -110,7 +109,7 @@ export default function GameRating({ gameId }: { gameId: string }) {
       {!score ? (
         <>
           <h2 className="font-semibold">How easy was Mainpot tonight?</h2>
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Ease of use score">
+          <div className="mt-3 flex flex-wrap gap-1.5 min-[360px]:gap-2" role="group" aria-label="Ease of use score">
             {[1, 2, 3, 4, 5].map((value) => (
               <button key={value} type="button" onClick={() => saveScore(value)} aria-disabled={saving || undefined}
                 aria-label={`${value} of 5${value === 1 ? ": hard" : value === 5 ? ": easy" : ""}`}

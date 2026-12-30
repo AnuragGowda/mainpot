@@ -1,4 +1,4 @@
-import { approveAll, requests } from "./room-helpers";
+import { approveAll, requests, fillBuyIn } from "./room-helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { writeFile } from "node:fs/promises";
@@ -10,15 +10,15 @@ async function createGame(host: Page, name: string) {
   await host.goto("/create");
   await host.locator("#create-name").fill("Casey");
   await host.locator("#create-game-name").fill(name);
-  await host.locator("#create-buy-in").fill("20");
-  await host.getByRole("button", { name: "Create game", exact: true }).click();
+  await fillBuyIn(host, "20");
+  await host.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(host.getByRole("heading", { name })).toBeVisible({ timeout: 15_000 });
 }
 
 async function joinGame(page: Page, gameUrl: string, name: string) {
   await page.goto(gameUrl);
   await page.locator("#join-prompt-name").fill(name);
-  await page.getByRole("button", { name: /^Join and request / }).click();
+  await page.getByRole("button", { name: /^Join for / }).click();
   await expect(page.locator("#join-prompt-name")).toHaveCount(0, { timeout: 15_000 });
 }
 

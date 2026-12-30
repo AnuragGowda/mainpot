@@ -1,4 +1,4 @@
-import { expectEntries, openAddPlayer, ownTotal, players, requests, seat } from "./room-helpers";
+import { expectEntries, openAddPlayer, ownTotal, players, requests, seat, fillBuyIn } from "./room-helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 
@@ -22,8 +22,8 @@ async function createGame(host: Page) {
   await host.goto("/create");
   await host.locator("#create-name").fill("Casey");
   await host.locator("#create-game-name").fill("Seat continuity");
-  await host.locator("#create-buy-in").fill("20");
-  await host.getByRole("button", { name: "Create game", exact: true }).click();
+  await fillBuyIn(host, "20");
+  await host.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(host.getByRole("heading", { name: "Seat continuity" })).toBeVisible({ timeout: 15_000 });
 }
 

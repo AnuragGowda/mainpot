@@ -7,7 +7,6 @@ import {
   getEarlyCashOutReview,
   getEarlyCashOutTransfer,
   getFullNightNets,
-  getPlayerPaymentTransfers,
   rollForwardEarlyCashOuts,
   type PlayerNet,
   type SettlementPaymentTransfer,
@@ -46,11 +45,6 @@ describe("a full night with an early cash-out", () => {
       { mode: "early_exit", transfer: early, earlyCashOut: jordanExit },
       ...transfers.map((transfer) => ({ mode, transfer })),
     ];
-    const personal = getPlayerPaymentTransfers(payments, "casey");
-    expect(personal.outgoing.map(({ transfer }) => transfer.amount)).toEqual([10]);
-    expect(personal.incoming.reduce((sum, { transfer }) => sum + transfer.amount, 0)).toBe(30);
-    expect(getPlayerPaymentTransfers(payments, "jordan").incoming).toHaveLength(1);
-
     const nets = getFullNightNets(fullNight, remaining, remaining);
     expect(nets).toEqual(fullNight);
     const summary = buildSummaryText({ game, transfers, earlyCashOutTransfers: [early], nets, mode, totalBoughtIn: 170 });

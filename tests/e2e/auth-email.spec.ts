@@ -1,3 +1,4 @@
+import { fillBuyIn } from "./room-helpers";
 import { expect, test } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
 import { signInByCode } from "./sign-in-by-code";
@@ -13,8 +14,8 @@ test("signs up and back in by emailed code, keeping the guest game", async ({ pa
   await page.goto("/create");
   await page.locator("#create-name").fill("Email Casey");
   await page.locator("#create-game-name").fill("Confirmed email recovery");
-  await page.locator("#create-buy-in").fill("20");
-  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  await fillBuyIn(page, "20");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/);
   const gameUrl = page.url();
   const dashboardUrl = new URL("/dashboard", gameUrl).href;

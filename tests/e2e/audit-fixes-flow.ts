@@ -1,4 +1,4 @@
-import { players } from "./room-helpers";
+import { players, fillBuyIn } from "./room-helpers";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
 import { createDeviceContext } from "./device-context";
@@ -62,10 +62,10 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await expect(host.locator("#create-name")).toHaveValue("Casey");
     await host.locator("#create-game-name").fill("Recovery regression");
     await expect(host.locator("#create-game-name")).toHaveValue("Recovery regression");
-    await host.locator("#create-buy-in").fill("20");
+    await fillBuyIn(host, "20");
     await expect(host.locator("#create-buy-in")).toHaveValue("20");
     await expect(host.locator("#create-game-name")).toHaveValue("Recovery regression");
-    await host.getByRole("button", { name: "Create game", exact: true }).click();
+    await host.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(host.getByRole("button", { name: "End game", exact: true })).toBeVisible();
     const gameUrl = host.url();
     diagnostics.setPhase("second browser sign-in");
@@ -160,8 +160,8 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await host.goto("/create");
     await host.locator("#create-name").fill(names[0]);
     await host.locator("#create-game-name").fill("Invited game regression");
-    await host.locator("#create-buy-in").fill("20");
-    await host.getByRole("button", { name: "Create game", exact: true }).click();
+    await fillBuyIn(host, "20");
+    await host.getByRole("button", { name: "Start game", exact: true }).click();
     let releaseFriends!: () => void;
     const friendsGate = new Promise<void>((resolve) => { releaseFriends = resolve; });
     await host.route("**/rest/v1/friendships**", async route => {
@@ -186,7 +186,7 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await invitation.getByRole("button", { name: "Join table", exact: true }).click();
     await expect(friend).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/);
     await friend.locator("#join-prompt-name").fill(names[1]);
-    await friend.getByRole("button", { name: /^Join and request / }).click();
+    await friend.getByRole("button", { name: /^Join for / }).click();
     await expect(friend.getByRole("heading", { name: "Invited game regression", exact: true })).toBeVisible();
     await expect(friend.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
     await host.keyboard.press("Escape");

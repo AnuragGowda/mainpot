@@ -1,3 +1,4 @@
+import { fillBuyIn } from "./room-helpers";
 import { expect, test, type Browser } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { captureCopyAudit } from "./copy-audit";
@@ -38,7 +39,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.goto("/create");
     await page.locator("#create-name").fill("Account Casey");
     await page.locator("#create-game-name").fill("Account polish game");
-    await page.locator("#create-buy-in").fill("20");
+    await fillBuyIn(page, "20");
     await page.getByRole("checkbox", { name: "Save as a game template" }).check();
     await page.getByLabel("Template name", { exact: true }).fill(originalTemplateName);
     await page.getByLabel("Roster player 1", { exact: true }).fill("Alex");
@@ -46,7 +47,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByLabel("Roster player 1", { exact: true }).press("Enter");
     await expect(page.getByLabel("Roster player 2", { exact: true })).toBeFocused();
     await page.getByLabel("Roster player 2", { exact: true }).fill("Jordan");
-    await page.getByRole("button", { name: "Create game", exact: true }).click();
+    await page.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Account polish game", exact: true })).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "End game", exact: true }).click();
@@ -127,7 +128,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.getByRole("checkbox", { name: "Jordan", exact: true })).toBeVisible();
 
     const manageTemplates = page.locator("summary").filter({ hasText: "Manage saved templates" });
-    const createGame = page.getByRole("button", { name: "Create game", exact: true });
+    const createGame = page.getByRole("button", { name: "Start game", exact: true });
     const editTemplate = page.getByRole("button", { name: "Edit", exact: true });
     const templateName = page.getByLabel("Template name", { exact: true });
     await manageTemplates.press("Enter");

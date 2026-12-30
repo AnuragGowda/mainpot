@@ -1,4 +1,4 @@
-import { openAddPlayer, players, requests } from "./room-helpers";
+import { openAddPlayer, players, requests, fillBuyIn } from "./room-helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { writeFile } from "node:fs/promises";
@@ -26,8 +26,8 @@ async function createGame(
   }
   await host.locator("#create-name").fill(hostName);
   await host.locator("#create-game-name").fill(gameName);
-  await host.locator("#create-buy-in").fill("20");
-  await host.getByRole("button", { name: "Create game", exact: true }).click();
+  await fillBuyIn(host, "20");
+  await host.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(host.getByRole("heading", { name: gameName })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -36,7 +36,7 @@ async function expectDuplicateJoin(page: Page, gameUrl: string, name: string, na
   const input = page.locator("#join-prompt-name");
   await expect(input).toBeVisible({ timeout: 15_000 });
   await input.fill(name);
-  await page.getByRole("button", { name: /^Join and request / }).click();
+  await page.getByRole("button", { name: /^Join for / }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText(/already used at this table/i);
   await expect(input).toBeVisible();
 }
@@ -111,8 +111,8 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     await firstGuest.locator("#join-prompt-name").fill("Casey");
     await secondGuest.locator("#join-prompt-name").fill("  cAsEy  ");
     await Promise.all([
-      firstGuest.getByRole("button", { name: /^Join and request / }).click(),
-      secondGuest.getByRole("button", { name: /^Join and request / }).click(),
+      firstGuest.getByRole("button", { name: /^Join for / }).click(),
+      secondGuest.getByRole("button", { name: /^Join for / }).click(),
     ]);
 
     await expect.poll(async () => {

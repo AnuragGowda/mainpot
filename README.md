@@ -50,7 +50,7 @@ For browser, realtime, database-assurance, mobile, soak, and Product Ops
 canary checks, see the available scripts in `package.json` and the release
 checklist in [SETUP.md](SETUP.md).
 
-## Deploy or self-host
+## Hosted setup
 
 The local Supabase stack is for development, not an internet-facing deployment.
 For hosted Supabase, environment variables, authentication, Vercel, PWA
@@ -59,10 +59,12 @@ behavior, telemetry, and the production launch checklist, follow
 
 ## Contributing
 
-Feature requests and reproducible bug reports are welcome through GitHub
-Issues. Please do not include private game, account, or payment details in
-screenshots or logs.
+Bug reports and ideas are welcome as issues. Pull requests are not accepted.
+Please do not include private game, account, or payment details in screenshots
+or logs.
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2026 Anurag Gowda. Licensed under the [GNU AGPL v3](LICENSE).
+
+Versions released before this change remain available under MIT.

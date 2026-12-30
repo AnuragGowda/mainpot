@@ -9,6 +9,7 @@ import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import SwipeRow from "@/components/ui/SwipeRow";
 import { useToast } from "@/components/ui/Toast";
+import { useInAndroidApp } from "@/lib/android-app";
 import { getCurrentUser } from "@/lib/auth-client";
 import { copyText } from "@/lib/clipboard";
 import { usingLocalStorage } from "@/lib/data";
@@ -91,6 +92,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const isHost = me?.is_host === true;
   const plan = buildSettlementPlan(snapshot);
   const status = useSettlementPaymentStatus(game.id);
+  const inApp = useInAndroidApp();
   // What this screen just saved, shown before the next status read lands.
   const [written, setWritten] = useState<ReadonlyMap<string, boolean>>(new Map());
   const { current: undoable, offer, undo } = useUndo();
@@ -234,7 +236,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-(--ante-border) text-left text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
           <span>
             {!known ? "Payments" : marked === plan.payments.length ? `All ${marked} ${marked === 1 ? "payment" : "payments"} done`
-              : `${marked} of ${plan.payments.length} payments done`}
+              : `${marked} of ${plan.payments.length} ${plan.payments.length === 1 ? "payment" : "payments"} done`}
           </span>
           <u className="shrink-0 font-semibold text-(--ante-accent) underline-offset-3">{expanded ? "Hide" : isHost ? "Edit" : "See all"}</u>
         </button>
@@ -297,12 +299,12 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-gray-600">{game.name}</p>
-                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.75rem] leading-tight tabular-nums">
+                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.75rem] leading-tight tabular-nums max-[359px]:text-[2.25rem]">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
                 </h1>
                 {played ? <p className="text-gray-600">{totals}, finished with {formatMoney(finishedWith)}.</p> : null}
               </div>
-              <Ace pose={myNet > 0 ? "won" : myNet < 0 ? "lost" : "neutral"} entrance="react" tappable className="h-[124px] w-[108px] shrink-0"
+              <Ace pose={myNet > 0 ? "won" : myNet < 0 ? "lost" : "neutral"} entrance="react" tappable className="h-[124px] w-[108px] shrink-0 max-[359px]:h-[101px] max-[359px]:w-[88px]"
                 label={myNet > 0 ? "Ace jumps for joy" : myNet < 0 ? "Ace slumps" : undefined} />
             </div>
             {Math.abs(adjustment) >= 0.005 ? <p className="text-sm text-gray-600">Includes {formatSignedNet(adjustment)} from splitting the count difference.</p> : null}
@@ -328,7 +330,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 return (
                   <CheckRow key={keyOf(payment)} payment={payment} label={paying ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
                     checked={isMarked(payment)} disabled={!known} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)}>
-                    {paying && !isMarked(payment) && (contact?.venmo || contact?.zelle) ? (
+                    {!inApp && paying && !isMarked(payment) && (contact?.venmo || contact?.zelle) ? (
                       <button type="button" aria-haspopup="dialog" onClick={() => setDetails({ payment, handles: contact })}
                         className="mb-1 ml-10 min-h-11 text-sm font-semibold text-gray-600 underline underline-offset-4">
                         Payment details
