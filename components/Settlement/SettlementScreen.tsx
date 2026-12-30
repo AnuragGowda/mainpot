@@ -19,7 +19,7 @@ import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import { settlementPaymentKey } from "@/lib/payments";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import type { DiscrepancyAllocationMethod } from "@/lib/settlement";
-import { buildSettlementPlan, countDifference } from "@/lib/settlement-plan";
+import { allocationRecord, buildSettlementPlan, countDifference } from "@/lib/settlement-plan";
 import type { GameSnapshot } from "@/lib/types";
 import CashOutEntry, { type CashOutEntryHandle } from "./CashOutEntry";
 import CountScreen from "./CountScreen";
@@ -124,7 +124,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const [resuming, setResuming] = useState(false);
   const cashOutEntryRef = useRef<CashOutEntryHandle>(null);
   const [allocationMethod, setAllocationMethod] = useState<DiscrepancyAllocationMethod>(
-    snapshot.game.discrepancy_allocation?.method ?? "proportional"
+    snapshot.game.discrepancy_allocation?.basis ?? snapshot.game.discrepancy_allocation?.method ?? "proportional"
   );
   const [selectedPlayerIds, setSelectedPlayerIds] = useState<string[]>(
     snapshot.game.discrepancy_allocation?.player_ids ?? []
@@ -153,7 +153,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   useEffect(() => {
     const saved = snapshot.game.discrepancy_allocation;
     if (!saved) return;
-    setAllocationMethod(saved.method);
+    setAllocationMethod(saved.basis ?? saved.method);
     setSelectedPlayerIds(saved.player_ids);
     setCustomAmounts(Object.fromEntries(
       (saved.player_allocations ?? []).map((item) => [item.player_id, String(item.amount)])
@@ -280,18 +280,10 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   }
 
   async function handleAllocationContinue() {
-    if (!allocationValid) return;
+    if (!allocationValid || !allocation) return;
     setAllocationSaving(true);
     try {
-      await saveDiscrepancyAllocation(snapshot.game.id, {
-        method: allocationMethod,
-        rounding_version: 2,
-        player_ids: allocation?.playerIds ?? [],
-        amount: Math.abs(difference),
-        player_allocations: allocationMethod === "custom"
-          ? customPlayerAllocations.map((item) => ({ player_id: item.playerId, amount: item.amount }))
-          : undefined,
-      });
+      await saveDiscrepancyAllocation(snapshot.game.id, allocationRecord(allocation, Math.abs(difference)));
       // Show authoritative amounts before moving from the editor to review.
       await onRefresh?.();
       setMode("results");

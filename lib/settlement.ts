@@ -46,6 +46,8 @@ export interface DiscrepancyAllocation {
   playerIds: string[];
   /** Exact positive amounts used by the advanced custom method. */
   playerAllocations?: PlayerDiscrepancyAllocation[];
+  /** The proportional choice that whole-dollar exact amounts came from. */
+  basis?: "proportional" | "selected";
 }
 
 /** The signed funding credit/debt that follows a player into settlement. */
@@ -297,32 +299,66 @@ export function applyDiscrepancyAllocation(
       || capacities.some((cents) => !Number.isSafeInteger(cents) || cents <= 0)
       || !Number.isSafeInteger(capacityCents) || capacityCents < amountCents) return players;
 
-    // Largest remainder in integer cents: floor each quota, then give each
-    // spare cent to the largest remainder. Stable input order breaks ties
-    // (room readers order players by joined_at, id, matching PostgreSQL).
-    // BigInt keeps products exact across the ledger's numeric(10,2) range.
-    const total = BigInt(capacityCents);
-    const shares = selected.map((player, index) => {
-      const numerator = BigInt(amountCents) * BigInt(capacities[index]);
-      return { player, index, cents: Number(numerator / total), remainder: numerator % total };
+    apportion(amountCents, capacities).forEach((cents, index) => {
+      adjustments.set(selected[index].playerId, (discrepancy > 0 ? cents : -cents) / 100);
     });
-    let remaining = amountCents - shares.reduce((sum, share) => sum + share.cents, 0);
-    const ranked = [...shares].sort((left, right) => left.remainder === right.remainder
-      ? left.index - right.index : left.remainder > right.remainder ? -1 : 1);
-    for (const share of ranked) {
-      if (remaining === 0) break;
-      share.cents += 1;
-      remaining -= 1;
-    }
-    for (const share of shares) {
-      adjustments.set(share.player.playerId, (discrepancy > 0 ? share.cents : -share.cents) / 100);
-    }
   }
 
   return players.map((player) => ({
     ...player,
     net: round2(player.net + (adjustments.get(player.playerId) ?? 0)),
   }));
+}
+
+/**
+ * Largest remainder in whole units: floor each quota, then give each spare unit
+ * to the largest remainder. Stable input order breaks ties (room readers order
+ * players by joined_at, id, matching PostgreSQL). BigInt keeps products exact
+ * across the ledger's numeric(10,2) range. No share exceeds its capacity while
+ * the amount fits the total.
+ */
+function apportion(amount: number, capacities: number[]): number[] {
+  const total = BigInt(capacities.reduce((sum, capacity) => sum + capacity, 0));
+  const shares = capacities.map((capacity, index) => {
+    const numerator = BigInt(amount) * BigInt(capacity);
+    return { index, units: Number(numerator / total), remainder: numerator % total };
+  });
+  let remaining = amount - shares.reduce((sum, share) => sum + share.units, 0);
+  for (const share of [...shares].sort((left, right) => left.remainder === right.remainder
+    ? left.index - right.index : left.remainder > right.remainder ? -1 : 1)) {
+    if (remaining === 0) break;
+    share.units += 1;
+    remaining -= 1;
+  }
+  return shares.map((share) => share.units);
+}
+
+/**
+ * A proportional split in whole dollars, as exact amounts because the database
+ * recalculates proportional shares in cents. Null when a result or the
+ * difference has cents, or the chosen players cannot cover it.
+ */
+export function wholeDollarAllocation(
+  players: PlayerNet[],
+  discrepancy: number,
+  allocation: DiscrepancyAllocation,
+): DiscrepancyAllocation | null {
+  const { method } = allocation;
+  const amount = Math.abs(discrepancy);
+  if (method === "custom" || ![amount, ...players.map((player) => player.net)].every(Number.isInteger)) return null;
+  const sharing = players.filter((player) => (discrepancy > 0 ? player.net < 0 : player.net > 0)
+    && (method === "proportional" || allocation.playerIds.includes(player.playerId)));
+  const capacities = sharing.map((player) => Math.abs(player.net));
+  if (!amount || capacities.reduce((sum, capacity) => sum + capacity, 0) < amount) return null;
+  return {
+    method: "custom",
+    basis: method,
+    roundingVersion: 2,
+    playerIds: allocation.playerIds,
+    playerAllocations: apportion(amount, capacities)
+      .map((share, index) => ({ playerId: sharing[index].playerId, amount: share }))
+      .filter((item) => item.amount > 0),
+  };
 }
 
 /** Compares the recorded result with the final result after a discrepancy decision. */

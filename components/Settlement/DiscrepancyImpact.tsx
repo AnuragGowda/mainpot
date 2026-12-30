@@ -26,7 +26,7 @@ export default function DiscrepancyImpact({
       <p className="font-medium text-gray-700">
         Discrepancy: <span className="font-semibold text-gray-950">{formatCurrency(amount)}</span>
         <span className="text-gray-400"> · </span>
-        {discrepancyAllocationLabel(allocation.method)}
+        {discrepancyAllocationLabel(allocation.basis ?? allocation.method)}
       </p>
       <ul className="mt-1.5 space-y-1">
         {affectedPlayers.map((player) => {

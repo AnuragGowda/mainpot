@@ -10,8 +10,8 @@ import { addRebuyDuringCount, saveDiscrepancyAllocation } from "@/lib/data";
 import { formatMoney, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { randomUUID } from "@/lib/session";
-import { applyDiscrepancyAllocation, type PlayerNet } from "@/lib/settlement";
-import { countDifference } from "@/lib/settlement-plan";
+import type { PlayerNet } from "@/lib/settlement";
+import { allocationRecord, buildSettlementPlan, countDifference, splitStands } from "@/lib/settlement-plan";
 import type { GameSnapshot, Player } from "@/lib/types";
 import CashOutEntry, { type CashOutEntryHandle, type CashOutEntryProps } from "./CashOutEntry";
 import FundingNotes from "./FundingNotes";
@@ -49,7 +49,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   const pot = totalPot(snapshot);
   const counted = round2(pot - difference);
   const missing = players.filter((player) => !getPlayerCashOut(snapshot, player.id));
-  const split = !balanced && Math.abs((game.discrepancy_allocation?.amount ?? 0) - Math.abs(difference)) < 0.005;
+  const split = !balanced && splitStands(snapshot);
   const ready = missing.length === 0 && (balanced || split);
   const mismatch = missing.length === 0 && !balanced && !split;
   const tooMuch = difference < 0;
@@ -62,7 +62,8 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
       : `${formatMoney(counted)} of ${formatMoney(pot)} counted, ${missing.length === 1 ? `${missing[0].name} is` : `${missing.length} players are`} left`;
 
   const eligible = nets.filter((player) => (tooMuch ? player.net > 0.005 : player.net < -0.005)).map((player) => player.playerId);
-  const shares = balanced ? [] : applyDiscrepancyAllocation(nets, difference, { method: "proportional", roundingVersion: 2, playerIds: eligible })
+  const preview = buildSettlementPlan(snapshot, { allocation: { method: "proportional", roundingVersion: 2, playerIds: eligible } });
+  const shares = preview.allocatedNets
     .map((player) => ({ ...player, change: round2(player.net - (nets.find((item) => item.playerId === player.playerId)?.net ?? 0)) }))
     .filter((player) => Math.abs(player.change) >= 0.005);
 
@@ -97,7 +98,8 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   }, "Could not add the rebuy.");
 
   const splitIt = () => run(async () => {
-    await saveDiscrepancyAllocation(game.id, { method: "proportional", rounding_version: 2, player_ids: eligible, amount: Math.abs(difference) });
+    if (!preview.allocation) return;
+    await saveDiscrepancyAllocation(game.id, allocationRecord(preview.allocation, Math.abs(difference)));
     await onRefresh?.();
   }, "Failed to save the split.");
 
