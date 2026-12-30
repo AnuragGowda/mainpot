@@ -40,14 +40,14 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
             ))}
           </>
         );
-        const amount = <span className="text-lg font-semibold tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, player.id))}</span>;
+        const amount = <span className="ms-auto text-lg font-semibold tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, player.id))}</span>;
         return (
           <li key={player.id} className="flex min-h-[58px] flex-wrap items-center gap-3 border-t border-(--ante-border) py-1.5 wrap-anywhere">
             {isHost ? (
               <>
                 <button type="button" aria-haspopup="dialog" onClick={() => onManage(player)}
-                  className="flex min-h-11 min-w-0 flex-[1_1_8rem] items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
-                  <span className="min-w-0 flex-1">{name}</span>
+                  className="flex min-h-11 min-w-0 flex-[1_1_8rem] flex-wrap items-center gap-x-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
+                  <span className="min-w-0 flex-[1_1_5rem]">{name}</span>
                   {amount}
                 </button>
                 {player.left_at ? (
@@ -61,7 +61,7 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
               </>
             ) : (
               <>
-                <div className="min-w-0 flex-1">{name}</div>
+                <div className="min-w-0 flex-[1_1_5rem]">{name}</div>
                 {amount}
               </>
             )}
