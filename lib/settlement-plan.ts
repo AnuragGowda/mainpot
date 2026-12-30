@@ -60,6 +60,9 @@ export function splitStands(snapshot: GameSnapshot) {
   const saved = snapshot.game.discrepancy_allocation;
   if (!saved || Math.abs(saved.amount - Math.abs(difference)) >= 0.005) return false;
   if (Math.abs(allocatedNets.reduce((sum, player) => sum + player.net, 0)) >= 0.005) return false;
+  // A turned-around difference would be paid by players who never saw the split.
+  const sharing = new Set(nets.filter((player) => (difference > 0 ? player.net < 0 : player.net > 0)).map((player) => player.playerId));
+  if (!saved.player_ids.every((id) => sharing.has(id))) return false;
   if (!saved.basis) return true;
   const shares = (items: DiscrepancyAllocation["playerAllocations"] = []) =>
     items.map((item) => `${item.playerId}:${item.amount}`).sort().join();

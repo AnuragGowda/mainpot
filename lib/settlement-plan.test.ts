@@ -43,6 +43,20 @@ describe("splitting a count difference", () => {
     expect(Object.values(changes).some((change) => !Number.isInteger(change))).toBe(true);
   });
 
+  it.each([["cents", 41.5, 14.5], ["whole dollars", 41, 15]])(
+    "asks again once the difference turns around, in %s", (_, maya, alex) => {
+      // $5 missing, shared by the two who lost.
+      const snapshot = counted([maya, 19, alex, 0]);
+      // The screen offers the players who are down.
+      const losers = buildSettlementPlan(snapshot).nets.filter((player) => player.net < 0).map((player) => player.playerId);
+      snapshot.game.discrepancy_allocation = allocationRecord(buildSettlementPlan(snapshot,
+        { allocation: { method: "proportional", roundingVersion: 2, playerIds: losers } }).allocation!, 5);
+      expect(splitStands(snapshot)).toBe(true);
+      // Now $5 too much, which would come out of winners who never saw the split.
+      snapshot.cashOuts[0].amount = maya + 10;
+      expect(splitStands(snapshot)).toBe(false);
+    });
+
   it("asks again once a changed count no longer matches the saved shares", () => {
     const snapshot = counted([35, 25, 25, 0]);
     snapshot.game.discrepancy_allocation = allocationRecord(split(snapshot).plan.allocation!, 5);
