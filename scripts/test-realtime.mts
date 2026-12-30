@@ -61,6 +61,7 @@ function createTestWorkdir() {
   mkdirSync(supabaseDirectory);
   const configPath = join(supabaseDirectory, "config.toml");
   cpSync(testConfig, configPath);
+  cpSync(join(repositoryRoot, "supabase", "templates"), join(supabaseDirectory, "templates"), { recursive: true });
   if (authEmailOnly) {
     writeFileSync(configPath, readFileSync(configPath, "utf8").replace("enable_confirmations = false", "enable_confirmations = true"));
   }

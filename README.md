@@ -26,8 +26,7 @@ npm run dev
 ```
 
 The development launcher starts local Supabase, applies migrations, and prints
-the app, Studio, and local email-inbox URLs. Password accounts work out of the
-box; magic links arrive in that inbox. To run only the app in single-browser
+the app, Studio, and local email-inbox URLs. Sign-in codes arrive in that inbox. To run only the app in single-browser
 `localStorage` mode, use `npm run dev:app`.
 
 Useful commands:

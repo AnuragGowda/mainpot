@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: ["password-security.spec.ts", "account-recovery.spec.ts"],
+  testMatch: ["account-recovery.spec.ts"],
   workers: 1,
   use: { baseURL: "http://127.0.0.1:3199", ...devices["Desktop Chrome"] },
   webServer: {
@@ -10,6 +10,6 @@ export default defineConfig({
     url: "http://127.0.0.1:3199",
     timeout: 120_000,
     reuseExistingServer: false,
-    env: { NEXT_PUBLIC_SUPABASE_URL: "https://password-test.invalid", NEXT_PUBLIC_SUPABASE_ANON_KEY: "fake-test-key" },
+    env: { NEXT_PUBLIC_SUPABASE_URL: "https://auth-test.invalid", NEXT_PUBLIC_SUPABASE_ANON_KEY: "fake-test-key" },
   },
 });

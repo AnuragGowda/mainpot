@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import Ace from "@/components/Ace";
@@ -28,6 +27,7 @@ import type { GameSnapshot } from "@/lib/types";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import GameRating from "./GameRating";
+import SignInForm from "@/components/SignInForm";
 import PaymentDetailsDialog from "./PaymentDetailsDialog";
 import PaymentStatusNotice from "./PaymentStatusNotice";
 import { missingEarlyPaymentDetails, paymentRecordStatus } from "./SettlementReviewPayments";
@@ -370,9 +370,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           <p className="mt-1 mb-4 text-gray-600">
             {played ? `You’re ${myNet < 0 ? "down" : "up"} ${formatMoney(Math.abs(myNet))} tonight. ` : ""}Keep your history and see how you do over time.
           </p>
-          <Link href={`/signin?next=${encodeURIComponent(`/game/${game.code}`)}`} className="app-primary-action flex min-h-[54px] items-center justify-center rounded-xl font-semibold">
-            Sign in to save
-          </Link>
+          <SignInForm next={`/game/${game.code}`} heading={false} />
         </Sheet>
       ) : null}
     </main>

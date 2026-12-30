@@ -815,21 +815,15 @@ test("keeps sign-in controls disabled until client handlers are ready", async ({
   try {
     await page.goto("/signin", { waitUntil: "commit" });
     const email = page.getByLabel("Email", { exact: true });
-    const password = page.getByLabel("Password", { exact: true });
-    const toggle = page.getByRole("button", { name: "Create an account", exact: true });
+    const send = page.getByRole("button", { name: "Send code", exact: true });
     await expect.poll(() => blockedScripts).toBeGreaterThan(0);
     await expect(email).toBeDisabled();
-    await expect(password).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
-    await expect(toggle).toBeDisabled();
+    await expect(send).toBeDisabled();
     releaseScripts();
     await expect(email).toBeEnabled();
     await email.fill("hydration-check@example.invalid");
-    await password.fill("synthetic-placeholder");
-    await toggle.click();
-    await expect(page.getByLabel("Display name", { exact: true })).toBeVisible();
     await expect(email).toHaveValue("hydration-check@example.invalid");
-    await expect(password).toHaveValue("synthetic-placeholder");
+    await expect(send).toBeEnabled();
     expect(authWrites).toEqual([]);
     expect(errors).toEqual([]);
   } finally {

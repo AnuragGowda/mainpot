@@ -53,13 +53,21 @@ minimum_password_length = 6
 [auth.email]
 enable_signup = true
 double_confirm_changes = true
-# Keep password signup frictionless locally. Magic-link messages still appear
-# in the local email inbox at http://127.0.0.1:54324.
+# Sign-in codes appear in the local email inbox at http://127.0.0.1:54324.
 enable_confirmations = false
 secure_password_change = false
 max_frequency = "1s"
 otp_length = 6
 otp_expiry = 3600
+
+# Sign-in is by six-digit code. New players with confirmations on get the second one.
+[auth.email.template.magic_link]
+subject = "Your Mainpot code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.confirmation]
+subject = "Your Mainpot code"
+content_path = "./supabase/templates/code.html"
 
 [auth.sms]
 enable_signup = false

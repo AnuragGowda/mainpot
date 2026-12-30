@@ -145,7 +145,8 @@ not mark migrations as applied by guessing.
 
 ## 5. Configure authentication (optional)
 
-Email/password and magic-link auth are configured in the Supabase dashboard.
+Sign-in is by Google or a six-digit code sent to the player’s email. There are no
+passwords. Both are configured in the Supabase dashboard.
 Google OAuth also needs a public feature flag after its credentials are ready.
 
 1. Open **Dashboard → Authentication → Providers**.
@@ -153,8 +154,18 @@ Google OAuth also needs a public feature flag after its credentials are ready.
    - **Site URL**: `https://mainpot.app`
    - **Redirect URLs**: `https://mainpot.app/auth/callback` and
      `http://localhost:3000/auth/callback`
-3. **Email**: make sure the **Email** provider is enabled. This covers
-   email/password sign-ups and (optionally) password resets.
+3. **Email codes** (required for email sign-in):
+   - In **Authentication → Sign In / Providers → Email**, enable the provider,
+     set **Email OTP length** to `6` and **Email OTP expiration** to `3600`.
+   - In **Authentication → Emails → Templates**, set both **Magic link or OTP**
+     and **Confirm sign up** to the subject `Your Mainpot code` and the body of
+     [`supabase/templates/code.html`](supabase/templates/code.html). The body
+     must show `{{ .Token }}`; the default templates send only a link.
+   - On an existing installation, change the templates at the same time as you
+     release the app version that asks for a code, not before.
+   - The built-in Supabase mail service is rate limited, and some newer free
+     projects cannot edit templates without it being replaced. Configure your
+     own SMTP sender before real use.
 4. **Google OAuth**:
    - Create OAuth credentials in the [Google Cloud
      Console](https://console.cloud.google.com) (Credentials → Create
@@ -168,11 +179,9 @@ Google OAuth also needs a public feature flag after its credentials are ready.
    - Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` in `.env.local`. Mainpot keeps
      the Google button hidden until this flag is present, avoiding a dead
      sign-in path while the provider is unconfigured.
-5. **Magic link**: enable the **Email OTP** provider. New users receive a
-   one-time code / magic link they can use to sign in without a password.
-6. If you are upgrading an existing installation, apply any new files in
+5. If you are upgrading an existing installation, apply any new files in
    [`supabase/migrations`](supabase/migrations) that have not yet been run.
-7. Set `NEXT_PUBLIC_SITE_URL=https://mainpot.app` in Vercel. Use
+6. Set `NEXT_PUBLIC_SITE_URL=https://mainpot.app` in Vercel. Use
    `http://localhost:3000` in `.env.local` while developing locally.
 
 ### Optional creator support
@@ -248,7 +257,7 @@ separate production Supabase project. Do not reuse local or staging keys.
    tracking integration (for example, its built-in runtime error alerts) and
    route alerts to the launch owner.
 5. Set the Supabase Auth Site URL and redirect URLs to the production domain,
-   then test both password and magic-link authentication there.
+   then test sign-in by emailed code (and Google, if enabled) there.
 6. Run the manual smoke test below from at least two browsers/devices before
    announcing the beta. Record the deployment, migration version, and result
    in the release notes.
@@ -293,8 +302,8 @@ Before expanding the cohort, attach evidence for each of these checks:
    alert; confirm both reach the launch owner.
 2. Restore a production backup into a non-production project. Record the
    restoration owner, recovery point objective, and recovery time.
-3. On the production domain, test a fresh password sign-up, password login,
-   magic-link callback, logout, and the configured auth redirect URLs.
+3. On the production domain, test a first sign-in by code, a second one, Google,
+   sign-out, and the configured auth redirect URLs.
 4. Complete the production smoke test above on desktop Chrome, mobile Safari,
    and Android Chrome. Include one brief offline/reconnect check during an
    active game.
@@ -326,8 +335,8 @@ this workflow.
 3. Add `mainpot.app` in **Settings → Domains**, then use the DNS records Vercel
    provides. Keep the registrar nameservers unchanged unless you deliberately
    want Vercel to manage all DNS.
-4. Deploy and verify `/manifest.webmanifest`, `/sw.js`, Google sign-in, email
-   confirmation, and a game invite on the production domain.
+4. Deploy and verify `/manifest.webmanifest`, `/sw.js`, Google sign-in, sign-in
+   by emailed code, and a game invite on the production domain.
 
 ## 10. PWA behavior
 

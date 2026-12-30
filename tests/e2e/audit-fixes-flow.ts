@@ -2,6 +2,7 @@ import { players } from "./room-helpers";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
 import { createDeviceContext } from "./device-context";
+import { signInByCode } from "./sign-in-by-code";
 import { writeFile } from "node:fs/promises";
 import { failureDiagnostics } from "./failure-diagnostics";
 
@@ -10,8 +11,9 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
   const second = await createDeviceContext(browser, { baseURL, reducedMotion: "reduce" });
   const host = await first.newPage();
   const resumed = await second.newPage();
-  const email = `recovery-${crypto.randomUUID()}@example.com`;
-  const password = `Recovery-${crypto.randomUUID()}`;
+  const email = `recovery-${crypto.randomUUID().slice(0, 8)}@example.com`;
+  const profileName = email.split("@")[0];
+  const messages = new Set<string>();
   const diagnostics = failureDiagnostics([host, resumed]);
   await diagnostics.ready;
   await host.addInitScript(() => {
@@ -52,11 +54,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
   try {
     diagnostics.setPhase("account signup");
     await host.goto("/signin");
-    await host.getByRole("button", { name: "Create an account", exact: true }).click();
-    await host.getByLabel("Display name", { exact: true }).fill("Casey");
-    await host.getByLabel("Email", { exact: true }).fill(email);
-    await host.getByLabel("Password", { exact: true }).fill(password);
-    await host.getByRole("button", { name: "Create account", exact: true }).click();
+    await signInByCode(host, email, messages);
     await expect(host).toHaveURL(/dashboard/);
     diagnostics.setPhase("create recovery game");
     await host.goto("/create");
@@ -70,11 +68,9 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await host.getByRole("button", { name: "Create game", exact: true }).click();
     await expect(host.getByRole("button", { name: "End game", exact: true })).toBeVisible();
     const gameUrl = host.url();
-    diagnostics.setPhase("second browser password sign-in");
+    diagnostics.setPhase("second browser sign-in");
     await resumed.goto("/signin");
-    await resumed.getByLabel("Email", { exact: true }).fill(email);
-    await resumed.getByLabel("Password", { exact: true }).fill(password);
-    await resumed.getByRole("button", { name: "Sign in", exact: true }).click();
+    await signInByCode(resumed, email, messages);
     await expect(resumed).toHaveURL(/dashboard/);
     const unfinished = resumed.getByRole("region", { name: "Your unfinished games" });
     await expect(unfinished).toContainText("Recovery regression");
@@ -103,7 +99,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     }));
     await resumed.reload();
     await expect(resumed.getByText("Some dashboard sections are unavailable")).toBeVisible();
-    await expect(resumed.getByRole("heading", { name: "Casey", exact: true })).toBeVisible();
+    await expect(resumed.getByRole("heading", { name: profileName, exact: true })).toBeVisible();
     await expect(resumed.getByText("No final results yet", { exact: true })).toHaveCount(0);
     await expect(resumed.getByRole("button", { name: "Request account deletion", exact: true })).toHaveCount(0);
     await resumed.unroute("**/rest/v1/account_deletion_requests**");
@@ -141,15 +137,11 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
 export async function checkSavedFriendInvitation(browser: Browser, baseURL: string) {
   const contexts = await Promise.all([createDeviceContext(browser, { baseURL }), createDeviceContext(browser, { baseURL })]);
   const [host, friend] = await Promise.all(contexts.map(context => context.newPage()));
-  const names = [`Host ${Date.now()}`, `Friend ${Date.now()}`];
+  const names = [`host-${Date.now()}`, `friend-${Date.now()}`];
   try {
     for (const [index, page] of [host, friend].entries()) {
       await page.goto("/signin");
-      await page.getByRole("button", { name: "Create an account", exact: true }).click();
-      await page.getByLabel("Display name", { exact: true }).fill(names[index]);
-      await page.getByLabel("Email", { exact: true }).fill(`invite-${crypto.randomUUID()}@example.com`);
-      await page.getByLabel("Password", { exact: true }).fill(`Invite-${crypto.randomUUID()}`);
-      await page.getByRole("button", { name: "Create account", exact: true }).click();
+      await signInByCode(page, `${names[index]}@example.com`);
       await expect(page).toHaveURL(/dashboard/);
     }
     await host.goto("/friends");
