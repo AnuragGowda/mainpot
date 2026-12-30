@@ -3,7 +3,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import Ace from "@/components/Ace";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import TemplateManager from "@/components/TemplateManager";
@@ -386,8 +385,7 @@ export default function CreateGamePage() {
         ) : null}
 
         {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-[60px] pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div className="ace-peek top-0 right-[38px] h-[60px] w-[78px]"><Ace /></div>
+        <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-[54px] py-2">
             {ready ? "Start game" : "Loading game setup…"}
           </Button>

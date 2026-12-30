@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import Ace from "@/components/Ace";
 import GoogleMark from "@/components/GoogleMark";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -281,8 +280,7 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
       ) : null}
       {problem}
       {authStatus ? <p aria-live="polite" className="mt-4 text-sm text-gray-600">{authStatus}</p> : null}
-      <div className="relative mt-5">
-      {heading ? <div className="ace-peek right-[34px] bottom-full h-14 w-[72px]"><Ace /></div> : null}
+      <div className="mt-5">
       {googleAuthEnabled ? (
         <>
           <button type="button" disabled={!isHydrated || loading} onClick={handleGoogle}

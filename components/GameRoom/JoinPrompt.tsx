@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Ace from "@/components/Ace";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
@@ -105,8 +104,7 @@ export default function JoinPrompt({
           />
           <p className="text-gray-600">Buy-in is {formatMoney(game.buy_in_amount)}. <bdi>{game.host_name}</bdi> approves it on their phone.</p>
         </div>
-        <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-[60px] pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div className="ace-peek top-0 left-[34px] h-[60px] w-[78px]"><Ace /></div>
+        <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <Button type="submit" fullWidth loading={loading} className="h-auto! min-h-[54px] py-2 tabular-nums">Join for {formatMoney(game.buy_in_amount)}</Button>
           <button type="button" disabled={loading} onClick={() => void handleJoin(false)} className="mt-1 min-h-11 w-full text-gray-600 underline underline-offset-4">
             Join without a buy-in
