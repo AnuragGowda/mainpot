@@ -22,7 +22,6 @@ const EXPIRED_HELP = "Guest games can only be recovered within one hour after as
 
 interface SentCode {
   email: string;
-  transferToken: string | null;
   sentAt: number;
 }
 
@@ -121,9 +120,10 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
     }
   }
 
-  async function finishSignIn(transferToken: string | null | undefined) {
+  async function finishSignIn() {
     try {
-      await claimAnonymousAccountTransfer(transferToken);
+      // The stored token: a failed resend leaves it newer than the code on screen.
+      await claimAnonymousAccountTransfer();
       leave();
     } catch (error) {
       setAccountReady(true);
@@ -163,13 +163,13 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
     setAuthError(null);
     setAuthStatus(null);
     try {
-      const transferToken = await prepareAnonymousAccountTransfer(address);
+      await prepareAnonymousAccountTransfer(address);
       const { error } = await withTimeout(supabase.auth.signInWithOtp({
         email: address,
         options: { emailRedirectTo: callbackUrl() },
       }), "We could not confirm the email was sent. Check your inbox before retrying.");
       if (error) throw error;
-      const record = { email: address, transferToken, sentAt: Date.now() };
+      const record = { email: address, sentAt: Date.now() };
       window.sessionStorage.setItem(SENT_KEY, JSON.stringify(record));
       setSent(record);
       setCode("");
@@ -196,7 +196,7 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
         throw new Error("Sign-in could not be confirmed. Please try again.");
       }
       window.sessionStorage.removeItem(SENT_KEY);
-      await finishSignIn(sent.transferToken);
+      await finishSignIn();
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "Unable to sign in.");
     } finally {

@@ -201,3 +201,56 @@ for (const outcome of ["permanent", "anonymous", "missing user", "missing sessio
     }
   });
 }
+
+test("keeps guest games when asking for a new code fails", async ({ page, context, baseURL }) => {
+  const tokens = ["a".repeat(64), "b".repeat(64)];
+  const claimed: string[] = [];
+  let issued = 0;
+  let sends = 0;
+  await context.addCookies([{
+    name: `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`,
+    value: `base64-${encode({ ...fixtureSession(), user: guestUser })}`,
+    url: baseURL!,
+  }]);
+  await context.route(`${fixtureApi.origin}/**`, async (route) => {
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "*",
+      } });
+      return;
+    }
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/auth/v1/user") {
+      await route.fulfill({ json: guestUser });
+    } else if (path === "/rest/v1/rpc/issue_anonymous_account_transfer") {
+      await route.fulfill({ json: tokens[issued++] });
+    } else if (path === "/auth/v1/otp") {
+      sends += 1;
+      await route.fulfill(sends === 1 ? { json: {} } : { status: 500, json: { message: "Synthetic send failure" } });
+    } else if (path === "/auth/v1/verify") {
+      await route.fulfill({ json: { ...fixtureSession(), user: { ...guestUser, is_anonymous: false } } });
+    } else if (path === "/rest/v1/rpc/claim_anonymous_account_transfer") {
+      const token = route.request().postDataJSON().input_token;
+      claimed.push(token);
+      // Issuing a token deletes the one before it.
+      await route.fulfill(token === tokens[issued - 1]
+        ? { json: [] }
+        : { status: 400, json: { message: "Account transfer is invalid or expired" } });
+    } else {
+      await route.fulfill({ json: [] });
+    }
+  });
+
+  await page.clock.install();
+  await page.goto("/signin?next=/terms");
+  await page.getByLabel("Email", { exact: true }).fill("fixture@example.invalid");
+  await page.getByRole("button", { name: "Send code", exact: true }).click();
+  await expect(page.getByLabel("Code", { exact: true })).toBeVisible();
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: "Send a new code", exact: true }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Synthetic send failure");
+  await page.getByLabel("Code", { exact: true }).fill("123456");
+  await expect(page).toHaveURL((url) => url.pathname === "/terms");
+  expect(claimed).toEqual([tokens[1]]);
+});
