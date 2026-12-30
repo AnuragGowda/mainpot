@@ -62,6 +62,8 @@ function noteText(event: GameEvent, actor: string): string | null {
       return `${player} left the table`;
     case "player_removed":
       return `${actor} removed ${player} from the table`;
+    case "game_resumed":
+      return `${actor} went back to the game`;
     case "host_transferred":
       return `${actor} made ${player} the host`;
     case "early_cash_out_requested":

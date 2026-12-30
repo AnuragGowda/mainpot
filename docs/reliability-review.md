@@ -9,6 +9,7 @@ This is a bounded review prompted by the September 26 room crash and September
 stateDiagram-v2
   [*] --> Active: Create a new table and ledger
   Active --> Settling: End play / start cash-outs
+  Settling --> Active: Host goes back to the game
   Settling --> Ended: Reconcile and lock settlement
   Ended --> [*]: Keep immutable history and payment record
 ```
@@ -17,6 +18,10 @@ stateDiagram-v2
 need completing; `ended` means the final plan is locked. Payment confirmations
 can continue against that locked plan. A fresh table always receives a new ID
 and ledger. Never reset a saved table to active to implement “play again.”
+
+The one way back is the host’s “Back to game” while settling, to fix buy-ins.
+Typed chip counts are set aside, return at the next “End game” and ask to be
+checked again. A finalized game never reopens.
 
 The restart action belongs near the settlement heading at every stage. An
 unfinished settlement must remain recoverable with “Finish cash-outs,” while
