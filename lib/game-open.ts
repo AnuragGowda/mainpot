@@ -19,6 +19,11 @@ export function closesAt(snapshot: GameSnapshot): Date | null {
   return locked ? new Date(locked.getTime() + OPEN_FOR_MS) : null;
 }
 
+export function closedByTime(snapshot: GameSnapshot, now = Date.now()): boolean {
+  const closing = closesAt(snapshot);
+  return closing === null || now >= closing.getTime();
+}
+
 /** "Sunday night": the evening before still counts until 5 in the morning. */
 export function closingDay(date: Date) {
   const hour = date.getHours();

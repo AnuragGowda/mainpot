@@ -43,6 +43,10 @@ function localKey(gameId: string): string {
   return `ante_settlement_payments_${gameId}`;
 }
 
+export function clearLocalSettlementPayments(gameId: string): void {
+  window.localStorage.removeItem(localKey(gameId));
+}
+
 export interface PaymentStatusRow {
   from_player_id: string;
   to_player_id: string;

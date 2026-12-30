@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { clearLocalSettlementPayments, getSettlementPaymentStatuses } from "./payments";
 import { isSupabaseConfigured } from "./supabase";
 import { getBrowserSupabase } from "./supabase-browser";
 import { subscribeWithPollingFallback } from "./realtime-subscription";
@@ -1306,6 +1307,34 @@ async function resumeGameLocal(gameId: string): Promise<void> {
   emitSnapshot(gameId, store);
 }
 
+async function reopenCountLocal(gameId: string): Promise<void> {
+  const store = loadStore();
+  const game = store.games.find((item) => item.id === gameId);
+  if (!game) throw new Error("Game not found.");
+  const actorPlayerId = currentLocalPlayerId(store, gameId);
+  if (!store.players.some((player) => player.id === actorPlayerId && player.is_host && !player.left_at)) {
+    throw new Error("Only the host can fix a count.");
+  }
+  if (game.status === "settling") return;
+  requireLocalGameStatus(store, gameId, "ended");
+  if ((await getSettlementPaymentStatuses(gameId)).some((payment) => payment.settled)) {
+    throw new Error("Unmark the paid payments first.");
+  }
+  clearLocalSettlementPayments(gameId);
+  store.events = store.events.filter((event) => event.game_id !== gameId || event.event_type !== "game_finalized");
+  game.status = "settling";
+  persistStore(store);
+  emitSnapshot(gameId, store);
+}
+
+async function reopenCountSupabase(gameId: string): Promise<void> {
+  const client = assertSupabase();
+  const { error } = await awaitAbortableMutation((signal) => client.rpc("reopen_count_guarded", {
+    input_game_id: gameId,
+  }).abortSignal(signal), "We couldn't confirm whether the count opened again. Reload before retrying.");
+  if (error) throw error;
+}
+
 async function addRebuyDuringCountLocal(gameId: string, playerId: string, operationKey: string): Promise<void> {
   const store = loadStore();
   const game = store.games.find((item) => item.id === gameId);
@@ -2479,6 +2508,11 @@ export async function addRebuyDuringCount(gameId: string, playerId: string, oper
 
 export async function resumeGame(gameId: string): Promise<void> {
   return usingLocalStorage() ? resumeGameLocal(gameId) : resumeGameSupabase(gameId);
+}
+
+/** Takes a locked result back to the chip count, while no payment is marked. */
+export async function reopenCount(gameId: string): Promise<void> {
+  return usingLocalStorage() ? reopenCountLocal(gameId) : reopenCountSupabase(gameId);
 }
 
 export async function markEnded(gameId: string, plan?: FinalSettlementPlan): Promise<void> {

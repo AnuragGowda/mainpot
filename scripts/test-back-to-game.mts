@@ -205,5 +205,31 @@ async function run() {
   assert((await rebuy(host, forgot.guestId)).error && await entries() === before + 1, "a locked result refuses it");
   for (const call of [correct(host, opening.id), act(host, opening.id, "remove"), putBack(host)]) assert((await call).error, "a finished game refuses changes");
   console.log("✓ only the host can add, correct or remove entries during the count, and a locked result refuses it");
+
+  // A locked result can be taken back while nothing is paid. The host counted $15, the guest $25.
+  const fix = await table("Fix a count");
+  const reopen = (client: SupabaseClient = host) => client.rpc("reopen_count_guarded", { input_game_id: fix.gameId });
+  const mark = (settled: boolean, amount: number) => host.rpc("set_settlement_payment_status_guarded", { input_game_id: fix.gameId, input_from_player_id: fix.hostId, input_to_player_id: fix.guestId, input_amount: amount, input_mode: "min", input_settled: settled, input_session_id: randomUUID() });
+  const nets = async () => (await ok(admin.from("game_participants").select("net_result").eq("game_id", fix.gameId))).map((row) => Number(row.net_result)).sort((a, b) => a - b);
+  const paymentRows = async () => (await ok(admin.from("settlement_payments").select("id").eq("game_id", fix.gameId))).length;
+  await ok(finalize(fix.gameId));
+  assert(JSON.stringify(await nets()) === "[-5,5]", "locking saves both results");
+  for (const client of [guest, outsider, anonymous]) assert((await reopen(client)).error, "only the host can fix a count");
+  await ok(mark(true, 5));
+  assert((await reopen()).error && (await status(fix.gameId)).status === "ended", "a marked payment refuses it");
+  await ok(mark(false, 5));
+  await ok(reopen());
+  await ok(reopen());
+  assert((await status(fix.gameId)).status === "settling", "the count is open again");
+  assert((await nets()).length === 0 && await paymentRows() === 0, "the saved results and payments are gone");
+  assert(await events(fix.gameId, "game_finalized") === 0, "the lock is gone from the log");
+  assert(JSON.stringify(await counts(fix.gameId)) === JSON.stringify({ [fix.hostId]: 15, [fix.guestId]: 25 }), "counts stay");
+  assert((await mark(true, 5)).error, "nothing can be marked while counting");
+  await ok(count(fix.gameId, fix.hostId, 10));
+  await ok(count(fix.gameId, fix.guestId, 30));
+  await ok(finalize(fix.gameId));
+  assert(JSON.stringify(await nets()) === "[-10,10]", "locking again saves the new results once");
+  assert(await events(fix.gameId, "game_finalized") === 1, "one lock in the log");
+  console.log("✓ only the host can fix a locked count while nothing is paid, and locking again saves it once");
 }
 try { await run(); } finally { for (const id of games) await admin.from("games").delete().eq("id", id); for (const id of users) await admin.auth.admin.deleteUser(id); }

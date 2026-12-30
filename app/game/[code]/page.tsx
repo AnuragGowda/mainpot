@@ -313,7 +313,7 @@ function GameRoom({ code }: { code: string }) {
               && !isHostRef.current
             ) {
               if (next.game.status === "settling") {
-                toast("Game ended — starting settlement.");
+                toast(previous.status === "ended" ? "The host is fixing a count." : "Game ended — starting settlement.");
               } else if (next.game.status === "active") {
                 toast("The host went back to the game.");
               } else if (next.game.status === "ended") {

@@ -421,6 +421,36 @@ test("a player waits once when the result arrives", async ({ page }) => {
   await expect(page.getByText("Working out who pays who")).toHaveCount(0);
 });
 
+test("the host takes a locked result back to fix a count, while nothing is paid", async ({ page }) => {
+  await openNight(page, { status: "settling" });
+  await page.getByRole("button", { name: "See who pays" }).click();
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await expect(title(page)).toHaveText("You’re getting $20");
+
+  const fix = page.getByRole("button", { name: "Fix a count" });
+  await page.getByRole("button", { name: "I got $20 from Jordan" }).click();
+  await expect(page.getByText("To fix a count, unmark the paid payments first.")).toBeVisible();
+  await expect(fix).toHaveCount(0);
+  await mine(page).getByRole("checkbox", { name: /^From Jordan/ }).click();
+
+  await fix.click();
+  await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible();
+  await page.getByRole("spinbutton", { name: "Cash-out amount for Maya" }).fill("35");
+  await page.getByRole("spinbutton", { name: "Cash-out amount for Sam" }).fill("35");
+  await page.getByRole("spinbutton", { name: "Cash-out amount for Sam" }).blur();
+  await page.getByRole("button", { name: "See who pays" }).click();
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await expect(title(page)).toHaveText("You’re getting $15");
+  const events = (await stored(page)).events.map((event: { event_type: string }) => event.event_type);
+  expect(events.filter((type: string) => type === "game_finalized")).toHaveLength(1);
+});
+
+test("a player cannot take a locked result back", async ({ page }) => {
+  await openNight(page, { as: "Jordan" });
+  await expect(title(page)).toHaveText("You owe $20");
+  await expect(page.getByRole("button", { name: "Fix a count" })).toHaveCount(0);
+});
+
 test("a finished game opens when the browser cannot write to storage", async ({ page }) => {
   await page.addInitScript(() => {
     const save = Storage.prototype.setItem;

@@ -12,10 +12,10 @@ import { useToast } from "@/components/ui/Toast";
 import { useInAndroidApp } from "@/lib/android-app";
 import { getCurrentUser } from "@/lib/auth-client";
 import { copyText } from "@/lib/clipboard";
-import { usingLocalStorage } from "@/lib/data";
+import { reopenCount, usingLocalStorage } from "@/lib/data";
 import { formatMoney, formatSignedNet, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
-import { closesAt, closingDay, gameOpenState } from "@/lib/game-open";
+import { closedByTime, closesAt, closingDay, gameOpenState } from "@/lib/game-open";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { getPlayerPaymentHandles, type PlayerPaymentHandles } from "@/lib/payment-links";
 import { settlementPaymentKey } from "@/lib/payments";
@@ -104,6 +104,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const [details, setDetails] = useState<{ payment: SettlementPaymentTransfer; handles: PlayerPaymentHandles } | null>(null);
   const [guest, setGuest] = useState(false);
   const [saveStats, setSaveStats] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [workingOut, setWorkingOut] = useState(() => needsWorkingOut(snapshot));
   const stopWorkingOut = useCallback(() => setWorkingOut(false), []);
   useEffect(() => {
@@ -220,6 +221,17 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     }
   }
 
+  async function fixACount() {
+    setReopening(true);
+    try {
+      // The room follows the game back to the count by itself.
+      await reopenCount(game.id);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not reopen the count. Please retry.", "error");
+      setReopening(false);
+    }
+  }
+
   function playAgain() {
     if (isHost) trackProductOpsEvent("host.returned_to_create", {}, game.id);
     navigateToFreshAppPage(`/create?name=${encodeURIComponent(game.name)}&buyin=${game.buy_in_amount}`);
@@ -282,6 +294,15 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
 
   // The host had this wait before the review.
+  // The host may take the lock back until the game closes by time, but not under a marked payment.
+  const fixCount = !isHost || !known || closedByTime(snapshot) ? null
+    : plan.payments.some(isMarked) ? <p className="mb-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p>
+      : (
+        <div className="flex justify-end">
+          <Button variant="secondary" loading={reopening} onClick={() => void fixACount()}>Fix a count</Button>
+        </div>
+      );
+
   if (workingOut && !isHost) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
 
   return (
@@ -295,6 +316,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           </>
         ) : showEnd ? (
           <>
+            {fixCount}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-min flex-1">
                 <p className="text-gray-600">{game.name}</p>
@@ -317,6 +339,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           </>
         ) : (
           <>
+            {fixCount}
             <p className="text-gray-600">{game.name}</p>
             <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.375rem] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
             {toPay.length && toGet.length ? <p className="font-semibold">You’re also getting {formatMoney(sum(toGet))}.</p> : null}
