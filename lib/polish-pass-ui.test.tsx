@@ -337,6 +337,25 @@ describe("Polish pass UI contracts", () => {
     expect(html).toContain('aria-label="Copy amount: $13.50 to Riley"');
   });
 
+  it("withholds Copy amount until the payment status is known, and once the payment is marked sent", () => {
+    const payments = [
+      { mode: "min" as const, transfer: { from: "Sam", to: "Riley", amount: 13.5, fromPlayerId: "p-sam", toPlayerId: "p-riley" } },
+    ];
+    const sent = new Set(["min:p-sam:p-riley:13.50"]);
+    for (const status of [
+      { phase: "loading" as const, settledKeys: new Set<string>(), canMutate: false },
+      { phase: "unavailable" as const, settledKeys: new Set<string>(), canMutate: false },
+      { phase: "unavailable" as const, settledKeys: sent, canMutate: false },
+      { phase: "known" as const, settledKeys: sent, canMutate: true },
+    ]) {
+      const html = renderToStaticMarkup(
+        <PlayerSettlementSummary payments={payments} gameId="g1" currentPlayerId="p-sam" paymentStatus={{ ...status, retry: vi.fn() }} />,
+      );
+      expect(html).toContain("$13.50");
+      expect(html).not.toContain("Copy amount");
+    }
+  });
+
   it("asks only seated players to rate the game", () => {
     const previousSession = mockIdentity.sessionId;
     const previousResolved = mockIdentity.resolved;

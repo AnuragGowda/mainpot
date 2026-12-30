@@ -17,6 +17,7 @@ export default function GameRating({ gameId }: { gameId: string }) {
   const [dismissed, setDismissed] = useState(false);
   const [saving, setSaving] = useState(false);
   const saveStarted = useRef(false);
+  const dismissedMeanwhile = useRef(false);
   const ratingId = useRef<string | null>(null);
   const dismissalKey = `ante_game_feedback_dismissed_${gameId}`;
 
@@ -39,6 +40,7 @@ export default function GameRating({ gameId }: { gameId: string }) {
       setSent(true);
     } catch (error) {
       saveStarted.current = false;
+      if (dismissedMeanwhile.current) return;
       toast(error instanceof Error && error.message === STALLED
         ? STALLED
         : "Couldn't save your rating. Tap a score to try again.", "error");
@@ -48,6 +50,7 @@ export default function GameRating({ gameId }: { gameId: string }) {
   }
 
   function dismiss() {
+    dismissedMeanwhile.current = true;
     setTabHint(dismissalKey, "true");
     setDismissed(true);
   }

@@ -76,3 +76,13 @@ test("shows a rating saving, stops waiting on a stalled save and retries with th
   await expect(thanks).toBeVisible();
   expect((await saves()).map((save) => save.id)).toEqual([first, first]);
 });
+
+test("says nothing about a save that fails after the prompt was dismissed", async ({ page, baseURL }) => {
+  await openFixture(page, baseURL!);
+  await page.getByRole("button", { name: "4 of 5", exact: true }).click();
+  await page.getByRole("button", { name: "Dismiss feedback prompt" }).click();
+  await page.evaluate(() => window.finishRating(false));
+  await page.waitForTimeout(500);
+  // Counted once: a retrying assertion would outlast the toast.
+  expect(await page.getByText(/your rating/).count()).toBe(0);
+});

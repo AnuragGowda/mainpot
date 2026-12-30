@@ -1,8 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, X } from "lucide-react";
-import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import type { BadgeVariant } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -12,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/components/ui/Toast";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import EarlyCashOuts from "@/components/GameRoom/EarlyCashOuts";
-import { addCashOut, markEnded, saveDiscrepancyAllocation, submitGameFeedback, usingLocalStorage } from "@/lib/data";
+import { addCashOut, markEnded, saveDiscrepancyAllocation, usingLocalStorage } from "@/lib/data";
 import { formatCurrency, round2 } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
@@ -49,7 +48,7 @@ import TransferList from "./TransferList";
 import LockedEarlyCashOuts from "./LockedEarlyCashOuts";
 import styles from "./Settlement.module.css";
 import { trackProductOpsEvent } from "@/lib/product-ops";
-import { clearActiveGame, getTabHint, setTabHint } from "@/lib/session";
+import { clearActiveGame } from "@/lib/session";
 
 type SettlementMode = "entry" | "allocation" | "results";
 type ResultsTab = "min" | "bank";
