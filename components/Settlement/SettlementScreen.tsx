@@ -142,9 +142,10 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const previousModeRef = useRef<SettlementMode>(mode);
 
   useLayoutEffect(() => {
+    // The last phase's success message must not sit over this one, on arrival too.
+    clearSuccess();
     if (previousModeRef.current === mode) return;
     previousModeRef.current = mode;
-    clearSuccess();
     stageHeadingRef.current?.focus({ preventScroll: true });
     stageHeadingRef.current?.scrollIntoView({ block: "start" });
   }, [mode, clearSuccess]);

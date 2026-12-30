@@ -111,7 +111,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         <p className="text-gray-600">What does everyone have left?</p>
       </header>
 
-      <div ref={list} data-room-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+      <div ref={list} data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
         <CashOutEntry ref={entryRef} snapshot={snapshot} currentPlayerId={currentPlayerId} isHost={isHost} onSaveCashOut={onSaveCashOut} />
         <RoomSectionBoundary key={game.id} gameId={game.id} name="Activity" onRetry={onRefresh}>
           <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Someone forgot a rebuy?" open={sheet === "log"}

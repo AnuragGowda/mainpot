@@ -285,7 +285,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-4">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-4">
         {!status.canMutate ? <div className="mb-3"><PaymentStatusNotice status={status} /></div> : null}
         {!me && resolved ? (
           <>

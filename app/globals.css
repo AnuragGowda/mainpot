@@ -86,8 +86,7 @@ body {
   top: var(--safe-area-top);
 }
 
-.app-site-nav,
-.app-room-brand {
+.app-site-nav {
   background: var(--ante-canvas);
   border-color: var(--ante-border);
 }

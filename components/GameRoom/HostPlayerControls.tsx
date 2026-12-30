@@ -260,7 +260,8 @@ export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMa
   }
 
   if (view === "remove") {
-    return <Sheet title={`Remove ${player.name}?`} onClose={onClose}>
+    // Keyed so it opens afresh, with Cancel focused.
+    return <Sheet key="remove" title={`Remove ${player.name}?`} onClose={onClose}>
       <p className="mt-1 text-gray-600">Their buy-ins and cash-out will be removed from this game.</p>
       <Button variant="secondary" fullWidth className="mt-4 h-12! text-red-700!" onClick={() => { onClose(); void onRemovePlayer(player.id); }}>Remove</Button>
       <Button variant="ghost" fullWidth className="mt-1" data-autofocus onClick={() => setView("menu")}>Cancel</Button>

@@ -80,7 +80,8 @@ export default function RequestDeck({ snapshot, requests, onApprove, onDecline, 
       ))}
       <div
         data-testid="request-card"
-        className="app-nudge touch-pan-y select-none rounded-2xl bg-white p-[14px] wrap-anywhere shadow-[0_0_0_1px_var(--ante-border),0_4px_16px_rgb(40_20_50/0.14)] motion-safe:transition-transform"
+        // Holds still while the amount is being typed.
+        className={`${form ? "" : "app-nudge "}touch-pan-y select-none rounded-2xl bg-white p-[14px] wrap-anywhere shadow-[0_0_0_1px_var(--ante-border),0_4px_16px_rgb(40_20_50/0.14)] motion-safe:transition-transform`}
         style={drag ? { transform: `translateX(${drag}px) rotate(${drag / 40}deg)`, transition: "none" } : undefined}
         onPointerDown={(event) => {
           if (busy || form || (event.target as HTMLElement).closest("button, input")) return;
@@ -129,9 +130,9 @@ export default function RequestDeck({ snapshot, requests, onApprove, onDecline, 
           </form>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" className="h-auto! min-h-12 flex-[1_0_auto] py-2 text-red-700!" aria-disabled={busy} aria-label={`No to ${name}’s ${amount} ${kind}`}
+            <Button variant="secondary" className="h-auto! min-h-[48px] flex-[1_0_auto] px-[12px]! py-2 text-red-700!" aria-disabled={busy} aria-label={`No to ${name}’s ${amount} ${kind}`}
               onClick={() => void act(() => onDecline(top))}>No</Button>
-            <Button className="h-auto! min-h-12 flex-[1_0_auto] py-2" aria-disabled={busy} aria-busy={busy} aria-label={`Approve ${name}’s ${amount} ${kind}`}
+            <Button className="h-auto! min-h-[48px] flex-[1_0_auto] px-[12px]! py-2" aria-disabled={busy} aria-busy={busy} aria-label={`Approve ${name}’s ${amount} ${kind}`}
               onClick={() => void act(() => onApprove(top))}>Approve</Button>
           </div>
         )}
