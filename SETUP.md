@@ -1,5 +1,7 @@
 # Mainpot — Hosted setup
 
+Provided as is, without support.
+
 The default contributor workflow is fully local and Docker-backed:
 
 ```sh

@@ -102,38 +102,14 @@ test("returning home puts the named saved game before host and join", async ({ p
   await expect(page).toHaveURL(room);
 });
 
-test("self-host commands wrap and copy exactly at 320px and 200% text", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: async (text: string) => { document.documentElement.dataset.copied = text; } },
-    });
-  });
-  await page.goto("/self-host#quick-start");
-  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  const commands = page.getByRole("region", { name: "Local quick start commands" });
-  await expectContentFits(commands);
-  const source = [
-    "git clone https://github.com/AnuragGowda/mainpot.git",
-    "cd mainpot",
-    "npm install",
-    "npm run dev",
-  ].join("\n");
-  expect(await commands.textContent()).toBe(source);
-  const selected = await commands.getByRole("code").evaluate(element => {
-    const selection = window.getSelection()!;
-    selection.selectAllChildren(element);
-    const text = selection.toString();
-    selection.removeAllRanges();
-    return text;
-  });
-  expect(selected).toBe(source);
-  await page.getByRole("button", { name: "Copy commands" }).press("Enter");
-  await expect(page.locator("#quick-start").getByRole("status")).toHaveText("Commands copied.");
-  await expect(page.locator("html")).toHaveAttribute("data-copied", source);
-  await expect(page.getByRole("list", { name: "Shared instance checklist" }).locator("code")).toHaveText("npx supabase db push");
-  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+test("sends the old self-host page home and offers the source from Terms", async ({ page }) => {
+  await page.goto("/self-host");
+  await expect(page).toHaveURL(/\/$/);
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link")).toHaveText(["Feedback", "Privacy", "Terms"]);
+  await expect(footer).toContainText(`© ${new Date().getFullYear()} Mainpot`);
+  await footer.getByRole("link", { name: "Terms" }).click();
+  await expect(page.getByRole("link", { name: "Source code" })).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot");
 });
 
 test("Feedback leads with private email and separates public issue links", async ({ page, browserName }) => {
@@ -153,7 +129,6 @@ test("Feedback leads with private email and separates public issue links", async
   const feature = publicIssues.getByRole("link", { name: "Request a feature" });
   await expect(bug).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot/issues/new?template=bug_report.yml");
   await expect(feature).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot/issues/new?template=feature_request.yml");
-  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Source" })).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot");
   await expect(main.getByRole("link")).toHaveCount(4);
 
   const nextLink = browserName === "webkit" ? "Alt+Tab" : "Tab";

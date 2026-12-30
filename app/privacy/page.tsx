@@ -27,7 +27,6 @@ export default function PrivacyPage() {
 
       <LegalSection title="Guest and local use">
         <p>Guest sessions use an anonymous identifier so participants can share a live game without creating an account. Hosted guest games are temporary: they expire within 48 hours after settlement and no later than seven days after creation. They are not attached to an account dashboard or permanent history.</p>
-        <p>In self-hosted local mode, game information can remain in that browser&apos;s storage instead of being synchronized to a hosted database.</p>
       </LegalSection>
 
       <LegalSection title="Service providers and sharing">

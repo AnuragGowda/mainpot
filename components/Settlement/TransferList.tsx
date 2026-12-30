@@ -14,6 +14,7 @@ import type { EarlyCashOut } from "@/lib/types";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import PaymentDetailsDialog from "./PaymentDetailsDialog";
+import { useInAndroidApp } from "@/lib/android-app";
 import { paymentRecordStatus } from "./SettlementReviewPayments";
 
 export interface TransferListProps {
@@ -45,6 +46,7 @@ export default function TransferList({
   earlyCashOut,
   paymentStatus,
 }: TransferListProps) {
+  const inApp = useInAndroidApp();
   const { toast } = useToast();
   // Standalone early-cash-out cards still need a reader. Finalized settlement
   // views receive their one shared source from SettlementScreen instead.
@@ -113,7 +115,7 @@ export default function TransferList({
           const canUsePaymentShortcut = actionsEnabled && activePaymentStatus.canMutate && (isHost || sender);
           const handles = transfer.toPlayerId ? paymentHandles.get(transfer.toPlayerId) : undefined;
           const statusLabel = "Mark sent";
-          const shortcuts = canUsePaymentShortcut && (handles?.venmo || handles?.zelle) ? (
+          const shortcuts = !inApp && canUsePaymentShortcut && (handles?.venmo || handles?.zelle) ? (
             <button type="button" aria-label={`Payment details for ${transfer.to}, ${formatCurrency(transfer.amount)}`} onClick={() => setPaymentDetails({ recipient: transfer.to, amount: transfer.amount, handles })} className={quietAction}>
               Payment details
             </button>

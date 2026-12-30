@@ -8,6 +8,9 @@ const mockIdentity = vi.hoisted(() => ({
   resolved: true,
 }));
 
+const mockApp = vi.hoisted(() => ({ android: false }));
+vi.mock("@/lib/android-app", () => ({ useInAndroidApp: () => mockApp.android }));
+
 const mockSettled = vi.hoisted(() => new Set<string>());
 
 vi.mock("@/components/ui/Toast", () => ({
@@ -199,6 +202,12 @@ describe("Polish pass UI contracts", () => {
     expect(thanks(5, "https://example.test/coffee")).toContain('href="https://example.test/coffee" target="_blank"');
     expect(thanks(4, "https://example.test/coffee")).not.toContain("Buy me a coffee");
     expect(thanks(5, null)).not.toContain("Buy me a coffee");
+    mockApp.android = true;
+    try {
+      expect(thanks(5, "https://example.test/coffee")).not.toContain("Buy me a coffee");
+    } finally {
+      mockApp.android = false;
+    }
   });
 
   it("only tells an unseated viewer once identity has resolved, and never asks them to rate", () => {

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Button from "@/components/ui/Button";
+import SupportLink from "@/components/SupportLink";
 import { useToast } from "@/components/ui/Toast";
 import { submitFeedbackComment, submitGameFeedback } from "@/lib/data";
 import { SUPPORT_URL } from "@/lib/product";
@@ -40,10 +41,8 @@ export function RatingThanks({ score, supportUrl = SUPPORT_URL }: { score: numbe
   return (
     <p role="status" className="flex flex-wrap items-center justify-between gap-x-3 font-semibold">
       Thanks, that helps.
-      {score === 5 && supportUrl ? (
-        <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-gray-600 underline underline-offset-4">
-          Buy me a coffee
-        </a>
+      {score === 5 ? (
+        <SupportLink href={supportUrl} className="inline-flex min-h-11 items-center text-gray-600 underline underline-offset-4">Buy me a coffee</SupportLink>
       ) : null}
     </p>
   );

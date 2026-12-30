@@ -9,6 +9,7 @@ import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import SwipeRow from "@/components/ui/SwipeRow";
 import { useToast } from "@/components/ui/Toast";
+import { useInAndroidApp } from "@/lib/android-app";
 import { getCurrentUser } from "@/lib/auth-client";
 import { copyText } from "@/lib/clipboard";
 import { usingLocalStorage } from "@/lib/data";
@@ -91,6 +92,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const isHost = me?.is_host === true;
   const plan = buildSettlementPlan(snapshot);
   const status = useSettlementPaymentStatus(game.id);
+  const inApp = useInAndroidApp();
   // What this screen just saved, shown before the next status read lands.
   const [written, setWritten] = useState<ReadonlyMap<string, boolean>>(new Map());
   const { current: undoable, offer, undo } = useUndo();
@@ -328,7 +330,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 return (
                   <CheckRow key={keyOf(payment)} payment={payment} label={paying ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
                     checked={isMarked(payment)} disabled={!known} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)}>
-                    {paying && !isMarked(payment) && (contact?.venmo || contact?.zelle) ? (
+                    {!inApp && paying && !isMarked(payment) && (contact?.venmo || contact?.zelle) ? (
                       <button type="button" aria-haspopup="dialog" onClick={() => setDetails({ payment, handles: contact })}
                         className="mb-1 ml-10 min-h-11 text-sm font-semibold text-gray-600 underline underline-offset-4">
                         Payment details
