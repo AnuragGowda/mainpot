@@ -4,7 +4,7 @@ import { claimHostManagedSeat, clearSeatClaimFragment, seatClaimFromFragment } f
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
@@ -52,7 +52,9 @@ import { useWideScreen } from "@/lib/use-wide-screen";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { navigateToFreshAppPage } from "@/lib/navigation";
-import { setActiveGame } from "@/lib/session";
+import { gameOpenState } from "@/lib/game-open";
+import { getSettlementPaymentStatuses } from "@/lib/payments";
+import { keepFinishedGame, setActiveGame } from "@/lib/session";
 import { withTimeout } from "@/lib/request-timeout";
 import { getEarlyCashOutReview } from "@/lib/settlement";
 import type { BuyIn, EarlyCashOut, Game, GameSnapshot, GameStatus, Player } from "@/lib/types";
@@ -195,7 +197,13 @@ function GameRoom({ code }: { code: string }) {
   const { toast } = useToast();
   const wide = useWideScreen();
 
-  const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
+  const [loaded, setSnapshot] = useState<GameSnapshot | null>(null);
+  // Approvals still inside their Undo time, shown as done but not yet sent.
+  const [approving, setApproving] = useState<ReadonlySet<string>>(new Set());
+  const snapshot = useMemo(() => loaded && approving.size ? {
+    ...loaded,
+    buyIns: loaded.buyIns.map((entry) => approving.has(entry.id) ? { ...entry, verified: true } : entry),
+  } : loaded, [loaded, approving]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [shortcutMissing, setShortcutMissing] = useState(false);
@@ -211,7 +219,7 @@ function GameRoom({ code }: { code: string }) {
   const closeSheet = () => setSheet(null);
   const ledgerActionInFlight = useRef(false);
   const [adding, setAdding] = useState<ReadonlySet<string>>(new Set());
-  const quickAddKeys = useRef(new Map<string, string>());
+  const quickAddKeys = useRef(new Map<string, { key: string; type: "buy_in" | "rebuy" }>());
   const [declining, setDeclining] = useState<ReadonlySet<string>>(new Set());
   const { current: undoable, offer: offerUndo, undo, flush: flushUndo } = useUndo();
   const previousHostStateRef = useRef<{
@@ -262,8 +270,7 @@ function GameRoom({ code }: { code: string }) {
           return;
         }
 
-        // A finished game stays saved while open; the home screen drops it once closed.
-        setShortcutMissing(!setActiveGame(code));
+        if (game.status !== "ended") setShortcutMissing(!setActiveGame(code));
         journeyId = game.id;
 
         // A closed room can still show an existing seat. Only active rooms
@@ -287,6 +294,13 @@ function GameRoom({ code }: { code: string }) {
           status: gameSnapshot.game.status,
         };
         setLoading(false);
+        // Home can find a finished game again only while it is still open.
+        if (game.status === "ended") {
+          void getSettlementPaymentStatuses(game.id).catch(() => []).then((statuses) => {
+            const marked = new Set(statuses.filter((item) => item.settled).map((item) => item.key));
+            if (gameOpenState(gameSnapshot, marked).open) keepFinishedGame(code);
+          });
+        }
 
         unsubscribe = subscribeToGame(
           game.id,
@@ -360,6 +374,9 @@ function GameRoom({ code }: { code: string }) {
     ? resolveCurrentPlayer(snapshot.players, sessionId, userId)
     : null;
   const isHost = currentPlayer?.is_host === true;
+  // A sheet belongs to the table as it was; a new phase or host starts without one.
+  const phase = snapshot?.game.status;
+  useEffect(() => setSheet(null), [phase, isHost]);
   const declinedEventIds = useRoomRequestFeedback(snapshot, currentPlayer?.id, isHost);
   const leftGame = currentPlayer?.left_at != null;
   const currentEarlyCashOut = currentPlayer
@@ -485,12 +502,22 @@ function GameRoom({ code }: { code: string }) {
   async function handleQuickAdd(player: Player) {
     if (!snapshot || adding.has(player.id)) return;
     const { id: gameId, buy_in_amount: amount } = snapshot.game;
-    const key = quickAddKeys.current.get(player.id) ?? randomUUID();
-    quickAddKeys.current.set(player.id, key);
+    // A held key retries the same add. Once its entry shows, that add was saved.
+    const saved = (key: string, entries: BuyIn[]) => entries.find((entry) => entry.operation_key === key);
+    let held = quickAddKeys.current.get(player.id);
+    if (!held || saved(held.key, snapshot.buyIns)) {
+      held = { key: randomUUID(), type: snapshot.buyIns.some((entry) => entry.player_id === player.id) ? "rebuy" : "buy_in" };
+      quickAddKeys.current.set(player.id, held);
+    }
+    const { key, type } = held;
     setAdding((current) => new Set(current).add(player.id));
-    const type = snapshot.buyIns.some((entry) => entry.player_id === player.id) ? "rebuy" : "buy_in";
     try {
-      const entry = await addBuyIn(gameId, player.id, amount, type, null, key);
+      const entry = await addBuyIn(gameId, player.id, amount, type, null, key).catch(async (error) => {
+        const latest = await getGameSnapshot(gameId).catch(() => null);
+        const landed = latest && saved(key, latest.buyIns);
+        if (!landed) throw error;
+        return landed;
+      });
       quickAddKeys.current.delete(player.id);
       setSnapshot((current) => current && !current.buyIns.some((item) => item.id === entry.id)
         ? { ...current, buyIns: [...current.buyIns, entry] } : current);
@@ -538,18 +565,23 @@ function GameRoom({ code }: { code: string }) {
   /** The host counts the chips and locks the payment in one step. */
   async function handleCashOut(player: Player, chips: number) {
     if (!snapshot) return;
+    // A held answer is still waiting in the ledger until it is sent.
+    await flushUndo();
     await requestEarlyCashOut(snapshot.game.id, player.id, chips);
     const latest = await getGameSnapshot(snapshot.game.id);
     setSnapshot(latest);
     const request = latest.earlyCashOuts.find((item) => item.player_id === player.id && item.status === "requested");
     // A failed lock leaves the request on the table to approve or correct.
-    if (request) await handleApproveEarlyCashOut(request, getEarlyCashOutReview(latest, request));
+    // Reviewed against what the host's sheet showed, not the fresh read.
+    if (request) await handleApproveEarlyCashOut(request, getEarlyCashOutReview(snapshot, request));
     await quietRefresh();
   }
 
   async function handleMakeHost(player: Player) {
     if (!snapshot) return;
     try {
+      // Only this host can send a held answer.
+      await flushUndo();
       await transferHost(snapshot.game.id, player.id);
       toast(`${player.name} is the host now`, "success");
       await quietRefresh();
@@ -612,19 +644,29 @@ function GameRoom({ code }: { code: string }) {
     }
   }
 
-  async function handleApprove(request: BuyIn) {
+  /** Like No, sent only once Undo has passed, so the request can come back. */
+  function handleApprove(request: BuyIn) {
     const name = snapshot?.players.find((player) => player.id === request.player_id)?.name ?? "A player";
-    try {
-      await verifyBuyIn(request.id);
-      setSnapshot((current) => current ? {
-        ...current,
-        buyIns: current.buyIns.map((entry) => entry.id === request.id ? { ...entry, verified: true } : entry),
-      } : current);
-      offerUndo({ message: `Added ${formatMoney(request.amount)} for ${name}`, undo: () => undoEntry(request.id) });
-      void quietRefresh();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Failed to verify buy-in.", "error");
-    }
+    const release = () => setApproving((current) => new Set([...current].filter((id) => id !== request.id)));
+    setApproving((current) => new Set(current).add(request.id));
+    offerUndo({
+      message: `Added ${formatMoney(request.amount)} for ${name}`,
+      undo: release,
+      commit: async () => {
+        try {
+          await verifyBuyIn(request.id);
+          setSnapshot((current) => current ? {
+            ...current,
+            buyIns: current.buyIns.map((entry) => entry.id === request.id ? { ...entry, verified: true } : entry),
+          } : current);
+          await quietRefresh();
+        } catch (err) {
+          toast(err instanceof Error ? err.message : "Failed to verify buy-in.", "error");
+        } finally {
+          release();
+        }
+      },
+    });
   }
 
   /** Saying no deletes the request, so it is sent only once Undo has passed. */
@@ -647,29 +689,22 @@ function GameRoom({ code }: { code: string }) {
     });
   }
 
+  /** Errors go back to the card or log line, which shows them beside the field. */
   async function handleEdit(buyInId: string, amount: number, operationKey: string) {
-    try {
-      await updateBuyIn(buyInId, amount, operationKey);
-      // Keep the initiating host responsive while the room-wide subscription
-      // reconciles the authoritative snapshot and audit entry.
-      setSnapshot((current) =>
-        current
-          ? {
-              ...current,
-              buyIns: current.buyIns.map((buyIn) =>
-                buyIn.id === buyInId ? { ...buyIn, amount, verified: true } : buyIn,
-              ),
-            }
-          : current,
-      );
-      toast("Buy-in updated", "success");
-    } catch (err) {
-      toast(
-        err instanceof Error ? err.message : "Failed to update buy-in.",
-        "error",
-      );
-      throw err;
-    }
+    await updateBuyIn(buyInId, amount, operationKey);
+    // Keep the initiating host responsive while the room-wide subscription
+    // reconciles the authoritative snapshot and audit entry.
+    setSnapshot((current) =>
+      current
+        ? {
+            ...current,
+            buyIns: current.buyIns.map((buyIn) =>
+              buyIn.id === buyInId ? { ...buyIn, amount, verified: true } : buyIn,
+            ),
+          }
+        : current,
+    );
+    toast("Buy-in updated", "success");
   }
 
   async function handleRemoveBuyIn(buyInId: string) {
@@ -731,7 +766,7 @@ function GameRoom({ code }: { code: string }) {
     }
     setEnding(true);
     try {
-      // A held "No" still sits in the ledger until it is sent.
+      // A held answer still sits in the ledger until it is sent.
       await flushUndo();
       const waiting = (await getGameSnapshot(snapshot.game.id)).buyIns.filter((entry) => !entry.verified).length;
       if (waiting) {
@@ -897,7 +932,8 @@ function GameRoom({ code }: { code: string }) {
             ) : null}
 
             {leftGame ? null : <GameNotifications isHost={isHost} />}
-            <PwaInstallCard gameCode={game.code} />
+            <PwaInstallCard gameCode={game.code}
+              blocked={buyIns.some((entry) => !entry.verified) || snapshot.earlyCashOuts.some((item) => item.status === "requested")} />
           </div>
 
           <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-[20px] pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">

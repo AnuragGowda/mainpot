@@ -63,6 +63,17 @@ export function startStory(root: HTMLElement): () => void {
   let paused = false, offScreen = false, mode: "play" | "done" = "play", bank = false, values = [...FINAL];
   let clock: { from: number; to: number; t0: number; dur: number; now: number } | null = null;
   let seed = 7;
+  let frame = 0, last = performance.now();
+  // Frames run only while the story is moving, so an idle page can sleep.
+  function run() {
+    if (frame || paused || offScreen || mode !== "play") return;
+    frame = window.requestAnimationFrame((now) => {
+      frame = 0;
+      tick(Math.min(50, Math.max(0, now - last)));
+      last = now;
+      run();
+    });
+  }
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const wide = () => width > 600;
   const seatX = (i: number) => (wide() ? (i % 2 ? width - 90 : 90) : i % 2 ? width - 48 : 48);
@@ -413,6 +424,7 @@ export function startStory(root: HTMLElement): () => void {
     paid.forEach((element, i) => at(860 + i * 240, () => show(element)));
     at(1900, () => { piles(); done(); });
     queue.sort((a, b) => a[0] - b[0]);
+    run();
   }
 
   const later = (steps: Step[], start: number) => steps.forEach(([delay, run]) => at(start + delay, run));
@@ -507,6 +519,7 @@ export function startStory(root: HTMLElement): () => void {
     if (mode === "done") return reduced.matches ? still() : play();
     paused = !paused;
     control.textContent = paused ? "Play" : "Pause";
+    run();
   };
   tabs.forEach((button, i) => { button.onclick = () => (reduced.matches ? still() : play(i ? "with" : "without")); });
   how.forEach((button, i) => {
@@ -520,21 +533,12 @@ export function startStory(root: HTMLElement): () => void {
   const onResize = () => { size(); if (mode === "done") piles(); else render(); };
   window.addEventListener("resize", onResize);
   const observer = typeof IntersectionObserver === "undefined" ? null
-    : new IntersectionObserver(([entry]) => { offScreen = !entry.isIntersecting; });
+    : new IntersectionObserver(([entry]) => { offScreen = !entry.isIntersecting; run(); });
   observer?.observe(stage);
 
   size();
   if (reduced.matches) still();
   else play();
-
-  let frame = 0, last = performance.now();
-  const loop = (now: number) => {
-    const elapsed = Math.min(50, now - last);
-    last = now;
-    if (!paused && !offScreen && mode === "play") tick(elapsed);
-    frame = window.requestAnimationFrame(loop);
-  };
-  frame = window.requestAnimationFrame(loop);
 
   return () => {
     stopped = true;

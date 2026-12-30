@@ -60,8 +60,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await cashOut.blur();
     await expect(page.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await page.getByRole("button", { name: "See who pays", exact: true }).click();
-    await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
+    await page.getByRole("button", { name: "Looks right" }).click();
     await expect(allPayments(page)).toContainText("Nobody owes anything.", { timeout: 15_000 });
 
     const paymentBatch = (url: URL) => url.pathname.endsWith("/rest/v1/games")

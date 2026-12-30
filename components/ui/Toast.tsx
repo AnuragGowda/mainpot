@@ -100,7 +100,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((message: string, type: ToastType = "info", inlineTarget?: HTMLElement | null) => {
     nextId.current += 1;
-    const item = { id: nextId.current, message, type, inlineTarget };
+    // A modal sheet covers everything outside it, so an error goes inside.
+    const sheet = type === "error" ? [...document.querySelectorAll<HTMLElement>("dialog[open]")].at(-1) : undefined;
+    const item = { id: nextId.current, message, type, inlineTarget: inlineTarget ?? sheet };
     if (type !== "error" && inlineFeedback.has(message)) {
       const now = performance.now();
       const previous = lastAnnouncement.current;
@@ -133,7 +135,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {notice && !inlineTarget ? <ToastPill key={notice.id} item={notice} /> : null}
       </div>
       {notice && inlineTarget ? createPortal(
-        <div className="app-toast mt-3 break-words">
+        <div role={notice.type === "error" ? "alert" : undefined} className={`app-toast mt-3 break-words ${notice.type === "error" ? "sticky bottom-2" : ""}`}>
           <ToastPill key={notice.id} item={notice} />
         </div>,
         inlineTarget,

@@ -207,14 +207,13 @@ test.describe("public local-mode experience", () => {
     await fillBuyIn(page, "20");
     await page.getByRole("button", { name: "Start game" }).click();
 
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toBeVisible();
+    await expect(page.getByText("Add Mainpot to your home screen")).toBeVisible();
     await page.getByRole("button", { name: "Show me how" }).click();
-    await expect(page.getByText("On iPhone or iPad", { exact: true })).toBeVisible();
     await expect(page.getByText(/choose Add to Home Screen/i)).toBeVisible();
     await page.getByRole("button", { name: "Got it" }).click();
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toHaveCount(0);
+    await expect(page.getByText("Add Mainpot to your home screen")).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toHaveCount(0);
+    await expect(page.getByText("Add Mainpot to your home screen")).toHaveCount(0);
   });
 
   test("opens the native install prompt after creating a game", async ({ page }) => {
@@ -237,12 +236,12 @@ test.describe("public local-mode experience", () => {
     await fillBuyIn(page, "20");
     await page.getByRole("button", { name: "Start game" }).click();
 
-    await page.getByRole("button", { name: "Install Mainpot" }).click();
+    await page.getByRole("button", { name: "Show me how" }).click();
     await expect(page.getByText("Mainpot installed — it’s ready for poker night.")).toBeVisible();
     await expect.poll(() => page.evaluate(
       () => window.sessionStorage.getItem("install_prompt_opened"),
     )).toBe("true");
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toHaveCount(0);
+    await expect(page.getByText("Add Mainpot to your home screen")).toHaveCount(0);
   });
 
   test("runs a host from game creation through a balanced finalized settlement", async ({ page }) => {
@@ -291,29 +290,16 @@ test.describe("public local-mode experience", () => {
 
     await page.getByRole("button", { name: "See who pays" }).click();
 
-    const finalizeButton = page.getByRole("button", { name: "Lock settlement" });
-    const editCashOutsButton = page.getByRole("button", { name: "Edit cash-outs" });
-    const fullPlan = page.locator('[data-testid="full-settlement-plan"]');
-    const fullPlanSummary = fullPlan.locator(":scope > summary");
-    await expect(fullPlan).toHaveJSProperty("open", false);
-    await expect(page.getByText("Locking makes cash-outs final and opens payment tracking.")).toBeVisible();
-    await fullPlanSummary.click();
-    await expect(fullPlan.getByRole("heading", { name: "Net results" })).toBeVisible();
-    await fullPlanSummary.click();
-    expect(await finalizeButton.evaluate((button, plan) => Boolean(
-      button.compareDocumentPosition(plan as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ), await fullPlan.elementHandle())).toBe(true);
+    const finalizeButton = page.getByRole("button", { name: "Looks right" });
+    const editCashOutsButton = page.getByRole("button", { name: "Fix a count" });
+    await expect(page.getByText("Counts can’t change after this.")).toBeVisible();
+    await expect(page.getByText("Nobody owes anything.")).toBeVisible();
 
     await editCashOutsButton.click();
-    await expect(cashOut).toBeVisible();
+    await expect(cashOut).toHaveValue("20");
     await page.getByRole("button", { name: "See who pays" }).click();
 
-    await page.getByText("Change payment method", { exact: true }).click();
-    await page.getByRole("radio", { name: /Payments through one player/ }).check();
-    await expect(page.locator("#final-bank-player-select")).toContainText("Casey");
-
     await finalizeButton.click();
-    await page.getByRole("alertdialog", { name: "Lock the final settlement?" }).getByRole("button", { name: "Lock settlement" }).click();
     await expect(page.getByRole("heading", { name: "Even" })).toBeVisible();
     await expect(page.getByText("You put in $20, finished with $20.")).toBeVisible();
     await expect(page.getByText("Nobody owes anything.")).toBeVisible();
@@ -324,7 +310,7 @@ test.describe("public local-mode experience", () => {
     await feedback.getByRole("button", { name: "Skip" }).click();
     await expect(feedback.getByRole("status")).toContainText("Thanks, that helps.");
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!).feedback.map((entry: { score: number }) => entry.score))).toEqual([4]);
-    await expect(page.getByRole("button", { name: "Edit cash-outs" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Fix a count" })).toHaveCount(0);
     await expect(cashOut).toHaveCount(0);
     await page.getByRole("button", { name: "Play again", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Friday test game");
@@ -383,18 +369,8 @@ test.describe("public local-mode experience", () => {
     await expect(allocationPreview).toContainText("Discrepancy: $1.00 · exact amounts");
     await expect(reviewButton).toBeEnabled();
     await reviewButton.click();
-    await expect(page.getByRole("region", { name: "Ready to settle?" })).toBeVisible();
-    const discrepancyImpact = page.getByRole("group", { name: "Discrepancy impact" });
-    await expect(discrepancyImpact).toBeVisible();
-    await expect(discrepancyImpact).toContainText("Discrepancy: $1.00 · exact amounts");
-    await expect(discrepancyImpact.getByRole("listitem", {
-      name: "Casey: -$1.00 before, +$1.00 adjustment, $0.00 final",
-    })).toBeVisible();
-
-    const fullPlan = page.locator('[data-testid="full-settlement-plan"]');
-    await expect(fullPlan).toHaveJSProperty("open", false);
-    await page.getByRole("button", { name: "Lock settlement" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
+    await expect(page.getByText("$1 count difference split: Casey +$1.")).toBeVisible();
+    await page.getByRole("button", { name: "Looks right" }).click();
     await expect(page.getByText("Includes +$1.00 from splitting the count difference.")).toBeVisible();
     await page.evaluate(() => Object.defineProperty(navigator, "share", {
       configurable: true, value: async ({ text }: { text: string }) => { document.documentElement.dataset.shared = text; },
@@ -469,20 +445,11 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByRole("button", { name: "See who pays" })).toBeEnabled();
     await page.getByRole("button", { name: "See who pays" }).click();
     await expect(
-      page.getByRole("heading", { name: "Review who pays whom" }),
+      page.getByRole("heading", { name: "Who pays who" }),
     ).toBeFocused();
     await expect(page.getByText("Room code", { exact: true })).toHaveCount(0);
-
-    const [finalizeBox, editBox] = await page
-      .getByRole("region", { name: "Ready to settle?" })
-      .getByRole("button")
-      .evaluateAll((buttons) =>
-        buttons.map((button) => {
-          const box = button.getBoundingClientRect();
-          return { y: box.y, height: box.height };
-        }),
-      );
-    expect(editBox.y).toBeGreaterThanOrEqual(finalizeBox.y + finalizeBox.height);
+    await expect(page.getByRole("button", { name: "Looks right" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Fix a count" })).toBeInViewport();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);

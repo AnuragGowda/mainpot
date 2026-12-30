@@ -88,8 +88,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await cashout.blur();
     await expect(host.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await resumed.getByRole("button", { name: "See who pays" }).click();
-    await resumed.getByRole("button", { name: "Lock settlement", exact: true }).click();
-    await resumed.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
+    await resumed.getByRole("button", { name: "Looks right" }).click();
     await expect(title(resumed)).toHaveText("Even");
     await expect(allPayments(resumed)).toContainText("Nobody owes anything.");
     await resumed.goto("/dashboard");

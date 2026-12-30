@@ -111,6 +111,15 @@ export function setActiveGame(code: string, options: { notify?: boolean } = {}):
   return saved || indexed;
 }
 
+/** Keeps a finished game that is still open, without pushing out a saved table. */
+export function keepFinishedGame(code: string): void {
+  const saved = getActiveGames();
+  if (saved.includes(code) || saved.length >= MAX_RECOVERABLE_GAMES) return;
+  if (optionalWrite("localStorage", ACTIVE_GAMES_KEY, JSON.stringify([...saved, code]))) {
+    window.dispatchEvent(new Event(ACTIVE_GAMES_CHANGED));
+  }
+}
+
 export function clearActiveGame(code?: string): void {
   if (typeof window === "undefined") {
     return;

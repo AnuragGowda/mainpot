@@ -12,6 +12,7 @@ export default function TermsPage() {
     <LegalPage
       eyebrow="Legal"
       title="Terms of use"
+      effective="December 30, 2026"
       intro="Mainpot is a shared record for friendly home poker games. These terms explain what the service does—and what it does not do."
     >
       <LegalSection title="Using Mainpot">

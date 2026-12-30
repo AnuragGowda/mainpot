@@ -201,3 +201,166 @@ for (const outcome of ["permanent", "anonymous", "missing user", "missing sessio
     }
   });
 }
+
+test("keeps guest games when asking for a new code fails", async ({ page, context, baseURL }) => {
+  const tokens = ["a".repeat(64), "b".repeat(64)];
+  const claimed: string[] = [];
+  let issued = 0;
+  let sends = 0;
+  await context.addCookies([{
+    name: `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`,
+    value: `base64-${encode({ ...fixtureSession(), user: guestUser })}`,
+    url: baseURL!,
+  }]);
+  await context.route(`${fixtureApi.origin}/**`, async (route) => {
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "*",
+      } });
+      return;
+    }
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/auth/v1/user") {
+      await route.fulfill({ json: guestUser });
+    } else if (path === "/rest/v1/rpc/issue_anonymous_account_transfer") {
+      await route.fulfill({ json: tokens[issued++] });
+    } else if (path === "/auth/v1/otp") {
+      sends += 1;
+      await route.fulfill(sends === 1 ? { json: {} } : { status: 500, json: { message: "Synthetic send failure" } });
+    } else if (path === "/auth/v1/verify") {
+      await route.fulfill({ json: { ...fixtureSession(), user: { ...guestUser, is_anonymous: false } } });
+    } else if (path === "/rest/v1/rpc/claim_anonymous_account_transfer") {
+      const token = route.request().postDataJSON().input_token;
+      claimed.push(token);
+      // Issuing a token deletes the one before it.
+      await route.fulfill(token === tokens[issued - 1]
+        ? { json: [] }
+        : { status: 400, json: { message: "Account transfer is invalid or expired" } });
+    } else {
+      await route.fulfill({ json: [] });
+    }
+  });
+
+  await page.clock.install();
+  await page.goto("/signin?next=/terms");
+  await page.getByLabel("Email", { exact: true }).fill("fixture@example.invalid");
+  await page.getByRole("button", { name: "Send code", exact: true }).click();
+  await expect(page.getByLabel("Code", { exact: true })).toBeVisible();
+  await page.clock.runFor(61_000);
+  await page.getByRole("button", { name: "Send a new code", exact: true }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Synthetic send failure");
+  await page.getByLabel("Code", { exact: true }).fill("123456");
+  await expect(page).toHaveURL((url) => url.pathname === "/terms");
+  expect(claimed).toEqual([tokens[1]]);
+});
+
+for (const [kind, logoutStatus] of [["normal", 200], ["local-only", 500]] as const) {
+  test(`a late keep-session reply cannot undo a ${kind} sign-out`, async ({ page, context, baseURL }) => {
+    const user = { ...guestUser, is_anonymous: false, email: "fixture@example.invalid" };
+    const name = `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`;
+    // About to expire, so the page renews it, which is what sends the ping.
+    const stale = { ...fixtureSession(), expires_at: Math.floor(Date.now() / 1000) + 30, user };
+    const value = `base64-${encode(stale)}`;
+    await context.addCookies([{ name, value, url: baseURL! }]);
+    await context.route(`${fixtureApi.origin}/**`, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-headers": "*",
+        } });
+        return;
+      }
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/auth/v1/user") await route.fulfill({ json: user });
+      else if (path === "/auth/v1/token") await route.fulfill({ json: { ...fixtureSession(), user } });
+      else if (path === "/auth/v1/logout") await route.fulfill({ status: logoutStatus, json: {} });
+      else await route.fulfill({ json: [] });
+    });
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let pinged = false;
+    let leaving = false;
+    await page.route(`${baseURL}/**`, async (route) => {
+      if (route.request().method() === "HEAD" && new URL(route.request().url()).pathname === "/") {
+        pinged = true;
+        await released;
+        await route.fulfill({ status: 200, headers: { "set-cookie": `${name}=${value}; Path=/; Max-Age=3600` } })
+          .catch(() => undefined);
+        return;
+      }
+      if (!leaving || route.request().resourceType() !== "document") return route.continue();
+      // The page that signed out is still here until its next one answers.
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.continue();
+    });
+
+    await page.goto("/terms");
+    await expect.poll(() => pinged).toBe(true);
+    leaving = true;
+    await page.getByRole("button", { name: "Sign out" }).click();
+    // Home, or the sign-in page when the sign-out could not be confirmed.
+    await expect(page).toHaveURL((url) => url.pathname !== "/terms", { timeout: 30_000 });
+    expect((await context.cookies()).filter((cookie) => cookie.name.startsWith(name) && cookie.value)).toEqual([]);
+  });
+}
+
+for (const next of ["/%5Cevil.invalid", "/%09/evil.invalid", "//evil.invalid"]) {
+  test(`sign-in does not leave the site for next=${next}`, async ({ page, context, baseURL }) => {
+    const user = { ...guestUser, is_anonymous: false, email: "fixture@example.invalid" };
+    await context.addCookies([{
+      name: `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`,
+      value: `base64-${encode({ ...fixtureSession(), user })}`,
+      url: baseURL!,
+    }]);
+    await context.route(`${fixtureApi.origin}/**`, (route) => route.fulfill({
+      headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: new URL(route.request().url()).pathname === "/auth/v1/user" ? user : [],
+    }));
+    await context.route("https://evil.invalid/**", (route) => route.fulfill({ body: "elsewhere" }));
+    await page.goto(`/signin?account_recovery=expired&next=${next}`);
+    await page.getByRole("button", { name: "Continue to your account" }).click();
+    await expect(page).not.toHaveURL(/\/signin/, { timeout: 30_000 });
+    expect(new URL(page.url()).origin).toBe(new URL(baseURL!).origin);
+  });
+}
+
+test("a new email account takes the name the player already uses", async ({ page, context }) => {
+  let sent: { data?: unknown } | undefined;
+  await context.route(`${fixtureApi.origin}/**`, async (route) => {
+    if (route.request().method() === "POST" && new URL(route.request().url()).pathname === "/auth/v1/otp") {
+      sent = route.request().postDataJSON();
+    }
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: {},
+    });
+  });
+  await page.addInitScript(() => localStorage.setItem("ante_player_name", "Maya"));
+  await page.goto("/signin");
+  await page.getByLabel("Email", { exact: true }).fill("first.last@example.invalid");
+  await page.getByRole("button", { name: "Send code", exact: true }).click();
+  await expect(page.getByLabel("Code", { exact: true })).toBeVisible();
+  // Without it the account is named after the address, which others can search.
+  expect(sent?.data).toEqual({ display_name: "Maya" });
+});
+
+test("a page load with a current session sends no keep-session ping", async ({ page, context, baseURL }) => {
+  const user = { ...guestUser, is_anonymous: false, email: "fixture@example.invalid" };
+  await context.addCookies([{
+    name: `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`,
+    value: `base64-${encode({ ...fixtureSession(), user })}`,
+    url: baseURL!,
+  }]);
+  await context.route(`${fixtureApi.origin}/**`, (route) => route.fulfill({
+    headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+    json: new URL(route.request().url()).pathname === "/auth/v1/user" ? user : [],
+  }));
+  const pings: string[] = [];
+  page.on("request", (request) => { if (request.method() === "HEAD") pings.push(request.url()); });
+  await page.goto("/terms");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(pings).toEqual([]);
+});

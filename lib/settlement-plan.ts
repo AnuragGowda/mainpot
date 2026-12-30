@@ -8,10 +8,12 @@ import {
   getEarlyCashOutTransfer,
   getFullNightNets,
   rollForwardEarlyCashOuts,
+  wholeDollarAllocation,
   type DiscrepancyAllocation,
+  type PlayerNet,
   type SettlementPaymentTransfer,
 } from "./settlement";
-import type { FinalSettlementMode, GameSnapshot } from "./types";
+import type { DiscrepancyAllocationRecord, FinalSettlementMode, GameSnapshot } from "./types";
 
 /** The allocation the host saved for a count that did not add up. */
 export function savedAllocation(snapshot: GameSnapshot): DiscrepancyAllocation | null {
@@ -21,6 +23,7 @@ export function savedAllocation(snapshot: GameSnapshot): DiscrepancyAllocation |
     method: saved.method,
     roundingVersion: saved.rounding_version ?? 1,
     playerIds: saved.player_ids,
+    basis: saved.basis,
     playerAllocations: saved.player_allocations?.map((item) => ({ playerId: item.player_id, amount: item.amount })),
   };
 }
@@ -28,6 +31,43 @@ export function savedAllocation(snapshot: GameSnapshot): DiscrepancyAllocation |
 /** Buy-ins minus counted chips: positive when chips are missing. */
 export function countDifference(snapshot: GameSnapshot) {
   return round2(totalPot(snapshot) - snapshot.cashOuts.reduce((sum, cashOut) => sum + cashOut.amount, 0));
+}
+
+/** The split to preview and save: whole dollars when every buy-in and count is whole. */
+function splitAllocation(snapshot: GameSnapshot, nets: PlayerNet[], difference: number, allocation: DiscrepancyAllocation) {
+  const whole = [...snapshot.buyIns.filter((buyIn) => buyIn.verified), ...snapshot.cashOuts]
+    .every((entry) => Number.isInteger(entry.amount));
+  return (whole && wholeDollarAllocation(nets, difference, allocation)) || allocation;
+}
+
+export function allocationRecord(allocation: DiscrepancyAllocation, amount: number): DiscrepancyAllocationRecord {
+  return {
+    method: allocation.method,
+    rounding_version: 2,
+    player_ids: allocation.playerIds,
+    amount,
+    basis: allocation.basis,
+    player_allocations: allocation.playerAllocations?.map((item) => ({ player_id: item.playerId, amount: item.amount })),
+  };
+}
+
+/**
+ * Whether the saved split still settles the counts. Exact amounts do not follow
+ * a later count change, so a proportional one is worked out again and compared.
+ */
+export function splitStands(snapshot: GameSnapshot) {
+  const { nets, allocatedNets, difference } = buildSettlementPlan(snapshot);
+  const saved = snapshot.game.discrepancy_allocation;
+  if (!saved || Math.abs(saved.amount - Math.abs(difference)) >= 0.005) return false;
+  if (Math.abs(allocatedNets.reduce((sum, player) => sum + player.net, 0)) >= 0.005) return false;
+  // A turned-around difference would be paid by players who never saw the split.
+  const sharing = new Set(nets.filter((player) => (difference > 0 ? player.net < 0 : player.net > 0)).map((player) => player.playerId));
+  if (!saved.player_ids.every((id) => sharing.has(id))) return false;
+  if (!saved.basis) return true;
+  const shares = (items: DiscrepancyAllocation["playerAllocations"] = []) =>
+    items.map((item) => `${item.playerId}:${item.amount}`).sort().join();
+  const fresh = splitAllocation(snapshot, nets, difference, { method: saved.basis, roundingVersion: 2, playerIds: saved.player_ids });
+  return shares(fresh.playerAllocations) === shares(savedAllocation(snapshot)?.playerAllocations);
 }
 
 /**
@@ -52,7 +92,8 @@ export function buildSettlementPlan(snapshot: GameSnapshot, overrides: {
   const nets = rollForwardEarlyCashOuts(rawNets, snapshot.earlyCashOuts);
   const allocation = Math.abs(difference) < 0.005
     ? null
-    : overrides.allocation !== undefined ? overrides.allocation : savedAllocation(snapshot);
+    : overrides.allocation === undefined ? savedAllocation(snapshot)
+      : overrides.allocation && splitAllocation(snapshot, nets, difference, overrides.allocation);
   const allocatedNets = allocation ? applyDiscrepancyAllocation(nets, difference, allocation) : nets;
 
   // A game locked before plans were stored has the fewest-payments plan.

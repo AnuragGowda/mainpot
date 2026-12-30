@@ -30,10 +30,16 @@ export function createBrowserSupabase(): SupabaseClient | null {
 function keepSession(client: SupabaseClient) {
   if (typeof window === "undefined") return;
   let seen: string | undefined;
+  let ping: AbortController | undefined;
   client.auth.onAuthStateChange((event, session) => {
-    if ((event !== "SIGNED_IN" && event !== "TOKEN_REFRESHED") || !session || session.access_token === seen) return;
+    // A reply still on its way would put the cookie back.
+    if (event === "SIGNED_OUT") ping?.abort();
+    // Signing in and restoring a session both end in a page load, which resends it.
+    if (event !== "TOKEN_REFRESHED" || !session || session.access_token === seen) return;
     seen = session.access_token;
-    void fetch("/", { method: "HEAD", headers: { accept: "text/html" }, cache: "no-store" }).catch(() => undefined);
+    ping = new AbortController();
+    void fetch("/", { method: "HEAD", headers: { accept: "text/html" }, cache: "no-store", signal: ping.signal })
+      .catch(() => undefined);
   });
 }
 

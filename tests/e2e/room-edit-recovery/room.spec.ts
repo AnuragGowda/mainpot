@@ -334,6 +334,7 @@ test.describe("room amount and seat recovery", () => {
     const returned = `${host} returned to the table`;
     await seat(page, guest).click();
     await button(page.getByRole("dialog", { name: guest }), "Make host").press("Enter");
+    await button(page.getByRole("dialog", { name: `Make ${guest} the host?` }), `Make ${guest} host`).press("Enter");
     await button(page, "Leave").click();
     await button(page.getByRole("dialog", { name: "Leave the game?" }), "Leave now, count me at the end").press("Enter");
     await expectLogged(page, `made ${guest} the host`, host);

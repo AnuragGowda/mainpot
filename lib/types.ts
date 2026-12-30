@@ -28,6 +28,7 @@ export interface DiscrepancyAllocationRecord {
   rounding_version?: 1 | 2;
   player_ids: string[];
   amount: number;
+  basis?: "proportional" | "selected";
   player_allocations?: Array<{
     player_id: string;
     amount: number;

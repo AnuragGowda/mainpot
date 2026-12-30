@@ -6,12 +6,12 @@ import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
-import { addRebuyDuringCount, saveDiscrepancyAllocation } from "@/lib/data";
+import { addRebuyDuringCount, getGameSnapshot, saveDiscrepancyAllocation } from "@/lib/data";
 import { formatMoney, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { randomUUID } from "@/lib/session";
-import { applyDiscrepancyAllocation, type PlayerNet } from "@/lib/settlement";
-import { countDifference } from "@/lib/settlement-plan";
+import type { PlayerNet } from "@/lib/settlement";
+import { allocationRecord, buildSettlementPlan, countDifference, splitStands } from "@/lib/settlement-plan";
 import type { GameSnapshot, Player } from "@/lib/types";
 import CashOutEntry, { type CashOutEntryHandle, type CashOutEntryProps } from "./CashOutEntry";
 import FundingNotes from "./FundingNotes";
@@ -49,7 +49,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   const pot = totalPot(snapshot);
   const counted = round2(pot - difference);
   const missing = players.filter((player) => !getPlayerCashOut(snapshot, player.id));
-  const split = !balanced && Math.abs((game.discrepancy_allocation?.amount ?? 0) - Math.abs(difference)) < 0.005;
+  const split = !balanced && splitStands(snapshot);
   const ready = missing.length === 0 && (balanced || split);
   const mismatch = missing.length === 0 && !balanced && !split;
   const tooMuch = difference < 0;
@@ -57,19 +57,33 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   const wholeBuyIns = Math.abs(buyIns - Math.round(buyIns)) < 1e-6 && Math.round(buyIns) >= 1;
   const buyInWords = Math.round(buyIns) === 1 ? "one buy-in" : `${Math.round(buyIns)} buy-ins`;
 
-  const status = split && missing.length === 0 ? `${size} split. All set.`
+  // Nothing is left to count, so the last person most likely has no chips.
+  const onlyZeroLeft = balanced && missing.length === 1 && (isHost || missing[0].id === currentPlayerId);
+  const status = onlyZeroLeft ? `All ${formatMoney(pot)} counted. Does ${missing[0].name} have $0?`
+    : split && missing.length === 0 ? `${size} split. All set.`
     : missing.length === 0 ? `${note ? `${note} ` : ""}All ${formatMoney(pot)} counted.`
       : `${formatMoney(counted)} of ${formatMoney(pot)} counted, ${missing.length === 1 ? `${missing[0].name} is` : `${missing.length} players are`} left`;
 
   const eligible = nets.filter((player) => (tooMuch ? player.net > 0.005 : player.net < -0.005)).map((player) => player.playerId);
-  const shares = balanced ? [] : applyDiscrepancyAllocation(nets, difference, { method: "proportional", roundingVersion: 2, playerIds: eligible })
+  const preview = buildSettlementPlan(snapshot, { allocation: { method: "proportional", roundingVersion: 2, playerIds: eligible } });
+  const shares = preview.allocatedNets
     .map((player) => ({ ...player, change: round2(player.net - (nets.find((item) => item.playerId === player.playerId)?.net ?? 0)) }))
     .filter((player) => Math.abs(player.change) >= 0.005);
 
   function goToMissing() {
     const input = list.current?.querySelector<HTMLInputElement>(`[data-player="${missing[0]?.id}"] input`);
     input?.focus({ preventScroll: true });
-    input?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    input?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+  }
+
+  async function answerZero() {
+    const draft = list.current?.querySelector<HTMLInputElement>(`[data-player="${missing[0].id}"] input`)?.value;
+    if (draft) return goToMissing();
+    await run(async () => {
+      await onSaveCashOut(missing[0].id, 0, randomUUID());
+      await onRefresh?.();
+    }, "Failed to save cash-out.");
   }
 
   async function run(work: () => Promise<void>, failed: string) {
@@ -87,23 +101,31 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
 
   const addRebuy = (player: Player) => run(async () => {
     // Counts still being typed must be saved before the ledger is read again.
-    await entryRef.current?.flush();
-    const key = rebuyKeys.current.get(player.id) ?? randomUUID();
-    rebuyKeys.current.set(player.id, key);
-    await addRebuyDuringCount(game.id, player.id, key);
+    if (await entryRef.current?.flush() === false) return;
+    // A held key retries the same add. Once its entry shows, that add was saved.
+    const saved = (key: string, entries: GameSnapshot["buyIns"]) => entries.some((entry) => entry.operation_key === key);
+    let key = rebuyKeys.current.get(player.id);
+    if (!key || saved(key, snapshot.buyIns)) rebuyKeys.current.set(player.id, key = randomUUID());
+    try {
+      await addRebuyDuringCount(game.id, player.id, key);
+    } catch (error) {
+      const latest = await getGameSnapshot(game.id).catch(() => null);
+      if (!latest || !saved(key, latest.buyIns)) throw error;
+    }
     rebuyKeys.current.delete(player.id);
     await onRefresh?.();
     setNote(`Added ${formatMoney(game.buy_in_amount)} for ${player.name}.`);
   }, "Could not add the rebuy.");
 
   const splitIt = () => run(async () => {
-    await saveDiscrepancyAllocation(game.id, { method: "proportional", rounding_version: 2, player_ids: eligible, amount: Math.abs(difference) });
+    if (!preview.allocation) return;
+    await saveDiscrepancyAllocation(game.id, allocationRecord(preview.allocation, Math.abs(difference)));
     await onRefresh?.();
   }, "Failed to save the split.");
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
-      <header className="shrink-0 px-5 pt-4 pb-2">
+      <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
           <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none">Count chips</h1>
           {isHost ? <Button variant="secondary" loading={keepingPlaying} onClick={onKeepPlaying}>Keep playing</Button> : null}
@@ -123,7 +145,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         </div>
       </div>
 
-      <div className="shrink-0 px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
+      <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
         {mismatch && isHost ? (
           <section aria-label="The count does not add up" className="mb-3 rounded-2xl bg-white p-4 text-left shadow-[0_0_0_1px_var(--ante-border),0_4px_16px_rgb(40_20_50/0.14)]">
             <p role="status" className="text-[1.3125rem] font-bold text-red-700">{size} {tooMuch ? "too much" : "missing"}</p>
@@ -134,14 +156,15 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {wholeBuyIns ? (
-                <Button className="h-12! flex-1" onClick={() => setSheet(tooMuch ? "rebuy" : "log")}>{tooMuch ? "Add a rebuy" : "See log"}</Button>
+                <Button className="h-auto! min-h-12 flex-1 py-2" onClick={() => setSheet(tooMuch ? "rebuy" : "log")}>{tooMuch ? "Add a rebuy" : "See log"}</Button>
               ) : null}
-              <Button variant={wholeBuyIns ? "secondary" : "primary"} className="h-12! flex-1" onClick={() => setSheet("split")}>Split the {size}</Button>
+              <Button variant={wholeBuyIns ? "secondary" : "primary"} className="h-auto! min-h-12 flex-1 py-2" onClick={() => setSheet("split")}>Split the {size}</Button>
             </div>
           </section>
         ) : null}
-        {mismatch && isHost ? null : missing.length ? (
-          <button type="button" onClick={goToMissing} className="min-h-11 font-semibold focus-visible:outline-2">{status}</button>
+        {mismatch && isHost ? null : missing.length && (isHost || missing[0].id === currentPlayerId) ? (
+          <button type="button" onClick={() => void (onlyZeroLeft ? answerZero() : goToMissing())} disabled={busy}
+            className="min-h-11 font-semibold focus-visible:outline-2">{status}</button>
         ) : <p role="status" className="flex min-h-11 items-center justify-center font-semibold">{status}</p>}
         {isHost ? (
           <Button fullWidth className="h-auto! min-h-[54px] py-2" disabled={!ready} onClick={onSeePays}>See who pays</Button>

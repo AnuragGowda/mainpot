@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import GoogleMark from "@/components/GoogleMark";
 import Button from "@/components/ui/Button";
@@ -12,6 +11,7 @@ import {
   prepareAnonymousAccountTransfer,
 } from "@/lib/accounts";
 import { withTimeout } from "@/lib/request-timeout";
+import { getPlayerName } from "@/lib/session";
 import { onPageRestored } from "@/lib/restore";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 
@@ -23,7 +23,6 @@ const EXPIRED_HELP = "Guest games can only be recovered within one hour after as
 
 interface SentCode {
   email: string;
-  transferToken: string | null;
   sentAt: number;
 }
 
@@ -39,7 +38,6 @@ function readSentCode(): SentCode | null {
 
 /** Sign-in by Google or an emailed code, for new and existing players. Guest games move to the account. */
 export default function SignInForm({ next: nextPath, heading = true }: { next?: string; heading?: boolean }) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState<SentCode | null>(null);
@@ -56,7 +54,9 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedNext = params.get("next");
-    if (!nextPath && requestedNext?.startsWith("/") && !requestedNext.startsWith("//")) {
+    // Resolved as the browser would, since a backslash or tab can leave the site.
+    if (!nextPath && requestedNext?.startsWith("/")
+      && new URL(requestedNext, window.location.origin).origin === window.location.origin) {
       setNext(requestedNext);
     }
     if (params.get("error")) setAuthError("Sign-in could not be completed. Please try again.");
@@ -120,17 +120,14 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
   const callbackUrl = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
   function leave() {
-    // A full load, so a page that was showing the guest rereads the account.
-    if (nextPath) window.location.assign(nextPath);
-    else {
-      router.push(next);
-      router.refresh();
-    }
+    // A full load, so the page rereads the account and the server resends the session cookie.
+    window.location.assign(nextPath ?? next);
   }
 
-  async function finishSignIn(transferToken: string | null | undefined) {
+  async function finishSignIn() {
     try {
-      await claimAnonymousAccountTransfer(transferToken);
+      // The stored token: a failed resend leaves it newer than the code on screen.
+      await claimAnonymousAccountTransfer();
       leave();
     } catch (error) {
       setAccountReady(true);
@@ -170,13 +167,15 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
     setAuthError(null);
     setAuthStatus(null);
     try {
-      const transferToken = await prepareAnonymousAccountTransfer(address);
+      await prepareAnonymousAccountTransfer(address);
+      // Otherwise a new account is named after the address, which others can search.
+      const name = getPlayerName();
       const { error } = await withTimeout(supabase.auth.signInWithOtp({
         email: address,
-        options: { emailRedirectTo: callbackUrl() },
+        options: { emailRedirectTo: callbackUrl(), data: name ? { display_name: name } : undefined },
       }), "We could not confirm the email was sent. Check your inbox before retrying.");
       if (error) throw error;
-      const record = { email: address, transferToken, sentAt: Date.now() };
+      const record = { email: address, sentAt: Date.now() };
       window.sessionStorage.setItem(SENT_KEY, JSON.stringify(record));
       setSent(record);
       setCode("");
@@ -203,7 +202,7 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
         throw new Error("Sign-in could not be confirmed. Please try again.");
       }
       window.sessionStorage.removeItem(SENT_KEY);
-      await finishSignIn(sent.transferToken);
+      await finishSignIn();
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "Unable to sign in.");
     } finally {

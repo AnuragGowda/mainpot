@@ -18,21 +18,21 @@ import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { closesAt, closingDay, gameOpenState } from "@/lib/game-open";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { getPlayerPaymentHandles, type PlayerPaymentHandles } from "@/lib/payment-links";
-import { setEarlyCashOutPaymentStatus, setSettlementPaymentStatus, settlementPaymentKey } from "@/lib/payments";
+import { settlementPaymentKey } from "@/lib/payments";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { trackProductOpsEvent } from "@/lib/product-ops";
 import { isPlayerInTransfer, type SettlementPaymentTransfer } from "@/lib/settlement";
 import { buildSettlementPlan } from "@/lib/settlement-plan";
 import { buildSummaryText } from "@/lib/summary";
 import type { GameSnapshot } from "@/lib/types";
+import { useMarkPayments } from "@/lib/use-mark-payments";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import GameRating from "./GameRating";
 import SignInForm from "@/components/SignInForm";
 import PaymentDetailsDialog from "./PaymentDetailsDialog";
-import PaymentStatusNotice from "./PaymentStatusNotice";
+import PaymentStatusNotice, { missingEarlyPaymentDetails, paymentRecordStatus } from "./PaymentStatusNotice";
 import WorkingOut from "./WorkingOut";
-import { missingEarlyPaymentDetails, paymentRecordStatus } from "./SettlementReviewPayments";
 
 /** The end screen waits a moment after the last tick, so the tick is seen. */
 const END_SCREEN_DELAY_MS = 750;
@@ -41,20 +41,22 @@ const keyOf = ({ mode, transfer }: SettlementPaymentTransfer) => settlementPayme
 const sum = (payments: SettlementPaymentTransfer[]) => round2(payments.reduce((total, item) => total + item.transfer.amount, 0));
 const signed = (net: number) => `${net > 0 ? "+" : net < 0 ? "−" : ""}${formatMoney(Math.abs(net))}`;
 
-function CheckRow({ payment, label, checked, disabled, note, onToggle, children }: {
+function CheckRow({ payment, label, checked, disabled, saving, note, onToggle, children }: {
   payment: SettlementPaymentTransfer;
   label: string;
   checked: boolean;
   disabled: boolean;
+  /** A save is running; the row stays focusable. */
+  saving: boolean;
   note?: string;
   onToggle: () => void;
   children?: React.ReactNode;
 }) {
   return (
     <li className="border-t border-(--ante-border)">
-      <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled} onSwipe={onToggle}>
-        <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} onClick={onToggle}
-          className="flex min-h-[62px] w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60">
+      <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
+        <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
+          className="flex min-h-[62px] w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
@@ -98,7 +100,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   // That read replaces it, so a change made on another screen is not hidden.
   useEffect(() => setWritten(new Map()), [status.settledKeys]);
   const { current: undoable, offer, undo } = useUndo();
-  const busy = useRef(false);
   const [expanded, setExpanded] = useState(false);
   const [ended, setEnded] = useState<boolean | null>(null);
   const [handles, setHandles] = useState<ReadonlyMap<string, PlayerPaymentHandles>>(new Map());
@@ -109,7 +110,11 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const stopWorkingOut = useCallback(() => setWorkingOut(false), []);
   useEffect(() => {
     // Saved on showing, so a reload does not show it again.
-    if (workingOut) window.localStorage.setItem(workedOutKey(game.id), "1");
+    try {
+      if (workingOut) window.localStorage.setItem(workedOutKey(game.id), "1");
+    } catch {
+      // Blocked or full storage only means the wait may show twice.
+    }
   }, [game.id, workingOut]);
 
   const known = status.phase === "known";
@@ -155,39 +160,31 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     return () => { active = false; };
   }, [recipients]);
 
-  async function write(payment: SettlementPaymentTransfer, marked: boolean) {
-    if (payment.earlyCashOut) await setEarlyCashOutPaymentStatus(payment.earlyCashOut, payment.transfer, marked);
-    else await setSettlementPaymentStatus(game.id, payment.mode, payment.transfer, marked);
+  const { saving, save } = useMarkPayments(game.id, (payment, marked) => {
     setWritten((current) => new Map(current).set(keyOf(payment), marked));
     status.retry();
-  }
+  });
 
-  async function change(payments: SettlementPaymentTransfer[], marked: boolean) {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      for (const payment of payments) await write(payment, marked);
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "Could not update payment.", "error");
-    } finally {
-      busy.current = false;
-    }
-  }
+  const focusHeading = () => document.getElementById("active-table-heading")?.focus();
+  // Set once something is marked, after which the view may change under the focus.
+  const marking = useRef(false);
 
   async function mark(payments: SettlementPaymentTransfer[]) {
-    await change(payments, true);
-    const [first] = payments;
+    marking.current = true;
+    const saved = await save(payments, true);
+    const [first] = saved;
+    if (!first) return;
     const { fromPlayerId, toPlayerId, from, to, amount } = first.transfer;
     offer({
-      message: payments.length > 1 ? `Marked ${payments.length} payments`
+      message: saved.length > 1 ? `Marked ${saved.length} payments`
         : fromPlayerId === me?.id ? `Paid ${to} ${formatMoney(amount)}`
         : toPlayerId === me?.id ? `Got ${formatMoney(amount)} from ${from}`
         : `${from} paid ${to}`,
-      undo: () => change(payments, false),
+      undo: async () => { await save(saved, false); },
     });
   }
 
-  const toggle = (payment: SettlementPaymentTransfer) => void (isMarked(payment) ? change([payment], false) : mark([payment]));
+  const toggle = (payment: SettlementPaymentTransfer) => void (isMarked(payment) ? save([payment], false) : mark([payment]));
   const notMarked = !open && known ? "Not marked" : undefined;
   const marked = plan.payments.filter(isMarked).length;
 
@@ -252,11 +249,11 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           <ul aria-label="Everyone’s payments">
             {plan.payments.map((payment) => (
               <CheckRow key={keyOf(payment)} payment={payment} label={`${payment.transfer.from} to ${payment.transfer.to}`}
-                checked={isMarked(payment)} disabled={!known} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)} />
+                checked={isMarked(payment)} disabled={!known} saving={saving} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)} />
             ))}
           </ul>
           {known && left > 0 ? (
-            <Button variant="secondary" fullWidth className="mt-2" onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Tick all</Button>
+            <Button variant="secondary" fullWidth className="mt-2" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Tick all</Button>
           ) : null}
         </>
       ) : (
@@ -284,6 +281,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const heading = unmarkedMine.length === 0 ? "All paid"
     : toPay.length ? `You owe ${formatMoney(sum(toPay))}` : `You’re getting ${formatMoney(sum(toGet))}`;
   const showEnd = ended ?? mineDone;
+  useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
 
   if (workingOut) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
 
@@ -298,10 +296,10 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           </>
         ) : showEnd ? (
           <>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-min flex-1">
                 <p className="text-gray-600">{game.name}</p>
-                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.75rem] leading-tight tabular-nums max-[359px]:text-[2.25rem]">
+                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.75rem] leading-tight whitespace-nowrap tabular-nums max-[359px]:text-[2.25rem]">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
                 </h1>
                 {played ? <p className="text-gray-600">{totals}, finished with {formatMoney(finishedWith)}.</p> : null}
@@ -331,7 +329,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 const contact = handles.get(payment.transfer.toPlayerId ?? "");
                 return (
                   <CheckRow key={keyOf(payment)} payment={payment} label={paying ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
-                    checked={isMarked(payment)} disabled={!known} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)}>
+                    checked={isMarked(payment)} disabled={!known} saving={saving} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)}>
                     {!inApp && paying && !isMarked(payment) && (contact?.venmo || contact?.zelle) ? (
                       <button type="button" aria-haspopup="dialog" onClick={() => setDetails({ payment, handles: contact })}
                         className="mb-1 ml-10 min-h-11 text-sm font-semibold text-gray-600 underline underline-offset-4">
@@ -367,22 +365,25 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : null}
       </div>
 
-      <div className="shrink-0 px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+      <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
         <div role="status">
+          {saving ? <p className="mb-2 text-center text-sm text-gray-600">Saving…</p> : null}
           {undoable ? (
             <div className="mb-2 flex min-h-[50px] items-center justify-between gap-3 rounded-xl bg-gray-950 pr-1.5 pl-4 text-white">
               <span className="min-w-0 wrap-anywhere">{undoable.message}</span>
-              <button type="button" onClick={() => void undo()} className="min-h-11 shrink-0 rounded-lg px-3 font-bold focus-visible:outline-2 focus-visible:outline-white">Undo</button>
+              <button type="button" disabled={saving} onClick={() => void undo()} className="min-h-11 shrink-0 rounded-lg px-3 font-bold focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60">Undo</button>
             </div>
           ) : null}
         </div>
         {showEnd || (!me && resolved) ? (
           <div className="flex flex-wrap gap-2">
-            {guest && me ? <Button className="h-[54px]! flex-1" onClick={() => setSaveStats(true)}>Save my stats</Button> : null}
+            {/* A guest host's game is deleted when it expires, with everyone's results. */}
+            {guest && me && (isHost || !game.host_is_anonymous) ? <Button className="h-[54px]! flex-1" onClick={() => setSaveStats(true)}>Save my stats</Button> : null}
             <Button variant="secondary" className="h-[54px]! flex-1" onClick={playAgain}>Play again</Button>
           </div>
         ) : (
-          <Button fullWidth className="h-auto! min-h-[54px] py-2" disabled={!known || !next} onClick={() => { if (next) void mark([next]); }}>
+          <Button fullWidth className="h-auto! min-h-[54px] py-2" loading={saving} disabled={!known || !next} // The button is disabled while saving, which drops its focus.
+            onClick={() => { if (next) void mark([next]).then(focusHeading); }}>
             {!next ? "All paid" : next.transfer.fromPlayerId === me?.id
               ? `I paid ${next.transfer.to} ${formatMoney(next.transfer.amount)}`
               : `I got ${formatMoney(next.transfer.amount)} from ${next.transfer.from}`}
@@ -396,7 +397,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       {saveStats ? (
         <Sheet title="Save your stats" onClose={() => setSaveStats(false)}>
           <p className="mt-1 mb-4 text-gray-600">
-            {played ? `You’re ${myNet < 0 ? "down" : "up"} ${formatMoney(Math.abs(myNet))} tonight. ` : ""}Keep your history and see how you do over time.
+            {!played ? "" : myNet === 0 ? "You finished even tonight. " : `You’re ${myNet < 0 ? "down" : "up"} ${formatMoney(Math.abs(myNet))} tonight. `}Keep your history and see how you do over time.
           </p>
           <SignInForm next={`/game/${game.code}`} heading={false} />
         </Sheet>

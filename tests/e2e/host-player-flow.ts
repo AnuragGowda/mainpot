@@ -85,8 +85,7 @@ export async function runHostPlayerFlow(page: Page) {
   await page.getByRole("spinbutton", { name: "Cash-out amount for Jordan" }).blur();
   await expect(page.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
   await page.getByRole("button", { name: "See who pays" }).click();
-  await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
+  await page.getByRole("button", { name: "Looks right" }).click();
   await expect(page.getByRole("region", { name: "All payments" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^(On this device|Invite)$/ })).toHaveCount(0);
 }

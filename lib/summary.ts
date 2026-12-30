@@ -71,7 +71,7 @@ export function buildSummaryText({
   lines.push("");
   if (discrepancyAllocation && discrepancyAmount > 0.004) {
     lines.push(`Discrepancy: ${formatCurrency(discrepancyAmount)}`);
-    lines.push(`Allocation: ${discrepancyAllocationLabel(discrepancyAllocation.method)}`);
+    lines.push(`Allocation: ${discrepancyAllocationLabel(discrepancyAllocation.basis ?? discrepancyAllocation.method)}`);
     if (beforeDiscrepancyNets) {
       const affectedPlayers = getPlayerNetChanges(beforeDiscrepancyNets, nets)
         .filter((player) => Math.abs(player.adjustment) >= 0.005);

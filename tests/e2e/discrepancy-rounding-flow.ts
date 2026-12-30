@@ -55,15 +55,14 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
     await page.getByRole("button", { name: "Review adjusted settlement" }).click();
     await expect(page.getByText("Could not refresh the game. Please retry.", { exact: true })).toBeVisible();
     expect(failedReads).toBeGreaterThan(0);
-    await expect(page.getByRole("button", { name: "Lock settlement", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Looks right", exact: true })).toHaveCount(0);
     await page.unroute("**/rest/v1/**", readFailure);
   }
   await page.getByRole("button", { name: "Review adjusted settlement" }).click();
-  const preview = page.getByRole("region", { name: "Review who pays whom" });
+  const preview = page.getByRole("list", { name: "Payments", exact: true });
   await expect(preview.getByText("$0.99", { exact: true })).toHaveCount(2);
-  await expect(preview.getByText("$1.00", { exact: true })).toHaveCount(2);
-  await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
+  await expect(preview.getByText("$1", { exact: true })).toHaveCount(2);
+  await page.getByRole("button", { name: "Looks right" }).click();
   await expect(page.getByRole("heading", { name: "You owe $0.99" })).toBeVisible();
   await page.getByRole("button", { name: "I paid Elliot $0.99" }).click();
   await expect(page.getByRole("list", { name: "Your payments" }).getByRole("checkbox")).toBeChecked();
