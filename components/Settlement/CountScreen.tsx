@@ -57,7 +57,10 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   const wholeBuyIns = Math.abs(buyIns - Math.round(buyIns)) < 1e-6 && Math.round(buyIns) >= 1;
   const buyInWords = Math.round(buyIns) === 1 ? "one buy-in" : `${Math.round(buyIns)} buy-ins`;
 
-  const status = split && missing.length === 0 ? `${size} split. All set.`
+  // Nothing is left to count, so the last person most likely has no chips.
+  const onlyZeroLeft = balanced && missing.length === 1 && (isHost || missing[0].id === currentPlayerId);
+  const status = onlyZeroLeft ? `All ${formatMoney(pot)} counted. Does ${missing[0].name} have $0?`
+    : split && missing.length === 0 ? `${size} split. All set.`
     : missing.length === 0 ? `${note ? `${note} ` : ""}All ${formatMoney(pot)} counted.`
       : `${formatMoney(counted)} of ${formatMoney(pot)} counted, ${missing.length === 1 ? `${missing[0].name} is` : `${missing.length} players are`} left`;
 
@@ -71,6 +74,15 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
     const input = list.current?.querySelector<HTMLInputElement>(`[data-player="${missing[0]?.id}"] input`);
     input?.focus({ preventScroll: true });
     input?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
+  async function answerZero() {
+    const draft = list.current?.querySelector<HTMLInputElement>(`[data-player="${missing[0].id}"] input`)?.value;
+    if (draft) return goToMissing();
+    await run(async () => {
+      await onSaveCashOut(missing[0].id, 0, randomUUID());
+      await onRefresh?.();
+    }, "Failed to save cash-out.");
   }
 
   async function run(work: () => Promise<void>, failed: string) {
@@ -143,7 +155,8 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
           </section>
         ) : null}
         {mismatch && isHost ? null : missing.length ? (
-          <button type="button" onClick={goToMissing} className="min-h-11 font-semibold focus-visible:outline-2">{status}</button>
+          <button type="button" onClick={() => void (onlyZeroLeft ? answerZero() : goToMissing())} disabled={busy}
+            className="min-h-11 font-semibold focus-visible:outline-2">{status}</button>
         ) : <p role="status" className="flex min-h-11 items-center justify-center font-semibold">{status}</p>}
         {isHost ? (
           <Button fullWidth className="h-auto! min-h-[54px] py-2" disabled={!ready} onClick={onSeePays}>See who pays</Button>

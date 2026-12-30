@@ -172,6 +172,22 @@ test("a forgotten rebuy is added at the count and the typed counts stay", async 
   expect(events.length).toBeGreaterThan(0);
 });
 
+test("when the rest add up, a tap fills in $0 for the last person", async ({ page }) => {
+  await openNight(page, { status: "settling", chips: { Maya: 50, Sam: 30, Jordan: 0 } });
+  await page.getByRole("spinbutton", { name: "Cash-out amount for Jordan" }).waitFor();
+  // Start again without Jordan's count.
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    store.cashOuts = store.cashOuts.filter((row: { player_id: string }) => row.player_id !== "2");
+    store.buyIns[0].amount = 40;
+    localStorage.setItem("ante_store", JSON.stringify(store));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "All $80 counted. Does Jordan have $0?" }).click();
+  await expect(page.getByRole("spinbutton", { name: "Cash-out amount for Jordan" })).toHaveValue("0");
+  await expect(page.getByRole("button", { name: "See who pays" })).toBeEnabled();
+});
+
 for (const status of ["active", "settling"] as const) {
   test(`with 14 players only the list scrolls while the game is ${status}`, async ({ page }) => {
     const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`Player ${index + 1}`, 20]));
