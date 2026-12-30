@@ -23,6 +23,8 @@ export async function emailCode(request: APIRequestContext, email: string, previ
 /** Completes the sign-in form already on screen. The sixth digit submits it. */
 export async function signInByCode(page: Page, email: string, previous = new Set<string>()) {
   await page.getByLabel("Email", { exact: true }).fill(email);
+  // A second code for one address is refused for a second (max_frequency in the test config).
+  if (previous.size) await page.waitForTimeout(1_000);
   await page.getByRole("button", { name: "Send code", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await page.getByLabel("Code", { exact: true }).fill(await emailCode(page.request, email, previous));

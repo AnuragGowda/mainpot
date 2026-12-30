@@ -520,7 +520,8 @@ test("releases a stalled host correction and keeps the amount ready to retry", a
     await expect(card).toContainText("Jordan wants to buy in for");
     const stalledCorrection = async (route: Route) => {
       await new Promise((resolve) => setTimeout(resolve, 20_000));
-      await route.abort();
+      // The test can be over by now, with the route already gone.
+      await route.abort().catch(() => undefined);
     };
     await host.route("**/rest/v1/rpc/correct_buy_in_as_host", stalledCorrection);
     await card.getByRole("button", { name: "Change Jordan’s $20 buy-in" }).click();
@@ -705,7 +706,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(title(host)).toHaveText("Up $10", { timeout: 15_000 });
     await expect(allPayments(host)).toContainText("All 1 payment done", { timeout: 15_000 });
     await allPayments(host).getByRole("button", { name: /Edit$/ }).click();
-    await expect(allPayments(host).getByRole("checkbox", { name: /^Jordan to Casey.*$10/ })).toBeChecked();
+    await expect(allPayments(host).getByRole("checkbox", { name: /^Jordan to Casey.*\$10/ })).toBeChecked();
   } finally {
     await guestContext.close();
     await hostContext.close();
@@ -931,6 +932,8 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   const firstCode = firstUrl.split("/").pop()!;
   await page.getByRole("button", { name: "End game", exact: true }).click();
   await page.getByRole("button", { name: "Start cash-outs" }).click();
+  // Leaving before the count opens would cancel the request that opens it.
+  await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
   await page.goto("/");
   const open = page.getByRole("region", { name: "Open games" });
   await expect(open).toContainText("First restart table");

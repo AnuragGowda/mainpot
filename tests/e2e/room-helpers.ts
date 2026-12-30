@@ -43,7 +43,9 @@ export async function openLog(page: Page) {
 /** The log holds one line for each confirmed buy-in or rebuy. */
 export async function expectEntries(page: Page, name: string, count: number) {
   const log = await openLog(page);
-  await expect(log.getByRole("listitem").filter({ hasText: new RegExp(`^${name} (bought in|rebought)`) })).toHaveCount(count);
+  // Match the entry's own line: a row's text starts with the word its swipe reveals.
+  const line = page.getByText(new RegExp(`^${name} (bought in|rebought)`));
+  await expect(log.getByRole("listitem").filter({ has: line })).toHaveCount(count);
   const close = log.getByRole("button", { name: "Close" });
   if (await close.count()) await close.click();
 }
