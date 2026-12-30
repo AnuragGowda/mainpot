@@ -1,9 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Check } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import PencilCircle from "@/components/PencilCircle";
 import { createHeroDemoPlayback, HERO_DEMO_FINISHED } from "@/lib/hero-demo-playback";
 import {
   evaluateHeroDemo,
@@ -90,36 +88,25 @@ export default function HeroGameDemo() {
       <div className={styles.ticket}>
         <div className={styles.ticketHeading}>
           <h2 id={titleId}>Example game</h2>
-          <div className={styles.demoInvite}>
-            <p>Change anyone&apos;s chips to try it</p>
-            {!playing && demo.changed ? (
-              <button
-                type="button"
-                onClick={handleReset}
-                aria-controls={resultId}
-                className={styles.demoControl}
-              >
-                Reset
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={playback.togglePause}
-                className={`${styles.demoControl} ${canPause ? "" : "invisible"}`}
-              >
-                {paused ? "Play" : "Pause"}
-              </button>
-            )}
-          </div>
-          <p
-            key={demo.badgeText}
-            className={`${styles.pencilBadge} ${demo.balanced ? styles.badgeEven : styles.badgeOff} ${counting ? styles.badgeHidden : playing ? styles.badgeDraw : ""}`}
-          >
-            <PencilCircle>
-              {demo.balanced ? <Check aria-hidden="true" size={14} strokeWidth={2.75} /> : null}
-              <span>{demo.badgeText}</span>
-            </PencilCircle>
-          </p>
+          <p className={styles.demoInvite}>Change anyone&apos;s chips to try it</p>
+          {!playing && demo.changed ? (
+            <button
+              type="button"
+              onClick={handleReset}
+              aria-controls={resultId}
+              className={styles.demoControl}
+            >
+              Reset
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={playback.togglePause}
+              className={`${styles.demoControl} ${canPause ? "" : "invisible"}`}
+            >
+              {paused ? "Play" : "Pause"}
+            </button>
+          )}
         </div>
 
         <div ref={stageRef}>
@@ -168,7 +155,7 @@ export default function HeroGameDemo() {
             <div aria-hidden="true" className="invisible">
               <div className={styles.demoResultHeader}>
                 <span className={styles.demoHeading}>Who pays whom</span>
-                <span className={styles.demoTotals}>$160 in · $160 out</span>
+                <span className={styles.demoTotals}>$160 in · $160 out · $88 short</span>
               </div>
               <ul className={styles.transfers}>
                 {[0, 1, 2].map((row) => (
@@ -180,13 +167,13 @@ export default function HeroGameDemo() {
               </ul>
             </div>
             <div>
-              <span className="sr-only">{demo.badgeText}. </span>
               <div className={styles.demoResultHeader}>
                 <h3 className={styles.demoHeading}>Who pays whom</h3>
                 <span className={styles.demoTotals}>
                   {demo.totalOut === null
                     ? `${formatDemoAmount(demo.totalIn)} in`
                     : `${formatDemoAmount(demo.totalIn)} in · ${formatDemoAmount(demo.totalOut)} out`}
+                  {counting ? null : <> · <span className={demo.balanced ? undefined : styles.demoMismatch}>{demo.badgeText}</span></>}
                 </span>
               </div>
               <div className={styles.demoOutcome}>
