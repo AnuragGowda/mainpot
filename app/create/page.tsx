@@ -12,7 +12,7 @@ import { createGame, getGame, recordGameEvent, usingLocalStorage } from "@/lib/d
 import { getCurrentUser, getCurrentUserId } from "@/lib/auth-client";
 import { getProfileById } from "@/lib/friends";
 import { classifyProductOpsFailure, trackProductOpsEvent } from "@/lib/product-ops";
-import { getActiveGames, getPlayerName, getSessionId, setActiveGame, setPlayerName, setTabHint } from "@/lib/session";
+import { getActiveGames, getLastBuyIn, getPlayerName, getSessionId, setActiveGame, setLastBuyIn, setPlayerName, setTabHint } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { onPageRestored } from "@/lib/restore";
@@ -82,7 +82,7 @@ export default function CreateGamePage() {
     }
     const params = new URLSearchParams(window.location.search);
     const suggestedName = singleLineGameName(params.get("name") ?? "").trim();
-    const suggestedBuyIn = Number(params.get("buyin"));
+    const suggestedBuyIn = Number(params.get("buyin") ?? getLastBuyIn());
     setGameName((current) => current || suggestedName || `${new Date().toLocaleDateString("en-US", { weekday: "long" })} Night`);
     if (Number.isFinite(suggestedBuyIn) && suggestedBuyIn > 0) {
       setBuyIn(String(suggestedBuyIn));
@@ -131,6 +131,7 @@ export default function CreateGamePage() {
       const userId = await withTimeout(getCurrentUserId(), "Could not confirm your session. Check your connection and try again.");
       const { code } = await createGame(trimmedGameName, trimmedName, parsedBuyIn, userId);
       setActiveGame(code, { notify: false });
+      setLastBuyIn(parsedBuyIn);
       markPostGameEntry(code);
       setTabHint("ante_post_create_source_game", code);
       toast("Game created!", "success");

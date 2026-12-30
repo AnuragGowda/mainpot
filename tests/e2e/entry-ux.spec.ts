@@ -151,6 +151,25 @@ test.describe("entry safeguards", () => {
     await expect(page.getByRole("heading", { name: `Join ${title}` })).toBeVisible();
   });
 
+  test("starts with the last buy-in this phone used, unless the link names one", async ({ page }) => {
+    const chosen = (name: string) => expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.goto("/create");
+    await chosen("$40");
+    await page.locator("#create-name").fill("Casey");
+    await fillBuyIn(page, "25");
+    await page.getByRole("button", { name: "Start game" }).click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+
+    await page.goto("/create");
+    await chosen("Other");
+    const amount = page.getByLabel("Buy-in amount");
+    await expect(amount).toHaveValue("25");
+    await expect(amount).not.toBeFocused();
+
+    await page.goto("/create?name=Again&buyin=60");
+    await chosen("$60");
+  });
+
   test("shows and submits the full setup game name at large text", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     const longName = "Thursday at Morgan’s East Village Table";
