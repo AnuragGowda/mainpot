@@ -313,6 +313,45 @@ test("the finished game keeps its list at 200% text with Undo showing", async ({
   await fitsAtDoubleText(page);
 });
 
+/** The next save lands, but its reply is lost. */
+const loseNextReply = (page: Page) => page.evaluate(() => {
+  const save = Storage.prototype.setItem;
+  let lost = false;
+  Storage.prototype.setItem = function (key: string, value: string) {
+    save.call(this, key, value);
+    if (key === "ante_store" && !lost) { lost = true; throw new Error("No reply."); }
+  };
+});
+const entries = async (page: Page, player: string) =>
+  (await stored(page)).buyIns.filter((entry: BuyIn) => entry.player_id === player).length;
+
+test("a rebuy whose reply was lost does not swallow the next one", async ({ page }) => {
+  await openNight(page, { status: "active" });
+  const add = page.getByRole("button", { name: "Add $20 for Sam" });
+  await add.waitFor();
+  await loseNextReply(page);
+  await add.click();
+  await expect(page.getByText("Added $20 for Sam")).toBeVisible();
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect.poll(() => entries(page, "1")).toBe(3);
+});
+
+test("a forgotten rebuy whose reply was lost does not swallow the next one", async ({ page }) => {
+  await openNight(page, { status: "settling", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 50 } });
+  const addTo = async (name: RegExp) => {
+    await page.getByRole("button", { name: "Add a rebuy" }).click();
+    const sheet = page.getByRole("dialog", { name: "Who forgot a rebuy?" });
+    await sheet.getByRole("button", { name }).click();
+    await expect(sheet).toHaveCount(0);
+  };
+  await page.getByRole("button", { name: "Add a rebuy" }).waitFor();
+  await loseNextReply(page);
+  await addTo(/^Jordan/);
+  await addTo(/^Jordan/);
+  expect(await entries(page, "2")).toBe(3);
+});
+
 for (const status of ["active", "settling"] as const) {
   test(`with 14 players only the list scrolls while the game is ${status}`, async ({ page }) => {
     const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`Player ${index + 1}`, 20]));

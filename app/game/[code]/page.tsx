@@ -219,7 +219,7 @@ function GameRoom({ code }: { code: string }) {
   const closeSheet = () => setSheet(null);
   const ledgerActionInFlight = useRef(false);
   const [adding, setAdding] = useState<ReadonlySet<string>>(new Set());
-  const quickAddKeys = useRef(new Map<string, string>());
+  const quickAddKeys = useRef(new Map<string, { key: string; type: "buy_in" | "rebuy" }>());
   const [declining, setDeclining] = useState<ReadonlySet<string>>(new Set());
   const { current: undoable, offer: offerUndo, undo, flush: flushUndo } = useUndo();
   const previousHostStateRef = useRef<{
@@ -499,12 +499,22 @@ function GameRoom({ code }: { code: string }) {
   async function handleQuickAdd(player: Player) {
     if (!snapshot || adding.has(player.id)) return;
     const { id: gameId, buy_in_amount: amount } = snapshot.game;
-    const key = quickAddKeys.current.get(player.id) ?? randomUUID();
-    quickAddKeys.current.set(player.id, key);
+    // A held key retries the same add. Once its entry shows, that add was saved.
+    const saved = (key: string, entries: BuyIn[]) => entries.find((entry) => entry.operation_key === key);
+    let held = quickAddKeys.current.get(player.id);
+    if (!held || saved(held.key, snapshot.buyIns)) {
+      held = { key: randomUUID(), type: snapshot.buyIns.some((entry) => entry.player_id === player.id) ? "rebuy" : "buy_in" };
+      quickAddKeys.current.set(player.id, held);
+    }
+    const { key, type } = held;
     setAdding((current) => new Set(current).add(player.id));
-    const type = snapshot.buyIns.some((entry) => entry.player_id === player.id) ? "rebuy" : "buy_in";
     try {
-      const entry = await addBuyIn(gameId, player.id, amount, type, null, key);
+      const entry = await addBuyIn(gameId, player.id, amount, type, null, key).catch(async (error) => {
+        const latest = await getGameSnapshot(gameId).catch(() => null);
+        const landed = latest && saved(key, latest.buyIns);
+        if (!landed) throw error;
+        return landed;
+      });
       quickAddKeys.current.delete(player.id);
       setSnapshot((current) => current && !current.buyIns.some((item) => item.id === entry.id)
         ? { ...current, buyIns: [...current.buyIns, entry] } : current);

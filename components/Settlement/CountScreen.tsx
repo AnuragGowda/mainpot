@@ -6,7 +6,7 @@ import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
-import { addRebuyDuringCount, saveDiscrepancyAllocation } from "@/lib/data";
+import { addRebuyDuringCount, getGameSnapshot, saveDiscrepancyAllocation } from "@/lib/data";
 import { formatMoney, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { randomUUID } from "@/lib/session";
@@ -101,9 +101,16 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   const addRebuy = (player: Player) => run(async () => {
     // Counts still being typed must be saved before the ledger is read again.
     if (await entryRef.current?.flush() === false) return;
-    const key = rebuyKeys.current.get(player.id) ?? randomUUID();
-    rebuyKeys.current.set(player.id, key);
-    await addRebuyDuringCount(game.id, player.id, key);
+    // A held key retries the same add. Once its entry shows, that add was saved.
+    const saved = (key: string, entries: GameSnapshot["buyIns"]) => entries.some((entry) => entry.operation_key === key);
+    let key = rebuyKeys.current.get(player.id);
+    if (!key || saved(key, snapshot.buyIns)) rebuyKeys.current.set(player.id, key = randomUUID());
+    try {
+      await addRebuyDuringCount(game.id, player.id, key);
+    } catch (error) {
+      const latest = await getGameSnapshot(game.id).catch(() => null);
+      if (!latest || !saved(key, latest.buyIns)) throw error;
+    }
     rebuyKeys.current.delete(player.id);
     await onRefresh?.();
     setNote(`Added ${formatMoney(game.buy_in_amount)} for ${player.name}.`);
