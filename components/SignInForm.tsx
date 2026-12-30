@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import GoogleMark from "@/components/GoogleMark";
 import Button from "@/components/ui/Button";
@@ -39,7 +38,6 @@ function readSentCode(): SentCode | null {
 
 /** Sign-in by Google or an emailed code, for new and existing players. Guest games move to the account. */
 export default function SignInForm({ next: nextPath, heading = true }: { next?: string; heading?: boolean }) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState<SentCode | null>(null);
@@ -122,12 +120,8 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
   const callbackUrl = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
   function leave() {
-    // A full load, so a page that was showing the guest rereads the account.
-    if (nextPath) window.location.assign(nextPath);
-    else {
-      router.push(next);
-      router.refresh();
-    }
+    // A full load, so the page rereads the account and the server resends the session cookie.
+    window.location.assign(nextPath ?? next);
   }
 
   async function finishSignIn() {

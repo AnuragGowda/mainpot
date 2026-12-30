@@ -34,7 +34,8 @@ function keepSession(client: SupabaseClient) {
   client.auth.onAuthStateChange((event, session) => {
     // A reply still on its way would put the cookie back.
     if (event === "SIGNED_OUT") ping?.abort();
-    if ((event !== "SIGNED_IN" && event !== "TOKEN_REFRESHED") || !session || session.access_token === seen) return;
+    // Signing in and restoring a session both end in a page load, which resends it.
+    if (event !== "TOKEN_REFRESHED" || !session || session.access_token === seen) return;
     seen = session.access_token;
     ping = new AbortController();
     void fetch("/", { method: "HEAD", headers: { accept: "text/html" }, cache: "no-store", signal: ping.signal })

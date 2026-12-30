@@ -345,3 +345,22 @@ test("a new email account takes the name the player already uses", async ({ page
   // Without it the account is named after the address, which others can search.
   expect(sent?.data).toEqual({ display_name: "Maya" });
 });
+
+test("a page load with a current session sends no keep-session ping", async ({ page, context, baseURL }) => {
+  const user = { ...guestUser, is_anonymous: false, email: "fixture@example.invalid" };
+  await context.addCookies([{
+    name: `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`,
+    value: `base64-${encode({ ...fixtureSession(), user })}`,
+    url: baseURL!,
+  }]);
+  await context.route(`${fixtureApi.origin}/**`, (route) => route.fulfill({
+    headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+    json: new URL(route.request().url()).pathname === "/auth/v1/user" ? user : [],
+  }));
+  const pings: string[] = [];
+  page.on("request", (request) => { if (request.method() === "HEAD") pings.push(request.url()); });
+  await page.goto("/terms");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(pings).toEqual([]);
+});
