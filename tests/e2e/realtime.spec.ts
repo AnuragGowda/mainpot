@@ -59,7 +59,7 @@ async function joinGame(page: import("@playwright/test").Page, gameUrl: string, 
   await page.locator("#join-prompt-name").fill(name);
   await page.getByRole("button", { name: /^Join for / }).click();
   await expect(page.locator("#join-prompt-name")).toHaveCount(0, { timeout: 15_000 });
-  await expect(ownTotal(page)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible({ timeout: 15_000 });
 }
 
 async function expectAutomaticOpeningBuyIn(page: import("@playwright/test").Page) {
@@ -100,10 +100,7 @@ test("requires visitors to join before viewing an active game", async ({ browser
 
     await guest.locator("#join-prompt-name").fill("Jordan");
     await guest.getByRole("button", { name: /^Join for / }).click();
-    await expect(
-      guest.getByRole("heading", { name: "Realtime test game" }),
-    ).toBeVisible({ timeout: 15_000 });
-    await expect(ownTotal(guest)).toBeVisible();
+    await expect(guest.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible({ timeout: 15_000 });
   } finally {
     await guestContext.close();
     await hostContext.close();
@@ -347,7 +344,7 @@ test("records one pending opening buy-in when a guest joins and does not duplica
     await expect(requests(host)).not.toContainText("1 of");
 
     await guest.reload();
-    await expect(guest.getByRole("heading", { name: "Realtime test game" })).toBeVisible({ timeout: 15_000 });
+    await expect(guest.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible({ timeout: 15_000 });
     await expectAutomaticOpeningBuyIn(guest);
     await expect(requests(host)).not.toContainText("1 of");
 
@@ -728,6 +725,7 @@ test("syncs host-added players to guests without exposing host controls", async 
   try {
     await createGame(host, "Realtime test game");
     await joinGame(guest, host.url(), "Jordan");
+    await approveAll(host);
     const add = await openAddPlayer(host);
     await add.getByRole("textbox", { name: "Player name" }).fill("Taylor");
     await add.getByRole("button", { name: "Add player", exact: true }).click();

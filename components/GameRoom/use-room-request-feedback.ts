@@ -9,7 +9,7 @@ function decisionText(entries: BuyIn[], decision: "approved" | "declined") {
   return `${entries.length} requests ${decision}.`;
 }
 
-export function useRoomRequestFeedback(snapshot: GameSnapshot | null, playerId: string | undefined, isHost: boolean) {
+export function useRoomRequestFeedback(snapshot: GameSnapshot | null, playerId: string | undefined, quiet: boolean) {
   const { toast } = useToast();
   const previousSnapshot = useRef<{ snapshot: GameSnapshot; playerId: string } | null>(null);
   const announcedIds = useRef(new Set<string>());
@@ -39,14 +39,14 @@ export function useRoomRequestFeedback(snapshot: GameSnapshot | null, playerId: 
     // Older removals do not record whether the entry was pending.
     const declined = snapshot.events.filter(event => {
       const id = event.metadata.buy_in_id;
-      return event.event_type === "buy_in_removed" && id && !currentIds.has(id)
+      return event.event_type === "buy_in_removed" && !event.metadata.withdrawn && id && !currentIds.has(id)
         && !approvedIds.has(id) && oldPending.some(entry => entry.id === id);
     });
     if (declined.length) {
       setDeclinedEventIds(current => new Set([...current, ...declined.map(event => event.id)]));
     }
 
-    if (isHost) return;
+    if (quiet) return;
     const declinedIds = new Set(declined.map(event => event.metadata.buy_in_id));
     const ownPending = oldPending.filter(entry => entry.player_id === playerId && !announcedIds.current.has(entry.id));
     const approved = ownPending.filter(entry => approvedIds.has(entry.id));
@@ -58,7 +58,7 @@ export function useRoomRequestFeedback(snapshot: GameSnapshot | null, playerId: 
       rejected.length ? decisionText(rejected, "declined") : null,
     ].filter(Boolean).join(" ");
     toast(message, rejected.length ? "info" : "success");
-  }, [snapshot, playerId, isHost, toast]);
+  }, [snapshot, playerId, quiet, toast]);
 
   return declinedEventIds;
 }

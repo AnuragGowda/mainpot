@@ -16,6 +16,7 @@ import GameLogPanel from "@/components/GameRoom/GameLog";
 import InviteSheet from "@/components/GameRoom/InviteSheet";
 import RebuySheet from "@/components/GameRoom/RebuySheet";
 import JoinPrompt from "@/components/GameRoom/JoinPrompt";
+import WaitingForHost from "@/components/GameRoom/WaitingForHost";
 import { AddPlayerSheet, CashOutSheet, PlayerSheet } from "@/components/GameRoom/HostPlayerControls";
 import LeaveSheet from "@/components/GameRoom/LeaveSheet";
 import { useUndo } from "@/components/GameRoom/use-undo";
@@ -35,6 +36,7 @@ import {
   getGameSnapshot,
   leaveGame,
   removeBuyIn,
+  withdrawBuyIn,
   removePlayer,
   requestEarlyCashOut,
   markBuyInAdvanceRepaid,
@@ -47,14 +49,13 @@ import {
 } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
 import { playerVerifiedInvested, verifiedPot } from "@/lib/game";
-import { randomUUID } from "@/lib/session";
 import { useWideScreen } from "@/lib/use-wide-screen";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { gameOpenState } from "@/lib/game-open";
 import { getSettlementPaymentStatuses } from "@/lib/payments";
-import { keepFinishedGame, setActiveGame } from "@/lib/session";
+import { isAskingToJoin, keepFinishedGame, randomUUID, setActiveGame, setAskingToJoin } from "@/lib/session";
 import { withTimeout } from "@/lib/request-timeout";
 import { getEarlyCashOutReview } from "@/lib/settlement";
 import type { BuyIn, EarlyCashOut, Game, GameSnapshot, GameStatus, Player } from "@/lib/types";
@@ -377,7 +378,16 @@ function GameRoom({ code }: { code: string }) {
   // A sheet belongs to the table as it was; a new phase or host starts without one.
   const phase = snapshot?.game.status;
   useEffect(() => setSheet(null), [phase, isHost]);
-  const declinedEventIds = useRoomRequestFeedback(snapshot, currentPlayer?.id, isHost);
+  const gameId = snapshot?.game.id;
+  const seated = snapshot?.buyIns.some((entry) => entry.player_id === currentPlayer?.id && entry.verified) ?? false;
+  const [stoppedAsking, setStoppedAsking] = useState(false);
+  const askKey = useRef<string | null>(null);
+  const waitingForHost = !!gameId && !!currentPlayer && !isHost && !currentPlayer.left_at && !seated
+    && !stoppedAsking && isAskingToJoin(gameId);
+  useEffect(() => {
+    if (seated && gameId) setAskingToJoin(gameId, false);
+  }, [seated, gameId]);
+  const declinedEventIds = useRoomRequestFeedback(snapshot, currentPlayer?.id, isHost || waitingForHost);
   const leftGame = currentPlayer?.left_at != null;
   const currentEarlyCashOut = currentPlayer
     ? snapshot?.earlyCashOuts.find(
@@ -528,6 +538,36 @@ function GameRoom({ code }: { code: string }) {
     } finally {
       setAdding((current) => new Set([...current].filter((id) => id !== player.id)));
     }
+  }
+
+  /** Leaves the waiting screen for the table. */
+  function stopAsking() {
+    if (!gameId) return;
+    setAskingToJoin(gameId, false);
+    setStoppedAsking(true);
+    requestAnimationFrame(() => document.getElementById("active-table-heading")?.focus());
+  }
+
+  async function handleCancelRequest(requests: BuyIn[]) {
+    try {
+      for (const request of requests) await withdrawBuyIn(request.id);
+      stopAsking();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not cancel your request.", "error");
+    }
+    await quietRefresh();
+  }
+
+  async function handleAskAgain() {
+    if (!snapshot || !currentPlayer) return;
+    askKey.current ??= randomUUID();
+    try {
+      await addBuyIn(snapshot.game.id, currentPlayer.id, snapshot.game.buy_in_amount, "buy_in", null, askKey.current);
+      askKey.current = null;
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not send your request.", "error");
+    }
+    await quietRefresh();
   }
 
   async function handleLeave() {
@@ -845,6 +885,16 @@ function GameRoom({ code }: { code: string }) {
     <RequestDeck snapshot={snapshot} requests={requests} onApprove={handleApprove} onDecline={handleDecline} onEdit={handleEdit} />
   ) : null;
   const endGameClass = "h-[54px] w-full lg:max-w-56";
+
+  if (waitingForHost) {
+    return (
+      <>
+        <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
+        <WaitingForHost hostName={game.host_name} amount={game.buy_in_amount} pending={myRequests.length > 0}
+          onCancel={() => handleCancelRequest(myRequests)} onAskAgain={handleAskAgain} onNotNow={stopAsking} />
+      </>
+    );
+  }
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col focus:outline-none lg:max-w-4xl">

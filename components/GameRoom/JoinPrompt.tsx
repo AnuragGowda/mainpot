@@ -7,7 +7,7 @@ import Input from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { joinGame } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
-import { getPlayerName, setPlayerName } from "@/lib/session";
+import { getPlayerName, setAskingToJoin, setPlayerName } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { formatMoney } from "@/lib/format";
 import type { Game } from "@/lib/types";
@@ -53,6 +53,7 @@ export default function JoinPrompt({
       const userId = await getCurrentUserId();
       const result = await joinGame(game.code, trimmedName, userId, { requestOpeningBuyIn });
       markPostGameEntry(game.code);
+      setAskingToJoin(result.gameId, requestOpeningBuyIn);
       try {
         await onJoined(result.gameId);
         toast("Joined!", "success");

@@ -99,7 +99,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
       await page.locator("#join-prompt-name").fill(name);
       await page.getByRole("button", { name: /^Join for / }).click();
       await expect(page.locator("#join-prompt-name")).toHaveCount(0, { timeout: 15_000 });
-      await expect(page.getByRole("heading", { name: "Shared bank regression" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
     }
     phase = "approve join buy-ins";
     await approveAll(host);

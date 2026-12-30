@@ -134,9 +134,7 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     await navigate(winner, "winner reload", () => winner.reload());
     setPhase("winner reload assertions");
     await expect(winner.locator("#join-prompt-name")).toHaveCount(0, { timeout: 15_000 });
-    // A player's list holds everyone else; their own request is the waiting line.
-    await expect(playerList(winner)).toHaveCount(1);
-    await expect(winner.getByText("Waiting for Morgan to approve $20")).toBeVisible();
+    await expect(winner.getByRole("heading", { name: "Waiting for Morgan" })).toBeVisible();
     await expect(requests(host)).not.toContainText("1 of");
     await host.screenshot({
       path: test.info().outputPath("lobby-name-guard-race.png"),
