@@ -1,33 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --color-gray-50: #f8f3ea;
-  --color-gray-100: #f0e8db;
-  --color-gray-200: #dfd4c3;
-  --color-gray-300: #cbbda9;
-  --color-gray-400: #918575;
-  --color-gray-500: #625d55;
-  --color-gray-600: #4e5b62;
-  --color-gray-700: #3d4c57;
-  --color-gray-800: #2b4257;
-  --color-gray-900: #22384c;
-  --color-gray-950: #172c42;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-caprasimo), Georgia, serif;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 1.125rem;
+  --color-gray-50: #faf9fb;
+  --color-gray-100: #f6f3f7;
+  --color-gray-200: #ebe6e9;
+  --color-gray-300: #d9d3d9;
+  --color-gray-400: #8d8589;
+  --color-gray-500: #656063;
+  --color-gray-600: #575456;
+  --color-gray-700: #3f3c3d;
+  --color-gray-800: #2c2929;
+  --color-gray-900: #1d1a19;
+  --color-gray-950: #1d1a19;
 }
 
 :root {
   --safe-area-top: env(safe-area-inset-top, 0px);
-  --ante-canvas: #faf5e9;
-  --ante-surface: #fffdf6;
+  --ante-canvas: #fff;
+  --ante-surface: #fff;
   --ante-ink: var(--color-gray-950);
   --ante-muted: var(--color-gray-600);
-  --ante-border: #d4c9b8;
-  --ante-brand: var(--ante-ink);
-  --ante-brand-hover: var(--color-gray-800);
-  --ante-brand-tint: #ede4d5;
-  --ante-accent: #a53720;
-  --ante-field-border: #84796a;
-  --ante-field-hint: #5e5b56;
+  --ante-border: #ebe6e9;
+  --ante-brand: #5a2a6b;
+  --ante-brand-hover: #47215a;
+  --ante-brand-tint: #f6f3f7;
+  --ante-soft: #f6f3f7;
+  --ante-accent: #5a2a6b;
+  --ante-field-border: #8d8589;
+  --ante-field-hint: #615c5f;
   --ante-touch-target: 2.75rem;
   --app-nav-height: 65px;
 }
@@ -58,10 +63,10 @@ body:has(.app-site-nav) .app-toast {
 }
 
 @utility app-display-title {
-  font-family: Georgia, Cambria, serif;
-  font-weight: 700;
-  letter-spacing: -0.045em;
-  line-height: 1.08;
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
   color: var(--ante-ink);
 }
 
@@ -76,7 +81,6 @@ body:has(.app-site-nav) .app-toast {
 body {
   background: var(--ante-canvas);
   color: var(--ante-ink);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   padding-top: var(--safe-area-top);
 }
 
@@ -107,6 +111,59 @@ body {
 
 .app-skip-link:focus {
   top: calc(0.75rem + var(--safe-area-top));
+}
+
+.mp-logo {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.mp-logo-i {
+  position: relative;
+  display: inline-block;
+}
+
+.mp-logo-spade {
+  position: absolute;
+  bottom: 0.7em;
+  left: 50%;
+  width: 0.36em;
+  height: 0.374em;
+  transform: translateX(-50%);
+  color: var(--ante-brand);
+}
+
+.mp-logo-chip {
+  flex: none;
+  width: 0.575em;
+  height: 0.575em;
+  margin: 0 0.035em;
+  transform: translateY(0.022em);
+  color: var(--ante-brand);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mp-logo-in .mp-logo-chip {
+    animation: mp-roll 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) 0.15s both;
+  }
+
+  .mp-logo-in .mp-logo-spade {
+    animation: mp-drop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.85s both;
+  }
+}
+
+@keyframes mp-roll {
+  from { transform: translate(3.2em, 0.022em) rotate(400deg); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: translate(0, 0.022em); }
+}
+
+@keyframes mp-drop {
+  from { transform: translate(-50%, -0.7em); opacity: 0; }
+  to { transform: translateX(-50%); }
 }
 
 ::selection {

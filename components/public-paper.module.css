@@ -32,10 +32,10 @@
 .pitch h1,
 .title,
 .homeSection h2 {
-  font-family: Georgia, Cambria, serif;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 400;
   color: var(--ink);
-  letter-spacing: -0.055em;
+  letter-spacing: -0.012em;
   line-height: 1.03;
 }
 
@@ -127,7 +127,7 @@
   border: 1px solid var(--rule);
   border-top: 2px solid var(--ink);
   border-radius: 0 0 0.75rem 0.75rem;
-  box-shadow: 2px 3px 0 #e6dccb;
+  box-shadow: 2px 3px 0 #ebe6e9;
   font-variant-numeric: tabular-nums;
 }
 
@@ -149,9 +149,9 @@
 }
 
 .ticketHeading h2 {
-  font-family: Georgia, Cambria, serif;
+  font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -213,7 +213,7 @@
 
 .demoRow {
   padding-block: 0.125rem;
-  border-top: 1px solid #ede4d5;
+  border-top: 1px solid #ebe6e9;
   font-size: 0.875rem;
 }
 
@@ -331,7 +331,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 0.5rem;
-  border-top: 1px solid #ede4d5;
+  border-top: 1px solid #ebe6e9;
   padding: 0.2rem 0;
   color: var(--ink);
   font-size: 0.9375rem;
@@ -371,7 +371,7 @@
   text-align: start;
   cursor: pointer;
   text-decoration: underline;
-  text-decoration-color: #9e7461;
+  text-decoration-color: #5a2a6b;
   text-underline-offset: 0.2em;
 }
 
@@ -528,11 +528,11 @@
   color: white;
 }
 
-.resumePrimary:hover { background: #2b4257; }
+.resumePrimary:hover { background: #47215a; }
 
 .resumePrimary strong,
 .resumeOther strong {
-  font-family: Georgia, Cambria, serif;
+  font-family: var(--font-display);
   font-size: 1.125rem;
   line-height: 1.2;
 }

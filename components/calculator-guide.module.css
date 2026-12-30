@@ -8,8 +8,8 @@
 
 .heading,
 .stageHeading {
-  font-family: Georgia, Cambria, serif;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 400;
   color: var(--ink);
   line-height: 1.22;
 }
