@@ -17,13 +17,8 @@ async function createGame(
   gameName: string,
   hostName: string,
   navigate: ReturnType<typeof failureDiagnostics>["navigate"],
-  existingTable?: string,
 ) {
   await navigate(host, "host create navigation", () => host.goto("/create"));
-  if (existingTable) {
-    await expect(host.getByRole("region", { name: "Resume active game" })).toContainText(existingTable);
-    await host.getByRole("button", { name: "Start a new table" }).click();
-  }
   await host.locator("#create-name").fill(hostName);
   await host.locator("#create-game-name").fill(gameName);
   await fillBuyIn(host, "20");
@@ -37,7 +32,7 @@ async function expectDuplicateJoin(page: Page, gameUrl: string, name: string, na
   await expect(input).toBeVisible({ timeout: 15_000 });
   await input.fill(name);
   await page.getByRole("button", { name: /^Join for / }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(/already used at this table/i);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(/already used at this table/i);
   await expect(input).toBeVisible();
 }
 
@@ -97,7 +92,7 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
       fullPage: true,
     });
 
-    await createGame(host, "Lobby name race", "Morgan", navigate, "Lobby name guards");
+    await createGame(host, "Lobby name race", "Morgan", navigate);
     const raceGameUrl = host.url();
     await Promise.all([
       navigate(firstGuest, "race guest navigation", () => firstGuest.goto(raceGameUrl)),
@@ -129,7 +124,7 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     ]);
     const winner = firstPromptCount === 0 ? firstGuest : secondGuest;
     const rejected = firstPromptCount === 0 ? secondGuest : firstGuest;
-    await expect(rejected.getByRole("dialog").getByRole("alert")).toContainText(/already used at this table/i);
+    await expect(rejected.getByRole("main").getByRole("alert")).toContainText(/already used at this table/i);
 
     await expect(requests(host)).toContainText(/casey wants to buy in for \$20/i, { timeout: 15_000 });
     await expect(requests(host)).not.toContainText("1 of");

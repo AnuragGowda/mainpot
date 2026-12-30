@@ -1,4 +1,4 @@
-import { approveAll, openAddPlayer, requests, fillBuyIn } from "./room-helpers";
+import { allPayments, approveAll, fillBuyIn, openAddPlayer, requests, title, yourPayment } from "./room-helpers";
 import { expect, test, type Browser, type Page, type Request, type Route } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { createDeviceContext } from "./device-context";
@@ -63,7 +63,7 @@ async function promptDiagnostics(page: Page, device: string) {
     promptVisible: true,
     inputValue: await name.inputValue().catch(() => ""),
     invalid: await name.getAttribute("aria-invalid"),
-    alertText: (await page.getByRole("dialog").getByRole("alert").allTextContents()).map(text => text.trim()).filter(Boolean),
+    alertText: (await page.getByRole("main").getByRole("alert").allTextContents()).map(text => text.trim()).filter(Boolean),
   };
 }
 
@@ -118,7 +118,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
       await expect(input).toHaveValue(amount);
       await input.blur();
     }
-    await expect(host.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
+    await expect(host.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await host.getByRole("button", { name: "See who pays" }).click();
     await host.getByText("Change payment method", { exact: true }).click();
     await host.getByRole("radio", { name: /Payments through one player/ }).check();
@@ -128,26 +128,21 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
 
     phase = "verify bank plan";
-    const personal = banker.locator('section[aria-labelledby="your-settlement-heading"]');
-    const winnerPayments = winner.locator('section[aria-labelledby="your-settlement-heading"]');
-    await expect(personal.getByRole("heading")).toHaveText("You owe $40 · You’re owed $20");
-    await expect(winnerPayments.getByRole("heading")).toHaveText("You’re owed $20");
-    for (const name of ["Casey", "Jordan", "Riley"]) {
-      await expect(personal.getByRole("listitem").filter({ hasText: name }).getByText("$20", { exact: true })).toBeVisible();
+    await expect(title(banker)).toHaveText("You owe $40");
+    await expect(banker.getByText("You’re also getting $20.", { exact: true })).toBeVisible();
+    await expect(title(winner)).toHaveText("You’re getting $20");
+    const collection = yourPayment(banker, "From Casey");
+    const jordanPayment = yourPayment(banker, "Pay Jordan");
+    const rileyPayment = yourPayment(banker, "Pay Riley");
+    for (const payment of [collection, jordanPayment, rileyPayment]) {
+      await expect(payment).toContainText("$20");
+      await expect(payment).not.toBeChecked();
     }
-    const unpaid = personal.getByRole("button", { name: /^I paid |paid me$/ });
-    const paid = personal.getByRole("button", { name: /^Undo/ });
-    const collection = personal.getByRole("button", { name: "Casey paid me" });
-    await expect(collection).toBeVisible();
-    await expect(unpaid).toHaveCount(3);
-    await expect(winnerPayments.getByRole("listitem").filter({ hasText: "Taylor" }).getByText("$20", { exact: true })).toBeVisible();
-    await expect(winnerPayments.getByRole("button", { name: "Taylor paid me" })).toBeVisible();
+    await expect(banker.getByRole("list", { name: "Your payments" }).getByRole("checkbox")).toHaveCount(3);
+    await expect(yourPayment(winner, "From Taylor")).toContainText("$20");
     expect(await banker.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(banker.viewportSize()!.width);
-    await expect(banker.getByRole("status").filter({ hasText: "Final settlement is ready to review." })).toHaveCount(0);
     await banker.screenshot({ path: `${evidencePrefix}-${banker.viewportSize()!.width}.png`, fullPage: true });
     phase = "retain payment controls during reconciliation";
-    const jordanPayment = personal.getByRole("button", { name: "I paid Jordan" });
-    const rileyPayment = personal.getByRole("button", { name: "I paid Riley" });
     let heldReads = 0;
     let holdReads = true;
     let releaseReads!: () => void;
@@ -175,7 +170,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
       await jordanPayment.click();
       await expect.poll(() => successfulWrites).toBe(1);
       await expect.poll(() => heldReads).toBeGreaterThan(0);
-      await expect(rileyPayment).toBeVisible();
+      await expect(jordanPayment).toBeChecked();
       await expect(rileyPayment).toBeEnabled();
       await rileyPayment.click();
       await expect.poll(() => successfulWrites).toBe(2);
@@ -187,18 +182,19 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
       banker.off("response", observeWrite);
       await banker.unroute("**/rest/v1/settlement_payments*", holdStatusRead);
     }
-    await expect(collection).toBeVisible();
-    await expect(unpaid).toHaveCount(1);
-    await expect(paid).toHaveCount(2);
-    await banker.reload();
-    await expect(collection).toBeVisible();
-    await expect(unpaid).toHaveCount(1);
-    await expect(banker.locator('[data-testid="payment-ledger"]')).toContainText("2 of 3 payments marked sent");
-    await host.getByRole("region", { name: "You owe $20" }).getByRole("button", { name: "I paid Taylor" }).click();
-    await expect(personal.getByRole("heading")).toHaveText("You’re all settled");
+    for (const reload of [false, true]) {
+      if (reload) await banker.reload();
+      await expect(jordanPayment).toBeChecked();
+      await expect(rileyPayment).toBeChecked();
+      await expect(collection).not.toBeChecked();
+    }
+    await expect(allPayments(banker)).toContainText("2 of 3 payments done");
+    await expect(title(host)).toHaveText("You owe $20");
+    await host.getByRole("button", { name: "I paid Taylor $20" }).click();
+    await expect(title(banker)).toHaveText("Down $20");
     await winner.reload();
-    await expect(winnerPayments.getByRole("heading")).toHaveText("You’re all settled");
-    await expect(winner.locator('[data-testid="payment-ledger"]')).toContainText("3 of 3 payments marked sent");
+    await expect(title(winner)).toHaveText("Up $20");
+    await expect(allPayments(winner)).toContainText("All 3 payments done");
   } catch (error) {
     primaryError = error;
     let responseTimer: ReturnType<typeof setTimeout> | undefined;

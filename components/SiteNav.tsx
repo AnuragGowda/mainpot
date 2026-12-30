@@ -69,7 +69,7 @@ export default function SiteNav() {
       const outcome = await signOutUser();
       // Replace the document so a protected page's pending auth check cannot
       // overwrite the intended destination with a competing client redirect.
-      window.location.replace(outcome === "local-only" ? "/?signout=unconfirmed" : "/");
+      window.location.replace(outcome === "local-only" ? "/signin?signout=unconfirmed" : "/");
     } catch {
       setSignOutError("Could not sign out. Check your connection and try again.");
       setSigningOut(false);

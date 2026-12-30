@@ -12,10 +12,11 @@ function pot(page: Page) {
 
 /** Only a seat with its own device can take over as host. */
 async function expectSuccessor(host: Page, available: boolean) {
-  await host.getByRole("button", { name: "More", exact: true }).click();
-  const more = host.getByRole("dialog", { name: "More" });
-  await expect(more.getByRole("button", { name: "Hand over and leave" })).toBeEnabled({ enabled: available, timeout: 15_000 });
-  await more.getByRole("button", { name: "Close" }).click();
+  await seat(host, "Jordan").click();
+  const sheet = host.getByRole("dialog", { name: "Jordan" });
+  await expect(sheet.getByText("In for $20", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Make host" })).toHaveCount(available ? 1 : 0, { timeout: 15_000 });
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
 }
 
 async function createGame(host: Page) {
@@ -82,12 +83,9 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
       fullPage: true,
     });
 
-    await guest.getByRole("button", { name: "Leave early", exact: true }).click();
-    const leaveDialog = guest.getByRole("alertdialog", { name: "Cash out & leave" });
-    await leaveDialog.getByRole("button", { name: "Leave now and settle when the game ends", exact: true }).click();
-    const settleLater = guest.getByRole("alertdialog", { name: "Leave without cashing out?" });
-    await expect(settleLater).toBeVisible();
-    await settleLater.getByRole("button", { name: "Leave & settle later", exact: true }).click();
+    await guest.getByRole("button", { name: "Leave", exact: true }).click();
+    await guest.getByRole("dialog", { name: "Leave the game?" })
+      .getByRole("button", { name: "Leave now, count me at the end", exact: true }).click();
     await expect(guest.getByText("You left this game. Ask Casey to return your existing seat to the table.", { exact: true })).toBeVisible({ timeout: 15_000 });
 
     await expect(jordanOnHost).toContainText("Left", { timeout: 15_000 });
@@ -102,7 +100,7 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
     await expect(guest.getByText("You left this game. Ask Casey to return your existing seat to the table.", { exact: true })).toHaveCount(0, { timeout: 15_000 });
     await expectEntries(guest, "Jordan", 1);
     await expect(guest.getByRole("button", { name: "Rebuy", exact: true })).toBeVisible();
-    await expect(guest.getByRole("button", { name: "Leave early", exact: true })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Leave", exact: true })).toBeVisible();
     await host.screenshot({
       path: test.info().outputPath("seat-continuity-restored.png"),
       fullPage: true,
