@@ -725,7 +725,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(allPayments(host)).toContainText("All 1 payment done", { timeout: 15_000 });
     await expect(hostPlan).toHaveCount(0);
     await allPayments(host).getByRole("button", { name: /Edit$/ }).click();
-    await expect(allPayments(host).getByRole("checkbox", { name: /^Jordan to Casey.*$10/ })).toBeChecked();
+    await expect(allPayments(host).getByRole("checkbox", { name: /^Jordan to Casey.*\$10/ })).toBeChecked();
   } finally {
     await guestContext.close();
     await hostContext.close();
@@ -950,6 +950,8 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   const firstCode = firstUrl.split("/").pop()!;
   await page.getByRole("button", { name: "End game", exact: true }).click();
   await page.getByRole("button", { name: "Start cash-outs" }).click();
+  // Leaving before the count opens would cancel the request that opens it.
+  await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
   await page.goto("/");
   const open = page.getByRole("region", { name: "Open games" });
   await expect(open).toContainText("First restart table");
