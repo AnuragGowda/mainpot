@@ -1,5 +1,6 @@
 "use client";
 
+import { pastedSeatClaimPath } from "@/lib/seat-claim";
 import Link from "next/link";
 import Ace from "@/components/Ace";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -46,11 +47,13 @@ function openDetail({ status, left }: ResumableGame) {
 function JoinByCode() {
   const [code, setCode] = useState("");
   const [error, setError] = useState(false);
+  // A pasted private seat link keeps its claim, not only its room code.
+  const [claim, setClaim] = useState<string | null>(null);
 
   function join(event: FormEvent) {
     event.preventDefault();
     if (code.length !== ROOM_CODE_LENGTH) return setError(true);
-    navigateToFreshAppPage(`/game/${code}`);
+    navigateToFreshAppPage((claim ?? `/game/${code}`) as `/${string}`);
   }
 
   return (
@@ -59,7 +62,12 @@ function JoinByCode() {
       <div className="flex gap-2">
         <input id="home-code" value={code} placeholder="K7QF2M" autoComplete="off" autoCapitalize="characters" spellCheck={false}
           aria-invalid={error || undefined} aria-describedby={error ? "home-code-error" : undefined}
-          onChange={(event) => { setCode(normalizeRoomCode(event.target.value)); setError(false); }}
+          onChange={(event) => {
+            const path = pastedSeatClaimPath(event.target.value, window.location.origin);
+            setClaim(path);
+            setCode(normalizeRoomCode(path ?? event.target.value));
+            setError(false);
+          }}
           className="h-[52px] min-w-0 flex-1 rounded-[10px] border border-(--ante-field-border) bg-white px-3.5 text-base font-semibold tracking-widest uppercase" />
         <Button type="submit" variant="secondary" className="h-[52px]!">Join</Button>
       </div>

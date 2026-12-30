@@ -289,7 +289,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         onKeepPlaying={() => void handleResume()}
         keepingPlaying={resuming}
         onRefresh={onRefresh}
-        onSeePays={() => setMode("results")}
+        // A typed count that did not save keeps the table on this screen.
+        onSeePays={() => void cashOutEntryRef.current?.flush().then((saved) => { if (saved) setMode("results"); })}
         onChooseWho={() => setMode("allocation")}
       />
     );

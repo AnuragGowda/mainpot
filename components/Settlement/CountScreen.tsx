@@ -73,7 +73,8 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   function goToMissing() {
     const input = list.current?.querySelector<HTMLInputElement>(`[data-player="${missing[0]?.id}"] input`);
     input?.focus({ preventScroll: true });
-    input?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    input?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
   }
 
   async function answerZero() {
@@ -161,7 +162,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
             </div>
           </section>
         ) : null}
-        {mismatch && isHost ? null : missing.length ? (
+        {mismatch && isHost ? null : missing.length && (isHost || missing[0].id === currentPlayerId) ? (
           <button type="button" onClick={() => void (onlyZeroLeft ? answerZero() : goToMissing())} disabled={busy}
             className="min-h-11 font-semibold focus-visible:outline-2">{status}</button>
         ) : <p role="status" className="flex min-h-11 items-center justify-center font-semibold">{status}</p>}

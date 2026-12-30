@@ -297,10 +297,10 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           </>
         ) : showEnd ? (
           <>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-min flex-1">
                 <p className="text-gray-600">{game.name}</p>
-                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.75rem] leading-tight tabular-nums max-[359px]:text-[2.25rem]">
+                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.75rem] leading-tight whitespace-nowrap tabular-nums max-[359px]:text-[2.25rem]">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
                 </h1>
                 {played ? <p className="text-gray-600">{totals}, finished with {formatMoney(finishedWith)}.</p> : null}
@@ -378,7 +378,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         </div>
         {showEnd || (!me && resolved) ? (
           <div className="flex flex-wrap gap-2">
-            {guest && me ? <Button className="h-[54px]! flex-1" onClick={() => setSaveStats(true)}>Save my stats</Button> : null}
+            {/* A guest host's game is deleted when it expires, with everyone's results. */}
+            {guest && me && (isHost || !game.host_is_anonymous) ? <Button className="h-[54px]! flex-1" onClick={() => setSaveStats(true)}>Save my stats</Button> : null}
             <Button variant="secondary" className="h-[54px]! flex-1" onClick={playAgain}>Play again</Button>
           </div>
         ) : (
@@ -396,7 +397,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       {saveStats ? (
         <Sheet title="Save your stats" onClose={() => setSaveStats(false)}>
           <p className="mt-1 mb-4 text-gray-600">
-            {played ? `You’re ${myNet < 0 ? "down" : "up"} ${formatMoney(Math.abs(myNet))} tonight. ` : ""}Keep your history and see how you do over time.
+            {!played ? "" : myNet === 0 ? "You finished even tonight. " : `You’re ${myNet < 0 ? "down" : "up"} ${formatMoney(Math.abs(myNet))} tonight. `}Keep your history and see how you do over time.
           </p>
           <SignInForm next={`/game/${game.code}`} heading={false} />
         </Sheet>
