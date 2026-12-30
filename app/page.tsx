@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import HeroGameDemo from "@/components/HeroGameDemo";
-import HomeGameActions from "@/components/HomeGameActions";
+import HomeSwitch from "@/components/HomeSwitch";
 import LandingFaq from "@/components/LandingFaq";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
@@ -72,33 +72,40 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
       <SiteNav />
-      <main tabIndex={-1} id="main-content" className={styles.frame}>
-        <section className={styles.hero} aria-labelledby="home-heading">
-          <div className={styles.pitch}>
-            <h1 id="home-heading">Settle up after poker night.</h1>
-            <p className={styles.lead}>Track buy-ins, rebuys, and cash-outs. Spot the exact difference when totals are off, then see who pays whom. Players pay each other directly.</p>
-            <HomeGameActions />
-            <p className={styles.note}>Free to host or join. No account needed.</p>
-          </div>
-          <HeroGameDemo />
-        </section>
+      <main tabIndex={-1} id="main-content">
+        <HomeSwitch>
+          <div className={styles.frame}>
+            <section className={styles.hero} aria-labelledby="home-heading">
+              <div className={styles.pitch}>
+                <h1 id="home-heading">Who owes who after poker night?</h1>
+                <p className={styles.lead}>Track buy-ins, count chips, settle up.</p>
+                <div className={styles.actions}>
+                  <Link href="/create" className={styles.primary}>Host a game</Link>
+                  <Link href="/join" className={styles.secondary}>Join a game</Link>
+                </div>
+                <p className={styles.note}>Free, and no account needed.</p>
+              </div>
+              <HeroGameDemo />
+            </section>
 
-        <section aria-labelledby="game-steps" className={styles.homeSection}>
-          <h2 id="game-steps">How a game works</h2>
-          <ol className={styles.steps}>
-            {steps.map((step) => (
-              <li key={step.title}>
-                <h3>{step.title}</h3>
-                <p>{step.description}</p>
-              </li>
-            ))}
-          </ol>
-          <nav aria-label="Poker tools" className={styles.links}>
-            <Link href="/poker-night-planner">Poker night planner</Link>
-            <Link href="/poker-settlement-calculator">Settlement calculator</Link>
-          </nav>
-        </section>
-        <LandingFaq />
+            <section aria-labelledby="game-steps" className={styles.homeSection}>
+              <h2 id="game-steps">How a game works</h2>
+              <ol className={styles.steps}>
+                {steps.map((step) => (
+                  <li key={step.title}>
+                    <h3>{step.title}</h3>
+                    <p>{step.description}</p>
+                  </li>
+                ))}
+              </ol>
+              <nav aria-label="Poker tools" className={styles.links}>
+                <Link href="/poker-night-planner">Poker night planner</Link>
+                <Link href="/poker-settlement-calculator">Settlement calculator</Link>
+              </nav>
+            </section>
+            <LandingFaq />
+          </div>
+        </HomeSwitch>
       </main>
       <SiteFooter page="home" />
     </div>

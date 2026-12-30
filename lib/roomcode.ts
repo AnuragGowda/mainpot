@@ -1,5 +1,5 @@
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const ROOM_CODE_LENGTH = 6;
+export const ROOM_CODE_LENGTH = 6;
 
 /**
  * Generates a 6-character room code from an alphabet that excludes

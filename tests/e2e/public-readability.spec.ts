@@ -104,7 +104,7 @@ test("keeps the home tools and hosting action usable with enlarged text", async 
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   await expect(page.locator("html")).toHaveCSS("font-size", "32px");
   await page.evaluate(() => document.fonts.ready);
-  const hero = main.getByRole("region", { name: "Settle up after poker night." });
+  const hero = main.getByRole("region", { name: "Who owes who after poker night?" });
   const steps = main.getByRole("region", { name: "How a game works" });
   for (const width of [320, 768, 844]) {
     await page.setViewportSize({ width, height: 568 });
@@ -206,10 +206,21 @@ test("returning home puts the named saved game before host and join", async ({ p
   await resume.focus();
   // WebKit uses Option-Tab to include links in the default tab order.
   const nextLink = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  const code = page.getByLabel("Join with a code");
+  await page.keyboard.press("Tab");
+  await expect(code).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Join", exact: true })).toBeFocused();
   await page.keyboard.press(nextLink);
   await expect(page.getByRole("link", { name: "Host a game" })).toBeFocused();
-  await page.keyboard.press(nextLink);
-  await expect(page.getByRole("link", { name: "Join a table" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Host a game" })).toBeInViewport();
+  await code.fill("K7Q");
+  await code.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "six-character" })).toBeVisible();
+  await code.fill(room.split("/").at(-1)!.toLowerCase());
+  await code.press("Enter");
+  await expect(page).toHaveURL(room);
+  await page.goto("/");
   await resume.press("Enter");
   await expect(page).toHaveURL(room);
 });

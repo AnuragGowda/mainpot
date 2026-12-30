@@ -89,11 +89,11 @@ test.describe("public local-mode experience", () => {
   test("shows the landing page and validates an incomplete game form", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { level: 1, name: "Settle up after poker night." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Who owes who after poker night?" })).toBeVisible();
     await expect(page).toHaveTitle(/Home Poker Buy-In Tracker/);
     const hostLink = page.getByRole("link", { name: "Host a game", exact: true });
     await expect(hostLink).toHaveAttribute("href", "/create");
-    await expect(page.getByRole("link", { name: "Join a table", exact: true })).toHaveAttribute("href", "/join");
+    await expect(page.getByRole("link", { name: "Join a game", exact: true })).toHaveAttribute("href", "/join");
     await hostLink.press("Enter");
     await expect(page).toHaveURL(/\/create$/);
 
@@ -108,7 +108,7 @@ test.describe("public local-mode experience", () => {
   test("opens Join from the homepage and keeps footer destinations clickable", async ({ page }) => {
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    await page.getByRole("link", { name: "Join a table", exact: true }).click();
+    await page.getByRole("link", { name: "Join a game", exact: true }).click();
     await expect(page).toHaveURL(/\/join$/);
     await expect(page.getByRole("textbox", { name: "Room code" })).toBeVisible();
     await page.goBack();
