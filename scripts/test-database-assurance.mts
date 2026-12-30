@@ -140,6 +140,19 @@ async function verifyHostManagedPlayers() {
   assert(!(await participant.rpc("withdraw_buy_in_request", withdraw)).error, "player withdraws their own request");
   assert((await host.from("buy_ins").select("id").eq("id", withdraw.input_buy_in_id)).data?.length === 0, "a withdrawn request is gone");
 
+  const asked = await participant.rpc("create_buy_in_idempotent", { input_game_id: game.game_id, input_player_id: joinedParticipant.player_id, input_amount: 8, input_type: "rebuy", input_fronted_by_player_id: null, input_operation_key: randomUUID() });
+  assert(!asked.error && asked.data?.[0]?.id, "a participant asks again");
+  const answer = (client: SupabaseClient, action: string) => client.rpc("apply_host_buy_in_action", { input_buy_in_id: asked.data[0].id, input_action: action });
+  const isVerified = async () => (await host.from("buy_ins").select("verified").eq("id", asked.data[0].id).single()).data?.verified;
+  assert(!(await answer(host, "verify")).error, "host approves");
+  await expectError(() => answer(participant, "unapprove"), "player undoing an approval");
+  await expectError(() => answer(outsider, "unapprove"), "outsider undoing an approval");
+  assert(!(await answer(host, "unapprove")).error && await isVerified() === false, "undo turns it back into a request");
+  assert(!(await answer(host, "unapprove")).error, "a repeated undo does nothing");
+  assert(!(await answer(host, "verify")).error && await isVerified() === true, "it can be approved again");
+  const own = await host.rpc("create_buy_in_idempotent", { input_game_id: game.game_id, input_player_id: game.player_id, input_amount: 3, input_type: "rebuy", input_fronted_by_player_id: null, input_operation_key: randomUUID() });
+  await expectError(() => host.rpc("apply_host_buy_in_action", { input_buy_in_id: own.data![0].id, input_action: "unapprove" }), "undoing an entry that was never a request");
+
   const input = { input_game_id: game.game_id, input_name: "Phone-free player", input_buy_in: 20, input_operation_key: randomUUID() };
   await expectError(() => participant.rpc("add_host_player", input), "non-host adding players");
   await expectError(() => outsider.rpc("add_host_player", input), "outsider adding players");

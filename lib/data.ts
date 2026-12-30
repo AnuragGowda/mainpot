@@ -762,6 +762,23 @@ async function verifyBuyInLocal(buyInId: string): Promise<void> {
   }
 }
 
+async function unverifyBuyInLocal(buyInId: string): Promise<void> {
+  const store = loadStore();
+  const buyIn = store.buyIns.find((b) => b.id === buyInId);
+  if (!buyIn?.verified) return;
+  requireLocalGameStatus(store, buyIn.game_id, "active");
+  const actorPlayerId = currentLocalPlayerId(store, buyIn.game_id);
+  if (!store.players.some((player) => player.id === actorPlayerId && player.is_host)) {
+    throw new Error("Only the host can change entries.");
+  }
+  const approval = (event: GameEvent) => event.event_type === "buy_in_verified" && event.metadata.buy_in_id === buyInId;
+  if (!store.events.some(approval)) throw new Error("Only an approved request can be put back.");
+  store.events = store.events.filter((event) => !approval(event));
+  buyIn.verified = false;
+  persistStore(store);
+  emitSnapshot(buyIn.game_id, store);
+}
+
 async function updateBuyInLocal(
   buyInId: string,
   amount: number,
@@ -1777,7 +1794,7 @@ async function addBuyInSupabase(
 
 async function applyHostBuyInActionSupabase(
   buyInId: string,
-  action: "remove" | "verify" | "repay_advance",
+  action: "remove" | "verify" | "unapprove" | "repay_advance",
 ): Promise<void> {
   const { client } = await ensureSupabaseReady();
   const { error } = await awaitAbortableMutation((signal) => client.rpc("apply_host_buy_in_action", {
@@ -2324,6 +2341,13 @@ export async function removeBuyIn(buyInId: string): Promise<void> {
   return usingLocalStorage()
     ? removeBuyInLocal(buyInId)
     : removeBuyInSupabase(buyInId);
+}
+
+/** Undoes an approval: the entry is a waiting request again. */
+export async function unverifyBuyIn(buyInId: string): Promise<void> {
+  return usingLocalStorage()
+    ? unverifyBuyInLocal(buyInId)
+    : applyHostBuyInActionSupabase(buyInId, "unapprove");
 }
 
 /** Takes back the caller's own request before the host answers it. */
