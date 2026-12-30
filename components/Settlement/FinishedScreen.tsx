@@ -355,7 +355,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : null}
       </div>
 
-      <div className="shrink-0 px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+      <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
         <div role="status">
           {saving ? <p className="mb-2 text-center text-sm text-gray-600">Saving…</p> : null}
           {undoable ? (

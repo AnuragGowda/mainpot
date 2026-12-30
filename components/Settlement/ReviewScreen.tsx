@@ -39,7 +39,7 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
-      <header className="shrink-0 px-5 pt-4 pb-2">
+      <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
           <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none">Who pays who</h1>
           <Button variant="secondary" disabled={locking} onClick={onFix}>Fix a count</Button>
@@ -86,7 +86,7 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
         {expiryNotice ? <div className="mt-3">{expiryNotice}</div> : null}
       </div>
 
-      <div className="shrink-0 px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
+      <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
         <p role="status" className="py-2 text-sm text-gray-600">
           {settled ? "Counts can’t change after this." : "A count changed. Fix a count to carry on."}
         </p>

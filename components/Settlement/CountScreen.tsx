@@ -117,7 +117,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
-      <header className="shrink-0 px-5 pt-4 pb-2">
+      <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
           <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none">Count chips</h1>
           {isHost ? <Button variant="secondary" loading={keepingPlaying} onClick={onKeepPlaying}>Keep playing</Button> : null}
@@ -137,7 +137,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         </div>
       </div>
 
-      <div className="shrink-0 px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
+      <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
         {mismatch && isHost ? (
           <section aria-label="The count does not add up" className="mb-3 rounded-2xl bg-white p-4 text-left shadow-[0_0_0_1px_var(--ante-border),0_4px_16px_rgb(40_20_50/0.14)]">
             <p role="status" className="text-[1.3125rem] font-bold text-red-700">{size} {tooMuch ? "too much" : "missing"}</p>
@@ -148,9 +148,9 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {wholeBuyIns ? (
-                <Button className="h-12! flex-1" onClick={() => setSheet(tooMuch ? "rebuy" : "log")}>{tooMuch ? "Add a rebuy" : "See log"}</Button>
+                <Button className="h-auto! min-h-12 flex-1 py-2" onClick={() => setSheet(tooMuch ? "rebuy" : "log")}>{tooMuch ? "Add a rebuy" : "See log"}</Button>
               ) : null}
-              <Button variant={wholeBuyIns ? "secondary" : "primary"} className="h-12! flex-1" onClick={() => setSheet("split")}>Split the {size}</Button>
+              <Button variant={wholeBuyIns ? "secondary" : "primary"} className="h-auto! min-h-12 flex-1 py-2" onClick={() => setSheet("split")}>Split the {size}</Button>
             </div>
           </section>
         ) : null}

@@ -284,6 +284,35 @@ test("a double tap answers only one of two requests", async ({ page }) => {
   await expect(card.getByRole("button", { name: /^No to / })).toBeEnabled();
 });
 
+/** The list keeps a usable height and nothing is pushed off the page or out of its button. */
+async function fitsAtDoubleText(page: Page) {
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+  expect(await page.evaluate(() => ({
+    list: document.querySelector("main > div.flex-1")!.clientHeight >= 70,
+    page: document.documentElement.scrollHeight - innerHeight,
+    spilled: [...document.querySelectorAll("button")].filter((button) => button.clientHeight && button.scrollHeight > button.clientHeight + 2)
+      .map((button) => button.textContent),
+  }))).toEqual({ list: true, page: 0, spilled: [] });
+}
+
+for (const [width, height] of [[390, 660], [320, 568]] as const) {
+  test(`a count mismatch is usable at 200% text on ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openNight(page, { status: "settling", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 30 } });
+    await expect(page.getByRole("button", { name: "Split the $20" })).toBeVisible();
+    await fitsAtDoubleText(page);
+  });
+}
+
+test("the finished game keeps its list at 200% text with Undo showing", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openNight(page);
+  await page.getByRole("button", { name: /^I got / }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await fitsAtDoubleText(page);
+});
+
 for (const status of ["active", "settling"] as const) {
   test(`with 14 players only the list scrolls while the game is ${status}`, async ({ page }) => {
     const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`Player ${index + 1}`, 20]));
