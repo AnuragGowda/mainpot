@@ -1,9 +1,6 @@
 /** The Without/With Mainpot example on the homepage: chips on a canvas, then a try-it ledger. */
 
-import type { AcePose, Character } from "../ace/character";
-
-/** Window event carrying the pose the story asks of the card, for the large one on a computer. */
-export const STORY_POSE = "mainpot:story-pose";
+import type { AcePose, createAce } from "../ace/animate";
 
 const NAMES = ["Alex", "Maya", "Sam", "Jordan"];
 const BOUGHT = [80, 40, 40, 80];
@@ -41,24 +38,24 @@ export function startStory(root: HTMLElement): () => void {
   const context = canvas.getContext("2d");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const peeker = one(".pk"), peekSvg = one<SVGSVGElement>(".pk svg");
-  let ace: Character | null = null, acePose: AcePose = "bad", stopped = false;
-  void import("../ace/character").then(({ ACE }) => {
+  let ace: ReturnType<typeof createAce> | null = null, acePose: AcePose = "neutral", stopped = false;
+  void import("../ace/animate").then(({ createAce }) => {
     if (stopped) return;
-    ace = ACE(peekSvg, acePose);
-    ace.idle();
+    ace = createAce(peekSvg, acePose, () => !offScreen && !document.hidden);
+    void ace.idle();
   });
   /** The card looks over the table's edge, or ducks when given no pose. */
   function peek(pose?: AcePose) {
     const up = !peeker.classList.contains("no");
     peeker.classList.toggle("no", !pose);
-    window.dispatchEvent(new CustomEvent(STORY_POSE, { detail: pose }));
     if (!pose) return;
     acePose = pose;
     if (!ace) return;
-    if (up) ace.go(pose);
+    if (pose === "glad") void ace.done();
+    else if (up) void ace.go(pose);
     else {
       ace.set(pose);
-      ace.idle();
+      void ace.idle();
     }
   }
 
@@ -458,7 +455,7 @@ export function startStory(root: HTMLElement): () => void {
     at(11700, () => talk(1, "110, gn!!"));
     at(12600, () => { leave(1, 110); middle("$30", "left with Sam"); });
     at(13500, () => { say("Sam’s chips say $50. Only $30 is left."); setValue(2, "$50", true); });
-    at(15200, () => { say("Someone miscounted. Who? No idea."); middle("$20 short", "and Sam covers it", true); peek("bad"); });
+    at(15200, () => { say("Someone miscounted. Who? No idea."); middle("$20 short", "and Sam covers it", true); peek("worry"); });
     at(15900, () => talk(2, "guess it’s on me"));
   }
 
@@ -497,9 +494,9 @@ export function startStory(root: HTMLElement): () => void {
     at(10700, () => say("Everyone enters their own count."));
     [[0, 40, 40], [3, 60, 100], [2, 50, 150]].forEach(([seat, value, counted], j) =>
       at(11100 + j * 480, () => { setValue(seat, `$${value}`); middle(`$${counted}`, "of $240 counted"); }));
-    at(12700, () => { setValue(1, "$110"); middle("$20 too much", "before anyone pays", true); say("Bad count? Everyone sees it."); peek("bad"); });
+    at(12700, () => { setValue(1, "$110"); middle("$20 too much", "before anyone pays", true); say("Bad count? Everyone sees it."); peek("worry"); });
     at(14500, () => talk(1, "oops, it’s 90"));
-    at(15300, () => { setValue(1, "$90", true); middle("$240", "all counted"); say("Fixed in seconds."); peek("good"); });
+    at(15300, () => { setValue(1, "$90", true); middle("$240", "all counted"); say("Fixed in seconds."); peek("glad"); });
     at(16600, hush);
     at(17000, () => finish(true));
   }

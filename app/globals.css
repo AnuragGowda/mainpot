@@ -196,12 +196,44 @@ body {
 
 /* The card character (components/Ace.tsx). */
 .ace {
-  --ab: #d9b8e8;
-  --af: #5a2a6b;
+  --ace-body: #d9b8e8;
+  --ace-face: #5a2a6b;
   display: block;
   overflow: visible;
 }
 /* It hides while someone types. */
 :root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace {
   visibility: hidden;
+}
+/* A window it peeks out of: only its top shows. */
+.ace-peek {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ace-peek .ace {
+  width: 100%;
+  height: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ace-breathe {
+    transform-origin: 195px 378px;
+    animation: ace-breathe 4.6s ease-in-out infinite;
+  }
+  .ace[data-still] .ace-breathe {
+    animation-play-state: paused;
+  }
+  .ace-peek .ace {
+    animation: ace-rise 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.7s both;
+  }
+}
+@keyframes ace-breathe {
+  50% {
+    transform: scaleY(1.014) rotate(0.45deg);
+  }
+}
+@keyframes ace-rise {
+  from {
+    transform: translateY(100%);
+  }
 }

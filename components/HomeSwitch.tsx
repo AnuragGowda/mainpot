@@ -2,6 +2,7 @@
 
 import { pastedSeatClaimPath } from "@/lib/seat-claim";
 import Link from "next/link";
+import Ace from "@/components/Ace";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import Button from "@/components/ui/Button";
@@ -92,6 +93,8 @@ export default function HomeSwitch({ children }: { children: ReactNode }) {
         </Link>
       </header>
       <h1 className="sr-only">Your games</h1>
+      <div className="relative">
+      <div className="ace-peek right-[92px] bottom-full h-[62px] w-20"><Ace /></div>
       {openGames.length ? (
         <section aria-label="Open games" className="mt-2 space-y-2">
           {openGames.map((game) => (
@@ -121,6 +124,7 @@ export default function HomeSwitch({ children }: { children: ReactNode }) {
           ))}
         </>
       ) : null}
+      </div>
       <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto space-y-3 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <JoinByCode />
         <Link href="/create" className="app-primary-action flex min-h-[54px] items-center justify-center rounded-xl font-semibold">Host a game</Link>

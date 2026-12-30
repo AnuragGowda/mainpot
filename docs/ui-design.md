@@ -8,7 +8,7 @@ Mainpot should feel like a plain, quick table ledger. Lead with the task for the
 - Corners are about 10px. No pill buttons and no profile circles in the room.
 - Gabarito for everything; Caprasimo only in the logo. Each is one token in `app/layout.tsx` (`--face-body`, `--face-logo`).
 - One `components/Logo`: lowercase "mainpot" with a spade dotting the i and a two-tone plum chip for the o. The chip rolls in and the spade drops only on the homepage, never with reduced motion. App icons and share images are the chip with a spade on a plum tile.
-- `components/Ace` is the card character. His drawing, poses and movement are one file, `components/ace/character.js`, so he can be swapped whole. Each place has one pose: the homepage wave, the short and fixed counts in its example, waiting for the host, working out who pays who, and the won, lost and even end screens. He is not on the signed-in home, New game, Join or Sign in, and never appears twice on one screen. Movement is rare and small, stops off screen and with reduced motion, and ends with the page.
+- `components/Ace` is the card character. It takes a pose, so the drawing can be replaced in one place. It appears on the homepage and in its table example, the returning home, the wait before payments and the end screen. Forms and the game room go without it.
 
 ## Screens
 
