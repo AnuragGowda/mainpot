@@ -40,6 +40,7 @@ import DiscrepancyImpact from "./DiscrepancyImpact";
 import FundingNotes from "./FundingNotes";
 import NetList from "./NetList";
 import PaymentStatusNotice from "./PaymentStatusNotice";
+import GameRating from "./GameRating";
 import PlayerSettlementSummary from "./PlayerSettlementSummary";
 import ReconciliationBar from "./ReconciliationBar";
 import SettlementSummary from "./SettlementSummary";
@@ -53,9 +54,6 @@ import { clearActiveGame, getTabHint, setTabHint } from "@/lib/session";
 type SettlementMode = "entry" | "allocation" | "results";
 type ResultsTab = "min" | "bank";
 
-function feedbackDismissalKey(gameId: string): string {
-  return `ante_game_feedback_dismissed_${gameId}`;
-}
 
 export interface SettlementScreenProps {
   snapshot: GameSnapshot;
@@ -176,9 +174,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     )
   );
   const [allocationSaving, setAllocationSaving] = useState(false);
-  const [feedbackSent, setFeedbackSent] = useState(false);
-  const [feedbackDismissed, setFeedbackDismissed] = useState(false);
-  const feedbackSaveStarted = useRef(false);
   const [trackingFirstGame, setTrackingFirstGame] = useState<string | null>(null);
   const trackingLayoutChosenFor = useRef<string | null>(null);
   const paymentLedgerRef = useRef<HTMLDetailsElement>(null);
@@ -189,10 +184,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   };
   const entryFooterRef = useRef<HTMLDivElement>(null);
   const previousStageRef = useRef<{ mode: SettlementMode; status: GameStatus } | null>(null);
-
-  useEffect(() => {
-    setFeedbackDismissed(getTabHint(feedbackDismissalKey(snapshot.game.id)) === "true");
-  }, [snapshot.game.id]);
 
   useEffect(() => {
     if (snapshot.game.status === "ended") {
@@ -548,25 +539,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     } finally {
       setAllocationSaving(false);
     }
-  }
-
-  async function saveFeedbackScore(score: number) {
-    // A ref, so a second tap in the same frame cannot write twice.
-    if (feedbackSaveStarted.current) return;
-    feedbackSaveStarted.current = true;
-    try {
-      await submitGameFeedback(snapshot.game.id, score);
-      setTabHint(feedbackDismissalKey(snapshot.game.id), "true");
-      setFeedbackSent(true);
-    } catch {
-      feedbackSaveStarted.current = false;
-      toast("Couldn't save your rating. Tap a score to try again.", "error");
-    }
-  }
-
-  function dismissFeedback() {
-    setTabHint(feedbackDismissalKey(snapshot.game.id), "true");
-    setFeedbackDismissed(true);
   }
 
   function startAnotherTable() {
@@ -1065,50 +1037,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       )}
       {isEnded ? <div className="mt-4">{startAnotherTableAction}</div> : null}
       {(players.length === 0 || mode !== "entry") && guestExpiryNotice ? <div className="mt-2">{guestExpiryNotice}</div> : null}
-      {snapshot.game.status === "ended" && !feedbackDismissed ? (
-        <section aria-label="Feedback" className="mt-8 border-t border-(--ante-border) pt-4 wrap-break-word">
-          {feedbackSent ? (
-            <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
-              Thanks for the rating.
-              <Link href="/feedback" className="inline-flex min-h-11 items-center font-semibold text-gray-950 underline underline-offset-4">
-                Tell us more
-              </Link>
-            </p>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <div>
-                <h2 className="text-sm font-medium text-gray-600">
-                  How easy was Mainpot to use?
-                </h2>
-                <p className="text-xs text-gray-600">1 difficult · 5 easy</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Ease of use score">
-                  {[1, 2, 3, 4, 5].map((score) => (
-                    <button
-                      key={score}
-                      type="button"
-                      onClick={() => void saveFeedbackScore(score)}
-                      aria-label={`${score} of 5${score === 1 ? ": difficult" : score === 5 ? ": easy" : ""}`}
-                      className="grid h-11 w-11 place-items-center rounded-lg border border-(--ante-border) bg-(--ante-surface) text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
-                    >
-                      {score}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={dismissFeedback}
-                  aria-label="Dismiss feedback prompt"
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
-                >
-                  <X aria-hidden size={16} />
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-      ) : null}
+      {isEnded && currentPlayerId ? <GameRating key={snapshot.game.id} gameId={snapshot.game.id} /> : null}
     </main>
   );
 }

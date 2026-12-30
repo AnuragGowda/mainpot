@@ -2168,7 +2168,8 @@ export async function recordGameEvent(
 
 export async function submitGameFeedback(
   gameId: string,
-  score: number
+  score: number,
+  ratingId: string
 ): Promise<void> {
   if (!Number.isInteger(score) || score < 1 || score > 5) {
     throw new Error("Choose a score from 1 to 5.");
@@ -2179,7 +2180,7 @@ export async function submitGameFeedback(
   if (usingLocalStorage()) {
     const store = loadStore();
     store.feedback.push({
-      id: randomUUID(), game_id: gameId, player_id: playerId,
+      id: ratingId, game_id: gameId, player_id: playerId,
       score, confusing: null, created_at: new Date().toISOString(),
     });
     persistStore(store);
@@ -2187,8 +2188,10 @@ export async function submitGameFeedback(
     return;
   }
   const { error } = await assertSupabase().from("game_feedback").insert({
-    game_id: gameId, player_id: playerId, score,
+    id: ratingId, game_id: gameId, player_id: playerId, score,
   });
+  // The primary key already holds this id: an earlier try landed.
+  if (error?.code === "23505" && error.message.includes("game_feedback_pkey")) return;
   if (error) throw error;
   trackProductOpsEvent("feedback.submitted", { score, feedback_present: false }, gameId);
 }

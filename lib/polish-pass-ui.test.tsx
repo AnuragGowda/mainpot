@@ -337,6 +337,21 @@ describe("Polish pass UI contracts", () => {
     expect(html).toContain('aria-label="Copy amount: $13.50 to Riley"');
   });
 
+  it("asks only seated players to rate the game", () => {
+    const previousSession = mockIdentity.sessionId;
+    const previousResolved = mockIdentity.resolved;
+    try {
+      mockIdentity.sessionId = "unseated-viewer";
+      mockIdentity.resolved = true;
+      const html = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
+      expect(html).not.toContain("How easy was Mainpot to use?");
+      expect(html).not.toContain("Ease of use score");
+    } finally {
+      mockIdentity.sessionId = previousSession;
+      mockIdentity.resolved = previousResolved;
+    }
+  });
+
   it("uses short single-line activity wording with clear edits and cash-advance debt status", () => {
     const snapshot = buildSnapshot("active");
     snapshot.events = [
