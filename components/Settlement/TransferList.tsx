@@ -1,16 +1,17 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/format";
 import { getPlayerPaymentHandles } from "@/lib/payment-links";
 import type { PlayerPaymentHandles } from "@/lib/payment-links";
-import { setEarlyCashOutPaymentStatus, setSettlementPaymentStatus, settlementPaymentKey } from "@/lib/payments";
+import { settlementPaymentKey } from "@/lib/payments";
 import type { SettlementMode } from "@/lib/payments";
 import { isPlayerInTransfer } from "@/lib/settlement";
 import type { Transfer } from "@/lib/settlement";
 import type { EarlyCashOut } from "@/lib/types";
+import { useMarkPayments } from "@/lib/use-mark-payments";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import PaymentDetailsDialog from "./PaymentDetailsDialog";
@@ -53,8 +54,7 @@ export default function TransferList({
   const ownPaymentStatus = useSettlementPaymentStatus(gameId, actionsEnabled && !paymentStatus);
   const activePaymentStatus = paymentStatus ?? ownPaymentStatus;
   const settledKeys = activePaymentStatus.settledKeys;
-  const busy = useRef(false);
-  const [saving, setSaving] = useState(false);
+  const { saving, save } = useMarkPayments(gameId, () => activePaymentStatus.retry());
   const [paymentHandles, setPaymentHandles] = useState<Map<string, PlayerPaymentHandles>>(new Map());
   const [paymentDetails, setPaymentDetails] = useState<{ recipient: string; amount: number; handles: PlayerPaymentHandles } | null>(null);
 
@@ -81,23 +81,9 @@ export default function TransferList({
   }, [canLoadPaymentHandles, recipientKey]);
 
   async function toggle(transfer: Transfer, settled: boolean) {
-    if (busy.current) return;
-    busy.current = true;
-    setSaving(true);
-    try {
-      if (mode === "early_exit") {
-        if (!earlyCashOut) throw new Error("This early cash-out cannot be identified.");
-        await setEarlyCashOutPaymentStatus(earlyCashOut, transfer, !settled);
-      } else {
-        await setSettlementPaymentStatus(gameId, mode, transfer, !settled);
-      }
-      activePaymentStatus.retry();
+    if (mode === "early_exit" && !earlyCashOut) return toast("This early cash-out cannot be identified.", "error");
+    if ((await save([{ mode, transfer, earlyCashOut }], !settled)).length) {
       toast(settled ? "Payment reopened" : "Payment marked sent", "success");
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "Could not update payment.", "error");
-    } finally {
-      busy.current = false;
-      setSaving(false);
     }
   }
 
