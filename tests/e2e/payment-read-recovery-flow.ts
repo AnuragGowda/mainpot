@@ -80,6 +80,9 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     // One payment marked, one open: both kinds must survive a failed read.
     await caseyPayment.click();
     await expect(caseyPayment).toBeChecked();
+    // Reload so the mark shown is one a status read confirmed.
+    await navigate(payer, "payer confirmed reload", () => payer.reload());
+    await expect(caseyPayment).toBeChecked();
     await expect(title(payer)).toHaveText("You owe $10");
     await expect(ledger).toContainText("1 of 2 payments done");
 
