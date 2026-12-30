@@ -19,11 +19,9 @@ export async function runHostPlayerFlow(page: Page) {
     await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
     if (name === "Jordan") {
       const opening = dialog.getByRole("textbox", { name: "Opening buy-in" });
+      // A comma keypad's decimal mark is read as the decimal point.
       await opening.fill("20,50");
-      await dialog.getByRole("button", { name: "Add player", exact: true }).click();
-      await expect(opening).toHaveValue("20,50");
-      await expect(dialog.getByRole("alert")).toContainText("valid amount");
-      await expect(jordan).toHaveCount(0);
+      await expect(opening).toHaveValue("20.50");
     }
     await dialog.getByRole("textbox", { name: "Opening buy-in" }).fill(amount);
     await dialog.getByRole("button", { name: "Add player", exact: true }).click();
@@ -40,9 +38,9 @@ export async function runHostPlayerFlow(page: Page) {
   const jordanForm = page.getByRole("dialog", { name: "Jordan" });
   await jordanForm.getByRole("button", { name: "Add a different amount" }).click();
   const jordanAmount = jordanForm.getByRole("textbox", { name: "Amount" });
-  await jordanAmount.fill("-5");
+  await jordanAmount.fill("0");
   await jordanForm.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(jordanAmount).toHaveValue("-5");
+  await expect(jordanAmount).toHaveValue("0");
   await expect(jordanForm.getByRole("alert")).toContainText("at least $0.01");
   await jordanAmount.fill("5.50");
   await expect(jordanAmount).toHaveValue("5.50");
@@ -67,8 +65,7 @@ export async function runHostPlayerFlow(page: Page) {
   await taylorForm.getByRole("button", { name: /^Cash out/ }).click();
   const cashOut = page.getByRole("dialog", { name: "Cash out Taylor" });
   await cashOut.getByRole("textbox", { name: "Chips" }).fill("5.005");
-  await cashOut.getByRole("button", { name: "Cash out", exact: true }).click();
-  await expect(cashOut.getByRole("alert")).toContainText("two decimal places");
+  await expect(cashOut.getByRole("textbox", { name: "Chips" })).toHaveValue("5.00");
   await cashOut.getByRole("textbox", { name: "Chips" }).fill("5");
   await expect(cashOut.getByText("Taylor pays you $5")).toBeVisible();
   await cashOut.getByRole("button", { name: "Cash out", exact: true }).click();
