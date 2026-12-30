@@ -189,6 +189,17 @@ export default function TransferList({
     return () => { cancelled = true; };
   }, [canLoadPaymentHandles, recipientKey]);
 
+  async function copyAmount(value: string, button: HTMLButtonElement) {
+    try {
+      await copyText(value);
+      toast("Copied", "success");
+    } catch {
+      toast(`Couldn't copy. Type ${value} instead.`, "error");
+    }
+    // The fallback copy moves focus to a temporary field.
+    if (document.activeElement === document.body) button.focus({ preventScroll: true });
+  }
+
   if (!transfers.length) return <p className="text-sm text-gray-500">{emptyMessage}</p>;
 
   return (
@@ -271,7 +282,16 @@ export default function TransferList({
                 ? "min-w-0 flex-[1_1_8rem] space-y-0.5 text-base text-gray-950"
                 : "flex min-w-0 flex-[1_1_14rem] flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-base text-gray-900"}>
                 <span className={`min-w-0 font-medium ${personalSettlement ? "block wrap-break-word" : "wrap-anywhere"}`}>{actionsEnabled ? direction : <><bdi>{transfer.from}</bdi> → <bdi>{transfer.to}</bdi></>}</span>
-                <span className={`min-w-0 max-w-full font-semibold tabular-nums wrap-anywhere ${personalSettlement ? "block text-lg" : ""}`}>{formatCurrency(transfer.amount)}</span>
+                {hasPersonalDirection && sender && !settled ? (
+                  <div className="flex flex-wrap items-center gap-x-1">
+                    <span className="min-w-0 max-w-full text-lg font-semibold tabular-nums wrap-anywhere">{formatCurrency(transfer.amount)}</span>
+                    <button type="button" aria-label={`Copy amount: ${formatCurrency(transfer.amount)} to ${transfer.to}`} onClick={(event) => void copyAmount(transfer.amount.toFixed(2), event.currentTarget)} className="min-h-11 rounded-md px-2 text-sm text-gray-700 underline underline-offset-2 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">
+                      Copy amount
+                    </button>
+                  </div>
+                ) : (
+                  <span className={`min-w-0 max-w-full font-semibold tabular-nums wrap-anywhere ${personalSettlement ? "block text-lg" : ""}`}>{formatCurrency(transfer.amount)}</span>
+                )}
               </div>
               {statusControl}
               {canUsePaymentShortcut && (venmoUrl || zelleText) ? (

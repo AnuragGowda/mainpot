@@ -1292,6 +1292,48 @@ test("uses the bank player's two real obligations even when their game net is ze
   await expect(personal.getByRole("checkbox")).toHaveCount(2);
 });
 
+for (const width of [320, 390]) {
+  test(`copies an owed amount and says when copying is refused at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 660 });
+    const fixture = earlyReviewGame([5, 35, 20], 0);
+    fixture.game.status = "ended";
+    fixture.players[1].name = "Morgan";
+    await seed(page, fixture);
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => { document.body.dataset.copied = text; };
+    });
+    const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
+    const copy = personal.getByRole("button", { name: "Copy amount: $15.00 to Morgan" });
+    await copy.press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: /^Copied$/ })).toBeVisible();
+    expect(await page.evaluate(() => document.body.dataset.copied)).toBe("15.00");
+
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async () => { throw new DOMException("Refused", "NotAllowedError"); };
+      document.execCommand = () => false;
+    });
+    await copy.press("Enter");
+    await expect(page.getByText("Couldn't copy. Type 15.00 instead.")).toBeVisible();
+    await expect(copy).toBeFocused();
+
+    const row = personal.getByRole("listitem").filter({ hasText: "Morgan" });
+    const parts = [row.getByText("You owe Morgan"), row.getByText("$15.00", { exact: true }), copy, row.getByTitle("Mark sent")];
+    for (const large of [false, width === 320]) {
+      if (large) await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      const boxes = await Promise.all(parts.map(async (part) => (await part.boundingBox())!));
+      for (const [index, box] of boxes.entries()) {
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        for (const other of boxes.slice(index + 1)) {
+          expect(box.x < other.x + other.width - 1 && other.x < box.x + box.width - 1
+            && box.y < other.y + other.height - 1 && other.y < box.y + box.height - 1).toBe(false);
+        }
+      }
+      for (const part of parts) expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await noHorizontalScroll(page);
+    }
+  });
+}
+
 test("wraps a long personal name by words beside a full-size payment action", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const fixture = earlyReviewGame([5, 35, 20], 0);

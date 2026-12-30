@@ -320,6 +320,23 @@ describe("Polish pass UI contracts", () => {
     expect(even).not.toContain("Difference</dt>");
   });
 
+  it("offers Copy amount only on payments the viewer owes", () => {
+    const known = { phase: "known" as const, settledKeys: new Set<string>(), canMutate: true, retry: vi.fn() };
+    const html = renderToStaticMarkup(
+      <PlayerSettlementSummary
+        payments={[
+          { mode: "min", transfer: { from: "Sam", to: "Riley", amount: 13.5, fromPlayerId: "p-sam", toPlayerId: "p-riley" } },
+          { mode: "min", transfer: { from: "Casey", to: "Sam", amount: 31, fromPlayerId: "p-casey", toPlayerId: "p-sam" } },
+        ]}
+        gameId="g1"
+        currentPlayerId="p-sam"
+        paymentStatus={known}
+      />,
+    );
+    expect(html.match(/>Copy amount</g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Copy amount: $13.50 to Riley"');
+  });
+
   it("uses short single-line activity wording with clear edits and cash-advance debt status", () => {
     const snapshot = buildSnapshot("active");
     snapshot.events = [
