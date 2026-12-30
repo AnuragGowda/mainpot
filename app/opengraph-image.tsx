@@ -2,7 +2,7 @@ import { renderPublicShareImage } from "@/components/PublicShareImage";
 
 export default function OpenGraphImage() {
   return renderPublicShareImage({
-    heading: "Home poker buy-in tracker",
-    detail: "Free and open source. Host a cash game as a guest.",
+    heading: "Enjoy poker night. We’ll keep track.",
+    detail: "Free home poker buy-in tracker. No app, no sign-up.",
   });
 }

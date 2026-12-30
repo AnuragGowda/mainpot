@@ -52,7 +52,7 @@ import { useWideScreen } from "@/lib/use-wide-screen";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { navigateToFreshAppPage } from "@/lib/navigation";
-import { clearActiveGame, setActiveGame } from "@/lib/session";
+import { setActiveGame } from "@/lib/session";
 import { withTimeout } from "@/lib/request-timeout";
 import { getEarlyCashOutReview } from "@/lib/settlement";
 import type { BuyIn, EarlyCashOut, Game, GameSnapshot, GameStatus, Player } from "@/lib/types";
@@ -262,8 +262,8 @@ function GameRoom({ code }: { code: string }) {
           return;
         }
 
-        if (game.status === "ended") clearActiveGame(code);
-        else setShortcutMissing(!setActiveGame(code));
+        // A finished game stays saved while open; the home screen drops it once closed.
+        setShortcutMissing(!setActiveGame(code));
         journeyId = game.id;
 
         // A closed room can still show an existing seat. Only active rooms
@@ -281,7 +281,6 @@ function GameRoom({ code }: { code: string }) {
         if (cancelled) {
           return;
         }
-        if (gameSnapshot.game.status === "ended") clearActiveGame(gameSnapshot.game.code);
         setSnapshot(gameSnapshot);
         previousGameStatusRef.current = {
           gameId: gameSnapshot.game.id,
@@ -311,7 +310,6 @@ function GameRoom({ code }: { code: string }) {
                 toast("Final settlement is ready to review.", "success");
               }
             }
-            if (next.game.status === "ended") clearActiveGame(next.game.code);
             setSnapshot(next);
           },
           {

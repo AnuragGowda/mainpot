@@ -77,7 +77,7 @@ export default function CreateGamePage() {
   const [creationError, setCreationError] = useState<string | null>(null);
   const [showNewTable, setShowNewTable] = useState(false);
   const pendingFocusId = useRef<string | null>(null);
-  const resumeGames = useResumableGames();
+  const resumeGames = useResumableGames().filter((game) => game.status !== "ended");
   const showResume = resumeGames.length > 0 && !showNewTable && !loading;
 
   useLayoutEffect(() => {

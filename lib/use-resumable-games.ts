@@ -2,32 +2,50 @@
 
 import { useEffect, useState } from "react";
 import { withTimeout } from "./request-timeout";
-import { getGame } from "./data";
+import { getGame, getGameSnapshot } from "./data";
+import { gameOpenState } from "./game-open";
+import { getSettlementPaymentStatuses } from "./payments";
 import { ACTIVE_GAMES_CHANGED, clearActiveGame, getActiveGames } from "./session";
 import type { GameStatus } from "./types";
 
 export interface ResumableGame {
   code: string;
   name: string;
-  status: Exclude<GameStatus, "ended">;
+  status: GameStatus;
+  /** Unmarked payments of a finished game that is still open. */
+  left: number;
 }
 
-/** Revalidate on return, including cached browser history and another tab ending a game. */
-export function useResumableGames(): ResumableGame[] {
+async function readOpenGame(code: string): Promise<ResumableGame | null> {
+  const game = await withTimeout(getGame(code), "Could not refresh this saved table.", 10_000);
+  if (!game) return null;
+  if (game.status !== "ended") return { code: game.code, name: game.name, status: game.status, left: 0 };
+  const [snapshot, statuses] = await withTimeout(
+    Promise.all([getGameSnapshot(game.id), getSettlementPaymentStatuses(game.id)]),
+    "Could not refresh this saved table.", 10_000,
+  );
+  const state = gameOpenState(snapshot, new Set(statuses.filter((item) => item.settled).map((item) => item.key)));
+  return state.open ? { code: game.code, name: game.name, status: "ended", left: state.left } : null;
+}
+
+/**
+ * Games still open: being played, being counted, or recently finished with
+ * unmarked payments. Looks at the tables saved on this device and `recent`.
+ */
+export function useResumableGames(recent: readonly string[] = []): ResumableGame[] {
   const [games, setGames] = useState<ResumableGame[]>([]);
+  const extra = recent.join(",");
   useEffect(() => {
     let disposed = false;
     let revision = 0;
     async function refresh() {
       const currentRevision = ++revision;
-      const results = await Promise.all(getActiveGames().map(async (code) => {
+      const codes = [...new Set([...getActiveGames(), ...(extra ? extra.split(",") : [])])];
+      const results = await Promise.all(codes.map(async (code) => {
         try {
-          const game = await withTimeout(getGame(code), "Could not refresh this saved table.", 10_000);
-          if (!game || game.status === "ended") {
-            clearActiveGame(code);
-            return null;
-          }
-          return { code: game.code, name: game.name, status: game.status } as ResumableGame;
+          const game = await readOpenGame(code);
+          if (!game) clearActiveGame(code);
+          return game;
         } catch {
           // An unavailable table must not prevent other tables being resumed.
           return null;
@@ -58,6 +76,6 @@ export function useResumableGames(): ResumableGame[] {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(ACTIVE_GAMES_CHANGED, onReturn);
     };
-  }, []);
+  }, [extra]);
   return games;
 }

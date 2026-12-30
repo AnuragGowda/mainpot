@@ -21,7 +21,6 @@ import { getPlayerPaymentHandles, type PlayerPaymentHandles } from "@/lib/paymen
 import { setEarlyCashOutPaymentStatus, setSettlementPaymentStatus, settlementPaymentKey } from "@/lib/payments";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { trackProductOpsEvent } from "@/lib/product-ops";
-import { clearActiveGame } from "@/lib/session";
 import { isPlayerInTransfer, type SettlementPaymentTransfer } from "@/lib/settlement";
 import { buildSettlementPlan } from "@/lib/settlement-plan";
 import { buildSummaryText } from "@/lib/summary";
@@ -204,7 +203,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
 
   function playAgain() {
     if (isHost) trackProductOpsEvent("host.returned_to_create", {}, game.id);
-    clearActiveGame(game.code);
     navigateToFreshAppPage(`/create?name=${encodeURIComponent(game.name)}&buyin=${game.buy_in_amount}`);
   }
 

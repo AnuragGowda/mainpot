@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import BrandHomeLink from "@/components/BrandHomeLink";
 import Button from "@/components/ui/Button";
 import { getCurrentUser } from "@/lib/auth-client";
 import { formatMoney } from "@/lib/format";
@@ -9,27 +10,36 @@ import { navigateToFreshAppPage } from "@/lib/navigation";
 import { normalizeRoomCode, ROOM_CODE_LENGTH } from "@/lib/roomcode";
 import { getUserGames } from "@/lib/stats";
 import type { GameHistory } from "@/lib/types";
-import { useResumableGames } from "@/lib/use-resumable-games";
-import styles from "./public-paper.module.css";
+import { useResumableGames, type ResumableGame } from "@/lib/use-resumable-games";
 
-const row = "flex min-h-[60px] w-full items-center justify-between gap-3 border-t border-(--ante-border) py-2 text-left wrap-anywhere";
+/** A game closes 48 hours after its count, so only newer ones can still be open. */
+const MAY_STILL_BE_OPEN_MS = 3 * 24 * 60 * 60 * 1000;
 
-function useLastGames() {
-  const [games, setGames] = useState<GameHistory[]>([]);
+function useAccount() {
+  const [account, setAccount] = useState<{ signedIn: boolean; games: GameHistory[]; recent: string[] }>({ signedIn: false, games: [], recent: [] });
   useEffect(() => {
     let active = true;
     void getCurrentUser()
-      .then((user) => (user && !user.is_anonymous ? getUserGames(user.id, 5) : []))
-      .then((history) => { if (active) setGames(history); })
+      .then(async (user) => {
+        if (!user || user.is_anonymous) return;
+        if (active) setAccount({ signedIn: true, games: [], recent: [] });
+        const games = await getUserGames(user.id, 5);
+        const recent = games.filter((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS).map((game) => game.gameCode);
+        if (active) setAccount({ signedIn: true, games, recent });
+      })
       // The dashboard reports history errors; the home screen just leaves it out.
       .catch(() => undefined);
     return () => { active = false; };
   }, []);
-  return games;
+  return account;
 }
 
 function netLabel(net: number) {
   return `${net > 0 ? "+" : net < 0 ? "−" : ""}${formatMoney(Math.abs(net))}`;
+}
+
+function openDetail({ status, left }: ResumableGame) {
+  return status === "ended" ? `Still open, ${left} ${left === 1 ? "payment" : "payments"} left` : "Still open";
 }
 
 function JoinByCode() {
@@ -57,47 +67,55 @@ function JoinByCode() {
   );
 }
 
-/** First visits see the landing page. Anyone with a game to return to gets their games and the two actions. */
+/** First visits see the landing page. Anyone signed in or with a game to return to gets their games. */
 export default function HomeSwitch({ children }: { children: ReactNode }) {
-  const unfinished = useResumableGames();
-  const history = useLastGames();
-  const open = new Set(unfinished.map((game) => game.code));
+  const { signedIn, games: history, recent } = useAccount();
+  const openGames = useResumableGames(recent);
+  const open = new Set(openGames.map((game) => game.code));
   const finished = history.filter((game) => !open.has(game.gameCode));
-  if (!unfinished.length && !finished.length) return children;
+  if (!signedIn && !openGames.length) return children;
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-65px)] w-full max-w-md flex-col px-5">
-      <h1 className="mt-5 mb-2 font-semibold">Last games</h1>
-      {unfinished.length > 0 && (
-        <section aria-label="Resume a saved game">
-          {unfinished.map((game) => {
-            const action = game.status === "settling" ? "Finish cash-outs" : "Resume game";
-            return (
-              <button key={game.code} type="button" className={row} aria-label={`${action} ${game.name}`}
-                onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>
-                <span className="min-w-0">
-                  <strong className="block text-lg font-semibold">{game.name}</strong>
-                  <span className="block text-sm text-gray-600">{action}</span>
-                </span>
-              </button>
-            );
-          })}
-        </section>
-      )}
-      {finished.map((game) => (
-        <Link key={game.gameId} href={`/game/${game.gameCode}`} className={row}>
-          <span className="min-w-0">
-            <strong className="block text-lg font-semibold">{game.gameName}</strong>
-            <span className="block text-sm text-gray-600">
-              {game.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, {game.playerCount} {game.playerCount === 1 ? "player" : "players"}
-            </span>
-          </span>
-          <span className="font-semibold tabular-nums">{netLabel(game.netResult)}</span>
+    <div className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5">
+      <header className="flex min-h-[60px] items-center justify-between">
+        <BrandHomeLink />
+        <Link href={signedIn ? "/dashboard" : "/signin"} className="inline-flex min-h-11 items-center rounded-[10px] px-2 font-semibold text-gray-600">
+          {signedIn ? "You" : "Sign in"}
         </Link>
-      ))}
+      </header>
+      <h1 className="sr-only">Your games</h1>
+      {openGames.length ? (
+        <section aria-label="Open games" className="mt-2 space-y-2">
+          {openGames.map((game) => (
+            <div key={game.code} className="flex items-center justify-between gap-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5 wrap-anywhere">
+              <p className="min-w-0">
+                <strong className="block text-lg font-semibold">{game.name}</strong>
+                <span className="block text-sm text-gray-600">{openDetail(game)}</span>
+              </p>
+              <Button aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>Open</Button>
+            </div>
+          ))}
+        </section>
+      ) : null}
+      {finished.length ? (
+        <>
+          <h2 className="mt-5 mb-2 font-semibold">Last games</h2>
+          {finished.map((game) => (
+            <Link key={game.gameId} href={`/game/${game.gameCode}`} className="flex min-h-[62px] items-center justify-between gap-3 border-t border-(--ante-border) py-2 wrap-anywhere">
+              <span className="min-w-0">
+                <strong className="block text-lg font-semibold">{game.gameName}</strong>
+                <span className="block text-sm text-gray-600">
+                  {game.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, {game.playerCount} {game.playerCount === 1 ? "player" : "players"}
+                </span>
+              </span>
+              <span className="font-semibold tabular-nums">{netLabel(game.netResult)}</span>
+            </Link>
+          ))}
+        </>
+      ) : null}
       <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto space-y-3 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <JoinByCode />
-        <Link href="/create" className={`${styles.primary} w-full`}>Host a game</Link>
+        <Link href="/create" className="app-primary-action flex min-h-[54px] items-center justify-center rounded-xl font-semibold">Host a game</Link>
       </div>
     </div>
   );

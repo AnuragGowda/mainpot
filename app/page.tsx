@@ -1,15 +1,16 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import HeroGameDemo from "@/components/HeroGameDemo";
+import Ace from "@/components/Ace";
+import BrandHomeLink from "@/components/BrandHomeLink";
+import HomeStory from "@/components/home/HomeStory";
 import HomeSwitch from "@/components/HomeSwitch";
-import LandingFaq from "@/components/LandingFaq";
 import SiteFooter from "@/components/SiteFooter";
-import SiteNav from "@/components/SiteNav";
 import styles from "@/components/public-paper.module.css";
 import { publicShareMetadata, SITE_URL } from "@/lib/site";
+import "@/components/home/home.css";
 
-const title = "Home Poker Buy-In Tracker | Mainpot";
-const description = "Free, open-source home poker buy-in tracker. Host as a guest, approve rebuys, correct the ledger and see who owes whom at cash-out.";
+const title = "Enjoy poker night. We’ll keep track. | Mainpot home poker buy-in tracker";
+const description = "Enjoy poker night, we’ll keep track. A free, open-source home poker buy-in tracker: track buy-ins, count chips and settle up. No app, no sign-up.";
 
 export const metadata: Metadata = {
   title,
@@ -26,13 +27,13 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
-  ...publicShareMetadata("/", title, description, "Mainpot home poker buy-in tracker showing host approval, corrections and settlement."),
+  ...publicShareMetadata("/", title, description, "Mainpot home poker buy-in tracker: enjoy poker night, we’ll keep track."),
 };
 
-const steps = [
-  { title: "Invite players", description: "Set the buy-in and share a link, QR code or table code." },
-  { title: "Review buy-ins", description: "Approve buy-ins and rebuys, or enter them yourself." },
-  { title: "Settle up", description: "Enter final stacks and check the totals. Players send their own payments." },
+const facts = [
+  { title: "No app to install", text: "Friends scan a code and they’re in." },
+  { title: "Pay at the end", text: "Each other, or all through the host." },
+  { title: "Pay how you like", text: "Venmo, Zelle or cash." },
 ];
 
 export default function HomePage() {
@@ -71,35 +72,29 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <SiteNav />
       <main tabIndex={-1} id="main-content">
         <HomeSwitch>
-          <div className={styles.frame}>
-            <section className={styles.hero} aria-labelledby="home-heading">
-              <div className={styles.pitch}>
-                <h1 id="home-heading">Who owes who after poker night?</h1>
-                <p className={styles.lead}>Track buy-ins, count chips, settle up.</p>
-                <div className={styles.actions}>
-                  <Link href="/create" className={styles.primary}>Host a game</Link>
-                  <Link href="/join" className={styles.secondary}>Join a game</Link>
-                </div>
-                <p className={styles.note}>Free, and no account needed.</p>
+          <div className="hp">
+            <section className="hp-hero" aria-labelledby="home-heading">
+              <div className="hp-bar">
+                <BrandHomeLink animate />
+                <Link href="/signin">Sign in</Link>
               </div>
-              <HeroGameDemo />
+              <h1 id="home-heading">
+                <span className="hp-line"><span>Enjoy poker night.</span></span>{" "}
+                <span className="hp-line"><span>We’ll keep track.</span></span>
+              </h1>
+              <p className="hp-lead">Track buy-ins, count chips, settle up.<br />Free. No app, no sign-up.</p>
+              <div className="hp-actions">
+                <Link href="/create" className="hp-host">Host a game</Link>
+                <Link href="/join" className="hp-join">Join a game</Link>
+              </div>
+              <Ace pose="walk" className="hp-ace" />
             </section>
-
-            <section aria-labelledby="game-steps" className={styles.homeSection}>
-              <h2 id="game-steps">How a game works</h2>
-              <ol className={styles.steps}>
-                {steps.map((step) => (
-                  <li key={step.title}>
-                    <h3>{step.title}</h3>
-                    <p>{step.description}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-            <LandingFaq />
+            <HomeStory />
+            <div className="hp-why">
+              {facts.map((fact) => <p key={fact.title}><b>{fact.title}</b>{fact.text}</p>)}
+            </div>
           </div>
         </HomeSwitch>
       </main>

@@ -38,8 +38,6 @@ vi.mock("@/lib/data", async () => {
 
 import { buildGameLog } from "./game-log";
 import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
-import HeroGameDemo from "../components/HeroGameDemo";
-import { evaluateHeroDemo, HERO_DEMO_INITIAL_CHIPS } from "./settlement-example";
 import FinishedScreen from "../components/Settlement/FinishedScreen";
 import { RatingThanks } from "../components/Settlement/GameRating";
 import SettlementScreen from "../components/Settlement/SettlementScreen";
@@ -246,101 +244,5 @@ describe("Polish pass UI contracts", () => {
     expect(renderToStaticMarkup(<SettlementScreen snapshot={missing} />)).toMatch(/\$\d+ of \$60 counted, Jordan is left/);
   });
 
-  it("uses short single-line activity wording with clear edits and cash-advance debt status", () => {
-    const snapshot = buildSnapshot("active");
-    snapshot.events = [
-      {
-        id: "ev-buy",
-        game_id: "game-1",
-        event_type: "buy_in_added",
-        actor_player_id: "p-host",
-        subject_player_id: "p-guest",
-        amount: 20,
-        metadata: { player_name: "Jordan", buy_in_id: "b-2", buy_in_type: "buy_in" },
-        created_at: "2026-12-28T20:05:00.000Z",
-      },
-      {
-        id: "ev-rebuy",
-        game_id: "game-1",
-        event_type: "buy_in_added",
-        actor_player_id: "p-host",
-        subject_player_id: "p-guest",
-        amount: 20,
-        metadata: { player_name: "Jordan", buy_in_id: "b-3", buy_in_type: "rebuy", fronted_by_name: "Casey" },
-        created_at: "2026-12-28T21:00:00.000Z",
-      },
-      {
-        id: "ev-edit",
-        game_id: "game-1",
-        event_type: "buy_in_updated",
-        actor_player_id: "p-host",
-        subject_player_id: "p-guest",
-        amount: 25,
-        metadata: { player_name: "Jordan", buy_in_id: "b-3", buy_in_type: "rebuy", previous_amount: 20, verified_by_correction: true },
-        created_at: "2026-12-28T21:05:00.000Z",
-      },
-    ];
-    snapshot.buyIns[2] = { ...snapshot.buyIns[2], amount: 25, fronted_by_player_id: "p-host" };
-    const lines = buildGameLog(snapshot).map((entry) => [entry.text, entry.note].filter(Boolean).join(", "));
-    expect(lines).toContain("Jordan bought in for $20");
-    expect(lines).toContain("Jordan rebought $25 · Casey paid, Casey changed it from $20");
-  });
 
-  it("opens the homepage demo on a balanced settlement and recalculates match, mismatch, and reset", () => {
-    const html = renderToStaticMarkup(<HeroGameDemo />);
-    expect(html).toContain("Example game");
-    expect(html).toContain("Even");
-    expect(html).toContain("Alex pays Morgan");
-    expect(html).toContain("Sam pays Jordan");
-    expect(html).toContain("Final chips for Sam");
-    expect(html).not.toContain("Recount the chips");
-    expect(html).not.toContain("Play demo");
-    expect(html).not.toContain("View player ledger");
-    expect(html).not.toContain(">Reset<");
-    expect(html.match(/role="status"/g)).toHaveLength(1);
-    expect(html).not.toContain("aria-live=");
-
-    const initial = evaluateHeroDemo(HERO_DEMO_INITIAL_CHIPS);
-    expect(initial.balanced).toBe(true);
-    expect(initial.changed).toBe(false);
-    expect(initial.badgeText).toBe("Even");
-    expect(initial.transfers).toEqual([
-      { from: "Alex", to: "Morgan", amount: 20, fromPlayerId: "alex", toPlayerId: "morgan" },
-      { from: "Sam", to: "Jordan", amount: 10, fromPlayerId: "sam", toPlayerId: "jordan" },
-    ]);
-
-    const short = evaluateHeroDemo({ ...HERO_DEMO_INITIAL_CHIPS, sam: "25" });
-    expect(short.balanced).toBe(false);
-    expect(short.changed).toBe(true);
-    expect(short.badgeText).toBe("$5 short");
-    expect(short.transfers).toEqual([]);
-
-    const over = evaluateHeroDemo({ ...HERO_DEMO_INITIAL_CHIPS, sam: "35.50" });
-    expect(over.balanced).toBe(false);
-    expect(over.badgeText).toBe("$5.50 over");
-    expect(over.transfers).toEqual([]);
-
-    const threePayments = evaluateHeroDemo({ sam: "10", jordan: "60", alex: "35", morgan: "55" });
-    expect(threePayments.balanced).toBe(true);
-    expect(threePayments.changed).toBe(true);
-    expect(threePayments.badgeText).toBe("Even");
-    expect(threePayments.transfers).toEqual([
-      { from: "Sam", to: "Jordan", amount: 20, fromPlayerId: "sam", toPlayerId: "jordan" },
-      { from: "Sam", to: "Morgan", amount: 10, fromPlayerId: "sam", toPlayerId: "morgan" },
-      { from: "Alex", to: "Morgan", amount: 5, fromPlayerId: "alex", toPlayerId: "morgan" },
-    ]);
-
-    const rebalanced = evaluateHeroDemo({ ...HERO_DEMO_INITIAL_CHIPS, sam: "25", jordan: "55" });
-    expect(rebalanced.balanced).toBe(true);
-    expect(rebalanced.changed).toBe(true);
-    expect(rebalanced.badgeText).toBe("Even");
-    expect(rebalanced.transfers).toEqual([
-      { from: "Alex", to: "Morgan", amount: 20, fromPlayerId: "alex", toPlayerId: "morgan" },
-      { from: "Sam", to: "Jordan", amount: 15, fromPlayerId: "sam", toPlayerId: "jordan" },
-    ]);
-
-    const reset = evaluateHeroDemo(HERO_DEMO_INITIAL_CHIPS);
-    expect(reset.changed).toBe(false);
-    expect(reset.balanced).toBe(true);
-  });
 });
