@@ -293,6 +293,8 @@ function GameRoom({ code }: { code: string }) {
             ) {
               if (next.game.status === "settling") {
                 toast("Game ended — starting settlement.");
+              } else if (next.game.status === "active") {
+                toast("The host went back to the game.");
               } else if (next.game.status === "ended") {
                 toast("Final settlement is ready to review.", "success");
               }

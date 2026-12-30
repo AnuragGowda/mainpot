@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -26,6 +26,32 @@ async function ok<T>(work: PromiseLike<{ data: T; error: unknown }>) {
   const { data, error } = await work;
   if (error) throw error;
   return data as NonNullable<T>;
+}
+
+const psql = ["exec", "-i", "supabase_db_mainpot-e2e", "psql", "-U", "postgres", "-d", "postgres", "-X", "-v", "ON_ERROR_STOP=1", "-At"];
+/** Holds the game row so both calls are in flight together before either can finish. */
+async function whileGameLocked<T>(gameId: string, work: () => Promise<T>[]) {
+  const locker = spawn("docker", psql, { stdio: ["pipe", "pipe", "inherit"] });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      locker.once("error", reject);
+      locker.once("exit", () => reject(new Error("psql exited before locking the game")));
+      locker.stdout.on("data", (chunk: Buffer) => { if (chunk.toString().includes("__LOCKED__")) resolve(); });
+      locker.stdin.write(`begin; select id from public.games where id = '${gameId}' for update; \\echo __LOCKED__\n`);
+    });
+    const calls = work();
+    const settled = Promise.all(calls);
+    const blocked = () => Number(execFileSync("docker", [...psql, "-c", "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and query ilike '%resume_game_guarded%'"], { encoding: "utf8" }));
+    for (let tries = 0; blocked() < calls.length; tries += 1) {
+      assert(tries < 100, "both calls wait on the held game");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    locker.stdin.write("commit;\n");
+    return await settled;
+  } finally {
+    locker.stdin.end();
+    if (locker.exitCode === null) locker.kill();
+  }
 }
 
 async function run() {
@@ -67,12 +93,21 @@ async function run() {
   assert((await status(main.gameId)).status === "settling", "refused calls leave counting open");
   await ok(host.rpc("save_discrepancy_allocation_guarded", { input_game_id: main.gameId, input_allocation: { method: "proportional", amount: 0, player_ids: [], player_allocations: [] } }));
 
-  const twice = await Promise.all([resume(main.gameId), resume(main.gameId)]);
+  const hostUserId = users[0];
+  const notifyEnd = async () => ok(admin.rpc("enqueue_push_dispatch", { input_game_id: main.gameId, input_event: "game_settling", input_sender_user_id: hostUserId, input_subject_player_id: null }));
+  await notifyEnd();
+  // A guest room near the end of the retention window that counting started.
+  await ok(admin.from("games").update({ host_is_anonymous: true, expires_at: new Date(Date.now() + 3_600_000).toISOString() }).eq("id", main.gameId).select("id"));
+
+  const twice = await whileGameLocked(main.gameId, () => [0, 1].map(async () => await resume(main.gameId)));
   assert(twice.every((result) => !result.error), "a double call succeeds");
   const reopened = await status(main.gameId);
   assert(reopened.status === "active" && reopened.ended_at === null && reopened.discrepancy_allocation === null, "the game is active again with no stale decision");
   assert(await events(main.gameId, "game_resumed") === 1, "one activity entry for a double call");
   assert(Object.keys(await counts(main.gameId)).length === 0, "no cash-outs sit in the active ledger");
+
+  const room = await ok(admin.from("games").select("created_at,expires_at").eq("id", main.gameId).single());
+  assert(Date.parse(room.expires_at) - Date.parse(room.created_at) === 7 * 86_400_000, "a guest room gets its full lifetime back");
 
   const added = await buyIn(main.gameId, main.guestId, 10);
   await ok(host.rpc("correct_buy_in_as_host", { input_buy_in_id: added, input_amount: 12, input_operation_key: randomUUID() }));
@@ -81,6 +116,7 @@ async function run() {
   await ok(end(main.gameId));
   const restored = await counts(main.gameId);
   assert(restored[main.hostId] === 15 && restored[main.guestId] === 25, "typed counts come back");
+  assert(await notifyEnd(), "ending again notifies again");
   await ok(count(main.gameId, main.guestId, 25, main.key));
   assert(await events(main.gameId, "cash_out_updated") === 2, "an old retry is still recognised");
   assert((await finalize(main.gameId)).error, "the added rebuy is counted against the chips");

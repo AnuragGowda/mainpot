@@ -6,6 +6,7 @@ import {
   addBuyIn, addCashOut, approveEarlyCashOut, createGame, endGame, getGameSnapshot, joinGame,
   markEnded, removePlayer, requestEarlyCashOut, resumeGame, verifyBuyIn,
 } from "./data";
+import { uncheckedCashOutPlayerIds } from "./game";
 import { randomUUID } from "./session";
 
 vi.mock("./supabase", () => ({ isSupabaseConfigured: false }));
@@ -71,6 +72,18 @@ describe("going back to the game on this device", () => {
     await addBuyIn(gameId, guestId, 10, "rebuy", null, randomUUID());
     await endGame(gameId);
     expect(await amounts(gameId)).toEqual({ [hostId]: 15, [guestId]: 25 });
+  });
+
+  it("asks for restored counts to be checked until each is saved again", async () => {
+    const { gameId, hostId, guestId } = await countedTable();
+    const unchecked = async () => [...uncheckedCashOutPlayerIds(await getGameSnapshot(gameId))].sort();
+    expect(await unchecked()).toEqual([]);
+    await resumeGame(gameId);
+    await endGame(gameId);
+    expect(await unchecked()).toEqual([hostId, guestId].sort());
+    await addCashOut(gameId, hostId, 15);
+    await addCashOut(gameId, guestId, 40);
+    expect(await unchecked()).toEqual([]);
   });
 
   it("does not hold on to the zero entry of a host who was not playing", async () => {

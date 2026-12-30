@@ -62,3 +62,20 @@ export function getPlayerCashOut<T extends Pick<CashOut, "player_id">>(
 ): T | undefined {
   return snapshot.cashOuts.find((cashOut) => cashOut.player_id === playerId);
 }
+
+/** Counts restored by "Back to game" that nobody has saved since. */
+export function uncheckedCashOutPlayerIds(
+  { events, cashOuts, earlyCashOuts }: Pick<GameSnapshot, "events" | "cashOuts" | "earlyCashOuts">,
+): Set<string> {
+  const resumed = events.findLastIndex((event) => event.event_type === "game_resumed");
+  if (resumed < 0) return new Set();
+  const counted = (slice: GameSnapshot["events"]) => new Set(
+    slice.filter((event) => event.event_type === "cash_out_updated").map((event) => event.subject_player_id),
+  );
+  const before = counted(events.slice(0, resumed));
+  const after = counted(events.slice(resumed));
+  return new Set(cashOuts.map((cashOut) => cashOut.player_id).filter((id) =>
+    before.has(id) && !after.has(id)
+    && !earlyCashOuts.some((early) => early.player_id === id && early.status === "locked")
+  ));
+}

@@ -34,7 +34,7 @@ import {
 import type { DiscrepancyAllocationMethod } from "@/lib/settlement";
 import type { SettlementPaymentTransfer } from "@/lib/settlement";
 import type { GameSnapshot, GameStatus } from "@/lib/types";
-import CashOutEntry from "./CashOutEntry";
+import CashOutEntry, { type CashOutEntryHandle } from "./CashOutEntry";
 import DiscrepancyImpact from "./DiscrepancyImpact";
 import FundingNotes from "./FundingNotes";
 import NetList from "./NetList";
@@ -160,6 +160,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   );
   const [finalizing, setFinalizing] = useState(false);
   const [resuming, setResuming] = useState(false);
+  const cashOutEntryRef = useRef<CashOutEntryHandle>(null);
   const [allocationMethod, setAllocationMethod] = useState<DiscrepancyAllocationMethod>(
     snapshot.game.discrepancy_allocation?.method ?? "proportional"
   );
@@ -518,6 +519,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   async function handleResume() {
     setResuming(true);
     try {
+      // Going back first would refuse a count still being saved; the row shows a failed one.
+      if (await cashOutEntryRef.current?.flush() === false) return;
       await resumeGame(snapshot.game.id);
       await onRefresh?.();
     } catch (err) {
@@ -676,6 +679,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           <FundingNotes snapshot={snapshot} />
 
           <CashOutEntry
+            ref={cashOutEntryRef}
             snapshot={snapshot}
             currentPlayerId={currentPlayerId}
             isHost={isHost}

@@ -2,18 +2,24 @@
 
 import { validateCurrencyAmount } from "@/lib/currency-input";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
-import { getPlayerCashOut, playerInvested } from "@/lib/game";
+import { getPlayerCashOut, playerInvested, uncheckedCashOutPlayerIds } from "@/lib/game";
 import { formatCurrency, round2 } from "@/lib/format";
 import { randomUUID } from "@/lib/session";
 import type { CashOut, GameSnapshot, Player } from "@/lib/types";
 import styles from "./Settlement.module.css";
 
+export interface CashOutEntryHandle {
+  /** Saves any draft and waits; false when a typed count did not save. */
+  flush: () => Promise<boolean>;
+}
+
 export interface CashOutEntryProps {
+  ref?: Ref<CashOutEntryHandle>;
   snapshot: GameSnapshot;
   currentPlayerId: string | null;
   isHost: boolean;
@@ -27,6 +33,7 @@ interface CashOutRowProps {
   isCurrentUser: boolean;
   earlyCashOutLocked: boolean;
   onSaveCashOut: CashOutEntryProps["onSaveCashOut"];
+  register: (flush: CashOutEntryHandle["flush"]) => () => void;
 }
 
 interface ReadOnlyCashOutRowProps {
@@ -51,6 +58,7 @@ function CashOutRow({
   isCurrentUser,
   earlyCashOutLocked,
   onSaveCashOut,
+  register,
 }: CashOutRowProps) {
   const currentCashOut = getPlayerCashOut(snapshot, player.id);
   const currentAmount = currentCashOut ? round2(currentCashOut.amount) : null;
@@ -71,6 +79,9 @@ function CashOutRow({
   const mountedRef = useRef(true);
   const lastRequestedAmountRef = useRef<number | null>(currentAmount);
   const saveOperationRef = useRef<{ raw: string; key: string } | null>(null);
+
+  const flushRef = useRef<CashOutEntryHandle["flush"]>(async () => true);
+  useEffect(() => register(() => flushRef.current()), [register]);
 
   function setLocalValue(nextValue: string) {
     valueRef.current = nextValue;
@@ -198,7 +209,27 @@ function CashOutRow({
     }
   }
 
+  useEffect(() => {
+    flushRef.current = async () => {
+      if (debounceRef.current !== null) {
+        window.clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+        commit(valueRef.current);
+      }
+      await saveQueueRef.current;
+      return !failedDraftRef.current;
+    };
+  });
+
+  /** Re-saves an unchanged count so it is recorded as checked. */
+  function confirmCount() {
+    saveOperationRef.current = null;
+    lastRequestedAmountRef.current = null;
+    commit(valueRef.current);
+  }
+
   const invested = playerInvested(snapshot, player.id);
+  const unchecked = uncheckedCashOutPlayerIds(snapshot).has(player.id);
   const hint = earlyCashOutLocked
     ? "Locked when this player left"
     : !editable && player.left_at
@@ -211,6 +242,8 @@ function CashOutRow({
   const needsRetry = saveStatus === "error" || saveStatus === "changed";
   let saveLabel = value || currentAmount !== null ? "Not saved" : "Not entered";
   if (matchesRecorded || saveStatus === "saved") saveLabel = "Saved";
+  const needsCheck = unchecked && matchesRecorded && saveStatus === "idle";
+  if (needsCheck) saveLabel = "Check this count";
   if (saveStatus === "saving") saveLabel = "Saving…";
   if (saveStatus === "error") saveLabel = "Could not save";
   if (saveStatus === "changed") saveLabel = "Recorded amount changed";
@@ -265,6 +298,12 @@ function CashOutRow({
           {editable && (saveLabel === "Not saved" || needsRetry) ? (
             <p className="mt-1 text-xs text-gray-600">Recorded amount: {recorded}</p>
           ) : null}
+          {editable && needsCheck ? (
+            <Button size="sm" variant="secondary" className="mt-2 w-full px-1"
+              aria-label={`Confirm cash-out for ${player.name}`} onClick={confirmCount}>
+              Confirm
+            </Button>
+          ) : null}
           {editable && needsRetry ? (
             <Button size="sm" variant="secondary" className="mt-2 w-full px-1"
               aria-label={saveStatus === "changed" ? `Save this amount for ${player.name}` : `Retry cash-out save for ${player.name}`}
@@ -314,11 +353,20 @@ function ReadOnlyCashOutRow({ player, snapshot }: ReadOnlyCashOutRowProps) {
  * left early). Hosts can edit everyone's row; players can edit their own.
  */
 export default function CashOutEntry({
+  ref,
   snapshot,
   currentPlayerId,
   isHost,
   onSaveCashOut,
 }: CashOutEntryProps) {
+  const rows = useRef(new Set<CashOutEntryHandle["flush"]>());
+  const [register] = useState(() => (flush: CashOutEntryHandle["flush"]) => {
+    rows.current.add(flush);
+    return () => void rows.current.delete(flush);
+  });
+  useImperativeHandle(ref, () => ({
+    flush: async () => (await Promise.all([...rows.current].map((flush) => flush()))).every(Boolean),
+  }), []);
   const isPlayerView = !isHost && currentPlayerId !== null;
   const currentPlayer = snapshot.players.find((player) => player.id === currentPlayerId);
   const otherPlayers = snapshot.players.filter((player) => player.id !== currentPlayerId);
@@ -349,6 +397,7 @@ export default function CashOutEntry({
             isCurrentUser
             earlyCashOutLocked={currentPlayerEarlyCashOutLocked}
             onSaveCashOut={onSaveCashOut}
+            register={register}
           />
         </Card>
 
@@ -385,6 +434,11 @@ export default function CashOutEntry({
       <p className="mb-4 max-w-2xl text-sm leading-6 text-gray-500">
         Final chip values, not profit. Changes save automatically.
       </p>
+      {isHost && uncheckedCashOutPlayerIds(snapshot).size > 0 ? (
+        <p className="mb-4 max-w-2xl text-sm font-semibold leading-6 text-gray-950">
+          These counts are from before you went back. Check each one.
+        </p>
+      ) : null}
       <Card padding="none" className="divide-y divide-gray-100 overflow-hidden">
         {orderedPlayers.map((player) => {
           const earlyCashOutLocked = snapshot.earlyCashOuts.some(
@@ -402,6 +456,7 @@ export default function CashOutEntry({
               isCurrentUser={player.id === currentPlayerId}
               earlyCashOutLocked={earlyCashOutLocked}
               onSaveCashOut={onSaveCashOut}
+              register={register}
             />
           );
         })}
