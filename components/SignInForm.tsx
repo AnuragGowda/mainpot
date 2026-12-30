@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import Ace from "@/components/Ace";
 import GoogleMark from "@/components/GoogleMark";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -280,19 +281,22 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
       ) : null}
       {problem}
       {authStatus ? <p aria-live="polite" className="mt-4 text-sm text-gray-600">{authStatus}</p> : null}
+      <div className="relative mt-5">
+      {heading ? <div className="ace-peek right-[34px] bottom-full h-14 w-[72px]"><Ace /></div> : null}
       {googleAuthEnabled ? (
         <>
           <button type="button" disabled={!isHydrated || loading} onClick={handleGoogle}
-            className="mt-5 flex min-h-[54px] w-full items-center justify-center gap-3 rounded-[10px] border-[1.5px] border-(--ante-field-border) bg-white font-semibold disabled:opacity-60">
+            className="flex min-h-[54px] w-full items-center justify-center gap-3 rounded-[10px] border-[1.5px] border-(--ante-field-border) bg-white font-semibold disabled:opacity-60">
             <GoogleMark className="h-[21px] w-[21px]" />Continue with Google
           </button>
           <p className="mt-4 flex items-center gap-3 text-[0.9375rem] text-gray-600 before:h-px before:flex-1 before:bg-(--ante-border) after:h-px after:flex-1 after:bg-(--ante-border)">or use your email</p>
         </>
       ) : null}
-      <form onSubmit={sendCode} className="mt-4 space-y-4">
+      <form onSubmit={sendCode} className={googleAuthEnabled ? "mt-4 space-y-4" : "space-y-4"}>
         <Input label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="you@email.com" required disabled={!isHydrated} className="h-[54px]!" />
         <Button type="submit" fullWidth className="h-[54px]!" loading={loading} disabled={!isHydrated}>Send code</Button>
       </form>
+      </div>
     </>
   );
 }

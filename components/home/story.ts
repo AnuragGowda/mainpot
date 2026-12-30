@@ -1,5 +1,7 @@
 /** The Without/With Mainpot example on the homepage: chips on a canvas, then a try-it ledger. */
 
+import type { AcePose, createAce } from "../ace/animate";
+
 const NAMES = ["Alex", "Maya", "Sam", "Jordan"];
 const BOUGHT = [80, 40, 40, 80];
 const FINAL = [40, 90, 50, 60];
@@ -35,6 +37,27 @@ export function startStory(root: HTMLElement): () => void {
   // Without a canvas the text, controls and payments still work.
   const context = canvas.getContext("2d");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const peeker = one(".pk"), peekSvg = one<SVGSVGElement>(".pk svg");
+  let ace: ReturnType<typeof createAce> | null = null, acePose: AcePose = "neutral", stopped = false;
+  void import("../ace/animate").then(({ createAce }) => {
+    if (stopped) return;
+    ace = createAce(peekSvg, acePose, () => !offScreen && !document.hidden);
+    void ace.idle();
+  });
+  /** The card looks over the table's edge, or ducks when given no pose. */
+  function peek(pose?: AcePose) {
+    const up = !peeker.classList.contains("no");
+    peeker.classList.toggle("no", !pose);
+    if (!pose) return;
+    acePose = pose;
+    if (!ace) return;
+    if (pose === "glad") void ace.done();
+    else if (up) void ace.go(pose);
+    else {
+      ace.set(pose);
+      void ace.idle();
+    }
+  }
 
   let width = 390, chips: Chip[] = [], queue: Step[] = [], time = 0, base = 0, captionText = "";
   let paused = false, offScreen = false, mode: "play" | "done" = "play", bank = false, values = [...FINAL];
@@ -347,6 +370,7 @@ export function startStory(root: HTMLElement): () => void {
     stage.classList.remove("fin");
     request.classList.remove("hit");
     [mid, qr, request, end, caption, clockFace].forEach((element) => show(element, false));
+    peek();
     hush();
     seats.forEach((seat) => { show(seat.element, false); show(seat.value, false); });
     values = [...FINAL];
@@ -355,6 +379,7 @@ export function startStory(root: HTMLElement): () => void {
 
   function finish(slow: boolean) {
     hush();
+    peek();
     [mid, qr, request, clockFace].forEach((element) => show(element, false));
     stage.classList.add("fin");
     settle();
@@ -418,7 +443,7 @@ export function startStory(root: HTMLElement): () => void {
     at(11700, () => talk(1, "110, gn!!"));
     at(12600, () => { leave(1, 110); middle("$30", "left with Sam"); });
     at(13500, () => { say("Sam’s chips say $50. Only $30 is left."); setValue(2, "$50", true); });
-    at(15200, () => { say("Someone miscounted. Who? No idea."); middle("$20 short", "and Sam covers it", true); });
+    at(15200, () => { say("Someone miscounted. Who? No idea."); middle("$20 short", "and Sam covers it", true); peek("worry"); });
     at(15900, () => talk(2, "guess it’s on me"));
   }
 
@@ -433,6 +458,7 @@ export function startStory(root: HTMLElement): () => void {
     at(0, () => {
       tab(1);
       hush();
+      peek();
       show(mid, false);
       show(clockFace, false);
       chips = [];
@@ -456,9 +482,9 @@ export function startStory(root: HTMLElement): () => void {
     at(10700, () => say("Everyone enters their own count."));
     [[0, 40, 40], [3, 60, 100], [2, 50, 150]].forEach(([seat, value, counted], j) =>
       at(11100 + j * 480, () => { setValue(seat, `$${value}`); middle(`$${counted}`, "of $240 counted"); }));
-    at(12700, () => { setValue(1, "$110"); middle("$20 too much", "before anyone pays", true); say("Bad count? Everyone sees it."); });
+    at(12700, () => { setValue(1, "$110"); middle("$20 too much", "before anyone pays", true); say("Bad count? Everyone sees it."); peek("worry"); });
     at(14500, () => talk(1, "oops, it’s 90"));
-    at(15300, () => { setValue(1, "$90", true); middle("$240", "all counted"); say("Fixed in seconds."); });
+    at(15300, () => { setValue(1, "$90", true); middle("$240", "all counted"); say("Fixed in seconds."); peek("glad"); });
     at(16600, hush);
     at(17000, () => finish(true));
   }
@@ -511,6 +537,8 @@ export function startStory(root: HTMLElement): () => void {
   frame = window.requestAnimationFrame(loop);
 
   return () => {
+    stopped = true;
+    ace?.stop();
     window.cancelAnimationFrame(frame);
     window.removeEventListener("resize", onResize);
     observer?.disconnect();

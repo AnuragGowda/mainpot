@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import Ace from "@/components/Ace";
 import { useUndo } from "@/components/GameRoom/use-undo";
@@ -30,6 +30,7 @@ import GameRating from "./GameRating";
 import SignInForm from "@/components/SignInForm";
 import PaymentDetailsDialog from "./PaymentDetailsDialog";
 import PaymentStatusNotice from "./PaymentStatusNotice";
+import WorkingOut from "./WorkingOut";
 import { missingEarlyPaymentDetails, paymentRecordStatus } from "./SettlementReviewPayments";
 
 /** The end screen waits a moment after the last tick, so the tick is seen. */
@@ -68,6 +69,19 @@ function CheckRow({ payment, label, checked, disabled, note, onToggle, children 
   );
 }
 
+const workedOutKey = (gameId: string) => `mainpot_worked_out_${gameId}`;
+
+/** True the first time this person sees a game whose payments are still open. */
+function needsWorkingOut(snapshot: GameSnapshot) {
+  if (typeof window === "undefined") return false;
+  const closing = closesAt(snapshot);
+  try {
+    return Boolean(closing) && Date.now() < closing!.getTime() && !window.localStorage.getItem(workedOutKey(snapshot.game.id));
+  } catch {
+    return false;
+  }
+}
+
 /** A finished game: your own payments first, then your result. */
 export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot }) {
   const { game, players } = snapshot;
@@ -87,6 +101,12 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const [details, setDetails] = useState<{ payment: SettlementPaymentTransfer; handles: PlayerPaymentHandles } | null>(null);
   const [guest, setGuest] = useState(false);
   const [saveStats, setSaveStats] = useState(false);
+  const [workingOut, setWorkingOut] = useState(() => needsWorkingOut(snapshot));
+  const stopWorkingOut = useCallback(() => setWorkingOut(false), []);
+  useEffect(() => {
+    // Saved on showing, so a reload does not show it again.
+    if (workingOut) window.localStorage.setItem(workedOutKey(game.id), "1");
+  }, [game.id, workingOut]);
 
   const known = status.phase === "known";
   const isMarked = (payment: SettlementPaymentTransfer) => written.get(keyOf(payment)) ?? status.settledKeys.has(keyOf(payment));
@@ -261,6 +281,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     : toPay.length ? `You owe ${formatMoney(sum(toPay))}` : `You’re getting ${formatMoney(sum(toGet))}`;
   const showEnd = ended ?? mineDone;
 
+  if (workingOut) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
+
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-4">
@@ -280,7 +302,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 </h1>
                 {played ? <p className="text-gray-600">{totals}, finished with {formatMoney(finishedWith)}.</p> : null}
               </div>
-              <Ace pose={myNet > 0 ? "won" : myNet < 0 ? "lost" : "neutral"} className="h-[124px] w-[108px]" />
+              <Ace pose={myNet > 0 ? "won" : myNet < 0 ? "lost" : "neutral"} entrance="react" tappable className="h-[124px] w-[108px] shrink-0"
+                label={myNet > 0 ? "Ace jumps for joy" : myNet < 0 ? "Ace slumps" : undefined} />
             </div>
             {Math.abs(adjustment) >= 0.005 ? <p className="text-sm text-gray-600">Includes {formatSignedNet(adjustment)} from splitting the count difference.</p> : null}
             {me ? (
@@ -297,6 +320,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.375rem] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
             {toPay.length && toGet.length ? <p className="font-semibold">You’re also getting {formatMoney(sum(toGet))}.</p> : null}
             {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
+            {next ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
             <ul aria-label="Your payments" className="mt-3">
               {mine.map((payment) => {
                 const paying = payment.transfer.fromPlayerId === me?.id;

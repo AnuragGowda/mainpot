@@ -81,17 +81,50 @@
 .hp-join {
   background: #74478a;
 }
+/* The card peeks from behind the chip band, clipped at its bottom edge only. */
 .hp-ace {
   position: absolute;
   right: 16px;
   bottom: 10px;
-  width: 84px;
-  height: 96px;
+  width: 88px;
+  height: 64px;
+  clip-path: inset(-90px -40px 0);
+}
+.hp-ace .ace {
+  width: 100%;
+  height: auto;
+  cursor: pointer;
+}
+.hp-actions {
+  position: relative;
+  z-index: 1;
+}
+/* While the card is watching the table it ducks out of the hero. */
+.hp:has(.st .pk:not(.no)) .hp-ace .ace {
+  transform: translateY(100%);
+}
+.hp .st .pk {
+  position: absolute;
+  overflow: hidden;
+  box-sizing: border-box;
+  left: calc(50% - 118px);
+  top: 106px;
+  width: 78px;
+  height: 70px;
+  padding-top: 6px;
   pointer-events: none;
 }
-@container (max-width: 359px) {
-  .hp-ace {
-    display: none;
+.hp .st .pk .ace {
+  width: 100%;
+  height: auto;
+}
+.hp .st .pk.no {
+  visibility: hidden;
+}
+@container (max-width: 345px) {
+  .hp .st .pk {
+    left: calc(50% - 92px);
+    width: 60px;
   }
 }
 .hp-why {
@@ -499,6 +532,13 @@
     bottom: 14px;
     width: 236px;
     height: 270px;
+    clip-path: none;
+  }
+  .hp:has(.st .pk:not(.no)) .hp-ace .ace {
+    transform: none;
+  }
+  .hp .st .pk {
+    display: none;
   }
   .hp .st {
     margin-top: 34px;
@@ -563,6 +603,19 @@
   }
   .hp .st {
     animation: hp-fade 0.5s ease-out 0.75s both;
+  }
+  .hp-ace .ace {
+    transition: transform 0.3s ease-in-out;
+  }
+  .hp .st .pk.no {
+    transition: visibility 0s 0.3s;
+  }
+  .hp .st .pk .ace {
+    transition: transform 0.4s cubic-bezier(0.2, 1.25, 0.4, 1);
+  }
+  .hp .st .pk.no .ace {
+    transform: translateY(110%);
+    transition: transform 0.28s ease-in;
   }
 }
 @media (prefers-reduced-motion: reduce) {

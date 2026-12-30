@@ -25,6 +25,7 @@ export default function HomeStory() {
         <p className="cap t" />
         <div className="mid t off" aria-hidden="true"><strong /><span /></div>
         <div className="clk t off" aria-hidden="true" />
+        <div className="pk no" aria-hidden="true"><svg className="ace" viewBox="60 0 330 378" /></div>
         <div className="qr t off" aria-hidden="true"><QRCodeSVG value={SITE_URL} size={124} /></div>
         <div className="req t off" aria-hidden="true"><span /><i>Approve</i></div>
         <div className="end off">

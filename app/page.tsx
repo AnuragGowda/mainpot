@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import Ace from "@/components/Ace";
 import BrandHomeLink from "@/components/BrandHomeLink";
+import HeroAce from "@/components/home/HeroAce";
 import HomeStory from "@/components/home/HomeStory";
 import HomeSwitch from "@/components/HomeSwitch";
 import SiteFooter from "@/components/SiteFooter";
@@ -10,7 +10,7 @@ import { publicShareMetadata, SITE_URL } from "@/lib/site";
 import "@/components/home/home.css";
 
 const title = "Enjoy poker night. We’ll keep track. | Mainpot home poker buy-in tracker";
-const description = "Enjoy poker night, we’ll keep track. A free, open-source home poker buy-in tracker: track buy-ins, count chips and settle up. No app, no sign-up.";
+const description = "Enjoy poker night, we’ll keep track. A free, open-source home poker buy-in tracker: track buy-ins, count chips and settle up. No app needed, no sign-up.";
 
 export const metadata: Metadata = {
   title,
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 const facts = [
-  { title: "No app to install", text: "Friends scan a code and they’re in." },
+  { title: "No app needed", text: "Friends scan a code and they’re in." },
   { title: "Pay at the end", text: "Each other, or all through the host." },
   { title: "Pay how you like", text: "Venmo, Zelle or cash." },
 ];
@@ -84,12 +84,12 @@ export default function HomePage() {
                 <span className="hp-line"><span>Enjoy poker night.</span></span>{" "}
                 <span className="hp-line"><span>We’ll keep track.</span></span>
               </h1>
-              <p className="hp-lead">Track buy-ins, count chips, settle up.<br />Free. No app, no sign-up.</p>
+              <p className="hp-lead">Buy-ins, chip counts, who owes who.<br />Free. No app needed, no sign-up.</p>
               <div className="hp-actions">
                 <Link href="/create" className="hp-host">Host a game</Link>
                 <Link href="/join" className="hp-join">Join a game</Link>
               </div>
-              <Ace pose="walk" className="hp-ace" />
+              <HeroAce />
             </section>
             <HomeStory />
             <div className="hp-why">
