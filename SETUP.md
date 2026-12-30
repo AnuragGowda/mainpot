@@ -338,7 +338,8 @@ the user, so there is nothing to mark completed.
 ```sql
 do $$
 declare
-  who uuid := (select id from auth.users where lower(email) = lower('person@example.com'));
+  address text := lower('person@example.com');
+  who uuid := (select id from auth.users where lower(email) = address);
   seat record;
   alias text;
 begin
@@ -355,6 +356,8 @@ begin
   end loop;
   delete from mainpot_private.game_creation_requests where owner_user_id = who;
   delete from mainpot_private.cash_out_operations where actor_user_id = who;
+  -- Guest sign-in tokens sent to this address that nobody has claimed yet.
+  delete from public.account_transfer_tokens where lower(destination_email) = address and claimed_by_user_id is null;
   delete from auth.users where id = who;
 end $$;
 ```
