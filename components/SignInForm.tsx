@@ -1,5 +1,6 @@
 "use client";
 
+import AcePeek from "@/components/AcePeek";
 import { useEffect, useState, type FormEvent } from "react";
 import GoogleMark from "@/components/GoogleMark";
 import Button from "@/components/ui/Button";
@@ -280,8 +281,13 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
     <>
       {heading ? (
         <>
-          <h1 className="app-display-title text-3xl">Sign in</h1>
-          <p className="mt-1.5 text-gray-600">Only to keep your past games.</p>
+          <div className="-mb-5 flex items-end justify-between gap-3">
+            <div className="min-w-0 pb-5">
+              <h1 className="app-display-title text-3xl">Sign in</h1>
+              <p className="mt-1.5 text-gray-600">Only to keep your past games.</p>
+            </div>
+            <AcePeek spot="bottom" className="ace-lean" />
+          </div>
         </>
       ) : null}
       {problem}

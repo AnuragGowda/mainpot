@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
+import AcePeek from "@/components/AcePeek";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import { useToast } from "@/components/ui/Toast";
 import PlayerList from "@/components/GameRoom/PlayerList";
@@ -79,7 +80,8 @@ function LoadingScreen() {
 
 function NotFoundScreen() {
   return (
-    <main tabIndex={-1} id="main-content" className="flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
+    <main tabIndex={-1} id="main-content" className="relative flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
+      <AcePeek spot="top" className="absolute top-0" />
       <Card padding="lg" className="w-full max-w-md text-center">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
           Game not found
@@ -123,7 +125,8 @@ function ClosedRoomScreen({ game, onRetry }: { game: Game; onRetry: () => void }
 
 function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <main tabIndex={-1} id="main-content" className="flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
+    <main tabIndex={-1} id="main-content" className="relative flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
+      <AcePeek spot="top" className="absolute top-0" />
       <Card padding="lg" className="w-full max-w-md text-center">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
           Couldn’t load this game
@@ -981,6 +984,13 @@ function GameRoom({ code }: { code: string }) {
               onCashOut={(player) => setSheet({ cashOut: player.id })}
               onSaved={handleHostPlayerSaved}
             />
+
+            {isHost && players.length === 1 ? (
+              <div className="mt-4 flex items-center justify-center gap-2">
+                <AcePeek spot="tilt" />
+                <p className="text-gray-600">Invite the others to the table.</p>
+              </div>
+            ) : null}
 
             {isHost || wide ? null : log(false)}
 

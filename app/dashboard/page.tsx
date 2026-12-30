@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, X } from "lucide-react";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
+import AcePeek from "@/components/AcePeek";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import resumeStyles from "@/components/public-paper.module.css";
@@ -551,6 +552,7 @@ export default function DashboardPage() {
                 <div className="px-4 py-6 sm:px-5">
                   <p className="font-medium text-gray-950">No final results yet</p>
                   <p className="mt-1 text-sm text-gray-600">Finished tables will appear here with your result and payment status.</p>
+                  <AcePeek spot="lie" pose="sleep" className="mx-auto mt-3" />
                 </div>
               )}
               {showStats ? (

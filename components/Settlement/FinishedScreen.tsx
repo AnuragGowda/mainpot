@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import Ace from "@/components/Ace";
+import AcePeek from "@/components/AcePeek";
 import { useUndo } from "@/components/GameRoom/use-undo";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
@@ -340,11 +341,16 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : (
           <>
             {fixCount}
-            <p className="text-gray-600">{game.name}</p>
-            <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.375rem] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
-            {toPay.length && toGet.length ? <p className="font-semibold">You’re also getting {formatMoney(sum(toGet))}.</p> : null}
-            {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
-            {next ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-gray-600">{game.name}</p>
+                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.375rem] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
+                {toPay.length && toGet.length ? <p className="font-semibold">You’re also getting {formatMoney(sum(toGet))}.</p> : null}
+                {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
+                {next ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
+              </div>
+              <AcePeek spot="right" pose={mineDone ? "glad" : "neutral"} className="-mr-5 max-[359px]:hidden" />
+            </div>
             <ul aria-label="Your payments" className="mt-3">
               {mine.map((payment) => {
                 const paying = payment.transfer.fromPlayerId === me?.id;
