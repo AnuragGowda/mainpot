@@ -374,6 +374,9 @@ function GameRoom({ code }: { code: string }) {
     ? resolveCurrentPlayer(snapshot.players, sessionId, userId)
     : null;
   const isHost = currentPlayer?.is_host === true;
+  // A sheet belongs to the table as it was; a new phase or host starts without one.
+  const phase = snapshot?.game.status;
+  useEffect(() => setSheet(null), [phase, isHost]);
   const declinedEventIds = useRoomRequestFeedback(snapshot, currentPlayer?.id, isHost);
   const leftGame = currentPlayer?.left_at != null;
   const currentEarlyCashOut = currentPlayer
@@ -569,7 +572,8 @@ function GameRoom({ code }: { code: string }) {
     setSnapshot(latest);
     const request = latest.earlyCashOuts.find((item) => item.player_id === player.id && item.status === "requested");
     // A failed lock leaves the request on the table to approve or correct.
-    if (request) await handleApproveEarlyCashOut(request, getEarlyCashOutReview(latest, request));
+    // Reviewed against what the host's sheet showed, not the fresh read.
+    if (request) await handleApproveEarlyCashOut(request, getEarlyCashOutReview(snapshot, request));
     await quietRefresh();
   }
 
@@ -685,29 +689,22 @@ function GameRoom({ code }: { code: string }) {
     });
   }
 
+  /** Errors go back to the card or log line, which shows them beside the field. */
   async function handleEdit(buyInId: string, amount: number, operationKey: string) {
-    try {
-      await updateBuyIn(buyInId, amount, operationKey);
-      // Keep the initiating host responsive while the room-wide subscription
-      // reconciles the authoritative snapshot and audit entry.
-      setSnapshot((current) =>
-        current
-          ? {
-              ...current,
-              buyIns: current.buyIns.map((buyIn) =>
-                buyIn.id === buyInId ? { ...buyIn, amount, verified: true } : buyIn,
-              ),
-            }
-          : current,
-      );
-      toast("Buy-in updated", "success");
-    } catch (err) {
-      toast(
-        err instanceof Error ? err.message : "Failed to update buy-in.",
-        "error",
-      );
-      throw err;
-    }
+    await updateBuyIn(buyInId, amount, operationKey);
+    // Keep the initiating host responsive while the room-wide subscription
+    // reconciles the authoritative snapshot and audit entry.
+    setSnapshot((current) =>
+      current
+        ? {
+            ...current,
+            buyIns: current.buyIns.map((buyIn) =>
+              buyIn.id === buyInId ? { ...buyIn, amount, verified: true } : buyIn,
+            ),
+          }
+        : current,
+    );
+    toast("Buy-in updated", "success");
   }
 
   async function handleRemoveBuyIn(buyInId: string) {

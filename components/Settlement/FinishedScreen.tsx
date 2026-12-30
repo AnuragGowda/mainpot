@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import Ace from "@/components/Ace";
 import { useUndo } from "@/components/GameRoom/use-undo";
@@ -165,10 +165,16 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     status.retry();
   });
 
+  const focusHeading = () => document.getElementById("active-table-heading")?.focus();
+  // The button just used goes away, and later the whole view with it.
+  const marking = useRef(false);
+
   async function mark(payments: SettlementPaymentTransfer[]) {
+    marking.current = true;
     const saved = await save(payments, true);
     const [first] = saved;
     if (!first) return;
+    focusHeading();
     const { fromPlayerId, toPlayerId, from, to, amount } = first.transfer;
     offer({
       message: saved.length > 1 ? `Marked ${saved.length} payments`
@@ -276,6 +282,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const heading = unmarkedMine.length === 0 ? "All paid"
     : toPay.length ? `You owe ${formatMoney(sum(toPay))}` : `You’re getting ${formatMoney(sum(toGet))}`;
   const showEnd = ended ?? mineDone;
+  useEffect(() => { if (showEnd && marking.current) focusHeading(); }, [showEnd]);
 
   if (workingOut) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
 

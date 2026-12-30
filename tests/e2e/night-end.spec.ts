@@ -364,6 +364,53 @@ test("a finished game opens when the browser cannot write to storage", async ({ 
   await expect(title(page)).toHaveText("You’re getting $20");
 });
 
+const seatOf = (page: Page, name: string) => page.getByRole("list", { name: "Players" }).getByRole("button", { name: new RegExp(`^${name}`) });
+test("making someone host asks first", async ({ page }) => {
+  await openNight(page, { status: "active" });
+  const hosts = async () => (await stored(page)).players.filter((player: Player) => player.is_host).map((player: Player) => player.name);
+  await seatOf(page, "Sam").click();
+  await page.getByRole("button", { name: "Make host" }).click();
+  const ask = page.getByRole("dialog", { name: "Make Sam the host?" });
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(await hosts()).toEqual(["Maya"]);
+  await page.getByRole("button", { name: "Make host" }).click();
+  await ask.getByRole("button", { name: "Make Sam host" }).click();
+  await expect.poll(hosts).toEqual(["Sam"]);
+});
+
+test("a player with a waiting request cannot be cashed out yet", async ({ page }) => {
+  await openNight(page, { status: "active", asking: ["Sam"] });
+  await seatOf(page, "Sam").click();
+  await page.getByRole("button", { name: /^Cash out/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Cash out Sam" });
+  await expect(sheet).toContainText("Answer Sam’s request first.");
+  await expect(sheet.getByRole("button", { name: "Cash out", exact: true })).toBeDisabled();
+});
+
+test("an error is shown inside the open sheet", async ({ page }) => {
+  await openNight(page, { status: "settling", chips: { Maya: 31, Sam: 27, Jordan: 27, Riley: 0 } });
+  await page.getByRole("button", { name: "Split the $5" }).click();
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("Could not save."); }; });
+  const sheet = page.getByRole("dialog", { name: "Split the $5" });
+  await sheet.getByRole("button", { name: "Split it" }).click();
+  await expect(sheet.getByRole("alert")).toContainText("was not saved");
+});
+
+test("marking your payment from the keyboard leaves focus on the heading", async ({ page }) => {
+  await openNight(page, { as: "Jordan" });
+  await page.getByRole("button", { name: "I paid Maya $20" }).press("Enter");
+  await expect(title(page)).toHaveText("Down $20");
+  await expect(title(page)).toBeFocused();
+});
+
+test("skipping the wait works before the payments have loaded", async ({ page }) => {
+  // Offline, the payment status never arrives.
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "onLine", { get: () => false }));
+  // Opening the night taps the wait away.
+  await openNight(page);
+  await expect(title(page)).toHaveText("Your payments");
+});
+
 for (const status of ["active", "settling"] as const) {
   test(`with 14 players only the list scrolls while the game is ${status}`, async ({ page }) => {
     const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`Player ${index + 1}`, 20]));

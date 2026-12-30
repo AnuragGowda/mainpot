@@ -18,12 +18,13 @@ import { restorePlayerToTable } from "@/lib/seat-recovery";
 import type { GameSnapshot, Player } from "@/lib/types";
 import { playerVerifiedInvested } from "@/lib/game";
 
-function FormSheet({ title, description, busy, error, submitLabel, onSubmit, onClose, children, footer }: {
+function FormSheet({ title, description, busy, error, submitLabel, blocked, onSubmit, onClose, children, footer }: {
   title: string;
   description: string;
   busy: boolean;
   error: string;
   submitLabel: string;
+  blocked?: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
   children: ReactNode;
@@ -35,7 +36,7 @@ function FormSheet({ title, description, busy, error, submitLabel, onSubmit, onC
       <form onSubmit={onSubmit} className="mt-4 space-y-4" noValidate>
         {children}
         {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
-        <Button type="submit" fullWidth className="h-12!" loading={busy}>{submitLabel}</Button>
+        <Button type="submit" fullWidth className="h-12!" loading={busy} disabled={blocked}>{submitLabel}</Button>
       </form>
       {footer}
     </Sheet>
@@ -134,6 +135,8 @@ export function CashOutSheet({ snapshot, player, onCashOut, onClose }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
+  const waiting = snapshot.buyIns.some((entry) => !entry.verified
+    && (entry.player_id === player.id || entry.fronted_by_player_id === player.id));
   const net = amount && !validateCurrencyAmount(amount)
     ? round2(calculateEarlyCashOutNet(snapshot.buyIns, player.id, Number(amount))
         + getEarlyCashOutCarry(snapshot.earlyCashOuts, player.id))
@@ -141,7 +144,7 @@ export function CashOutSheet({ snapshot, player, onCashOut, onClose }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || waiting) return;
     const invalid = validateCurrencyAmount(amount);
     if (invalid) { setError(invalid); return; }
     inFlight.current = true;
@@ -155,9 +158,10 @@ export function CashOutSheet({ snapshot, player, onCashOut, onClose }: {
   }
 
   return <FormSheet title={`Cash out ${player.name}`} description="Enter their chips. You two settle up now."
-    busy={busy} error={error} submitLabel="Cash out" onSubmit={submit} onClose={onClose}>
+    busy={busy} error={error} submitLabel="Cash out" blocked={waiting} onSubmit={submit} onClose={onClose}>
     <RoomAmountInput label="Chips" data-autofocus inputMode="decimal" value={amount} disabled={busy}
       onChange={(event) => { setAmount(event.target.value); setError(""); }} />
+    {waiting ? <p role="alert" className="text-sm text-amber-800">Answer {player.name}’s request first.</p> : null}
     {net != null ? (
       <p className="font-semibold">
         {net > 0 ? `You pay ${player.name} ${formatMoney(net)}` : net < 0 ? `${player.name} pays you ${formatMoney(-net)}` : "Nobody owes anything"}
@@ -188,7 +192,7 @@ export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMa
   onMarkRepaid: (buyInId: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [view, setView] = useState<"menu" | "amount" | "remove">("menu");
+  const [view, setView] = useState<"menu" | "amount" | "remove" | "host">("menu");
   const [someoneElse, setSomeoneElse] = useState(false);
   const [lender, setLender] = useState("");
   const [amount, setAmount] = useState(String(snapshot.game.buy_in_amount));
@@ -268,6 +272,14 @@ export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMa
     </Sheet>;
   }
 
+  if (view === "host") {
+    return <Sheet key="host" title={`Make ${player.name} the host?`} onClose={onClose}>
+      <p className="mt-1 text-gray-600">They take over the table. Only they can give it back.</p>
+      <Button fullWidth className="mt-4 h-12!" onClick={() => { onClose(); onMakeHost(player); }}>Make {player.name} host</Button>
+      <Button variant="ghost" fullWidth className="mt-1" data-autofocus onClick={() => setView("menu")}>Cancel</Button>
+    </Sheet>;
+  }
+
   return (
     <Sheet title={player.name} onClose={onClose}>
       <p className="mt-1 mb-3 text-gray-600">
@@ -276,7 +288,7 @@ export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMa
       {canCashOut(snapshot, player) ? <MenuRow label="Cash out" hint="They’re leaving now" onClick={onCashOut} /> : null}
       {pendingCashOut ? <p className="border-t border-(--ante-border) py-3 text-gray-600">An early cash-out is already waiting for review.</p> : null}
       {closed ? null : <MenuRow label="Add a different amount" onClick={() => setView("amount")} />}
-      {!closed && !player.is_host && player.session_id ? <MenuRow label="Make host" onClick={() => { onClose(); onMakeHost(player); }} /> : null}
+      {!closed && !player.is_host && player.session_id ? <MenuRow label="Make host" onClick={() => setView("host")} /> : null}
       {advances.map((entry) => (
         <MenuRow key={entry.id} label={`Mark ${formatMoney(entry.amount)} to ${snapshot.players.find((item) => item.id === entry.fronted_by_player_id)?.name} repaid`}
           onClick={() => void onMarkRepaid(entry.id)} />

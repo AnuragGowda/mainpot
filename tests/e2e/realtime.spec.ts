@@ -409,6 +409,7 @@ test("hands over host authority so the old host can leave", async ({ browser }) 
     await expect(host.getByRole("button", { name: "Leave", exact: true })).toHaveCount(0);
     await seat(host, "Jordan").click();
     await host.getByRole("dialog", { name: "Jordan" }).getByRole("button", { name: "Make host" }).click();
+    await host.getByRole("button", { name: "Make Jordan host" }).click();
     await host.getByRole("button", { name: "Leave", exact: true }).click();
     await host.getByRole("dialog", { name: "Leave the game?" }).getByRole("button", { name: "Leave now, count me at the end" }).click();
 

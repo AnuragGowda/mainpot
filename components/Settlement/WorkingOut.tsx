@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import Ace from "@/components/Ace";
 
 /**
- * The short wait before payments. It lasts about 1.5 seconds or until tapped,
- * and never ends before the result is `ready`.
+ * The short wait before payments. It ends on a tap, or after about 1.5 seconds
+ * once the result is `ready`.
  */
 export default function WorkingOut({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const [step, setStep] = useState(0);
   const [skipped, setSkipped] = useState(false);
-  const finished = ready && (skipped || step === 2);
+  const finished = skipped || (ready && step === 2);
 
   useEffect(() => {
     const timers = [window.setTimeout(() => setStep(1), 950), window.setTimeout(() => setStep(2), 1380)];
