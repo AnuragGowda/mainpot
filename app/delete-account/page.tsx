@@ -64,7 +64,6 @@ export default function DeleteAccountPage() {
 
       <LegalSection title="Guest games">
         <p>You do not need to ask. Guest games are removed 2 days after they end, or 7 days after they start if they are never ended.</p>
-        <p>One small record of the new game stays: its name, the host’s name and any regular players listed at the start. Email us to remove it.</p>
         <p>Your browser keeps your name and recent games. Clear this site’s data in your browser to remove them.</p>
       </LegalSection>
 

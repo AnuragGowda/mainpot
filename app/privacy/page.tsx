@@ -47,7 +47,7 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="How long we keep it">
-        <p>Guest games are removed 2 days after they end, or 7 days after they start if they are never ended. One small record of the new game stays: its name, the host’s name and any regular players listed at the start. Email us to remove it.</p>
+        <p>Guest games are removed 2 days after they end, or 7 days after they start if they are never ended.</p>
         <p>If you sign in after playing as a guest, in the same browser, those games move to your account and are kept.</p>
         <p>Account information and games are kept until you ask us to delete them.</p>
         <p>Alerts are removed when you turn them off, or when your browser tells us they no longer work. Counters used to stop abuse are removed after about 2 days.</p>

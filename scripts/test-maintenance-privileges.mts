@@ -155,6 +155,55 @@ $retention$;
 rollback;`);
 console.log("✓ expired guest rooms with locked cash-outs are purged, and current and saved ledgers are preserved");
 
+// A guest room's creation record names its host and regulars, so it leaves with
+// the room. Replaying the migration also covers rooms purged before it existed.
+const creationRecords = readFileSync(new URL("../supabase/migrations/20261231020000_purge_guest_creation_records.sql", import.meta.url), "utf8")
+  .replace(/^begin;\s*$/gm, "").replace(/^commit;\s*$/gm, "");
+// The room's host signs the game requests. The purge runs as the scheduled job
+// does, with no signed-in user, so each request clears its claims afterwards.
+const recordHost = "00000000-0000-4000-8000-00000000f00d";
+const asRecordHost = `select set_config('request.jwt.claims',
+  '{"sub":"${recordHost}","role":"authenticated","is_anonymous":true}', true);`;
+const asScheduledJob = "select set_config('request.jwt.claims', '', true);";
+const createKeptRoom = `select game_id from public.create_game_idempotent('KEEPRQ', 'Kept room', 'Host', 20,
+  'record-session', true, '00000000-0000-4000-8000-00000000c0de')`;
+sql(`begin;
+insert into auth.users (id, is_anonymous) values ('${recordHost}', true);
+${asRecordHost}
+create temporary table kept_room on commit drop as ${createKeptRoom};
+${asScheduledJob}
+insert into mainpot_private.game_creation_requests (
+  operation_key, owner_user_id, session_id, code, game_name, host_name, buy_in_amount, host_is_playing
+) values (gen_random_uuid(), '${recordHost}', 'record-session', 'GONERQ', 'Purged before', 'Host', 20, true);
+${creationRecords}
+select public.purge_expired_mainpot_data();
+${asRecordHost}
+create temporary table replayed_room on commit drop as ${createKeptRoom};
+${asScheduledJob}
+do $records$
+begin
+  if exists (select 1 from mainpot_private.game_creation_requests where code = 'GONERQ') then
+    raise exception 'A record left by an earlier purge should be cleared';
+  end if;
+  if (select game_id from replayed_room) is distinct from (select game_id from kept_room)
+    or (select count(*) from mainpot_private.game_creation_requests where code = 'KEEPRQ') <> 1 then
+    raise exception 'A current room must keep its repeat protection';
+  end if;
+end;
+$records$;
+update public.games set expires_at = now() - interval '1 minute' where code = 'KEEPRQ';
+select public.purge_expired_mainpot_data();
+do $records$
+begin
+  if exists (select 1 from public.games where code = 'KEEPRQ')
+    or exists (select 1 from mainpot_private.game_creation_requests where code = 'KEEPRQ') then
+    raise exception 'A purged guest room should leave no creation record';
+  end if;
+end;
+$records$;
+rollback;`);
+console.log("✓ a guest room's creation record is purged with it, and repeat protection holds until then");
+
 const migration = readFileSync(new URL("../supabase/migrations/20260926203813_restrict_hosted_function_defaults.sql", import.meta.url), "utf8")
   .replace(/^begin;\s*$/gm, "").replace(/^commit;\s*$/gm, "");
 // Simulate hosted explicit grants, repair them, and prove future defaults in one
