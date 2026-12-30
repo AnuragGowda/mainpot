@@ -160,6 +160,7 @@ async function run() {
   const rebuy = (client: SupabaseClient, playerId: string, key: string = randomUUID()) =>
     client.rpc("add_rebuy_during_count_guarded", { input_game_id: forgot.gameId, input_player_id: playerId, input_operation_key: key });
   const entries = async () => (await ok(admin.from("buy_ins").select("id").eq("game_id", forgot.gameId))).length;
+  await ok(resume(forgot.gameId));
   assert((await rebuy(host, forgot.guestId)).error, "a running game uses the normal rebuy");
   await ok(end(forgot.gameId));
   await ok(count(forgot.gameId, forgot.hostId, 25));

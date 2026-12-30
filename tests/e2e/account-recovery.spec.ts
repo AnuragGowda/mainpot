@@ -364,3 +364,37 @@ test("a page load with a current session sends no keep-session ping", async ({ p
   await page.waitForTimeout(500);
   expect(pings).toEqual([]);
 });
+
+test("saving an edited template does not start a game", async ({ page, context, baseURL }) => {
+  const user = { ...guestUser, is_anonymous: false, email: "fixture@example.invalid" };
+  const template = { id: "template", name: "Friday", game_name: "Friday game", buy_in_amount: 20, preferred_roster: [], created_at: "", updated_at: "" };
+  const writes: string[] = [];
+  await context.addCookies([{
+    name: `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`,
+    value: `base64-${encode({ ...fixtureSession(), user })}`,
+    url: baseURL!,
+  }]);
+  await context.route(`${fixtureApi.origin}/**`, async (route) => {
+    const method = route.request().method();
+    const path = new URL(route.request().url()).pathname;
+    if (method === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+    } else if (path === "/auth/v1/user") {
+      await route.fulfill({ json: user });
+    } else if (path === "/rest/v1/game_templates") {
+      if (method === "PATCH") writes.push(path);
+      await route.fulfill({ json: method === "PATCH" ? { ...template, name: "Saturday" } : [template] });
+    } else {
+      if (path.startsWith("/rest/v1/rpc/create_game")) writes.push(path);
+      await route.fulfill({ json: [] });
+    }
+  });
+
+  await page.goto("/create");
+  await page.getByText("Manage saved templates", { exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Template name", { exact: true }).fill("Saturday");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Saturday" })).toBeVisible();
+  expect(writes).toEqual(["/rest/v1/game_templates"]);
+});
