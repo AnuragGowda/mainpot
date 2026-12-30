@@ -53,7 +53,7 @@ export default function JoinPrompt({
       const userId = await getCurrentUserId();
       const result = await joinGame(game.code, trimmedName, userId, { requestOpeningBuyIn });
       markPostGameEntry(game.code);
-      setAskingToJoin(result.gameId, requestOpeningBuyIn);
+      setAskingToJoin(result.playerId, requestOpeningBuyIn);
       try {
         await onJoined(result.gameId);
         toast("Joined!", "success");

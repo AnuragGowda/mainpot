@@ -378,15 +378,15 @@ function GameRoom({ code }: { code: string }) {
   // A sheet belongs to the table as it was; a new phase or host starts without one.
   const phase = snapshot?.game.status;
   useEffect(() => setSheet(null), [phase, isHost]);
-  const gameId = snapshot?.game.id;
-  const seated = snapshot?.buyIns.some((entry) => entry.player_id === currentPlayer?.id && entry.verified) ?? false;
+  const playerId = currentPlayer?.id;
+  const seated = snapshot?.buyIns.some((entry) => entry.player_id === playerId && entry.verified) ?? false;
   const [stoppedAsking, setStoppedAsking] = useState(false);
   const askKey = useRef<string | null>(null);
-  const waitingForHost = !!gameId && !!currentPlayer && !isHost && !currentPlayer.left_at && !seated
-    && !stoppedAsking && isAskingToJoin(gameId);
+  const waitingForHost = !!currentPlayer && !isHost && !currentPlayer.left_at && !seated
+    && !stoppedAsking && isAskingToJoin(currentPlayer.id);
   useEffect(() => {
-    if (seated && gameId) setAskingToJoin(gameId, false);
-  }, [seated, gameId]);
+    if (seated && playerId) setAskingToJoin(playerId, false);
+  }, [seated, playerId]);
   const declinedEventIds = useRoomRequestFeedback(snapshot, currentPlayer?.id, isHost || waitingForHost);
   const leftGame = currentPlayer?.left_at != null;
   const currentEarlyCashOut = currentPlayer
@@ -542,8 +542,8 @@ function GameRoom({ code }: { code: string }) {
 
   /** Leaves the waiting screen for the table. */
   function stopAsking() {
-    if (!gameId) return;
-    setAskingToJoin(gameId, false);
+    if (!playerId) return;
+    setAskingToJoin(playerId, false);
     setStoppedAsking(true);
     requestAnimationFrame(() => document.getElementById("active-table-heading")?.focus());
   }

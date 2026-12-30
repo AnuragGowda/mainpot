@@ -75,13 +75,13 @@ export function setPlayerName(name: string): void {
 
 const ASKING_KEY = "mainpot:asking:";
 
-/** A game this device joined by asking for a buy-in and has not been seated at yet. */
-export function setAskingToJoin(gameId: string, asking: boolean): void {
-  optionalWrite("localStorage", ASKING_KEY + gameId, asking ? "1" : null);
+/** A seat this device took by asking for a buy-in, not yet given chips. */
+export function setAskingToJoin(playerId: string, asking: boolean): void {
+  optionalWrite("localStorage", ASKING_KEY + playerId, asking ? "1" : null);
 }
 
-export function isAskingToJoin(gameId: string): boolean {
-  return optionalRead("localStorage", ASKING_KEY + gameId) === "1";
+export function isAskingToJoin(playerId: string): boolean {
+  return optionalRead("localStorage", ASKING_KEY + playerId) === "1";
 }
 
 export function getActiveGame(): string | null {
