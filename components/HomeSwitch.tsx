@@ -93,10 +93,11 @@ export default function HomeSwitch({ children }: { children: ReactNode }) {
         </Link>
       </header>
       <h1 className="sr-only">Your games</h1>
-      <div className="relative">
-      <div className="ace-peek right-[92px] bottom-full h-[62px] w-20"><Ace /></div>
       {openGames.length ? (
-        <section aria-label="Open games" className="mt-2 space-y-2">
+        <div className="relative mt-2">
+        {/* He peeks from behind a card; with no card there is no edge to stand behind. */}
+        <div className="ace-peek right-[92px] bottom-full h-[62px] w-20"><Ace /></div>
+        <section aria-label="Open games" className="space-y-2">
           {openGames.map((game) => (
             <div key={game.code} className="flex items-center justify-between gap-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5 wrap-anywhere">
               <p className="min-w-0">
@@ -107,6 +108,7 @@ export default function HomeSwitch({ children }: { children: ReactNode }) {
             </div>
           ))}
         </section>
+        </div>
       ) : null}
       {finished.length ? (
         <>
@@ -124,7 +126,6 @@ export default function HomeSwitch({ children }: { children: ReactNode }) {
           ))}
         </>
       ) : null}
-      </div>
       <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto space-y-3 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <JoinByCode />
         <Link href="/create" className="app-primary-action flex min-h-[54px] items-center justify-center rounded-xl font-semibold">Host a game</Link>
