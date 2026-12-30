@@ -24,9 +24,9 @@ export default function DeleteAccountPage() {
       <LegalSection title="If you have an account">
         <ol className="list-decimal space-y-2 pl-5">
           <li>Sign in to Mainpot, in the app or on the website.</li>
-          <li>Open your Dashboard.</li>
-          <li>At the bottom, open “Account data and deletion”. You can export your data there first.</li>
-          <li>Choose “Request account deletion”, then “Request deletion”.</li>
+          <li>Tap “You” on the home screen.</li>
+          <li>At the bottom, tap “Delete account”. “Export my data” beside it saves a copy first.</li>
+          <li>Tap “Request deletion”.</li>
         </ol>
         <p>A person deletes your account within 30 days and emails you. Until then you can cancel the request in the same place.</p>
       </LegalSection>

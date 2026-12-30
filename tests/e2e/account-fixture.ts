@@ -1,0 +1,100 @@
+import type { BrowserContext, Route } from "@playwright/test";
+
+/** A signed-in account with made-up games and friends, for the fake Supabase of the password config. */
+const api = new URL("https://auth-test.invalid");
+export const userId = "aeeec311-9e36-4896-a87c-1ea14bb20db1";
+const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const user = { id: userId, email: "maya@example.invalid", is_anonymous: false, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
+
+export interface Fixture {
+  games?: number;
+  name?: string;
+  friends?: { name: string; net: number; games: number }[];
+  /** An unfinished game this account hosts but this browser never saved. */
+  open?: string;
+  profile?: Record<string, string | null>;
+  /** A finished game in which the account still owes Riley $20, and what Riley saved. */
+  owes?: { venmo: string | null; zelle: string | null };
+}
+
+export async function signInWithFixture(context: BrowserContext, baseURL: string, fixture: Fixture = {}) {
+  const count = fixture.games ?? 0;
+  const friends = fixture.friends ?? [];
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  let profile: Record<string, string | null> = { id: userId, username: "maya", display_name: fixture.name ?? "Maya", venmo_handle: null, zelle_handle: null, bio: "Kept bio", ...fixture.profile };
+  let deletion: { status: string; requested_at: string } | null = null;
+  // Nights of four hours, two wins in three, newest first.
+  const nets = Array.from({ length: count }, (_, i) => (i % 3 === 2 ? -20 : i === 0 ? 145 : 10));
+  const gameAt = (i: number) => {
+    const started = Date.parse("2026-03-06T19:00:00Z") - i * 7 * 86_400_000;
+    return { id: `g${i}`, code: "ABC234", name: i === 1 ? "The Extraordinarily Long Thursday Night Home Game Regulars" : `Friday game ${count - i}`, buy_in_amount: 20, created_at: new Date(started).toISOString(), ended_at: new Date(started + 4 * 3_600_000).toISOString() };
+  };
+  const openGame = fixture.open ? { id: "open", code: "OPN234", name: fixture.open, status: "active", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, created_at: new Date().toISOString(), ended_at: null, expires_at: null } : null;
+
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  await context.addCookies([{
+    name: `sb-${api.hostname.split(".")[0]}-auth-token`,
+    value: `base64-${encode({ access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: userId, role: "authenticated", exp })}.c3ludGhldGlj`, token_type: "bearer", refresh_token: "fixture", expires_in: 3600, expires_at: exp, user })}`,
+    url: baseURL,
+  }]);
+
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "access-control-expose-headers": "content-range" };
+  await context.route(`${api.origin}/**`, async (route: Route) => {
+    const request = route.request();
+    const method = request.method();
+    if (method === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const url = new URL(request.url());
+    const path = url.pathname.replace("/rest/v1/", "");
+    const select = url.searchParams.get("select") ?? "";
+    const reply = (json: unknown, headers: Record<string, string> = {}) => route.fulfill({ json, headers: { ...cors, ...headers } });
+    if (method !== "GET" && method !== "HEAD" && !path.startsWith("rpc/get_")) writes.push({ method, path, body: request.postDataJSON() });
+
+    if (path === "/auth/v1/user") return reply(user);
+    if (fixture.owes) {
+      const at = new Date().toISOString();
+      const game = { id: "owed", code: "OWE234", name: "Owed game", status: "ended", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, settlement_mode: "min", created_at: at, ended_at: at, expires_at: null };
+      const seats = [["p1", "Maya", userId, true, 0], ["p2", "Riley", "other", false, 40]] as const;
+      if (path === "rpc/get_game_by_code" || path === "games") return reply([game]);
+      if (path === "players") return reply(seats.map(([id, name, user_id, is_host]) => ({ id, game_id: game.id, name, user_id, is_host, left_at: null, joined_at: at })));
+      if (path === "buy_ins") return reply(seats.map(([id]) => ({ id: `b${id}`, game_id: game.id, player_id: id, amount: 20, type: "buy_in", verified: true, created_at: at })));
+      if (path === "cash_outs") return reply(seats.map(([id, , , , amount]) => ({ id: `c${id}`, game_id: game.id, player_id: id, amount, created_at: at })));
+      if (path === "rpc/get_player_payment_handles") return reply([{ player_id: "p2", venmo_handle: fixture.owes.venmo, zelle_handle: fixture.owes.zelle }]);
+    }
+    if (path === "rpc/get_my_profile") return reply(profile);
+    if (path === "profiles") {
+      if (method === "PATCH") profile = { ...profile, ...request.postDataJSON() };
+      return reply([]);
+    }
+    if (path === "rpc/request_account_deletion") deletion = { status: "pending", requested_at: "2026-03-07T12:00:00Z" };
+    if (path === "rpc/cancel_account_deletion") deletion = { status: "cancelled", requested_at: "2026-03-07T12:00:00Z" };
+    if (path === "account_deletion_requests") return reply(deletion ? [deletion] : []);
+    if (path === "game_participants") {
+      if (url.searchParams.get("user_id")?.startsWith("in.")) {
+        return reply(friends.flatMap((friend, f) => Array.from({ length: friend.games }, (_, i) => ({ user_id: `friend${f}`, net_result: i ? 0 : friend.net }))));
+      }
+      const rows = nets.map((net, i) => select.includes("buy_ins")
+        ? { net_result: net, player_id: "me", games: { ...gameAt(i), buy_ins: [{ player_id: "me", amount: 40 }] } }
+        : { game_id: `g${i}`, net_result: net, games: gameAt(i) });
+      return reply(rows, { "content-range": `0-${Math.max(0, count - 1)}/${count}` });
+    }
+    if (path === "players") return reply(Array.from({ length: count }, (_, i) => ["a", "b", "c", "d"].map(() => ({ game_id: `g${i}` }))).flat());
+    if (path === "friendships") {
+      if (method !== "GET") return reply([]);
+      if (url.searchParams.get("status") !== "eq.accepted") return reply([]);
+      const removed = new Set(writes.filter((write) => write.method === "DELETE").map(() => "friend0"));
+      return reply(friends.map((friend, f) => {
+        const other = { id: `friend${f}`, username: `friend${f}`, display_name: friend.name };
+        return { id: `f${f}`, requester_id: userId, addressee_id: other.id, status: "accepted", requester_profile: profile, addressee_profile: other };
+      }).filter((row) => !removed.has(row.addressee_id)));
+    }
+    if (path === "profiles_public") return reply([]);
+    if (openGame && path === "games" && url.searchParams.has("host_user_id")) return reply([openGame]);
+    if (openGame && path === "rpc/get_game_by_code") return reply([openGame]);
+    return reply([]);
+  });
+  // The friends' names for the leaderboard come from a plain profile read.
+  await context.route(`${api.origin}/rest/v1/profiles?select=id**`, (route) => route.fulfill({
+    headers: cors, json: friends.map((friend, f) => ({ id: `friend${f}`, username: `friend${f}`, display_name: friend.name })),
+  }));
+  return { writes };
+}

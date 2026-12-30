@@ -72,11 +72,12 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await resumed.goto("/signin");
     await signInByCode(resumed, email, messages);
     await expect(resumed).toHaveURL(/dashboard/);
-    const unfinished = resumed.getByRole("region", { name: "Your unfinished games" });
+    await resumed.goto("/");
+    const unfinished = resumed.getByRole("region", { name: "Open games" });
     await expect(unfinished).toContainText("Recovery regression");
     expect(await resumed.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(resumed.viewportSize()!.width);
     await resumed.screenshot({ path: `docs/audits/2026-09-26/evidence/dashboard-resume-${resumed.viewportSize()!.width}.png`, fullPage: true });
-    await unfinished.getByRole("button", { name: /^Return to table / }).click();
+    await unfinished.getByRole("button", { name: "Open Recovery regression", exact: true }).click();
     await expect(resumed).toHaveURL(gameUrl);
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toBeVisible();
     await expect(resumed.locator("#join-prompt-name")).toHaveCount(0);
@@ -91,32 +92,36 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await resumed.getByRole("button", { name: "Looks right" }).click();
     await expect(title(resumed)).toHaveText("Even");
     await expect(allPayments(resumed)).toContainText("Nobody owes anything.");
+    await resumed.goto("/");
+    await expect(resumed.getByRole("heading", { name: "Last games" })).toBeVisible();
+    await expect(resumed.getByRole("region", { name: "Open games" })).toHaveCount(0);
     await resumed.goto("/dashboard");
-    await expect(resumed.getByRole("region", { name: "Your unfinished games" })).toHaveCount(0);
     // An optional endpoint failure must not hide history or the user's profile.
     await resumed.route("**/rest/v1/account_deletion_requests**", route => route.fulfill({
       status: 400, contentType: "application/json", body: JSON.stringify({ message: "Injected optional section failure" }),
     }));
     await resumed.reload();
-    await expect(resumed.getByText("Some dashboard sections are unavailable")).toBeVisible();
+    await expect(resumed.getByText("Some parts could not load")).toBeVisible();
     await expect(resumed.getByRole("heading", { name: profileName, exact: true })).toBeVisible();
-    await expect(resumed.getByText("No final results yet", { exact: true })).toHaveCount(0);
-    await expect(resumed.getByRole("button", { name: "Request account deletion", exact: true })).toHaveCount(0);
+    await expect(resumed.getByText("No games yet. Finished games land here.")).toHaveCount(0);
+    await resumed.getByRole("button", { name: "Delete account", exact: true }).click();
+    await expect(resumed.getByRole("button", { name: "Request deletion", exact: true })).toHaveCount(0);
+    await resumed.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await resumed.unroute("**/rest/v1/account_deletion_requests**");
-    await resumed.getByRole("button", { name: "Retry dashboard" }).click();
-    await expect(resumed.getByText("Some dashboard sections are unavailable")).toHaveCount(0);
-    await resumed.getByRole("link", { name: "Recovery regression", exact: true }).click();
+    await resumed.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(resumed.getByText("Some parts could not load")).toHaveCount(0);
+    await resumed.getByRole("region", { name: "Past games" }).getByRole("link", { name: /Recovery regression/ }).click();
     await expect(title(resumed)).toHaveText("Even");
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
     await resumed.goto("/dashboard");
-    await resumed.getByText("Account data and deletion", { exact: true }).click();
-    await resumed.getByRole("button", { name: "Request account deletion", exact: true }).click();
-    await resumed.getByRole("alertdialog").getByRole("button", { name: "Request deletion", exact: true }).click();
+    await resumed.getByRole("button", { name: "Delete account", exact: true }).click();
+    await resumed.getByRole("button", { name: "Request deletion", exact: true }).click();
     await expect(resumed.getByText(/Your deletion request is/)).toContainText("pending");
     await resumed.reload();
-    await resumed.getByText("Account data and deletion", { exact: true }).click();
+    await resumed.getByRole("button", { name: "Delete account", exact: true }).click();
     await expect(resumed.getByText(/Your deletion request is/)).toContainText("pending");
-    await expect(resumed.getByRole("button", { name: "Request account deletion", exact: true })).toHaveCount(0);
+    await expect(resumed.getByRole("button", { name: "Request deletion", exact: true })).toHaveCount(0);
+    await resumed.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await expect(resumed.getByRole("button", { name: "Export my data" })).toBeEnabled();
   } catch (error) {
     const createInput = await host.evaluate(() =>
@@ -150,13 +155,13 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await host.getByRole("textbox", { name: "Find a player" }).fill(names[1]);
     await host.getByRole("button", { name: "Search", exact: true }).click();
     await host.getByRole("button", { name: "Add friend", exact: true }).click();
-    await expect(host.getByText("Sent requests · 1", { exact: true })).toBeVisible();
+    await expect(host.getByText("Waiting for an answer", { exact: true })).toBeVisible();
     await captureCopyAudit(host, "friends-sent-request");
     await friend.goto("/friends");
     await expect(friend.getByRole("button", { name: "Accept", exact: true })).toBeVisible();
     await captureCopyAudit(friend, "friends-incoming-request");
     await friend.getByRole("button", { name: "Accept", exact: true }).click();
-    await expect(friend.getByRole("heading", { name: "Your players", exact: true }).locator("..")).toContainText(names[0]);
+    await expect(friend.getByRole("region", { name: "Your friends" })).toContainText(names[0]);
     await host.goto("/create");
     await host.locator("#create-name").fill(names[0]);
     await host.locator("#create-game-name").fill("Invited game regression");
@@ -182,8 +187,8 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await friend.goto("/dashboard");
     const invitation = friend.getByRole("region", { name: "Game invitations" });
     await expect(invitation).toContainText("Invited game regression");
-    await expect(invitation).toContainText("$20.00");
-    await invitation.getByRole("button", { name: "Join table", exact: true }).click();
+    await expect(invitation).toContainText("$20 buy-in");
+    await invitation.getByRole("button", { name: "Join", exact: true }).click();
     await expect(friend).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/);
     await friend.locator("#join-prompt-name").fill(names[1]);
     await friend.getByRole("button", { name: /^Join for / }).click();

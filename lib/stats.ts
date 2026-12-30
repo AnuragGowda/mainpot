@@ -27,40 +27,65 @@ export async function getUnfinishedGames(userId: string): Promise<Game[]> {
 // Pure stats computation
 // ---------------------------------------------------------------------------
 
-function zeroStats(): UserStats {
-  return {
-    gamesPlayed: 0,
-    totalPL: 0,
-    avgPL: 0,
-    biggestWin: 0,
-    biggestLoss: 0,
-    winRate: 0,
-  };
+/** Longer than this and the host most likely ended the game the next day. */
+const LONGEST_GAME_MS = 16 * 60 * 60 * 1000;
+/** Time and hourly figures wait for this many games with believable times. */
+const TIMED_GAMES_NEEDED = 3;
+
+export interface PlayedGame {
+  net: number;
+  moneyIn: number;
+  startedAt: string;
+  endedAt: string | null;
 }
 
-/**
- * Computes aggregate stats from a list of per-game net results.
- * Pure and unit-testable — no I/O.
- */
-export function computeUserStats(nets: number[]): UserStats {
-  const gamesPlayed = nets.length;
-  const totalPL = round2(nets.reduce((sum, net) => sum + net, 0));
-  const avgPL = gamesPlayed > 0 ? round2(totalPL / gamesPlayed) : 0;
-
-  const wins = nets.filter((net) => net > 0);
-  const losses = nets.filter((net) => net < 0);
-
-  const biggestWin = wins.length > 0 ? round2(Math.max(...wins)) : 0;
-  const biggestLoss = losses.length > 0 ? round2(Math.min(...losses)) : 0;
-  const winRate =
-    gamesPlayed > 0 ? Math.round((wins.length / gamesPlayed) * 1000) / 10 : 0;
-
-  return { gamesPlayed, totalPL, avgPL, biggestWin, biggestLoss, winRate };
+/** The figures on the You page. */
+export function computeUserStats(games: PlayedGame[]): UserStats {
+  const total = (values: number[]) => round2(values.reduce((sum, value) => sum + value, 0));
+  const timed = games
+    .map(({ net, startedAt, endedAt }) => ({ net, ms: endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : 0 }))
+    .filter(({ ms }) => ms > 0 && ms <= LONGEST_GAME_MS);
+  const hours = total(timed.map(({ ms }) => ms)) / 3_600_000;
+  return {
+    gamesPlayed: games.length,
+    totalPL: total(games.map(({ net }) => net)),
+    moneyIn: total(games.map(({ moneyIn }) => moneyIn)),
+    winningNights: games.filter(({ net }) => net > 0).length,
+    bestNight: Math.max(0, ...games.map(({ net }) => net)),
+    timed: timed.length >= TIMED_GAMES_NEEDED && Math.round(hours) > 0
+      ? { hours: Math.round(hours), perHour: round2(total(timed.map(({ net }) => net)) / hours) }
+      : null,
+  };
 }
 
 // ---------------------------------------------------------------------------
 // Data functions (Supabase-backed; empty/zeroed when unconfigured)
 // ---------------------------------------------------------------------------
+
+/** Every finished game of the account, with what the player put in. Throws rather than total a partial list. */
+export async function getPlayedGames(userId: string): Promise<PlayedGame[]> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return [];
+  const { count, data, error } = await supabase
+    .from("game_participants")
+    .select("net_result, player_id, games(created_at, ended_at, buy_ins(player_id, amount))", { count: "exact" })
+    .eq("user_id", userId);
+  if (error) throw new Error(`Failed to load results: ${error.message}`);
+  const rows = (data ?? []) as unknown as Array<{
+    net_result: number | string | null;
+    player_id: string;
+    games: { created_at: string; ended_at: string | null; buy_ins: { player_id: string; amount: number | string }[] } | null;
+  }>;
+  if (rows.length !== (count ?? rows.length) || rows.some((row) => row.net_result == null || !row.games)) {
+    throw new Error("Not every result could be read.");
+  }
+  return rows.map(({ net_result, player_id, games }) => ({
+    net: Number(net_result),
+    moneyIn: games!.buy_ins.filter((entry) => entry.player_id === player_id).reduce((sum, entry) => sum + Number(entry.amount), 0),
+    startedAt: games!.created_at,
+    endedAt: games!.ended_at,
+  }));
+}
 
 interface ParticipantWithGameRow {
   game_id: string;
@@ -116,18 +141,19 @@ export async function getUserGames(
     new Set(rows.map((row) => row.game_id))
   );
 
-  // Count players per game in JS after one group-by-ish fetch.
-  const { data: playerRows, error: playerCountError } = await supabase
-    .from("players")
-    .select("game_id")
-    .in("game_id", uniqueGameIds);
-  if (playerCountError) {
-    throw new Error(`Failed to load player counts: ${playerCountError.message}`);
-  }
-
+  // Count players a few games at a time, so a long history stays under the row and URL limits.
   const playerCounts = new Map<string, number>();
-  for (const row of (playerRows ?? []) as Array<{ game_id: string }>) {
-    playerCounts.set(row.game_id, (playerCounts.get(row.game_id) ?? 0) + 1);
+  for (let from = 0; from < uniqueGameIds.length; from += 50) {
+    const { data: playerRows, error: playerCountError } = await supabase
+      .from("players")
+      .select("game_id")
+      .in("game_id", uniqueGameIds.slice(from, from + 50));
+    if (playerCountError) {
+      throw new Error(`Failed to load player counts: ${playerCountError.message}`);
+    }
+    for (const row of (playerRows ?? []) as Array<{ game_id: string }>) {
+      playerCounts.set(row.game_id, (playerCounts.get(row.game_id) ?? 0) + 1);
+    }
   }
 
   return rows.map(({ game_id, games: game, net_result }) => ({

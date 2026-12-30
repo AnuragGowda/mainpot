@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getCurrentUser } from "./auth-client";
 import { withTimeout } from "./request-timeout";
+import { getUnfinishedGames } from "./stats";
 import { getGame, getGameSnapshot } from "./data";
 import { gameOpenState } from "./game-open";
 import { getSettlementPaymentStatuses } from "./payments";
@@ -30,11 +32,26 @@ async function readOpenGame(code: string): Promise<ResumableGame | null> {
 
 /**
  * Games still open: being played, being counted, or recently finished with
- * unmarked payments. Looks at the tables saved on this device and `recent`.
+ * unmarked payments. Looks at the tables saved on this device, the account's
+ * unfinished ones and `recent`.
  */
 export function useResumableGames(recent: readonly string[] = []): ResumableGame[] {
   const [games, setGames] = useState<ResumableGame[]>([]);
-  const extra = recent.join(",");
+  const [held, setHeld] = useState<string[]>([]);
+  // An account's tables are open even on a phone that never saved them.
+  useEffect(() => {
+    let active = true;
+    void getCurrentUser()
+      .then(async (user) => {
+        if (!user || user.is_anonymous) return;
+        const unfinished = await getUnfinishedGames(user.id);
+        if (active) setHeld(unfinished.map((game) => game.code));
+      })
+      // The saved tables still show.
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  const extra = [...new Set([...held, ...recent])].join(",");
   useEffect(() => {
     let disposed = false;
     let revision = 0;
