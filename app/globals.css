@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-caprasimo), Georgia, serif;
+  --font-sans: var(--face-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--face-headline), Georgia, serif;
   --radius-lg: 0.625rem;
   --radius-xl: 0.625rem;
   --radius-2xl: 1.125rem;

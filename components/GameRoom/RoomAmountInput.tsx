@@ -38,6 +38,12 @@ export function moveAmountCaret(event: KeyboardEvent<HTMLInputElement>) {
   }
 }
 
+export function revealInvalidAmount(field: HTMLInputElement | null) {
+  field?.focus({ preventScroll: true });
+  // The error renders next, then has to be in view with the field.
+  requestAnimationFrame(() => field?.closest("label, div")?.parentElement?.scrollIntoView({ block: "center", behavior: "instant" }));
+}
+
 interface RoomAmountInputProps extends Omit<InputProps, "prefix"> {
   ref?: Ref<HTMLInputElement>;
   onStep?: (value: string) => void;

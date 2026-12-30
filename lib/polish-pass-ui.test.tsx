@@ -35,7 +35,7 @@ vi.mock("@/lib/data", async () => {
 });
 
 import { AcquisitionPromptCard } from "../components/GameRoom/AcquisitionPrompt";
-import ActivityFeed from "../components/GameRoom/ActivityFeed";
+import { buildGameLog } from "./game-log";
 import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
 import HeroGameDemo from "../components/HeroGameDemo";
 import { evaluateHeroDemo, HERO_DEMO_INITIAL_CHIPS } from "./settlement-example";
@@ -405,23 +405,10 @@ describe("Polish pass UI contracts", () => {
         created_at: "2026-12-28T21:05:00.000Z",
       },
     ];
-    const html = renderToStaticMarkup(
-      <ActivityFeed
-        snapshot={snapshot}
-        isHost
-        requestEvidence={{ requestedIds: new Set(), declinedEventIds: new Set() }}
-        onEdit={vi.fn()}
-        onRemoveBuyIn={vi.fn()}
-        onRemovePlayer={vi.fn()}
-      />,
-    );
-    expect(html).toContain("Jordan bought in");
-    expect(html).toContain("Jordan rebought · Casey paid (still owed)");
-    const text = html.replace(/<\/?span[^>]*>/g, "");
-    expect(text).toContain("Casey edited Jordan’s rebuy from $20.00 to $25.00 and confirmed it");
-    expect(html).toContain("$20.00");
-    expect(html).not.toContain("recorded a buy-in for");
-    expect(html).not.toContain("recorded a rebuy for");
+    snapshot.buyIns[2] = { ...snapshot.buyIns[2], amount: 25, fronted_by_player_id: "p-host" };
+    const lines = buildGameLog(snapshot).map((entry) => [entry.text, entry.note].filter(Boolean).join(", "));
+    expect(lines).toContain("Jordan bought in for $20");
+    expect(lines).toContain("Jordan rebought $25 · Casey paid, Casey changed it from $20");
   });
 
   it("opens the homepage demo on a balanced settlement and recalculates match, mismatch, and reset", () => {

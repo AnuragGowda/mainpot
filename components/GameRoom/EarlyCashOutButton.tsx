@@ -129,7 +129,7 @@ export default function EarlyCashOutButton({
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        Cash out
+        Leave early
       </Button>
       {open
         ? createPortal(

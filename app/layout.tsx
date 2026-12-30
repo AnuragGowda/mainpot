@@ -5,15 +5,15 @@ import Providers from "@/components/Providers";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-const instrument = Instrument_Sans({
+const bodyFace = Instrument_Sans({
   subsets: ["latin"],
-  variable: "--font-instrument",
+  variable: "--face-body",
 });
 
-const caprasimo = Caprasimo({
+const headlineFace = Caprasimo({
   subsets: ["latin"],
   weight: "400",
-  variable: "--font-caprasimo",
+  variable: "--face-headline",
 });
 
 export const metadata: Metadata = {
@@ -89,7 +89,7 @@ export default function RootLayout({
   children: ReactNode;
 }) {
   return (
-    <html lang="en" className={`${instrument.variable} ${caprasimo.variable}`}>
+    <html lang="en" className={`${bodyFace.variable} ${headlineFace.variable}`}>
       <body className="min-h-screen font-sans">
         <a href="#main-content" className="app-skip-link fixed left-4 z-[100] max-w-[calc(100%-2rem)] rounded-lg bg-gray-950 px-4 py-3 font-medium text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-gray-950">
           Skip to content
