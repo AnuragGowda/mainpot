@@ -64,20 +64,3 @@ div:has(> .moneyInput) > span {
 .entryFooter {
   padding-bottom: max(10px, var(--settlement-safe-area-bottom, env(safe-area-inset-bottom)));
 }
-
-.recapShare {
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
-}
-
-@media (max-height: 480px), (orientation: landscape) and (max-height: 600px) {
-  .recapSheet {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scroll-padding-block: 8px;
-  }
-
-  .recapBody {
-    flex: none;
-    overflow: visible;
-  }
-}

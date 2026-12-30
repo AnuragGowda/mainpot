@@ -438,25 +438,6 @@ async function createGameLocal(
   return { code, gameId };
 }
 
-async function setGameAcquisitionSourceLocal(
-  gameId: string,
-  source: AcquisitionSource
-): Promise<void> {
-  const store = loadStore();
-  const game = store.games.find((item) => item.id === gameId);
-  if (!game) throw new Error("Game not found.");
-  if (game.status !== "active") {
-    throw new Error("Acquisition details can only be added to an active game.");
-  }
-  const currentHost = store.players.find(
-    (player) => player.game_id === gameId && player.is_host && player.session_id === getSessionId()
-  );
-  if (!currentHost) throw new Error("Only the host can update this game.");
-  game.acquisition_source = source;
-  persistStore(store);
-  emitSnapshot(gameId, store);
-}
-
 async function joinGameLocal(
   code: string,
   playerName: string,
@@ -1565,22 +1546,6 @@ async function createGameSupabase(
   throw new Error("Could not generate a unique room code. Please try again.");
 }
 
-async function setGameAcquisitionSourceSupabase(
-  gameId: string,
-  source: AcquisitionSource
-): Promise<void> {
-  const { client } = await ensureSupabaseReady();
-  const { data, error } = await client
-    .from("games")
-    .update({ acquisition_source: source })
-    .eq("id", gameId)
-    .eq("status", "active")
-    .select("id")
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error("Only the host can update an active game.");
-}
-
 async function joinGameSupabase(
   code: string,
   playerName: string,
@@ -2180,17 +2145,6 @@ export async function createGame(
     : createGameSupabase(normalizedGameName, normalizedHostName, buyInAmount, userId, acquisitionSource, hostIsPlaying, regularNames));
   trackProductOpsEvent("game.created", { storage_mode: localStorageMode ? "local_storage" : "supabase" }, result.gameId);
   return result;
-}
-
-export async function setGameAcquisitionSource(
-  gameId: string,
-  source: AcquisitionSource
-): Promise<void> {
-  const localStorageMode = usingLocalStorage();
-  await (localStorageMode
-    ? setGameAcquisitionSourceLocal(gameId, source)
-    : setGameAcquisitionSourceSupabase(gameId, source));
-  trackProductOpsEvent("acquisition.self_reported", { source }, gameId);
 }
 
 export async function recordGameEvent(

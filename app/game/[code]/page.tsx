@@ -21,7 +21,6 @@ import LeaveSheet from "@/components/GameRoom/LeaveSheet";
 import { useUndo } from "@/components/GameRoom/use-undo";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import EarlyCashOuts from "@/components/GameRoom/EarlyCashOuts";
-import AcquisitionPrompt from "@/components/GameRoom/AcquisitionPrompt";
 import GameNotifications from "@/components/GameRoom/GameNotifications";
 import { useRoomRequestFeedback } from "@/components/GameRoom/use-room-request-feedback";
 import PwaInstallCard from "@/components/PwaInstallCard";
@@ -896,7 +895,6 @@ function GameRoom({ code }: { code: string }) {
 
             {leftGame ? null : <GameNotifications isHost={isHost} />}
             <PwaInstallCard gameCode={game.code} />
-            {isHost ? <AcquisitionPrompt game={game} /> : null}
           </div>
 
           <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">

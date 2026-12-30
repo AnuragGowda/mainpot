@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },
+  // Retired tools: keep old links and search results working.
+  async redirects() {
+    return ["/poker-settlement-calculator", "/poker-night-planner"]
+      .map((source) => ({ source, destination: "/", permanent: true }));
+  },
   async headers() {
     return [
       {

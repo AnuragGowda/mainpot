@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef, useState } from "react";
 import {
   ChevronRight,
   Copy,
@@ -10,15 +9,11 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
-import { deriveRecapData } from "@/lib/recap";
-import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import { buildSummaryText } from "@/lib/summary";
 import type { DiscrepancyAllocation, PlayerNet, Transfer } from "@/lib/settlement";
-import type { Game, GameSnapshot } from "@/lib/types";
-import GameRecapDialog from "./GameRecapDialog";
+import type { Game } from "@/lib/types";
 
 export interface SettlementSummaryProps {
-  snapshot: GameSnapshot;
   game: Game;
   transfers: Transfer[];
   earlyCashOutTransfers?: Transfer[];
@@ -30,17 +25,13 @@ export interface SettlementSummaryProps {
   bankName?: string;
   totalBoughtIn: number;
   finalized?: boolean;
-  presentation?: "card" | "record";
   discrepancyAllocation?: DiscrepancyAllocation | null;
   discrepancyAmount?: number;
   beforeDiscrepancyNets?: PlayerNet[];
-  /** The signed-in player's personal recap. Fallback is the top result. */
-  featuredPlayerId?: string;
 }
 
-/** Finished-game recap card and the quieter, auditable settlement record. */
-function SettlementSummaryContents({
-  snapshot,
+/** The auditable settlement record, in plain text to copy or share. */
+export default function SettlementSummary({
   game,
   transfers,
   earlyCashOutTransfers = [],
@@ -52,15 +43,11 @@ function SettlementSummaryContents({
   bankName,
   totalBoughtIn,
   finalized = false,
-  presentation = "card",
   discrepancyAllocation,
   discrepancyAmount,
   beforeDiscrepancyNets,
-  featuredPlayerId,
 }: SettlementSummaryProps) {
   const { toast } = useToast();
-  const [showGameRecap, setShowGameRecap] = useState(false);
-  const recapTriggerRef = useRef<HTMLButtonElement>(null);
 
   const summaryText = buildSummaryText({
     game,
@@ -77,11 +64,6 @@ function SettlementSummaryContents({
     discrepancyAmount,
     beforeDiscrepancyNets,
   });
-  const recapTransfers = [...earlyCashOutTransfers, ...transfers];
-  const recapData = deriveRecapData(snapshot, nets, recapTransfers);
-  const featuredPlayer = recapData.players.find((player) => player.id === featuredPlayerId)
-    ?? recapData.players[0]
-    ?? null;
   async function copyFallback() {
     try {
       await copyText(summaryText);
@@ -131,24 +113,6 @@ function SettlementSummaryContents({
     }
   }
 
-  if (finalized && presentation === "card") {
-    return (
-      <>
-        <section aria-label="Game recap">
-          <button
-            ref={recapTriggerRef}
-            type="button"
-            onClick={() => setShowGameRecap(true)}
-            className="min-h-11 rounded-md font-semibold text-(--ante-accent) underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            Game card
-          </button>
-        </section>
-        {showGameRecap ? <GameRecapDialog snapshot={snapshot} nets={nets} transfers={recapTransfers} featuredPlayerId={featuredPlayer?.id} triggerRef={recapTriggerRef} onClose={() => setShowGameRecap(false)} /> : null}
-      </>
-    );
-  }
-
   if (finalized) {
     return (
       <section aria-labelledby="payment-record-heading">
@@ -188,12 +152,4 @@ function SettlementSummaryContents({
       </div>
     </Card>
   );
-}
-
-/** The optional recap cannot take the authoritative payment screen down. */
-export default function SettlementSummary(props: SettlementSummaryProps) {
-  if (props.finalized && (props.presentation ?? "card") === "card") {
-    return <RoomSectionBoundary key={props.game.id} gameId={props.game.id} name="Game card"><SettlementSummaryContents {...props} /></RoomSectionBoundary>;
-  }
-  return <SettlementSummaryContents {...props} />;
 }

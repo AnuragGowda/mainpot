@@ -5,26 +5,6 @@ import { createDeviceContext } from "./device-context";
 import { writeFile } from "node:fs/promises";
 import { failureDiagnostics } from "./failure-diagnostics";
 
-export async function checkCalculatorValidation(page: Page) {
-  await page.goto("/poker-settlement-calculator");
-  await page.getByRole("button", { name: "Clear example" }).click();
-  const amount = page.getByLabel("Money in for player 1", { exact: true });
-  const result = page.locator("#calculator-results");
-  for (const invalid of ["-20", "0.001", "Infinity", "1e2", "100000000"]) {
-    await amount.fill(invalid);
-    await expect(amount).toHaveAttribute("aria-invalid", "true");
-    await expect(result).toContainText("Correct the highlighted amounts");
-    await expect(result).not.toContainText("Totals match");
-    await expect(result).not.toContainText("No payments needed");
-  }
-  await amount.fill("20");
-  await page.getByLabel("Final stack for player 1", { exact: true }).fill("20");
-  await page.getByLabel("Money in for player 2", { exact: true }).fill("0");
-  await page.getByLabel("Final stack for player 2", { exact: true }).fill("0");
-  await expect(amount).toHaveAttribute("aria-invalid", "false");
-  await expect(result).toContainText("Totals match");
-}
-
 export async function checkAccountRecovery(browser: Browser, baseURL: string) {
   const first = await createDeviceContext(browser, { baseURL, reducedMotion: "reduce" });
   const second = await createDeviceContext(browser, { baseURL, reducedMotion: "reduce" });

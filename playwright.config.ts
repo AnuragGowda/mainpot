@@ -22,7 +22,6 @@ export default defineConfig({
         "**/room.spec.ts",
         "**/room-buy-in-feedback.spec.ts",
         "**/settlement-presentation.spec.ts",
-        "**/poker-night-planner.spec.ts",
         "**/public-readability.spec.ts",
       ],
   fullyParallel: true,
@@ -58,7 +57,6 @@ export default defineConfig({
   ],
   webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : {
     command: `npm run build && npm run start -- --hostname 127.0.0.1 --port ${port}`,
-    env: { MAINPOT_ENABLE_RECAP_LAB: "1" },
     url: localBaseURL,
     timeout: 120_000,
     // Realtime tests must start their own app server. Reusing a developer's

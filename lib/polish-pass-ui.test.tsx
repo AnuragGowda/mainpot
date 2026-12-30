@@ -36,7 +36,6 @@ vi.mock("@/lib/data", async () => {
   };
 });
 
-import { AcquisitionPromptCard } from "../components/GameRoom/AcquisitionPrompt";
 import { buildGameLog } from "./game-log";
 import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
 import HeroGameDemo from "../components/HeroGameDemo";
@@ -148,20 +147,6 @@ function buildSnapshot(status: "active" | "settling" | "ended"): GameSnapshot {
 }
 
 describe("Polish pass UI contracts", () => {
-  it("renders AcquisitionPrompt options inline for 1-tap selection without a details disclosure", () => {
-    const html = renderToStaticMarkup(
-      <AcquisitionPromptCard saving={null} onSelect={vi.fn()} onDismiss={vi.fn()} />,
-    );
-
-    expect(html).not.toContain("<details");
-    expect(html).toContain("How did you hear about Mainpot?");
-    expect(html).toContain("Personal invite");
-    expect(html).toContain("Poker group");
-    expect(html).toContain("Search");
-    expect(html).toContain("Other");
-    expect(html).toContain("Dismiss acquisition question");
-  });
-
   it("shows verified buy-ins upfront alongside final chips on EarlyCashOuts review cards", () => {
     const html = renderToStaticMarkup(
       <EarlyCashOuts
@@ -294,7 +279,7 @@ describe("Polish pass UI contracts", () => {
     }
   });
 
-  it("says what is left to count and links the game card as plain text", () => {
+  it("says what is left to count", () => {
     const counting = (chips: number) => {
       const snapshot = buildSnapshot("settling");
       snapshot.cashOuts[0] = { ...snapshot.cashOuts[0], amount: chips };
@@ -305,10 +290,6 @@ describe("Polish pass UI contracts", () => {
     expect(counting(35)).toContain("$5 too much, check the counts");
     expect(counting(30)).toContain("All $60 counted");
     expect(counting(30)).toContain("See who pays");
-
-    const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
-    expect(endedHtml).toContain(">Game card</button>");
-    expect(endedHtml).not.toContain("No names. Amounts off until you turn them on.");
   });
 
   it("offers Copy amount only on payments the viewer owes", () => {

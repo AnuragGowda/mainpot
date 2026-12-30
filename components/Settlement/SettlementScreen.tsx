@@ -556,7 +556,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       Guest room access ends <time dateTime={guestExpiry.toISOString()}>{guestExpiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
       {isEnded ? isHost
         ? " Copy the payment record from the ledger before then."
-        : " Save your game card before then." : null}
+        : " Share the results before then." : null}
     </p>
   ) : null;
 
@@ -601,7 +601,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         <NetList nets={fullNightNets} compact={isEnded} />
       </section>
       <SettlementSummary
-        snapshot={snapshot}
         game={snapshot.game}
         transfers={activeTabTransfers}
         earlyCashOutTransfers={earlyCashOutTransfers}
@@ -610,7 +609,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         bankName={bankPlayer?.name}
         totalBoughtIn={totalBoughtIn}
         finalized={isEnded}
-        presentation="record"
         earlyPaymentStatuses={earlyCashOutTransfers.map((transfer) =>
           paymentRecordStatus(paymentStatus, settlementPaymentKey("early_exit", transfer))
         )}
@@ -1011,24 +1009,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           ) : null}
           {trackingFirst ? personalSummary : null}
           {trackingFirst && myPaymentsDone ? <GameRating key={snapshot.game.id} gameId={snapshot.game.id} /> : null}
-
-          {snapshot.game.status === "ended" ? (
-            <SettlementSummary
-              snapshot={snapshot}
-              game={snapshot.game}
-              transfers={activeTabTransfers}
-              earlyCashOutTransfers={earlyCashOutTransfers}
-              nets={fullNightNets}
-              mode={displayedTab}
-              bankName={bankPlayer?.name}
-              totalBoughtIn={totalBoughtIn}
-              finalized
-              featuredPlayerId={currentPlayerId ?? undefined}
-              discrepancyAllocation={allocation}
-              discrepancyAmount={balanced ? 0 : Math.abs(difference)}
-              beforeDiscrepancyNets={rawNets}
-            />
-          ) : null}
 
         </div>
       )}

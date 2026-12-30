@@ -98,10 +98,6 @@ export default function HomePage() {
                   </li>
                 ))}
               </ol>
-              <nav aria-label="Poker tools" className={styles.links}>
-                <Link href="/poker-night-planner">Poker night planner</Link>
-                <Link href="/poker-settlement-calculator">Settlement calculator</Link>
-              </nav>
             </section>
             <LandingFaq />
           </div>

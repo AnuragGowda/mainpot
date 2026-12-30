@@ -1,6 +1,5 @@
 import { runLocalSaveRecoveryFlow } from "./local-save-recovery-flow";
 import { runJoinDialogRecoveryFlow } from "./join-dialog-recovery-flow";
-import { checkCalculatorValidation } from "./audit-fixes-flow";
 import { runHostPlayerFlow } from "./host-player-flow";
 import { runSettlementUxFlow } from "./settlement-ux-flow";
 import { runDiscrepancyRoundingFlow } from "./discrepancy-rounding-flow";
@@ -607,48 +606,7 @@ test.describe("public local-mode experience", () => {
     ).toBeLessThanOrEqual(320);
   });
 
-  test("offers a direct mobile path to the standalone calculator", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto("/poker-settlement-calculator");
 
-    const firstPlayer = page.locator("#player-1");
-    await expect(firstPlayer).toBeVisible();
-    await expect(firstPlayer).toBeInViewport();
-    await expect(page.getByRole("link", { name: "How settlement works" })).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(320);
-  });
-
-  test("lets a visitor clear the calculator example and use the keyboard skip link", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/poker-settlement-calculator");
-    const skipLink = page.getByRole("link", { name: "Skip to content" });
-    // WebKit follows the platform setting that may skip links during Tab navigation.
-    await skipLink.focus();
-    await expect(skipLink).toBeInViewport();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("main")).toBeFocused();
-    await page.getByRole("button", { name: "Clear example" }).click();
-    await expect(page.locator("#player-1")).toBeFocused();
-    await expect(page.locator("#calculator").getByRole("textbox")).toHaveCount(6);
-    await page.locator("#player-1").fill("Alex");
-    await page.locator("#player-2").fill("Sam");
-    await page.getByLabel("Money in for Alex").fill("20");
-    await page.getByLabel("Money in for Sam").fill("20");
-    await page.getByLabel("Final stack for Alex").fill("30");
-    await page.getByLabel("Final stack for Sam").fill("10");
-    await page.getByRole("link", { name: "Review results", exact: true }).press("Enter");
-    const results = page.getByRole("complementary", { name: "Settlement results" });
-    await expect(results).toBeFocused();
-    await expect(results.getByRole("status")).toHaveText("Totals match");
-    await expect(results.getByRole("listitem")).toHaveText([/Sam.*Alex.*\$10\.00/]);
-  });
-
-});
-
-test("does not show a settlement for invalid calculator amounts", async ({ page }) => {
-  await checkCalculatorValidation(page);
 });
 
 test("recovers the same game after a real PWA offline navigation", async ({ page, browserName }, testInfo) => {
