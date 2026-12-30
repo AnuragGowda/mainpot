@@ -252,27 +252,6 @@ export async function getFriendshipBetween(
   return (data ?? null) as Friendship | null;
 }
 
-/** Fetches a profile by exact username (case-insensitive), or null. */
-export async function getProfileByUsername(
-  username: string
-): Promise<Profile | null> {
-  const supabase = getBrowserSupabase();
-  if (!supabase) {
-    return null;
-  }
-  const { data, error } = await supabase
-    .from("profiles")
-    .select(publicProfileSelection)
-    .ilike("username", username.trim())
-    .maybeSingle();
-  if (error) {
-    throw new Error(`Failed to load profile: ${error.message}`);
-  }
-  return data
-    ? toPublicProfile(data as Omit<Profile, "venmo_handle" | "zelle_handle" | "supporter_until">)
-    : null;
-}
-
 /** Fetches a profile by id, or null. */
 export async function getProfileById(userId: string): Promise<Profile | null> {
   const supabase = getBrowserSupabase();

@@ -9,32 +9,12 @@ export interface Transfer {
   toPlayerId: string | null;
 }
 
-export interface PlayerTransfers {
-  outgoing: Transfer[];
-  incoming: Transfer[];
-}
-
 /** A payment paired with the ledger mode that identifies its completion state. */
 export interface SettlementPaymentTransfer {
   transfer: Transfer;
   mode: SettlementMode;
   /** Needed to update the immutable early-exit payment record. */
   earlyCashOut?: EarlyCashOut;
-}
-
-export interface PlayerPaymentTransfers {
-  outgoing: SettlementPaymentTransfer[];
-  incoming: SettlementPaymentTransfer[];
-}
-
-/** Sums unsettled payment amounts using the caller's settlement predicate. */
-export function sumUnsettledPayments(
-  payments: SettlementPaymentTransfer[],
-  isSettled: (payment: SettlementPaymentTransfer) => boolean,
-): number {
-  return round2(
-    payments.reduce((sum, item) => (isSettled(item) ? sum : sum + item.transfer.amount), 0),
-  );
 }
 
 export interface PlayerNet {
@@ -192,33 +172,6 @@ export function discrepancyAllocationLabel(
     case "custom":
       return "exact amounts";
   }
-}
-
-/** Returns only the payments that involve one player, with actions first. */
-export function getPlayerTransfers(
-  transfers: Transfer[],
-  playerId: string
-): PlayerTransfers {
-  return {
-    outgoing: transfers.filter((transfer) => transfer.fromPlayerId === playerId),
-    incoming: transfers.filter((transfer) => transfer.toPlayerId === playerId),
-  };
-}
-
-/**
- * Returns a player's obligations across the final plan and locked early exits.
- * Keeping the mode with each transfer prevents an early-exit acknowledgement
- * from being confused with the final settlement payment that happens to have
- * the same parties and amount.
- */
-export function getPlayerPaymentTransfers(
-  payments: SettlementPaymentTransfer[],
-  playerId: string
-): PlayerPaymentTransfers {
-  return {
-    outgoing: payments.filter(({ transfer }) => transfer.fromPlayerId === playerId),
-    incoming: payments.filter(({ transfer }) => transfer.toPlayerId === playerId),
-  };
 }
 
 export function isPlayerInTransfer(

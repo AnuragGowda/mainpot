@@ -61,10 +61,6 @@ function optionalWrite(storage: "localStorage" | "sessionStorage", key: string, 
   }
 }
 
-export function getTabHint(key: string): string | null {
-  return optionalRead("sessionStorage", key);
-}
-
 export function setTabHint(key: string, value: string | null): void {
   optionalWrite("sessionStorage", key, value);
 }

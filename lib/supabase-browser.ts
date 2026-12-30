@@ -50,6 +50,3 @@ export function getBrowserSupabase(): SupabaseClient | null {
   }
   return cachedBrowserSupabase;
 }
-
-/** Singleton browser client (null when Supabase is unconfigured). */
-export const browserSupabase: SupabaseClient | null = getBrowserSupabase();

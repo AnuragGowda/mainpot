@@ -179,15 +179,6 @@ export interface Friendship {
   responded_at: string | null;
 }
 
-export interface GameParticipant {
-  id: string;
-  game_id: string;
-  user_id: string;
-  player_id: string;
-  net_result: number;
-  created_at: string;
-}
-
 export interface GameHistory {
   gameId: string;
   gameCode: string;

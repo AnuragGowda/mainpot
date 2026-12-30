@@ -1119,15 +1119,6 @@ async function approveEarlyCashOutLocal(earlyCashOutId: string, review?: EarlyCa
   return request;
 }
 
-async function transferHostAndLeaveLocal(
-  gameId: string,
-  playerId: string,
-  targetPlayerId: string,
-): Promise<void> {
-  await transferHostLocal(gameId, targetPlayerId);
-  await leaveGameLocal(playerId);
-}
-
 async function transferHostLocal(gameId: string, targetPlayerId: string): Promise<void> {
   const store = loadStore();
   const game = requireLocalGameStatus(store, gameId, "active");
@@ -1213,34 +1204,6 @@ async function addCashOutLocal(
   persistStore(store);
   emitSnapshot(gameId, store);
   return cashOut;
-}
-
-async function updateCashOutLocal(
-  cashOutId: string,
-  amount: number
-): Promise<void> {
-  const store = loadStore();
-  const cashOut = store.cashOuts.find((c) => c.id === cashOutId);
-  if (cashOut) requireLocalGameStatus(store, cashOut.game_id, "settling");
-  if (cashOut && lockedEarlyCashOutForPlayer(store, cashOut.game_id, cashOut.player_id)) {
-    throw new Error("A locked early cash-out cannot be changed.");
-  }
-  if (cashOut) {
-    cashOut.amount = round2(amount);
-    const player = store.players.find((item) => item.id === cashOut.player_id);
-    addLocalEvent(store, {
-      gameId: cashOut.game_id,
-      eventType: "cash_out_updated",
-      actorPlayerId: currentLocalPlayerId(store, cashOut.game_id),
-      subjectPlayerId: cashOut.player_id,
-      amount: cashOut.amount,
-      metadata: { player_name: player?.name },
-    });
-  }
-  persistStore(store);
-  if (cashOut) {
-    emitSnapshot(cashOut.game_id, store);
-  }
 }
 
 async function endGameLocal(gameId: string): Promise<void> {
@@ -1943,18 +1906,6 @@ async function approveEarlyCashOutSupabase(earlyCashOutId: string, review?: Earl
   return toEarlyCashOut(data as EarlyCashOut);
 }
 
-async function transferHostAndLeaveSupabase(
-  gameId: string,
-  targetPlayerId: string,
-): Promise<void> {
-  const { client } = await ensureSupabaseReady();
-  const { error } = await client.rpc("transfer_host_and_leave_game", {
-    target_game_id: gameId,
-    target_player_id: targetPlayerId,
-  });
-  if (error) throw error;
-}
-
 async function transferHostSupabase(gameId: string, targetPlayerId: string): Promise<void> {
   const { client } = await ensureSupabaseReady();
   await requireSupabaseGameStatus(client, gameId, "active");
@@ -1987,22 +1938,6 @@ async function saveCashOutSupabase(
   if (error) throw error;
   if (!data) throw new Error("Could not save the cash-out.");
   return toCashOut(data as CashOut);
-}
-
-async function updateCashOutSupabase(
-  cashOutId: string,
-  amount: number,
-  operationKey: string,
-): Promise<void> {
-  const { client } = await ensureSupabaseReady();
-  const { data: existing, error: lookupError } = await client
-    .from("cash_outs")
-    .select("game_id,player_id")
-    .eq("id", cashOutId)
-    .single();
-  if (lookupError) throw lookupError;
-  const row = existing as { game_id: string; player_id: string };
-  await saveCashOutSupabase(row.game_id, row.player_id, amount, operationKey);
 }
 
 async function endGameSupabase(gameId: string): Promise<void> {
@@ -2448,17 +2383,6 @@ export async function transferHost(gameId: string, targetPlayerId: string): Prom
     : transferHostSupabase(gameId, targetPlayerId);
 }
 
-/** Transfers the active host role, then records the departing host's exit. */
-export async function transferHostAndLeave(
-  gameId: string,
-  playerId: string,
-  targetPlayerId: string,
-): Promise<void> {
-  return usingLocalStorage()
-    ? transferHostAndLeaveLocal(gameId, playerId, targetPlayerId)
-    : transferHostAndLeaveSupabase(gameId, targetPlayerId);
-}
-
 export async function addCashOut(
   gameId: string,
   playerId: string,
@@ -2473,21 +2397,6 @@ export async function addCashOut(
   return usingLocalStorage()
     ? addCashOutLocal(gameId, playerId, amount)
     : saveCashOutSupabase(gameId, playerId, amount, operationKey);
-}
-
-export async function updateCashOut(
-  cashOutId: string,
-  amount: number,
-  operationKey = randomUUID(),
-): Promise<void> {
-  const amountError = validateCurrencyAmount(amount, { allowZero: true });
-  if (amountError) throw new Error(amountError);
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(operationKey)) {
-    throw new Error("A valid cash-out operation key is required.");
-  }
-  return usingLocalStorage()
-    ? updateCashOutLocal(cashOutId, amount)
-    : updateCashOutSupabase(cashOutId, amount, operationKey);
 }
 
 export async function endGame(gameId: string): Promise<void> {
