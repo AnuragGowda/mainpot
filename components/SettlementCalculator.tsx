@@ -247,10 +247,7 @@ export default function SettlementCalculator() {
               {usingExample ? "Edit the example or clear it to enter your game." : "Enter 0 for no buy-ins or no chips to cash out."} Nothing is saved.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 text-sm print:hidden">
-            {usingExample && <Button variant="ghost" className="-ml-3 px-3 underline decoration-gray-400 underline-offset-4" onClick={clearExample}>Clear example</Button>}
-            <a href="#calculator-results" className="inline-flex min-h-11 items-center rounded-sm bg-[#172c42] px-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-950">Review results</a>
-          </div>
+          {usingExample && <Button variant="ghost" className="-ml-3 px-3 text-sm underline decoration-gray-400 underline-offset-4 print:hidden" onClick={clearExample}>Clear example</Button>}
         </header>
         <div className={sheet.grid}>
           <div id="calculator-entries" tabIndex={-1} className={`${sheet.entries} scroll-mt-24`}>
@@ -365,6 +362,7 @@ export default function SettlementCalculator() {
             <Button variant="ghost" className="mt-2 underline underline-offset-4" leftIcon={<Plus aria-hidden="true" className="size-4" />} onClick={addPlayer}>
               Add player
             </Button>
+            <a href="#calculator-results" className="app-primary-action mt-3 flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 print:hidden">Review results</a>
           </div>
 
           <aside id="calculator-results" tabIndex={-1} aria-label="Settlement results" className={`${sheet.result} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-950`}>
