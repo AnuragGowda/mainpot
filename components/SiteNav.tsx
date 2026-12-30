@@ -12,8 +12,6 @@ import BrandHomeLink from "@/components/BrandHomeLink";
 const navLink =
   "min-h-[44px] items-center justify-center rounded-md px-[8px] py-[8px] text-sm leading-tight font-medium text-gray-600 transition hover:bg-(--ante-brand-tint) hover:text-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)";
 
-const activeLink = "bg-(--ante-brand-tint) text-gray-950";
-
 export default function SiteNav() {
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
@@ -92,14 +90,13 @@ export default function SiteNav() {
           {hasAccount ? (
             <>
               <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-[4px] @max-[25rem]:order-last @max-[25rem]:basis-full @min-[25rem]:ml-auto">
-                <Link href="/dashboard" aria-current={pathname === "/dashboard" ? "page" : undefined} className={`${navLink} inline-flex ${pathname === "/dashboard" ? activeLink : ""}`}>
+                <Link href="/dashboard" className={`${navLink} inline-flex`}>
                   Dashboard
                 </Link>
-                <Link href="/friends" aria-current={pathname === "/friends" ? "page" : undefined} className={`${navLink} inline-flex ${pathname === "/friends" ? activeLink : ""}`}>
+                <Link href="/friends" className={`${navLink} inline-flex`}>
                   Friends
                 </Link>
-                {!home && pathname !== "/dashboard" && pathname !== "/friends" && pathname !== "/create" && (
-                  <Link href="/create" className={`${navLink} hidden @min-[36rem]:inline-flex`}>New game</Link>
+                {!home && pathname !== "/create" && (                  <Link href="/create" className={`${navLink} hidden @min-[36rem]:inline-flex`}>New game</Link>
                 )}
               </nav>
               <div className="ml-auto @min-[25rem]:ml-0 @min-[25rem]:border-l @min-[25rem]:border-(--ante-border) @min-[25rem]:pl-2">

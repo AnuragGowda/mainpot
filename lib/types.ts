@@ -195,10 +195,11 @@ export interface GameHistory {
 export interface UserStats {
   gamesPlayed: number;
   totalPL: number;
-  avgPL: number;
-  biggestWin: number;
-  biggestLoss: number;
-  winRate: number;
+  moneyIn: number;
+  winningNights: number;
+  bestNight: number;
+  /** Null when too few games have believable start and end times. */
+  timed: { hours: number; perHour: number } | null;
 }
 
 export interface FriendStats {

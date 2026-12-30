@@ -150,37 +150,3 @@
     background: white;
   }
 }
-
-.resumePrimary,
-.resumeOther {
-  display: grid;
-  gap: 0.15rem;
-  min-height: 48px;
-  text-align: start;
-  padding: 0.6rem clamp(12px, 3vw, 16px);
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-.resumePrimary {
-  border-radius: 0.625rem;
-  background: var(--ante-brand);
-  color: white;
-}
-
-.resumePrimary:hover { background: #47215a; }
-
-.resumePrimary strong,
-.resumeOther strong {
-  font-family: var(--font-sans);
-  font-size: 1.125rem;
-  font-weight: 750;
-  line-height: 1.2;
-}
-
-.resumeOther {
-  border-bottom: 1px solid var(--rule);
-  color: var(--ink);
-}
-
-.resumeOther:hover { background: var(--sheet); }
