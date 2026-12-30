@@ -81,7 +81,7 @@ describe("recent game payments", () => {
     ];
     const result = await getRecentPaymentProgress(["missing", "incomplete", "pending", "early", "even"].map(visible), signal);
     expect([...result]).toEqual([
-      ["pending", { total: 1, markedSent: 0 }], ["early", { total: 1, markedSent: 1 }],
+      ["incomplete", null], ["pending", { total: 1, markedSent: 0 }], ["early", { total: 1, markedSent: 1 }],
       ["even", { total: 0, markedSent: 0 }],
     ]);
   });

@@ -151,8 +151,9 @@ type ProgressRow = PaymentLedger["game"] & Omit<PaymentLedger, "game"> & {
 export async function getRecentPaymentProgress(
   games: Pick<GameHistory, "gameId" | "playerCount">[],
   signal: AbortSignal,
-): Promise<Map<string, PaymentProgress>> {
-  const progress = new Map<string, PaymentProgress>();
+): Promise<Map<string, PaymentProgress | null>> {
+  // Null is a game read in full that has no payment plan to speak of.
+  const progress = new Map<string, PaymentProgress | null>();
   const supabase = getBrowserSupabase();
   if (!supabase || !games.length) return progress;
   const counts = new Map(games.map(({ gameId, playerCount }) => [gameId, playerCount]));
@@ -177,7 +178,10 @@ export async function getRecentPaymentProgress(
     try {
       if (!row.players.length || row.players.length !== counts.get(row.id)) continue;
       const paidOut = new Set(row.cashOuts.map((entry) => entry.player_id));
-      if (row.players.some((player) => !paidOut.has(player.id))) continue;
+      if (row.players.some((player) => !paidOut.has(player.id))) {
+        progress.set(row.id, null);
+        continue;
+      }
       progress.set(row.id, getPaymentProgress({
         game: row,
         players: row.players,
@@ -189,7 +193,7 @@ export async function getRecentPaymentProgress(
       }, row.payments.map(paymentStatusFromRow)));
     } catch {
       // One unreadable plan must not turn into "no transfers" or hide other games.
-      continue;
+      progress.set(row.id, null);
     }
   }
   return progress;

@@ -19,6 +19,11 @@ export function closesAt(snapshot: GameSnapshot): Date | null {
   return locked ? new Date(locked.getTime() + OPEN_FOR_MS) : null;
 }
 
+/** Whether a result locked at `lockedAt` can still be paid. */
+export function withinOpenWindow(lockedAt: Date, now = Date.now()): boolean {
+  return now < lockedAt.getTime() + OPEN_FOR_MS;
+}
+
 export function closedByTime(snapshot: GameSnapshot, now = Date.now()): boolean {
   const closing = closesAt(snapshot);
   return closing === null || now >= closing.getTime();

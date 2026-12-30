@@ -22,6 +22,7 @@ import { cancelAccountDeletion, exportMyAccountData, getAccountDeletionRequest, 
 import { getCurrentUser } from "@/lib/auth-client";
 import { formatCurrency, formatSignedNet } from "@/lib/format";
 import { getProfileById, isUsernameTaken, updateProfile } from "@/lib/friends";
+import { withinOpenWindow } from "@/lib/game-open";
 import { computeUserStats, getFriendsStats, getRecentPaymentProgress, getUnfinishedGames, getUserGames } from "@/lib/stats";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { friendLabel, getIncomingGameInvites, respondToGameInvite, type IncomingGameInviteMetadata } from "@/lib/invites";
@@ -79,7 +80,10 @@ function resultClass(value: number) {
   return "text-gray-700";
 }
 
-function paymentLabel(progress: GameHistory["paymentProgress"]) {
+/** A closed game says nothing about payments. */
+const showsPayments = (game: GameHistory) => withinOpenWindow(game.date) && game.paymentProgress !== "none";
+
+function paymentLabel(progress: Exclude<GameHistory["paymentProgress"], "none">) {
   if (progress === undefined) return "Checking payments…";
   if (progress === null) return "Payment status unavailable";
   if (progress.total === 0) return "No transfers required";
@@ -183,7 +187,7 @@ export default function DashboardPage() {
 
   // Let the account and history render before checking any payment plans.
   useEffect(() => {
-    const pending = games.filter((game) => game.paymentProgress === undefined);
+    const pending = games.filter((game) => game.paymentProgress === undefined && withinOpenWindow(game.date));
     if (!pending.length) return;
     const controller = new AbortController();
     void withTimeout(getRecentPaymentProgress(pending, controller.signal), "Payment check timed out.", 6_000)
@@ -191,8 +195,8 @@ export default function DashboardPage() {
       .then((progress) => {
         if (controller.signal.aborted) return;
         setGames((current) => current !== games ? current : current.map((game) =>
-          game.paymentProgress === undefined
-            ? { ...game, paymentProgress: progress?.get(game.gameId) ?? null }
+          game.paymentProgress === undefined && pending.includes(game)
+            ? { ...game, paymentProgress: progress?.has(game.gameId) ? progress.get(game.gameId) ?? "none" : null }
             : game
         ));
       });
@@ -508,7 +512,7 @@ export default function DashboardPage() {
                         {formatCurrency(game.buyInAmount)} buy-in
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3">
-                        <div role="group" aria-label={`Payment status for ${game.gameName}`} tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-sm text-gray-700 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
+                        {showsPayments(game) && game.paymentProgress !== "none" ? <div role="group" aria-label={`Payment status for ${game.gameName}`} tabIndex={-1} className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-sm text-sm text-gray-700 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
                           <div aria-live="polite">
                             {game.paymentProgress ? (
                               <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className={historyAction}>
@@ -531,7 +535,7 @@ export default function DashboardPage() {
                               }}
                             >Retry</button>
                           ) : null}
-                        </div>
+                        </div> : null}
                         <Link
                           href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}`}
                           aria-label={`Play ${game.gameName} again`}
