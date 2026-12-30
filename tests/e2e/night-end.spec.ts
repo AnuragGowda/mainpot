@@ -232,11 +232,55 @@ test("no rebuy is added while a typed count has not saved", async ({ page }) => 
     };
   });
   await page.getByRole("spinbutton", { name: "Cash-out amount for Riley" }).fill("10");
-  await page.getByRole("button", { name: "Add a rebuy" }).click();
+  await page.getByRole("region", { name: "The count does not add up" }).getByRole("button", { name: "Add a rebuy" }).click();
   const sheet = page.getByRole("dialog", { name: "Who forgot a rebuy?" });
   await sheet.getByRole("button", { name: /^Jordan/ }).click();
   await expect(sheet).toHaveCount(0);
   expect((await stored(page)).buyIns).toHaveLength(4);
+});
+
+test("the host corrects, removes and puts back entries from the count", async ({ page }) => {
+  await openNight(page, { status: "settling" });
+  const allocation = async () => (await stored(page)).games[0].discrepancy_allocation ?? null;
+  const amounts = async () => (await stored(page)).buyIns.filter((entry: BuyIn) => entry.player_id === "2").map((entry: BuyIn) => entry.amount);
+  const counts = async () => (await stored(page)).cashOuts.map((row: CashOut) => row.amount);
+  // Offered even when the count adds up.
+  await page.getByRole("button", { name: "Add a rebuy" }).click();
+  await page.getByRole("dialog", { name: "Who forgot a rebuy?" }).getByRole("button", { name: /^Jordan/ }).click();
+  await page.getByRole("button", { name: "Split the $20" }).click();
+  await page.getByRole("button", { name: "Split it" }).click();
+  await expect.poll(allocation).not.toBeNull();
+
+  await page.getByRole("button", { name: /See log/ }).click();
+  const log = page.getByRole("dialog", { name: "Game log" });
+  await log.getByRole("button", { name: "Edit: Jordan rebought $20" }).click();
+  await log.getByRole("spinbutton").fill("10");
+  await log.getByRole("button", { name: "Save" }).click();
+  await expect.poll(amounts).toEqual([20, 10]);
+  expect(await allocation()).toBeNull();
+
+  await log.getByRole("button", { name: "Edit: Jordan rebought $10" }).click();
+  await log.getByRole("button", { name: "Remove" }).click();
+  await expect.poll(amounts).toEqual([20]);
+  await log.getByRole("button", { name: "Put back: Jordan rebought $10" }).click();
+  await expect.poll(amounts).toEqual([20, 10]);
+
+  await log.getByRole("button", { name: "Edit: Jordan rebought $10" }).click();
+  await log.getByRole("button", { name: "Remove" }).click();
+  await log.getByRole("button", { name: "Edit: Jordan bought in for $20" }).click();
+  await log.getByRole("button", { name: "Remove" }).click();
+  await expect(log.getByRole("alert")).toContainText("Jordan has chips counted");
+  expect(await amounts()).toEqual([20]);
+  expect(await counts()).toEqual([40, 30, 0, 10]);
+});
+
+test("a player only reads the log during the count", async ({ page }) => {
+  await openNight(page, { status: "settling", as: "Sam" });
+  await expect(page.getByRole("button", { name: "Add a rebuy" })).toHaveCount(0);
+  await page.getByRole("button", { name: /See log/ }).click();
+  const log = page.getByRole("dialog", { name: "Game log" });
+  await expect(log.getByRole("listitem")).toHaveCount(4);
+  await expect(log.getByRole("button", { name: /^(Edit|Put back)/ })).toHaveCount(0);
 });
 
 test("when the rest add up, a tap fills in $0 for the last person", async ({ page }) => {
@@ -340,12 +384,12 @@ test("a rebuy whose reply was lost does not swallow the next one", async ({ page
 test("a forgotten rebuy whose reply was lost does not swallow the next one", async ({ page }) => {
   await openNight(page, { status: "settling", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 50 } });
   const addTo = async (name: RegExp) => {
-    await page.getByRole("button", { name: "Add a rebuy" }).click();
+    await page.getByRole("region", { name: "The count does not add up" }).getByRole("button", { name: "Add a rebuy" }).click();
     const sheet = page.getByRole("dialog", { name: "Who forgot a rebuy?" });
     await sheet.getByRole("button", { name }).click();
     await expect(sheet).toHaveCount(0);
   };
-  await page.getByRole("button", { name: "Add a rebuy" }).waitFor();
+  await page.getByRole("region", { name: "The count does not add up" }).getByRole("button", { name: "Add a rebuy" }).waitFor();
   await loseNextReply(page);
   await addTo(/^Jordan/);
   await addTo(/^Jordan/);

@@ -615,6 +615,16 @@ function subscribeToGameLocal(
   };
 }
 
+/** The ledger is open while the game is active; during the count only its host may change it. */
+function requireEditableLedger(store: LocalStore, gameId: string): Game {
+  const game = store.games.find((item) => item.id === gameId);
+  if (game?.status !== "settling") return requireLocalGameStatus(store, gameId, "active");
+  const actorPlayerId = currentLocalPlayerId(store, gameId);
+  if (!store.players.some((player) => player.id === actorPlayerId && player.is_host)) {
+    throw new Error("Only the host can change entries during the count.");
+  }
+  return game;
+}
 async function addBuyInLocal(
   gameId: string,
   playerId: string,
@@ -624,7 +634,7 @@ async function addBuyInLocal(
   operationKey: string
 ): Promise<BuyIn> {
   const store = loadStore();
-  requireLocalGameStatus(store, gameId, "active");
+  const game = requireEditableLedger(store, gameId);
   const existing = store.buyIns.find(
     (buyIn) => buyIn.operation_key === operationKey
   );
@@ -672,6 +682,8 @@ async function addBuyInLocal(
     operation_key: operationKey,
   };
   store.buyIns.push(buyIn);
+  // A split agreed for the old difference no longer applies.
+  game.discrepancy_allocation = null;
   addLocalEvent(store, {
     gameId,
     eventType: "buy_in_added",
@@ -694,7 +706,7 @@ async function addBuyInLocal(
 async function removeBuyInLocal(buyInId: string, withdrawn = false): Promise<void> {
   const store = loadStore();
   const buyIn = store.buyIns.find((b) => b.id === buyInId);
-  if (buyIn) requireLocalGameStatus(store, buyIn.game_id, "active");
+  const game = buyIn ? requireEditableLedger(store, buyIn.game_id) : null;
   if (
     buyIn
     && (
@@ -704,8 +716,16 @@ async function removeBuyInLocal(buyInId: string, withdrawn = false): Promise<voi
   ) {
     throw new Error("Buy-ins involving a locked early cash-out cannot be changed.");
   }
-  if (buyIn) {
+  if (buyIn && game) {
     const player = store.players.find((item) => item.id === buyIn.player_id);
+    if (
+      game.status === "settling"
+      && !store.buyIns.some((other) => other.id !== buyIn.id && other.player_id === buyIn.player_id)
+      && store.cashOuts.some((item) => item.player_id === buyIn.player_id)
+    ) {
+      throw new Error(`${player?.name} has chips counted. Change the amount instead.`);
+    }
+    game.discrepancy_allocation = null;
     addLocalEvent(store, {
       gameId: buyIn.game_id,
       eventType: "buy_in_removed",
@@ -786,7 +806,7 @@ async function updateBuyInLocal(
 ): Promise<void> {
   const store = loadStore();
   const buyIn = store.buyIns.find((b) => b.id === buyInId);
-  if (buyIn) requireLocalGameStatus(store, buyIn.game_id, "active");
+  const game = buyIn ? requireEditableLedger(store, buyIn.game_id) : null;
   if (
     buyIn
     && (
@@ -796,7 +816,7 @@ async function updateBuyInLocal(
   ) {
     throw new Error("Buy-ins involving a locked early cash-out cannot be changed.");
   }
-  if (buyIn) {
+  if (buyIn && game) {
     const actorPlayerId = currentLocalPlayerId(store, buyIn.game_id);
     const actor = store.players.find((player) => player.id === actorPlayerId);
     if (!actor?.is_host) throw new Error("Only the host can correct a buy-in.");
@@ -805,6 +825,7 @@ async function updateBuyInLocal(
     buyIn.amount = round2(amount);
     buyIn.verified = true;
     buyIn.host_edit_operation_key = operationKey;
+    game.discrepancy_allocation = null;
     const player = store.players.find((item) => item.id === buyIn.player_id);
     addLocalEvent(store, {
       gameId: buyIn.game_id,

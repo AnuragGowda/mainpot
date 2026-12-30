@@ -6,7 +6,7 @@ import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
-import { addRebuyDuringCount, getGameSnapshot, saveDiscrepancyAllocation } from "@/lib/data";
+import { addRebuyDuringCount, getGameSnapshot, removeBuyIn, saveDiscrepancyAllocation, updateBuyIn } from "@/lib/data";
 import { formatMoney, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { randomUUID } from "@/lib/session";
@@ -17,7 +17,6 @@ import CashOutEntry, { type CashOutEntryHandle, type CashOutEntryProps } from ".
 import FundingNotes from "./FundingNotes";
 
 const NO_DECLINED: ReadonlySet<string> = new Set<string>();
-const readOnly = async () => {};
 
 export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, headingRef, expiryNotice, onSaveCashOut, onKeepPlaying, keepingPlaying, entryRef, onRefresh, onSeePays, onChooseWho }: {
   snapshot: GameSnapshot;
@@ -123,6 +122,13 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
     await onRefresh?.();
   }, "Failed to save the split.");
 
+  /** A log correction. Counts still being typed are saved first, as for a rebuy. */
+  async function correct(write: () => Promise<void>) {
+    if (await entryRef.current?.flush() === false) throw new Error("Save the counts first, then try again.");
+    await write();
+    await onRefresh?.();
+  }
+
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
       <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
@@ -135,10 +141,20 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
 
       <div ref={list} data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
         <CashOutEntry ref={entryRef} snapshot={snapshot} currentPlayerId={currentPlayerId} isHost={isHost} onSaveCashOut={onSaveCashOut} />
-        <RoomSectionBoundary key={game.id} gameId={game.id} name="Activity" onRetry={onRefresh}>
-          <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Someone forgot a rebuy?" open={sheet === "log"}
-            onOpen={() => setSheet("log")} onClose={() => setSheet(null)} isHost={false} onEdit={readOnly} onRemove={readOnly} onRestored={readOnly} />
-        </RoomSectionBoundary>
+        <div className="flex flex-wrap items-center gap-x-4">
+          <div className="min-w-0 flex-1 basis-60">
+            <RoomSectionBoundary key={game.id} gameId={game.id} name="Activity" onRetry={onRefresh}>
+              <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Someone forgot a rebuy?" open={sheet === "log"}
+                onOpen={() => setSheet("log")} onClose={() => setSheet(null)} isHost={isHost}
+                onEdit={(id, amount, key) => correct(() => updateBuyIn(id, amount, key))}
+                onRemove={(id) => correct(() => removeBuyIn(id))} onRestored={async () => { await onRefresh?.(); }} />
+            </RoomSectionBoundary>
+          </div>
+          {isHost ? (
+            <button type="button" onClick={() => setSheet("rebuy")}
+              className="min-h-11 font-semibold text-(--ante-accent) underline underline-offset-3 focus-visible:outline-2">Add a rebuy</button>
+          ) : null}
+        </div>
         <div className="mt-3 space-y-3 empty:hidden">
           <FundingNotes snapshot={snapshot} />
           {expiryNotice}

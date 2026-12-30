@@ -177,8 +177,33 @@ async function run() {
   assert((await status(forgot.gameId)).status === "settling", "the count goes on");
   assert(JSON.stringify(await counts(forgot.gameId)) === JSON.stringify(typed), "typed counts stay");
   assert(await events(forgot.gameId, "buy_in_added") >= 1, "it appears in the log");
+
+  // The log stays open to the host during the count.
+  const [rebought] = await ok(admin.from("buy_ins").select("id").eq("game_id", forgot.gameId).eq("operation_key", key));
+  const [opening] = await ok(admin.from("buy_ins").select("id").eq("game_id", forgot.gameId).eq("player_id", forgot.hostId));
+  const split = () => ok(host.rpc("save_discrepancy_allocation_guarded", { input_game_id: forgot.gameId, input_allocation: { method: "proportional", amount: 0, player_ids: [], player_allocations: [] } }));
+  const cleared = async () => (await status(forgot.gameId)).discrepancy_allocation === null;
+  const correct = (client: SupabaseClient, id: string) => client.rpc("correct_buy_in_as_host", { input_buy_in_id: id, input_amount: 15, input_operation_key: randomUUID() });
+  const act = (client: SupabaseClient, id: string, action: string) => client.rpc("apply_host_buy_in_action", { input_buy_in_id: id, input_action: action });
+  const putBack = (client: SupabaseClient) => client.rpc("create_buy_in_idempotent", { input_game_id: forgot.gameId, input_player_id: forgot.guestId, input_amount: 20, input_type: "rebuy", input_fronted_by_player_id: null, input_operation_key: randomUUID() });
+  for (const client of [guest, outsider, anonymous]) {
+    for (const call of [correct(client, rebought.id), act(client, rebought.id, "remove"), putBack(client)]) assert((await call).error, "only the host can change the log");
+  }
+  await split();
+  await ok(correct(host, rebought.id));
+  assert(await cleared(), "a correction clears the split");
+  assert((await act(host, opening.id, "remove")).error, "a counted player keeps their only buy-in");
+  await split();
+  await ok(act(host, rebought.id, "remove"));
+  assert(await entries() === before && await cleared(), "a removal clears the split");
+  await split();
+  await ok(putBack(host));
+  assert(await entries() === before + 1 && await cleared(), "a removed entry can be put back");
+  assert(JSON.stringify(await counts(forgot.gameId)) === JSON.stringify(typed), "typed counts stay through corrections");
+
   await ok(finalize(forgot.gameId));
   assert((await rebuy(host, forgot.guestId)).error && await entries() === before + 1, "a locked result refuses it");
-  console.log("✓ only the host can add a forgotten rebuy during the count, and a locked result refuses it");
+  for (const call of [correct(host, opening.id), act(host, opening.id, "remove"), putBack(host)]) assert((await call).error, "a finished game refuses changes");
+  console.log("✓ only the host can add, correct or remove entries during the count, and a locked result refuses it");
 }
 try { await run(); } finally { for (const id of games) await admin.from("games").delete().eq("id", id); for (const id of users) await admin.auth.admin.deleteUser(id); }
