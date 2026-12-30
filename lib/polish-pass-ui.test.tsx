@@ -8,6 +8,8 @@ const mockIdentity = vi.hoisted(() => ({
   resolved: true,
 }));
 
+const mockSettled = vi.hoisted(() => new Set<string>());
+
 vi.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ toast: vi.fn(), clearSuccess: vi.fn() }),
 }));
@@ -20,7 +22,7 @@ vi.mock("@/lib/use-settlement-payment-status", () => ({
   canReadPaymentStatuses: () => true,
   useSettlementPaymentStatus: () => ({
     phase: "known",
-    settledKeys: new Set<string>(),
+    settledKeys: mockSettled,
     canMutate: true,
     retry: vi.fn(),
   }),
@@ -40,7 +42,6 @@ import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
 import HeroGameDemo from "../components/HeroGameDemo";
 import { evaluateHeroDemo, HERO_DEMO_INITIAL_CHIPS } from "./settlement-example";
 import PlayerSettlementSummary from "../components/Settlement/PlayerSettlementSummary";
-import ReconciliationBar from "../components/Settlement/ReconciliationBar";
 import SettlementScreen from "../components/Settlement/SettlementScreen";
 
 function buildSnapshot(status: "active" | "settling" | "ended"): GameSnapshot {
@@ -180,26 +181,29 @@ describe("Polish pass UI contracts", () => {
     expect(html).not.toContain("Payment calculation");
   });
 
-  it("renders post-game 1-5 feedback as a quiet compact row last on the page, saves from a score button without a comment form, uses display title, and hides guest expiry on local tables", () => {
-    const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
+  it("asks for a 1-5 rating only once the viewer's payments are done, and hides guest expiry on local tables", () => {
+    const owing = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
+    expect(owing).not.toContain("How easy was Mainpot tonight?");
+    expect(owing).toContain("Play again");
+    expect(owing).not.toContain("Guest room access ends");
 
-    expect(endedHtml).toContain("How easy was Mainpot to use?");
-    expect(endedHtml).toContain("1 difficult · 5 easy");
-    expect(endedHtml).not.toContain("How did game night go?");
-    expect(endedHtml).not.toContain("one tap");
-    expect(endedHtml).not.toContain("border-dashed");
-    expect(endedHtml.indexOf("Start another table")).toBeLessThan(endedHtml.indexOf("How easy was Mainpot to use?"));
-    expect(endedHtml).toContain('role="group" aria-label="Ease of use score"');
-    expect(endedHtml).toContain('aria-label="1 of 5: difficult"');
-    expect(endedHtml).toContain('aria-label="5 of 5: easy"');
-    expect(endedHtml).not.toContain("feedback-confusing");
-    expect(endedHtml).not.toContain("Send feedback");
-    expect(endedHtml).not.toContain("<textarea");
-    expect(endedHtml).not.toContain("Guest room access ends");
-    expect(endedHtml).toContain("app-display-title");
+    mockSettled.add("min:p-guest:p-host:10.00");
+    try {
+      const paid = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
+      expect(paid).toContain("You’re all settled");
+      expect(paid).toContain("How easy was Mainpot tonight?");
+      expect(paid).toContain("1 is hard, 5 is easy");
+      expect(paid).toContain('role="group" aria-label="Ease of use score"');
+      expect(paid).toContain('aria-label="1 of 5: hard"');
+      expect(paid).toContain('aria-label="5 of 5: easy"');
+      expect(paid).not.toContain("<textarea");
+      expect(paid.indexOf("How easy was Mainpot tonight?")).toBeLessThan(paid.indexOf("Play again"));
+    } finally {
+      mockSettled.clear();
+    }
 
     const settlingHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("settling")} />);
-    expect(settlingHtml).toContain("app-display-title");
+    expect(settlingHtml).toContain("Count the chips");
     expect(settlingHtml).not.toContain("Guest room access ends");
   });
 
@@ -215,22 +219,23 @@ describe("Polish pass UI contracts", () => {
     };
 
     const oweHtml = renderToStaticMarkup(
-      <PlayerSettlementSummary payments={[oweTransfer]} gameId="g1" currentPlayerId="p-sam" finalNet={-24.5} paymentStatus={known} />,
+      <PlayerSettlementSummary payments={[oweTransfer]} gameId="g1" currentPlayerId="p-sam" boughtIn={40} finalNet={-24.5} paymentStatus={known} />,
     );
     expect(oweHtml).toContain("You owe $24.50");
+    expect(oweHtml).toContain("I paid <bdi>Riley</bdi>");
     expect(oweHtml).not.toContain("Your payments");
     expect(oweHtml).not.toContain("Your net result");
 
     const owedHtml = renderToStaticMarkup(
-      <PlayerSettlementSummary payments={[owedTransfer]} gameId="g1" currentPlayerId="p-sam" finalNet={31} paymentStatus={known} />,
+      <PlayerSettlementSummary payments={[owedTransfer]} gameId="g1" currentPlayerId="p-sam" boughtIn={40} finalNet={31} paymentStatus={known} />,
     );
-    expect(owedHtml).toContain("You&#x27;re owed $31.00");
+    expect(owedHtml).toContain("You’re owed $31");
     expect(owedHtml).not.toContain("Your net result");
 
     const zeroHtml = renderToStaticMarkup(
-      <PlayerSettlementSummary payments={[]} gameId="g1" currentPlayerId="p-sam" finalNet={0} paymentStatus={known} />,
+      <PlayerSettlementSummary payments={[]} gameId="g1" currentPlayerId="p-sam" boughtIn={40} finalNet={0} paymentStatus={known} />,
     );
-    expect(zeroHtml).toContain("You&#x27;re square");
+    expect(zeroHtml).toContain("You’re all settled");
     expect(zeroHtml).not.toContain("Your net result");
 
     const paidOweHtml = renderToStaticMarkup(
@@ -238,11 +243,13 @@ describe("Polish pass UI contracts", () => {
         payments={[oweTransfer]}
         gameId="g1"
         currentPlayerId="p-sam"
+        boughtIn={40}
         finalNet={-24.5}
         paymentStatus={{ ...known, settledKeys: new Set(["min:p-sam:p-riley:24.50"]) }}
       />,
     );
-    expect(paidOweHtml).toContain("You&#x27;re square");
+    expect(paidOweHtml).toContain("You’re all settled");
+    expect(paidOweHtml).toContain("✓ ");
     expect(paidOweHtml).toContain("Your net result:");
     expect(paidOweHtml).toContain("-$24.50");
 
@@ -251,11 +258,12 @@ describe("Polish pass UI contracts", () => {
         payments={[oweTransfer, owedTransfer]}
         gameId="g1"
         currentPlayerId="p-sam"
+        boughtIn={40}
         finalNet={6.5}
         paymentStatus={known}
       />,
     );
-    expect(bothWaysHtml).toContain("You owe $24.50 · You&#x27;re owed $31.00");
+    expect(bothWaysHtml).toContain("You owe $24.50 · You’re owed $31");
     expect(bothWaysHtml).toContain("Your net result:");
     expect(bothWaysHtml).toContain("+$6.50");
   });
@@ -278,46 +286,29 @@ describe("Polish pass UI contracts", () => {
       expect(unseatedHtml).toContain("Settlement locked");
       expect(unseatedHtml).toContain("You weren&#x27;t seated at this table");
       expect(unseatedHtml).not.toContain("You owe");
-      expect(unseatedHtml).not.toContain("You&#x27;re owed");
-      expect(unseatedHtml).not.toContain("You&#x27;re square");
+      expect(unseatedHtml).not.toContain("You’re owed");
+      expect(unseatedHtml).not.toContain("You’re all settled");
     } finally {
       mockIdentity.sessionId = previousSession;
       mockIdentity.resolved = previousResolved;
     }
   });
 
-  it("marks short and over cash-out differences in plain words and renders a readable game card on ended screens", () => {
-    const shortHtml = renderToStaticMarkup(
-      <ReconciliationBar totalBoughtIn={200} totalCashedOut={195} difference={5} balanced={false} cashOutCount={4} playerCount={4} />,
-    );
-    expect(shortHtml.replace(/<[^>]+>/g, "")).toContain("$5.00 short in cash-outs");
-    expect(shortHtml).not.toContain("<svg");
-
-    const overHtml = renderToStaticMarkup(
-      <ReconciliationBar totalBoughtIn={200} totalCashedOut={205} difference={-5} balanced={false} cashOutCount={4} playerCount={4} />,
-    );
-    expect(overHtml.replace(/<[^>]+>/g, "")).toContain("$5.00 over in cash-outs");
-    expect(overHtml).not.toContain("<svg");
+  it("says what is left to count and links the game card as plain text", () => {
+    const counting = (chips: number) => {
+      const snapshot = buildSnapshot("settling");
+      snapshot.cashOuts[0] = { ...snapshot.cashOuts[0], amount: chips };
+      return renderToStaticMarkup(<SettlementScreen snapshot={snapshot} />);
+    };
+    expect(counting(25)).toContain("$5 left to count");
+    expect(counting(25)).toContain("Resolve $5 difference");
+    expect(counting(35)).toContain("$5 too much, check the counts");
+    expect(counting(30)).toContain("All $60 counted");
+    expect(counting(30)).toContain("See who pays");
 
     const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
-    expect(endedHtml).not.toContain("w-[30px]");
-    expect(endedHtml).toContain("w-[min(100%,88px)]");
-    expect(endedHtml).toContain("No names. Amounts off until you turn them on.");
-    expect(endedHtml).not.toContain("Amounts and names stay hidden");
-  });
-
-  it("states the cash-out gap once, without a Difference row, and still says when totals match", () => {
-    const short = renderToStaticMarkup(
-      <ReconciliationBar totalBoughtIn={200} totalCashedOut={195} difference={5} balanced={false} cashOutCount={4} playerCount={4} />,
-    );
-    expect(short).not.toContain("Difference</dt>");
-    expect(short.replace(/<[^>]+>/g, "").match(/\$5\.00/g)).toHaveLength(1);
-
-    const even = renderToStaticMarkup(
-      <ReconciliationBar totalBoughtIn={200} totalCashedOut={200} difference={0} balanced cashOutCount={4} playerCount={4} />,
-    );
-    expect(even).toContain("Totals match");
-    expect(even).not.toContain("Difference</dt>");
+    expect(endedHtml).toContain(">Game card</button>");
+    expect(endedHtml).not.toContain("No names. Amounts off until you turn them on.");
   });
 
   it("offers Copy amount only on payments the viewer owes", () => {
@@ -330,6 +321,7 @@ describe("Polish pass UI contracts", () => {
         ]}
         gameId="g1"
         currentPlayerId="p-sam"
+        boughtIn={40}
         paymentStatus={known}
       />,
     );
@@ -349,7 +341,7 @@ describe("Polish pass UI contracts", () => {
       { phase: "known" as const, settledKeys: sent, canMutate: true },
     ]) {
       const html = renderToStaticMarkup(
-        <PlayerSettlementSummary payments={payments} gameId="g1" currentPlayerId="p-sam" paymentStatus={{ ...status, retry: vi.fn() }} />,
+        <PlayerSettlementSummary payments={payments} gameId="g1" currentPlayerId="p-sam" boughtIn={40} paymentStatus={{ ...status, retry: vi.fn() }} />,
       );
       expect(html).toContain("$13.50");
       expect(html).not.toContain("Copy amount");
@@ -363,7 +355,7 @@ describe("Polish pass UI contracts", () => {
       mockIdentity.sessionId = "unseated-viewer";
       mockIdentity.resolved = true;
       const html = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
-      expect(html).not.toContain("How easy was Mainpot to use?");
+      expect(html).not.toContain("How easy was Mainpot tonight?");
       expect(html).not.toContain("Ease of use score");
     } finally {
       mockIdentity.sessionId = previousSession;
@@ -475,6 +467,7 @@ describe("Polish pass UI contracts", () => {
         payments={[]}
         gameId="game-1"
         currentPlayerId="p-host"
+        boughtIn={40}
         finalNet={0}
         paymentStatus={{ phase: "loading", settledKeys: new Set(), canMutate: false, retry: vi.fn() }}
       />,
@@ -488,12 +481,12 @@ describe("Polish pass UI contracts", () => {
         payments={[]}
         gameId="game-1"
         currentPlayerId="p-host"
+        boughtIn={40}
         finalNet={0}
         paymentStatus={{ phase: "known", settledKeys: new Set(), canMutate: true, retry: vi.fn() }}
       />,
     );
     expect(knownHtml.match(/role="status"/g)).toHaveLength(1);
-    expect(knownHtml).toContain("No payment needed.");
-    expect(knownHtml).toContain("You&#x27;re square");
+    expect(knownHtml).toContain("You’re all settled");
   });
 });

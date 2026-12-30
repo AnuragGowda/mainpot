@@ -5,7 +5,7 @@
 }
 
 .cashOutField {
-  flex: 0 1 16ch;
+  flex: 0 1 8.5rem;
   max-width: 100%;
 }
 
@@ -59,11 +59,6 @@ div:has(> .moneyInput) > span {
 .moneyInput::-webkit-outer-spin-button {
   appearance: none;
   margin: 0;
-}
-
-.reconciliation {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr));
 }
 
 .entryFooter {

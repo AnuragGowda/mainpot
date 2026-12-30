@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatMoney } from "@/lib/format";
 import {
   buildVenmoPaymentUrl,
   buildZellePaymentText,
@@ -22,8 +22,6 @@ import type { EarlyCashOut } from "@/lib/types";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import { paymentRecordStatus } from "./SettlementReviewPayments";
-
-export const markSentInstruction = "After a payment is made outside Mainpot, mark it as sent. Uncheck it to undo.";
 
 export interface TransferListProps {
   transfers: Transfer[];
@@ -142,6 +140,10 @@ function PaymentDetailsDialog({ details, onClose }: { details: PaymentDetails; o
   );
 }
 
+export const markSentInstruction = "After a payment is made outside Mainpot, mark it as sent. Uncheck it to undo.";
+
+const quietAction = "min-h-11 rounded-md px-2 text-sm font-semibold text-gray-600 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2";
+
 export default function TransferList({
   transfers,
   emptyMessage = "No transfers needed — everyone is square.",
@@ -200,20 +202,38 @@ export default function TransferList({
     if (document.activeElement === document.body) button.focus({ preventScroll: true });
   }
 
+  async function toggle(transfer: Transfer, settled: boolean) {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      if (mode === "early_exit") {
+        if (!earlyCashOut) throw new Error("This early cash-out cannot be identified.");
+        await setEarlyCashOutPaymentStatus(earlyCashOut, transfer, !settled);
+      } else {
+        await setSettlementPaymentStatus(gameId, mode, transfer, !settled);
+      }
+      activePaymentStatus.retry();
+      toast(settled ? "Payment reopened" : "Payment marked sent", "success");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not update payment.", "error");
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+
   if (!transfers.length) return <p className="text-sm text-gray-500">{emptyMessage}</p>;
 
   return (
     <>
-      <ul className={actionsEnabled ? "divide-y divide-gray-200 border-y border-gray-200" : "divide-y divide-gray-100 rounded-xl border border-(--ante-border) bg-(--ante-surface) px-4"}>
+      <ul className={personalSettlement ? "" : actionsEnabled ? "divide-y divide-gray-200 border-y border-gray-200" : "divide-y divide-gray-100 rounded-xl border border-(--ante-border) bg-(--ante-surface) px-4"}>
         {transfers.map((transfer) => {
           const key = settlementPaymentKey(mode, transfer);
           const settled = settledKeys.has(key);
           const involvesPlayer = isPlayerInTransfer(transfer, currentPlayerId);
           const canManage = actionsEnabled && activePaymentStatus.canMutate && (isHost || involvesPlayer) && !(inLedger && involvesPlayer);
           const sender = transfer.fromPlayerId === currentPlayerId;
-          const recipient = transfer.toPlayerId === currentPlayerId;
-          const hasPersonalDirection = personalSettlement && involvesPlayer
-            && Boolean(transfer.fromPlayerId && transfer.toPlayerId && transfer.fromPlayerId !== transfer.toPlayerId);
           const canUsePaymentShortcut = actionsEnabled && activePaymentStatus.canMutate && (isHost || sender) && !(inLedger && sender);
           const handles = transfer.toPlayerId ? paymentHandles.get(transfer.toPlayerId) : undefined;
           const venmoUrl = canUsePaymentShortcut && handles?.venmo
@@ -222,83 +242,77 @@ export default function TransferList({
           const zelleText = canUsePaymentShortcut && handles?.zelle
             ? buildZellePaymentText(handles.zelle, transfer.amount)
             : null;
-          const statusLabel = settled && (inLedger || personalSettlement)
-            ? "Marked sent"
-            : hasPersonalDirection && recipient ? "Record payment" : "Mark sent";
-          const statusControl = canManage ? (
-            <label
-              className={`flex min-h-11 max-w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait ${personalSettlement ? "min-w-11 py-[6px]" : ""}`}
-              title={settled ? "Reopen payment" : statusLabel}
-            >
-              <input
-                type="checkbox"
-                checked={settled}
-                aria-disabled={saving || undefined}
-                aria-label={`${statusLabel}: ${formatCurrency(transfer.amount)} from ${transfer.from} to ${transfer.to}${mode === "early_exit" ? ", early cash-out" : ""}`}
-                onChange={async () => {
-                  if (busy.current) return;
-                  busy.current = true;
-                  setSaving(true);
-                  try {
-                    if (mode === "early_exit") {
-                      if (!earlyCashOut) throw new Error("This early cash-out cannot be identified.");
-                      await setEarlyCashOutPaymentStatus(earlyCashOut, transfer, !settled);
-                    } else {
-                      await setSettlementPaymentStatus(gameId, mode, transfer, !settled);
-                    }
-                    activePaymentStatus.retry();
-                    toast(settled ? "Payment reopened" : "Payment marked sent", "success");
-                  } catch (error) {
-                    toast(error instanceof Error ? error.message : "Could not update payment.", "error");
-                  } finally {
-                    busy.current = false;
-                    setSaving(false);
-                  }
-                }}
-                className="peer sr-only"
-              />
-              <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded border border-(--ante-field-border) bg-(--ante-surface) text-transparent peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white">
-                <Check aria-hidden size={14} strokeWidth={3} />
-              </span>
-              <span>{statusLabel}</span>
-            </label>
-          ) : actionsEnabled ? (
-            <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-gray-700">
-              <span className="font-medium">{paymentRecordStatus(activePaymentStatus, key)}</span>
-              {inLedger && involvesPlayer ? <span><span aria-hidden="true">· </span><span>Your payment</span></span> : null}
-            </span>
+          const statusLabel = settled && inLedger ? "Marked sent" : "Mark sent";
+          const shortcuts = canUsePaymentShortcut && (venmoUrl || zelleText) ? (
+            <button type="button" aria-label={`Payment details for ${transfer.to}, ${formatCurrency(transfer.amount)}`} onClick={() => setPaymentDetails({ recipient: transfer.to, amount: transfer.amount, venmoUrl, zelleText })} className={quietAction}>
+              Payment details
+            </button>
           ) : null;
-          let direction = <><bdi>{transfer.from}</bdi> pays <bdi>{transfer.to}</bdi></>;
+
           if (personalSettlement) {
-            direction = hasPersonalDirection && !settled && !saving && canManage && activePaymentStatus.phase === "known"
-              ? sender ? <>You owe <bdi>{transfer.to}</bdi></> : <><bdi>{transfer.from}</bdi> owes you</>
-              : <><bdi>{transfer.from}</bdi> to <bdi>{transfer.to}</bdi></>;
-          }
-          return (
-            <li key={key} className={personalSettlement
-              ? "flex flex-wrap items-center justify-between gap-x-[12px] gap-y-1 py-2"
-              : "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"}>
-              <div className={personalSettlement
-                ? "min-w-0 flex-[1_1_8rem] space-y-0.5 text-base text-gray-950"
-                : "flex min-w-0 flex-[1_1_14rem] flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-base text-gray-900"}>
-                <span className={`min-w-0 font-medium ${personalSettlement ? "block wrap-break-word" : "wrap-anywhere"}`}>{actionsEnabled ? direction : <><bdi>{transfer.from}</bdi> → <bdi>{transfer.to}</bdi></>}</span>
-                {canUsePaymentShortcut && hasPersonalDirection && sender && !settled ? (
-                  <div className="flex flex-wrap items-center gap-x-1">
-                    <span className="min-w-0 max-w-full text-lg font-semibold tabular-nums wrap-anywhere">{formatCurrency(transfer.amount)}</span>
-                    <button type="button" aria-label={`Copy amount: ${formatCurrency(transfer.amount)} to ${transfer.to}`} onClick={(event) => void copyAmount(transfer.amount.toFixed(2), event.currentTarget)} className="min-h-11 rounded-md px-2 text-sm text-gray-700 underline underline-offset-2 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">
-                      Copy amount
-                    </button>
+            const other = <bdi>{sender ? transfer.to : transfer.from}</bdi>;
+            const done = settled && activePaymentStatus.phase === "known";
+            return (
+              <li key={key} className="border-t border-(--ante-border) py-4 wrap-anywhere">
+                {done ? (
+                  <div className="flex flex-wrap items-center justify-between gap-x-3">
+                    <span className="font-medium text-gray-600">✓ {sender ? <>Paid {other}</> : <>{other} paid you</>} {formatMoney(transfer.amount)}</span>
+                    {canManage ? (
+                      <button type="button" aria-disabled={saving || undefined} aria-label={`Undo: ${formatMoney(transfer.amount)} from ${transfer.from} to ${transfer.to}`}
+                        onClick={() => void toggle(transfer, settled)} className={quietAction}>Undo</button>
+                    ) : null}
                   </div>
                 ) : (
-                  <span className={`min-w-0 max-w-full font-semibold tabular-nums wrap-anywhere ${personalSettlement ? "block text-lg" : ""}`}>{formatCurrency(transfer.amount)}</span>
+                  <>
+                    <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 text-xl font-semibold">
+                      <span>{other}</span>
+                      <span className="tabular-nums">{formatMoney(transfer.amount)}</span>
+                    </div>
+                    {canManage ? (
+                      <Button fullWidth className="h-auto! min-h-[52px] py-2" aria-disabled={saving || undefined} onClick={() => void toggle(transfer, settled)}>
+                        {sender ? <span>I paid {other}</span> : <span>{other} paid me</span>}
+                      </Button>
+                    ) : (
+                      <p className="text-sm text-gray-600">{paymentRecordStatus(activePaymentStatus, key)}</p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-x-2 empty:hidden">
+                      {canUsePaymentShortcut && sender ? (
+                        <button type="button" aria-label={`Copy amount: ${formatCurrency(transfer.amount)} to ${transfer.to}`} onClick={(event) => void copyAmount(transfer.amount.toFixed(2), event.currentTarget)} className={quietAction}>
+                          Copy amount
+                        </button>
+                      ) : null}
+                      {shortcuts}
+                    </div>
+                  </>
                 )}
+              </li>
+            );
+          }
+
+          return (
+            <li key={key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+              <div className="flex min-w-0 flex-[1_1_14rem] flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-base text-gray-900">
+                <span className="min-w-0 font-medium wrap-anywhere"><bdi>{transfer.from}</bdi> {actionsEnabled ? "pays" : "→"} <bdi>{transfer.to}</bdi></span>
+                <span className="min-w-0 max-w-full font-semibold tabular-nums wrap-anywhere">{formatCurrency(transfer.amount)}</span>
               </div>
-              {statusControl}
-              {canUsePaymentShortcut && (venmoUrl || zelleText) ? (
-                <button type="button" aria-label={`Payment details for ${transfer.to}, ${formatCurrency(transfer.amount)}`} onClick={() => setPaymentDetails({ recipient: transfer.to, amount: transfer.amount, venmoUrl, zelleText })} className="min-h-11 rounded-md px-2 text-sm text-gray-700 underline underline-offset-2 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2">
-                  Payment details
-                </button>
+              {canManage ? (
+                <label className="flex min-h-11 max-w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium text-gray-950 hover:bg-gray-100 focus-within:outline-2 focus-within:outline-offset-2 has-[[aria-disabled=true]]:cursor-wait"
+                  title={settled ? "Reopen payment" : statusLabel}>
+                  <input type="checkbox" checked={settled} aria-disabled={saving || undefined}
+                    aria-label={`${statusLabel}: ${formatCurrency(transfer.amount)} from ${transfer.from} to ${transfer.to}${mode === "early_exit" ? ", early cash-out" : ""}`}
+                    onChange={() => void toggle(transfer, settled)} className="peer sr-only" />
+                  <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded border border-(--ante-field-border) bg-(--ante-surface) text-transparent peer-checked:border-gray-950 peer-checked:bg-gray-950 peer-checked:text-white">
+                    <Check aria-hidden size={14} strokeWidth={3} />
+                  </span>
+                  <span>{statusLabel}</span>
+                </label>
+              ) : actionsEnabled ? (
+                <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-gray-700">
+                  <span className="font-medium">{paymentRecordStatus(activePaymentStatus, key)}</span>
+                  {inLedger && involvesPlayer ? <span><span aria-hidden="true">· </span><span>Your payment</span></span> : null}
+                </span>
               ) : null}
+              {shortcuts}
             </li>
           );
         })}

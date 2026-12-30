@@ -11,13 +11,11 @@ import Card from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
 import { deriveRecapData } from "@/lib/recap";
-import { privateRecapShare } from "@/lib/recap-session";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import { buildSummaryText } from "@/lib/summary";
 import type { DiscrepancyAllocation, PlayerNet, Transfer } from "@/lib/settlement";
 import type { Game, GameSnapshot } from "@/lib/types";
 import GameRecapDialog from "./GameRecapDialog";
-import RecapStoryCard from "./RecapStoryCard";
 
 export interface SettlementSummaryProps {
   snapshot: GameSnapshot;
@@ -141,34 +139,9 @@ function SettlementSummaryContents({
             ref={recapTriggerRef}
             type="button"
             onClick={() => setShowGameRecap(true)}
-            aria-label="Customize and share your game card"
-            className="group flex w-full flex-col items-center gap-4 rounded-xl border border-(--ante-border) bg-(--ante-surface) p-4 text-center transition hover:border-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 sm:flex-row sm:items-center sm:gap-6 sm:p-5 sm:text-left"
+            className="min-h-11 rounded-md font-semibold text-(--ante-accent) underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            <span
-              aria-hidden
-              className="block w-[min(100%,88px)] shrink-0 overflow-hidden rounded-[12px] border border-(--ante-border) shadow-sm sm:w-[164px]"
-            >
-              <RecapStoryCard
-                data={recapData}
-                privacy={privateRecapShare}
-                mode="summary"
-                featuredPlayerId={featuredPlayer?.id}
-                sharePreview
-                decorative
-              />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col items-center gap-1.5 sm:items-start">
-              <span className="app-display-title text-[1.25rem] leading-tight tracking-[-0.025em]">
-                Game card
-              </span>
-              <span className="max-w-sm text-sm leading-5 text-gray-600">
-                No names. Amounts off until you turn them on.
-              </span>
-              <span className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gray-950 underline decoration-(--ante-border) underline-offset-4 group-hover:decoration-gray-950">
-                Customize &amp; share
-                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-gray-600 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </span>
+            Game card
           </button>
         </section>
         {showGameRecap ? <GameRecapDialog snapshot={snapshot} nets={nets} transfers={recapTransfers} featuredPlayerId={featuredPlayer?.id} triggerRef={recapTriggerRef} onClose={() => setShowGameRecap(false)} /> : null}

@@ -58,50 +58,46 @@ export default function GameRating({ gameId }: { gameId: string }) {
   if (dismissed) return null;
 
   return (
-    <section aria-label="Feedback" className="mt-8 border-t border-(--ante-border) pt-4 wrap-break-word">
+    <section aria-label="Feedback" className="mt-5 border-t border-(--ante-border) pt-4 wrap-break-word">
       {sent ? (
-        <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
-          Thanks for the rating.
-          <Link href="/feedback" className="inline-flex min-h-11 items-center font-semibold text-gray-950 underline underline-offset-4">
+        <p role="status" className="flex flex-wrap items-center gap-x-3 font-semibold">
+          Thanks!
+          <Link href="/feedback" className="inline-flex min-h-11 items-center text-gray-600 underline underline-offset-4">
             Tell us more
           </Link>
         </p>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div>
-            <h2 className="text-sm font-medium text-gray-600">
-              How easy was Mainpot to use?
-            </h2>
-            <p className="text-xs text-gray-600">
-              <span role="status">{saving ? "Saving your rating…" : ""}</span>
-              {saving ? null : "1 difficult · 5 easy"}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Ease of use score">
-              {[1, 2, 3, 4, 5].map((score) => (
-                <button
-                  key={score}
-                  type="button"
-                  onClick={() => void saveScore(score)}
-                  aria-disabled={saving || undefined}
-                  aria-label={`${score} of 5${score === 1 ? ": difficult" : score === 5 ? ": easy" : ""}`}
-                  className="grid h-11 w-11 place-items-center rounded-lg border border-(--ante-border) bg-(--ante-surface) text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50"
-                >
-                  {score}
-                </button>
-              ))}
-            </div>
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="font-semibold">How easy was Mainpot tonight?</h2>
             <button
               type="button"
               onClick={dismiss}
               aria-label="Dismiss feedback prompt"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
+              className="-mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-2"
             >
               <X aria-hidden size={16} />
             </button>
           </div>
-        </div>
+          <p className="text-gray-600">
+            <span role="status">{saving ? "Saving your rating…" : ""}</span>
+            {saving ? null : "1 is hard, 5 is easy"}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Ease of use score">
+            {[1, 2, 3, 4, 5].map((score) => (
+              <button
+                key={score}
+                type="button"
+                onClick={() => void saveScore(score)}
+                aria-disabled={saving || undefined}
+                aria-label={`${score} of 5${score === 1 ? ": hard" : score === 5 ? ": easy" : ""}`}
+                className="min-h-[50px] min-w-11 flex-1 rounded-lg bg-(--ante-soft) font-semibold hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-(--ante-accent) aria-disabled:cursor-wait aria-disabled:opacity-50"
+              >
+                {score}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </section>
   );

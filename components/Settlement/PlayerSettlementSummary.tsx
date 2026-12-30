@@ -1,7 +1,6 @@
 "use client";
 
-import Card from "@/components/ui/Card";
-import { formatCurrency, formatSignedNet, round2 } from "@/lib/format";
+import { formatMoney, formatSignedNet, round2 } from "@/lib/format";
 import { getPlayerPaymentTransfers, sumUnsettledPayments } from "@/lib/settlement";
 import type { SettlementPaymentTransfer } from "@/lib/settlement";
 import { settlementPaymentKey } from "@/lib/payments";
@@ -13,6 +12,9 @@ export interface PlayerSettlementSummaryProps {
   payments: SettlementPaymentTransfer[];
   gameId: string;
   currentPlayerId: string;
+  boughtIn: number;
+  /** Final chips, once entered. */
+  finishedWith?: number;
   beforeDiscrepancyNet?: number;
   finalNet?: number;
   paymentStatus: SettlementPaymentStatusState;
@@ -49,9 +51,9 @@ function PaymentGroups({ payments, gameId, currentPlayerId, paymentStatus, showL
       .filter(({ payments: items }) => items.length > 0),
   ];
   return grouped.map(({ key, mode, payments: items }) => (
-    <div key={key} className="mt-3 first:mt-0">
+    <div key={key}>
       {showLabels ? (
-        <p className="mb-2 text-sm font-semibold text-gray-700">
+        <p className="mb-1 text-sm font-semibold text-gray-600">
           {paymentLabel(items[0])}
         </p>
       ) : null}
@@ -74,6 +76,8 @@ export default function PlayerSettlementSummary({
   payments,
   gameId,
   currentPlayerId,
+  boughtIn,
+  finishedWith,
   beforeDiscrepancyNet,
   finalNet,
   paymentStatus,
@@ -84,9 +88,6 @@ export default function PlayerSettlementSummary({
   const { outgoing, incoming } = getPlayerPaymentTransfers(payments, currentPlayerId);
   const personalPayments = [...outgoing, ...incoming];
   const hasPayments = personalPayments.length > 0;
-  const allMarkedSent = hasPayments && personalPayments.every(({ mode, transfer }) =>
-    paymentStatus.settledKeys.has(settlementPaymentKey(mode, transfer))
-  );
   const showLabels = personalPayments.some(({ mode }) => mode === "early_exit");
   const resultBeforeDiscrepancy = beforeDiscrepancyNet ?? finalNet ?? 0;
   const discrepancyAdjustment = round2((finalNet ?? resultBeforeDiscrepancy) - resultBeforeDiscrepancy);
@@ -102,92 +103,54 @@ export default function PlayerSettlementSummary({
   const heading = !statusKnown
     ? "Your payments"
     : hasOwe && hasOwed
-      ? `You owe ${formatCurrency(remainingOutgoing)} · You're owed ${formatCurrency(remainingIncoming)}`
+      ? `You owe ${formatMoney(remainingOutgoing)} · You’re owed ${formatMoney(remainingIncoming)}`
       : hasOwe
-        ? `You owe ${formatCurrency(remainingOutgoing)}`
+        ? `You owe ${formatMoney(remainingOutgoing)}`
         : hasOwed
-          ? `You're owed ${formatCurrency(remainingIncoming)}`
-          : "You're square";
+          ? `You’re owed ${formatMoney(remainingIncoming)}`
+          : "You’re all settled";
 
-  const hasFinalNet = typeof finalNet === "number" && Number.isFinite(finalNet);
-  const headlineMatchesNet =
-    statusKnown &&
-    hasFinalNet &&
-    !(hasOwe && hasOwed) &&
-    Math.abs(round2(remainingIncoming - remainingOutgoing) - round2(finalNet)) < 0.005;
-  const showNetResult = hasFinalNet && !headlineMatchesNet;
-
-  let progress: string | undefined;
-  if (hasMissingPaymentDetails) {
-    progress = "Some early cash-out payment details are unavailable.";
-  } else if (allMarkedSent) {
-    progress = outgoing.length ? "All your payments are marked sent." : "All payments to you are marked sent.";
-  } else if (!hasPayments) {
-    progress = hasTableOnlyTracking ? "You have no payments." : "No payment needed.";
-  }
-
-  const trackingHelp = outgoing.length && incoming.length
-    ? "Record payments after you send or receive them outside Mainpot."
-    : outgoing.length
-      ? "Mark sent after you pay outside Mainpot."
-      : "Record payments after you receive them outside Mainpot.";
+  // Only say the result when the amounts above do not already give it.
+  const shown = finishedWith !== undefined ? round2(finishedWith - boughtIn)
+    : statusKnown ? round2(remainingIncoming - remainingOutgoing) : null;
+  const showNetResult = typeof finalNet === "number" && Number.isFinite(finalNet)
+    && ((hasOwe && hasOwed) || shown === null || Math.abs(shown - round2(finalNet)) >= 0.005);
+  const progress = hasMissingPaymentDetails
+    ? "Some early cash-out payment details are unavailable."
+    : !hasPayments && hasTableOnlyTracking ? "You have no payments." : null;
 
   const netResult = showNetResult && typeof finalNet === "number" ? (
-    <>Your net result: <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(finalNet)}</span></>
+    <p className="text-gray-600">Your net result: <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(finalNet)}</span></p>
   ) : null;
   const adjustment = Math.abs(discrepancyAdjustment) >= 0.005 ? (
-    <p className="text-sm text-gray-600">
+    <p className="text-gray-600">
       <span className="font-semibold tabular-nums text-gray-950">{formatSignedNet(discrepancyAdjustment)}</span>
       {" discrepancy adjustment · was "}
       <span className="tabular-nums text-gray-700">{formatSignedNet(resultBeforeDiscrepancy)}</span>
     </p>
   ) : null;
 
-  if (quiet && !hasPayments && hasFreshPaymentStatus && !hasMissingPaymentDetails) {
-    return (
-      <section aria-labelledby="your-settlement-heading" className="space-y-2">
-        <h2 id="your-settlement-heading" className="sr-only">{heading}</h2>
-        <p className="text-sm text-gray-700">{progress}{netResult ? <> {netResult}</> : null}</p>
-        {adjustment}
-      </section>
-    );
-  }
-
   return (
     <section aria-labelledby="your-settlement-heading">
-      <Card padding="sm">
-        <h2 id="your-settlement-heading" className="app-display-title text-[1.5rem] leading-[1.15] tracking-[-0.025em] tabular-nums">
-          {heading}
-        </h2>
-        <div className="mt-2 space-y-2">
-          {hasFreshPaymentStatus ? (
-            <p role="status" className="text-sm font-medium text-gray-700 empty:!m-0">
-              {progress}
-            </p>
-          ) : (
-            <PaymentStatusNotice status={paymentStatus} />
-          )}
+      <h2 id="your-settlement-heading" className={quiet && !hasPayments ? "sr-only" : "app-display-title text-[1.625rem] tabular-nums"}>
+        {heading}
+      </h2>
+      <p className="mt-0.5 text-gray-600">
+        You bought in for {formatMoney(boughtIn)}{finishedWith === undefined ? "." : ` and finished with ${formatMoney(finishedWith)}.`}
+      </p>
+      {netResult}
+      {adjustment}
+      {hasFreshPaymentStatus ? (
+        <p role="status" className="mt-2 text-gray-600 empty:!m-0">{progress}</p>
+      ) : (
+        <div className="mt-3"><PaymentStatusNotice status={paymentStatus} /></div>
+      )}
+      {hasPayments ? (
+        <div className="mt-4">
+          {outgoing.length ? <PaymentGroups payments={outgoing} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} showLabels={showLabels} /> : null}
+          {incoming.length ? <PaymentGroups payments={incoming} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} showLabels={showLabels} /> : null}
         </div>
-        {hasPayments ? (
-          <div className="mt-3">
-            {outgoing.length ? <PaymentGroups payments={outgoing} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} showLabels={showLabels} /> : null}
-            {incoming.length ? (
-              <div className={outgoing.length ? "mt-3" : undefined}>
-                <PaymentGroups payments={incoming} gameId={gameId} currentPlayerId={currentPlayerId} paymentStatus={paymentStatus} showLabels={showLabels} />
-              </div>
-            ) : null}
-            {paymentStatus.canMutate ? (
-              <p className="mt-2 text-sm text-gray-700">{trackingHelp} Uncheck to undo.</p>
-            ) : null}
-          </div>
-        ) : null}
-        {netResult || adjustment ? (
-          <div className="mt-3 space-y-2">
-            {netResult ? <p className="text-sm text-gray-700">{netResult}</p> : null}
-            {adjustment}
-          </div>
-        ) : null}
-      </Card>
+      ) : null}
     </section>
   );
 }
