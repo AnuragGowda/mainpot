@@ -37,7 +37,7 @@ Mainpot should feel like a plain, quick table ledger. Lead with the task for the
 
 ## Decisions at the table
 
-- Give a returning host a direct way back to the unfinished game. Keep an empty roster closed and show selected regulars when a template or rematch supplies them.
+- Give a returning host a direct way back to the unfinished game. New game asks for a name, a buy-in and your name; everyone else joins with a code, and Play again carries over the name and buy-in only.
 - Use the same host, opening amount and two join choices for room codes and direct invitations. Show the full name when a guest needs to verify a host or a host needs to approve a player.
 - While entries need review, keep the request cards in front of the host. A request to cash out early stays editable until the host confirms the payer, recipient and amount together.
 - Show proposed transfers before locking. Keep corrections reachable and explain any mismatch next to the payment hold.
