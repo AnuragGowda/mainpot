@@ -100,7 +100,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
 
   const addRebuy = (player: Player) => run(async () => {
     // Counts still being typed must be saved before the ledger is read again.
-    await entryRef.current?.flush();
+    if (await entryRef.current?.flush() === false) return;
     const key = rebuyKeys.current.get(player.id) ?? randomUUID();
     rebuyKeys.current.set(player.id, key);
     await addRebuyDuringCount(game.id, player.id, key);

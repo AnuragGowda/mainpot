@@ -214,6 +214,26 @@ test("a forgotten rebuy is added at the count and the typed counts stay", async 
   expect(events.length).toBeGreaterThan(0);
 });
 
+test("no rebuy is added while a typed count has not saved", async ({ page }) => {
+  await openNight(page, { status: "settling", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 30 } });
+  await page.getByRole("spinbutton", { name: "Cash-out amount for Riley" }).waitFor();
+  // Only the next save fails.
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    let failed = false;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === "ante_store" && !failed) { failed = true; throw new Error("Could not save."); }
+      save.call(this, key, value);
+    };
+  });
+  await page.getByRole("spinbutton", { name: "Cash-out amount for Riley" }).fill("10");
+  await page.getByRole("button", { name: "Add a rebuy" }).click();
+  const sheet = page.getByRole("dialog", { name: "Who forgot a rebuy?" });
+  await sheet.getByRole("button", { name: /^Jordan/ }).click();
+  await expect(sheet).toHaveCount(0);
+  expect((await stored(page)).buyIns).toHaveLength(4);
+});
+
 test("when the rest add up, a tap fills in $0 for the last person", async ({ page }) => {
   await openNight(page, { status: "settling", chips: { Maya: 50, Sam: 30, Jordan: 0 } });
   await page.getByRole("spinbutton", { name: "Cash-out amount for Jordan" }).waitFor();
