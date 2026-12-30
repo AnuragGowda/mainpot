@@ -4,7 +4,7 @@ import { claimHostManagedSeat, clearSeatClaimFragment, seatClaimFromFragment } f
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
@@ -45,6 +45,7 @@ import {
   transferHost,
   type GameSyncStatus,
   usingLocalStorage,
+  unverifyBuyIn,
   verifyBuyIn,
 } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
@@ -198,13 +199,8 @@ function GameRoom({ code }: { code: string }) {
   const { toast } = useToast();
   const wide = useWideScreen();
 
-  const [loaded, setSnapshot] = useState<GameSnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
   // Approvals still inside their Undo time, shown as done but not yet sent.
-  const [approving, setApproving] = useState<ReadonlySet<string>>(new Set());
-  const snapshot = useMemo(() => loaded && approving.size ? {
-    ...loaded,
-    buyIns: loaded.buyIns.map((entry) => approving.has(entry.id) ? { ...entry, verified: true } : entry),
-  } : loaded, [loaded, approving]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [shortcutMissing, setShortcutMissing] = useState(false);
@@ -380,13 +376,17 @@ function GameRoom({ code }: { code: string }) {
   useEffect(() => setSheet(null), [phase, isHost]);
   const playerId = currentPlayer?.id;
   const seated = snapshot?.buyIns.some((entry) => entry.player_id === playerId && entry.verified) ?? false;
+  // Undo takes this event back, so the player returns to waiting.
+  const everApproved = snapshot?.events.some((event) => event.subject_player_id === playerId
+    && (event.event_type === "buy_in_verified" || event.metadata.verified_by_correction === true)) ?? false;
   const [stoppedAsking, setStoppedAsking] = useState(false);
   const askKey = useRef<string | null>(null);
-  const waitingForHost = !!currentPlayer && !isHost && !currentPlayer.left_at && !seated
+  const waitingForHost = !!currentPlayer && !isHost && !currentPlayer.left_at && !seated && !everApproved
     && !stoppedAsking && isAskingToJoin(currentPlayer.id);
   useEffect(() => {
-    if (seated && playerId) setAskingToJoin(playerId, false);
-  }, [seated, playerId]);
+    // Chips that did not come from an approval end the asking for good.
+    if (seated && !everApproved && playerId) setAskingToJoin(playerId, false);
+  }, [seated, everApproved, playerId]);
   const declinedEventIds = useRoomRequestFeedback(snapshot, currentPlayer?.id, isHost || waitingForHost);
   const leftGame = currentPlayer?.left_at != null;
   const currentEarlyCashOut = currentPlayer
@@ -689,28 +689,35 @@ function GameRoom({ code }: { code: string }) {
   }
 
   /** Like No, sent only once Undo has passed, so the request can come back. */
-  function handleApprove(request: BuyIn) {
+  /** Sent at once, so the player is not left waiting on this phone. Undo makes it a request again. */
+  async function handleApprove(request: BuyIn) {
     const name = snapshot?.players.find((player) => player.id === request.player_id)?.name ?? "A player";
-    const release = () => setApproving((current) => new Set([...current].filter((id) => id !== request.id)));
-    setApproving((current) => new Set(current).add(request.id));
+    const sent = verifyBuyIn(request.id);
+    // The card leaves the deck without waiting for the reply.
+    setSnapshot((current) => current ? {
+      ...current,
+      buyIns: current.buyIns.map((entry) => entry.id === request.id ? { ...entry, verified: true } : entry),
+    } : current);
     offerUndo({
       message: `Added ${formatMoney(request.amount)} for ${name}`,
-      undo: release,
-      commit: async () => {
+      undo: async () => {
         try {
-          await verifyBuyIn(request.id);
-          setSnapshot((current) => current ? {
-            ...current,
-            buyIns: current.buyIns.map((entry) => entry.id === request.id ? { ...entry, verified: true } : entry),
-          } : current);
-          await quietRefresh();
+          // An approval still on its way would otherwise land after the undo.
+          await sent;
+          await unverifyBuyIn(request.id);
         } catch (err) {
-          toast(err instanceof Error ? err.message : "Failed to verify buy-in.", "error");
-        } finally {
-          release();
+          toast(err instanceof Error ? err.message : "Could not undo. Check the game log.", "error");
         }
+        await quietRefresh();
       },
     });
+    try {
+      await sent;
+    } catch (err) {
+      void flushUndo();
+      toast(err instanceof Error ? err.message : "Failed to verify buy-in.", "error");
+    }
+    await quietRefresh();
   }
 
   /** Saying no deletes the request, so it is sent only once Undo has passed. */

@@ -102,7 +102,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
       await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
     }
     phase = "approve join buy-ins";
-    await approveAll(host);
+    await approveAll(host, 2);
     await expect(requests(host)).toHaveCount(0);
     phase = "add host player";
     const add = await openAddPlayer(host);
@@ -120,9 +120,8 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     }
     await expect(host.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await host.getByRole("button", { name: "See who pays" }).click();
-    await host.getByRole("button", { name: /^All through / }).click();
-    await host.locator("#final-bank-player-select").click();
-    await host.getByRole("option", { name: "Taylor", exact: true }).click();
+    await host.getByRole("button", { name: "Other ways" }).click();
+    await host.getByRole("dialog", { name: "Who collects and pays?" }).getByRole("button", { name: "All through Taylor" }).click();
     await host.getByRole("button", { name: "Looks right" }).click();
 
     phase = "verify bank plan";

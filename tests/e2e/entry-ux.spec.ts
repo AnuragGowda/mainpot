@@ -489,6 +489,29 @@ test.describe("entry safeguards", () => {
     await answer(true);
     await expect(page.getByRole("button", { name: "Rebuy" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toHaveCount(0);
+
+    // An approval the host takes back leaves them waiting again, not refused.
+    await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
+    await page.goto(`/game/${code}`);
+    await page.getByLabel("Your name").fill("Robin");
+    await page.getByRole("button", { name: "Join for $37" }).click();
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
+    const approve = async (approved: boolean) => {
+      await page.evaluate((verified) => {
+        const store = JSON.parse(localStorage.getItem("ante_store")!);
+        const entry = store.buyIns.at(-1);
+        entry.verified = verified;
+        store.events = store.events.filter((event: GameEvent) => event.event_type !== "buy_in_verified");
+        if (verified) store.events.push({ id: "approval", game_id: entry.game_id, event_type: "buy_in_verified", actor_player_id: null,
+          subject_player_id: entry.player_id, amount: entry.amount, metadata: { buy_in_id: entry.id }, created_at: new Date().toISOString() });
+        localStorage.setItem("ante_store", JSON.stringify(store));
+      }, approved);
+      await page.reload();
+    };
+    await approve(true);
+    await expect(page.getByRole("button", { name: "Rebuy" })).toBeVisible();
+    await approve(false);
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
   });
 
 });

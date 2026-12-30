@@ -266,9 +266,9 @@ test("Undo after Approve puts the request back", async ({ page }) => {
   await expect(card).toContainText("Sam wants to rebuy $20");
   await expect(page.getByText("$80 in play")).toBeVisible();
   expect(await asked()).toMatchObject({ verified: false });
-  // Left alone, it is approved once Undo has passed.
+  // It is saved at once, so closing the page cannot lose it.
   await card.getByRole("button", { name: /^Approve / }).click();
-  await expect.poll(async () => (await asked()).verified, { timeout: 10_000 }).toBe(true);
+  await expect.poll(async () => (await asked()).verified, { timeout: 2_000 }).toBe(true);
   await expect(page.getByText("$100 in play")).toBeVisible();
 });
 
