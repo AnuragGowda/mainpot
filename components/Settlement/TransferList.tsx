@@ -165,6 +165,13 @@ export default function TransferList({
   const settledKeys = activePaymentStatus.settledKeys;
   const busy = useRef(false);
   const [saving, setSaving] = useState(false);
+  // "I paid" and Undo replace each other, so focus has to follow.
+  const focusNext = useRef<string | null>(null);
+  const takeFocus = (slot: string) => (element: HTMLButtonElement | null) => {
+    if (!element || focusNext.current !== slot) return;
+    focusNext.current = null;
+    if (document.activeElement === document.body) element.focus({ preventScroll: true });
+  };
   const [paymentHandles, setPaymentHandles] = useState<Map<string, PlayerPaymentHandles>>(new Map());
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetails | null>(null);
 
@@ -206,6 +213,7 @@ export default function TransferList({
     if (busy.current) return;
     busy.current = true;
     setSaving(true);
+    focusNext.current = `${settlementPaymentKey(mode, transfer)}:${!settled}`;
     try {
       if (mode === "early_exit") {
         if (!earlyCashOut) throw new Error("This early cash-out cannot be identified.");
@@ -258,7 +266,7 @@ export default function TransferList({
                   <div className="flex flex-wrap items-center justify-between gap-x-3">
                     <span className="font-medium text-gray-600">✓ {sender ? <>Paid {other}</> : <>{other} paid you</>} {formatMoney(transfer.amount)}</span>
                     {canManage ? (
-                      <button type="button" aria-disabled={saving || undefined} aria-label={`Undo: ${formatMoney(transfer.amount)} from ${transfer.from} to ${transfer.to}`}
+                      <button ref={takeFocus(`${key}:true`)} type="button" aria-disabled={saving || undefined} aria-label={`Undo: ${formatMoney(transfer.amount)} from ${transfer.from} to ${transfer.to}`}
                         onClick={() => void toggle(transfer, settled)} className={quietAction}>Undo</button>
                     ) : null}
                   </div>
@@ -269,7 +277,7 @@ export default function TransferList({
                       <span className="tabular-nums">{formatMoney(transfer.amount)}</span>
                     </div>
                     {canManage ? (
-                      <Button fullWidth className="h-auto! min-h-[52px] py-2" aria-disabled={saving || undefined} onClick={() => void toggle(transfer, settled)}>
+                      <Button ref={takeFocus(`${key}:false`)} fullWidth className="h-auto! min-h-[52px] py-2" aria-disabled={saving || undefined} onClick={() => void toggle(transfer, settled)}>
                         {sender ? <span>I paid {other}</span> : <span>{other} paid me</span>}
                       </Button>
                     ) : (

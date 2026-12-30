@@ -916,7 +916,7 @@ function GameRoom({ code }: { code: string }) {
               End game
             </ConfirmButton>
           ) : canPlay ? (
-            <Button fullWidth className="h-[54px]!" aria-haspopup="dialog" onClick={() => setSheet(hasBuyIn ? "rebuy" : "buy-in")}>
+            <Button fullWidth className="h-auto! min-h-[54px] py-2 wrap-anywhere" aria-haspopup="dialog" onClick={() => setSheet(hasBuyIn ? "rebuy" : "buy-in")}>
               {hasBuyIn ? "Rebuy" : `Buy in for ${formatMoney(game.buy_in_amount)}`}
             </Button>
           ) : null}

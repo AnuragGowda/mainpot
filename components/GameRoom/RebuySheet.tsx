@@ -79,7 +79,7 @@ export default function RebuySheet({ kind, tableAmount, hostName, lenders, onSub
             </div>
           </div>
         ) : (
-          <p className="mt-2 rounded-xl bg-(--ante-soft) py-3 text-center text-3xl font-semibold tabular-nums">{formatMoney(tableAmount)}</p>
+          <p className="mt-2 rounded-xl bg-(--ante-soft) py-3 text-center text-[min(1.875rem,8vw)] leading-snug font-semibold tabular-nums">{formatMoney(tableAmount)}</p>
         )}
         {lenders.length ? (
           <>

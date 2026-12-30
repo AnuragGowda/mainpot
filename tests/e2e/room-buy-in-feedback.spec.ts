@@ -16,9 +16,7 @@ async function openGuestSeat(page: Page, buyIn: string) {
   await page.goto(url);
   await page.getByLabel("Your name", { exact: true }).fill(guestName);
   await page.getByRole("button", { name: "Join without a buy-in" }).click();
-  const seat = page.getByRole("group", { name: "Your seat" });
-  await expect(seat.getByRole("button", { name: /^Request buy-in/ })).toBeVisible();
-  return seat;
+  await expect(page.getByRole("button", { name: /^Buy in for/ })).toBeVisible();
 }
 
 async function textFitsButton(button: Locator) {
@@ -47,58 +45,59 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("fits the maximum opening buy-in and keeps Leave keyboard reachable", async ({ page }) => {
-  const seat = await openGuestSeat(page, "99999999.99");
-  const buyIn = seat.getByRole("button", { name: `Request buy-in · ${maxAmount}` });
-  const leave = seat.getByRole("button", { name: "Leave the game" });
+  await openGuestSeat(page, "99999999.99");
+  const buyIn = page.getByRole("button", { name: `Buy in for ${maxAmount}` });
+  const leave = page.getByRole("button", { name: "Leave early" });
   await page.evaluate(() => document.fonts.ready);
   await expect.poll(() => textFitsButton(buyIn)).toBe(true);
   await buyIn.press("Enter");
-  const heading = page.getByRole("alertdialog").getByRole("heading");
-  await expect(heading).toHaveText(`Request your ${maxAmount} buy-in?`);
-  await expect.poll(() => heading.getByText(maxAmount, { exact: true }).evaluate((amount) => {
+  const sheet = page.getByRole("dialog", { name: "Buy in" });
+  const amount = sheet.getByText(maxAmount, { exact: true });
+  await expect.poll(() => amount.evaluate((element) => {
     const range = document.createRange();
-    range.selectNodeContents(amount);
+    range.selectNodeContents(element);
     const fragments = Array.from(range.getClientRects()).filter(({ width }) => width > 0);
-    const panel = amount.closest('[role="alertdialog"]')!.getBoundingClientRect();
+    const panel = element.closest("dialog")!.getBoundingClientRect();
     return fragments.length === 1 && fragments.every(({ left, right, top, bottom }) =>
       left >= Math.max(panel.left, 0) && right <= Math.min(panel.right, window.innerWidth)
       && top >= Math.max(panel.top, 0) && bottom <= Math.min(panel.bottom, window.innerHeight),
     );
   })).toBe(true);
-  const confirmation = page.getByRole("alertdialog");
-  await expect(confirmation.locator(":focus")).toHaveCount(1);
+  await expect.poll(() => textFitsButton(sheet.getByRole("button", { name: "Ask Casey to approve" }))).toBe(true);
+  await expect(sheet.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await expect(confirmation).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
   await expect(buyIn).toBeFocused();
-  await page.keyboard.press("Tab");
+  for (let presses = 0; presses < 8 && !(await leave.evaluate((element) => element === document.activeElement)); presses++) {
+    await page.keyboard.press("Shift+Tab");
+  }
   await expect(leave).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alertdialog", { name: "Leave the table?" })).toBeVisible();
 });
 
 test("announces pending requests in flow while keeping the narrow guest dock compact", async ({ page }) => {
-  const seat = await openGuestSeat(page, "20");
-  await seat.getByRole("button", { name: "Request buy-in · $20.00" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Request buy-in", exact: true }).click();
+  await openGuestSeat(page, "20");
+  await page.getByRole("button", { name: "Buy in for $20" }).click();
+  await page.getByRole("button", { name: "Ask Casey to approve" }).click();
   const pendingBuyIn = page.locator("main [role=status] .app-toast").filter({ hasText: "Buy-in requested. Waiting for the host." });
   await expect(pendingBuyIn).toBeVisible();
   await expect(pendingBuyIn).toHaveCSS("position", "static");
 
-  await seat.getByRole("button", { name: "Request a rebuy" }).click();
-  await page.getByRole("dialog", { name: "Request a rebuy" }).getByRole("button", { name: "Request rebuy", exact: true }).click();
+  await page.getByRole("button", { name: "Rebuy", exact: true }).click();
+  await page.getByRole("button", { name: "Ask Casey to approve" }).click();
   const pendingRebuy = page.locator("main [role=status] .app-toast").filter({ hasText: "Rebuy requested. Waiting for the host." });
   await expect(pendingRebuy).toBeVisible();
   await expect(pendingRebuy).toHaveCSS("position", "static");
 
-  const activity = page.getByRole("region", { name: "Activity" });
-  const event = activity.getByRole("listitem").filter({ hasText: `${guestName} requested a rebuy` }).filter({ hasText: "$20.00" });
-  await event.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+  const waiting = page.getByText("Waiting for Casey to approve $40");
+  await waiting.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
   await expect.poll(async () => {
-    const [entry, dock] = await Promise.all([
-      event.boundingBox(),
+    const [line, dock] = await Promise.all([
+      waiting.boundingBox(),
       page.locator('[data-focus-obstacle="bottom"]').boundingBox(),
     ]);
-    return Boolean(entry && dock && entry.y >= -1 && entry.y + entry.height <= dock.y);
+    return Boolean(line && dock && line.y >= -1 && line.y + line.height <= dock.y);
   }).toBe(true);
-  await expect(seat.getByRole("button", { name: "Cash out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave early" })).toBeVisible();
 });

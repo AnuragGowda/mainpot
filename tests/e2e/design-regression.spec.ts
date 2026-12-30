@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { openAddPlayer, players, seat } from "./room-helpers";
 import { createDeviceContext } from "./device-context";
 
 const sizes = [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1440, height: 900 }];
@@ -257,23 +258,6 @@ test("public worksheet holds payments beside the mismatch until correction or an
   await expect(worksheet.getByRole("textbox", { name: "Player 6", exact: true })).toBeFocused();
 });
 
-test("the activity count uses the singular label for one event", async ({ page }) => {
-  await page.goto("/create");
-  await page.getByLabel("Your name", { exact: true }).fill("Casey");
-  await page.getByLabel("Game name", { exact: true }).fill("Activity example");
-  await page.getByLabel("Buy-in amount", { exact: true }).fill("20");
-  await page.getByRole("button", { name: "Create game", exact: true }).click();
-  const activity = page.getByRole("region", { name: "Activity" });
-  await expect(activity.getByText("3 events", { exact: true })).toBeVisible();
-  await page.evaluate(() => {
-    const store = JSON.parse(localStorage.getItem("ante_store")!);
-    store.events = store.events.slice(0, 1);
-    localStorage.setItem("ante_store", JSON.stringify(store));
-  });
-  await page.reload();
-  await expect(activity.getByText("1 event", { exact: true })).toBeVisible();
-});
-
 test("keyboard focus clears the room and cash-out docks at 390px", async ({ browser, baseURL }) => {
   const context = await createDeviceContext(browser, { baseURL, viewport: sizes[1], hasTouch: true, isMobile: true, reducedMotion: "reduce" });
   const page = await context.newPage();
@@ -283,23 +267,21 @@ test("keyboard focus clears the room and cash-out docks at 390px", async ({ brow
     await page.getByLabel("Game name", { exact: true }).fill("Seven seats");
     await page.getByLabel("Buy-in amount", { exact: true }).fill("20");
     await page.getByRole("button", { name: "Create game", exact: true }).click();
-    const table = page.getByRole("region", { name: "At the table" });
-    const add = table.getByRole("button", { name: "Add player", exact: true });
     for (const name of ["Jordan", "Taylor", "Morgan", "Ari", "Riley", "Sasha"]) {
-      await add.click();
-      const dialog = page.getByRole("dialog", { name: "Add a player" });
+      const dialog = await openAddPlayer(page);
       await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
       await dialog.getByRole("button", { name: "Add player", exact: true }).click();
       await expect(dialog).toBeHidden();
     }
     await expect(page.locator(".app-toast")).not.toContainText("Table updated");
-    await add.focus();
+    await players(page).getByRole("button", { name: "Add $20 for Casey" }).focus();
     await page.evaluate(() => window.scrollTo(0, 0));
     for (const name of ["Jordan", "Taylor", "Morgan", "Ari", "Riley", "Sasha"]) {
-      await page.keyboard.press("Tab");
-      const manage = table.getByRole("button", { name: `Manage ${name}`, exact: true });
-      await expect(manage).toBeFocused();
-      await expect.poll(() => isUnobscured(manage)).toBe(true);
+      for (const control of [seat(page, name), players(page).getByRole("button", { name: `Add $20 for ${name}` })]) {
+        await page.keyboard.press("Tab");
+        await expect(control).toBeFocused();
+        await expect.poll(() => isUnobscured(control)).toBe(true);
+      }
     }
 
     await page.getByRole("button", { name: "End game", exact: true }).click();
@@ -312,7 +294,7 @@ test("keyboard focus clears the room and cash-out docks at 390px", async ({ brow
       await expect(amount).toBeFocused();
       await expect.poll(() => isUnobscured(amount)).toBe(true);
     }
-    const dock = page.getByRole("button", { name: "Review settlement", exact: true });
+    const dock = page.getByRole("button", { name: "See who pays", exact: true });
     const notice = page.locator(".app-toast > *");
     await expect(notice).toHaveCount(0);
     await expect(dock).toBeInViewport();

@@ -114,7 +114,7 @@ export default function PlayerSettlementSummary({
   const shown = finishedWith !== undefined ? round2(finishedWith - boughtIn)
     : statusKnown ? round2(remainingIncoming - remainingOutgoing) : null;
   const showNetResult = typeof finalNet === "number" && Number.isFinite(finalNet)
-    && ((hasOwe && hasOwed) || shown === null || Math.abs(shown - round2(finalNet)) >= 0.005);
+    && ((hasOwe && hasOwed) || shown === null || Math.abs(shown - (finishedWith === undefined ? round2(finalNet) : resultBeforeDiscrepancy)) >= 0.005);
   const progress = hasMissingPaymentDetails
     ? "Some early cash-out payment details are unavailable."
     : !hasPayments && hasTableOnlyTracking ? "You have no payments." : null;

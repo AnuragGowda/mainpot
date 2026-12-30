@@ -73,7 +73,7 @@ export async function runJoinDialogRecoveryFlow(browser: Browser, baseURL: strin
 
     await page.evaluate((sessionId) => localStorage.setItem("ante_session_id", sessionId!), hostSession);
     await page.goto(new URL(`/game/${code}`, baseURL).toString());
-    const table = page.locator("section[aria-labelledby='table-heading']");
+    const table = page.getByRole("list", { name: "Players" });
     await expect(table.getByRole("listitem")).toHaveCount(1);
     await expect(table).toContainText(hostName);
   } finally {

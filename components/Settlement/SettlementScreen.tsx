@@ -660,7 +660,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           {startAnotherTableAction}
           <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} fixed inset-x-0 bottom-0 z-20 bg-white pt-2`}>
             <div className="mx-auto w-full max-w-md px-[14px] text-center">
-              <p role="status" className={`font-semibold ${allCashOutsEntered && !balanced ? "text-red-700" : ""}`}>{countStatus}</p>
+              <p role="status" className={`text-[clamp(0.875rem,5.4vw,1rem)] leading-snug font-semibold ${allCashOutsEntered && !balanced ? "text-red-700" : ""}`}>{countStatus}</p>
               {isHost ? (
                 <Button
                   fullWidth

@@ -213,7 +213,8 @@ function CashOutRow({
       <span className="w-[22px] shrink-0 text-(--ante-accent)">
         {saveLabel === "Saved" ? <Check aria-hidden size={22} strokeWidth={2.4} /> : null}
       </span>
-      <div className={`${styles.cashOutField} min-w-0`}>
+      {/* The mock-up's width, growing only for very large amounts. */}
+      <div className="max-w-full min-w-0 text-lg font-semibold" style={{ width: `max(7rem, ${value.length + 4}ch)` }}>
         <Input
           // A text field avoids native number-input steppers while preserving
           // a decimal keypad on mobile for a player's own entry.
