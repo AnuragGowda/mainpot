@@ -613,7 +613,7 @@ function GameRoom({ code }: { code: string }) {
     const request = latest.earlyCashOuts.find((item) => item.player_id === player.id && item.status === "requested");
     // A failed lock leaves the request on the table to approve or correct.
     // Reviewed against what the host's sheet showed, not the fresh read.
-    if (request) await handleApproveEarlyCashOut(request, getEarlyCashOutReview(snapshot, request));
+    if (request) await lockEarlyCashOut(request, getEarlyCashOutReview(snapshot, request));
     await quietRefresh();
   }
 
@@ -641,23 +641,27 @@ function GameRoom({ code }: { code: string }) {
     return { latest, current };
   }
 
+  async function lockEarlyCashOut(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>): Promise<void> {
+    const { latest, current } = await readPendingEarlyCashOut(request);
+    const review = getEarlyCashOutReview(latest, current);
+    if (!reviewed.hostId || review.hostId !== reviewed.hostId || review.buyInAmount !== reviewed.buyInAmount
+      || review.fundingAdjustment !== reviewed.fundingAdjustment || review.priorCarry !== reviewed.priorCarry
+      || review.pendingCount > 0) {
+      throw new Error("The buy-ins or host changed. Review the updated payment before locking.");
+    }
+    await approveEarlyCashOut(request.id, {
+      updatedAt: request.updated_at,
+      cashOutAmount: request.cash_out_amount,
+      bankPlayerId: reviewed.hostId,
+      verifiedBuyInAmount: reviewed.buyInAmount,
+      net: reviewed.net,
+    });
+    toast("Early cash-out locked — payment is ready", "success");
+  }
+
   async function handleApproveEarlyCashOut(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>): Promise<void> {
     try {
-      const { latest, current } = await readPendingEarlyCashOut(request);
-      const review = getEarlyCashOutReview(latest, current);
-      if (!reviewed.hostId || review.hostId !== reviewed.hostId || review.buyInAmount !== reviewed.buyInAmount
-        || review.fundingAdjustment !== reviewed.fundingAdjustment || review.priorCarry !== reviewed.priorCarry
-        || review.pendingCount > 0) {
-        throw new Error("The buy-ins or host changed. Review the updated payment before locking.");
-      }
-      await approveEarlyCashOut(request.id, {
-        updatedAt: request.updated_at,
-        cashOutAmount: request.cash_out_amount,
-        bankPlayerId: reviewed.hostId,
-        verifiedBuyInAmount: reviewed.buyInAmount,
-        net: reviewed.net,
-      });
-      toast("Early cash-out locked — payment is ready", "success");
+      await lockEarlyCashOut(request, reviewed);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not approve the early cash-out.", "error");
     }
@@ -1040,7 +1044,7 @@ function GameRoom({ code }: { code: string }) {
       {sheet === "add-player" && isHost ? <AddPlayerSheet snapshot={snapshot} onSaved={handleHostPlayerSaved} onClose={closeSheet} /> : null}
       {picked && isHost && typeof sheet === "object" && sheet ? (
         "cashOut" in sheet ? (
-          <CashOutSheet key={picked.id} snapshot={snapshot} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />
+          <CashOutSheet key={picked.id} snapshot={{ ...snapshot, buyIns: buyIns.filter((entry) => !declining.has(entry.id)) }} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />
         ) : (
           <PlayerSheet key={picked.id} snapshot={snapshot} player={picked} currentPlayerId={currentPlayer.id}
             onCashOut={() => setSheet({ cashOut: picked.id })} onMakeHost={handleMakeHost}
