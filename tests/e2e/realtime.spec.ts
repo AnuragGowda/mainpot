@@ -131,7 +131,7 @@ test("syncs two guests' independent ledger entries and host approval", async ({ 
     await expectAutomaticOpeningBuyIn(taylor);
     await expect(requests(host)).toContainText("1 of 2");
 
-    await approveAll(host);
+    await approveAll(host, 2);
     await expect(requests(host)).toHaveCount(0);
     await expectEntries(host, "Jordan", 1);
     await expectEntries(host, "Taylor", 1);
@@ -256,7 +256,7 @@ for (const failRealtime of [false, true]) {
       const gameUrl = host.url();
       await joinGame(jordan, gameUrl, "Jordan");
       await joinGame(taylor, gameUrl, "Taylor");
-      await approveAll(host);
+      await approveAll(host, 2);
       await expect(requests(host)).toHaveCount(0);
       const hostEarly = host.getByRole("region", { name: "Early cash-outs" });
       for (const [guest, name, amount] of [[jordan, "Jordan", "30"], [taylor, "Taylor", "5"]] as const) {
@@ -440,6 +440,8 @@ test("recovers a disconnected guest after the host starts settlement", async ({ 
     await expectAutomaticOpeningBuyIn(jordan);
     await requests(host).getByRole("button", { name: /^Approve / }).click();
     await expect(requests(host)).toHaveCount(0);
+    // Offline only once the approval has reached them.
+    await expect(ownTotal(jordan)).toBeVisible({ timeout: 15_000 });
 
     await jordanContext.setOffline(true);
     // Chromium's network emulation does not consistently dispatch the browser
@@ -726,7 +728,7 @@ test("syncs host-added players to guests without exposing host controls", async 
   try {
     await createGame(host, "Realtime test game");
     await joinGame(guest, host.url(), "Jordan");
-    await approveAll(host);
+    await approveAll(host, 1);
     const add = await openAddPlayer(host);
     await add.getByRole("textbox", { name: "Player name" }).fill("Taylor");
     await add.getByRole("button", { name: "Add player", exact: true }).click();
