@@ -48,6 +48,9 @@ const pathData = (commands: string, values: number[]) => {
   return path;
 };
 
+/** One pose as path data, for drawing outside the page. */
+export const acePaths = (pose: AcePose) => ALL[pose].map((shape, i) => pathData(SHAPES[i], shape));
+
 /** Draws into an empty `<svg>` and moves it. `visible` pauses the blinking when off screen. */
 export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => boolean) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
