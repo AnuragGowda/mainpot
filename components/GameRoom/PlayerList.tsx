@@ -14,7 +14,6 @@ export interface PlayerListProps {
   /** Players with a one-tap entry still saving. */
   adding: ReadonlySet<string>;
   /** Shows a visible control for the sheet where there is no swiping. */
-  wide: boolean;
   onAdd: (player: Player) => void;
   onManage: (player: Player) => void;
   onCashOut: (player: Player) => void;
@@ -22,7 +21,7 @@ export interface PlayerListProps {
 }
 
 /** The host sees everyone with one-tap rebuys; a player sees the others. */
-export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, wide, onAdd, onManage, onCashOut, onSaved }: PlayerListProps) {
+export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, onAdd, onManage, onCashOut, onSaved }: PlayerListProps) {
   const { game, players } = snapshot;
   const visible = isHost ? players : players.filter((player) => player.id !== currentPlayerId);
   return (
@@ -71,11 +70,6 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
                     + {formatMoney(game.buy_in_amount)}
                   </Button>
                 )}
-                {wide ? (
-                  <Button variant="secondary" aria-haspopup="dialog" aria-label={`More for ${player.name}`} onClick={() => onManage(player)}>
-                    More
-                  </Button>
-                ) : null}
               </div>
             </SwipeRow>
           </li>

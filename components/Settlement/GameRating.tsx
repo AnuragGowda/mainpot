@@ -109,7 +109,7 @@ export default function GameRating({ gameId }: { gameId: string }) {
       {!score ? (
         <>
           <h2 className="font-semibold">How easy was Mainpot tonight?</h2>
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Ease of use score">
+          <div className="mt-3 flex flex-wrap gap-1.5 min-[360px]:gap-2" role="group" aria-label="Ease of use score">
             {[1, 2, 3, 4, 5].map((value) => (
               <button key={value} type="button" onClick={() => saveScore(value)} aria-disabled={saving || undefined}
                 aria-label={`${value} of 5${value === 1 ? ": hard" : value === 5 ? ": easy" : ""}`}

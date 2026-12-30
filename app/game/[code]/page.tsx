@@ -881,7 +881,6 @@ function GameRoom({ code }: { code: string }) {
               snapshot={snapshot}
               currentPlayerId={currentPlayer.id}
               isHost={isHost}
-              wide={wide}
               adding={adding}
               onAdd={handleQuickAdd}
               onManage={(player) => setSheet({ manage: player.id })}

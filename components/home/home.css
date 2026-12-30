@@ -11,7 +11,7 @@
 .hp-hero {
   position: relative;
   overflow: hidden;
-  padding: 0 max(20px, calc(50% - 175px)) 40px;
+  padding: 0 max(20px, calc(50% - 175px)) 80px;
   background: var(--ante-brand);
   color: #fff;
 }
@@ -84,11 +84,21 @@
 /* The card peeks from behind the chip band, clipped at its bottom edge only. */
 .hp-ace {
   position: absolute;
-  right: 16px;
+  right: 12px;
   bottom: 10px;
-  width: 88px;
-  height: 64px;
+  width: 76px;
+  height: 54px;
   clip-path: inset(-90px -40px 0);
+}
+@container (min-width: 375px) {
+  .hp-hero {
+    padding-bottom: 56px;
+  }
+  .hp-ace {
+    right: 16px;
+    width: 88px;
+    height: 64px;
+  }
 }
 .hp-ace .ace {
   width: 100%;
