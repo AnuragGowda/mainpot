@@ -1,6 +1,7 @@
 import { expect, test, type Browser } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { captureCopyAudit } from "./copy-audit";
+import { signInByCode } from "./sign-in-by-code";
 
 /**
  * Covers the hosted account polish path against the local Supabase stack.
@@ -9,9 +10,8 @@ import { captureCopyAudit } from "./copy-audit";
 export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
   const context = await createDeviceContext(browser, { baseURL });
   const page = await context.newPage();
-  const suffix = crypto.randomUUID();
-  const email = `account-polish-${suffix}@example.com`;
-  const password = `AccountPolish-${suffix}`;
+  const profileName = `casey-${crypto.randomUUID().slice(0, 8)}`;
+  const email = `${profileName}@example.com`;
   const originalTemplateName = "Friday regulars";
   const updatedTemplateName = "Saturday Night Home Game for the East Village and Lower East Side Poker Regulars";
   let primaryError: unknown;
@@ -28,14 +28,10 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     await expect(page.locator("header.app-site-nav").getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
     if (initialViewport) await page.setViewportSize(initialViewport);
-    await page.getByRole("button", { name: "Create an account", exact: true }).click();
-    await page.getByLabel("Display name", { exact: true }).fill("Account Casey");
-    await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByLabel("Password", { exact: true }).fill(password);
-    await captureCopyAudit(page, "signin-signup");
-    await page.getByRole("button", { name: "Create account", exact: true }).click();
+    await captureCopyAudit(page, "signin");
+    await signInByCode(page, email);
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: "Account Casey", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: profileName, exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "New game", exact: true })).toHaveCount(1);
     await captureCopyAudit(page, "dashboard-first-use");
 
@@ -55,12 +51,12 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
 
     await page.getByRole("button", { name: "End game", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Start cash-outs", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Cash-outs", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Count the chips", exact: true })).toBeVisible();
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Account Casey" });
     await cashOut.fill("20");
     await cashOut.blur();
-    await expect(page.getByText("Totals match", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Review settlement", exact: true }).click();
+    await expect(page.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
+    await page.getByRole("button", { name: "See who pays", exact: true }).click();
     await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
     await expect(page.locator('[data-testid="payment-ledger"]')).toBeVisible({ timeout: 15_000 });

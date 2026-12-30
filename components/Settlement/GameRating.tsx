@@ -1,107 +1,140 @@
 "use client";
 
-import { X } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import Button from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
-import { submitGameFeedback } from "@/lib/data";
+import { submitFeedbackComment, submitGameFeedback } from "@/lib/data";
+import { SUPPORT_URL } from "@/lib/product";
 import { withTimeout } from "@/lib/request-timeout";
-import { getTabHint, randomUUID, setTabHint } from "@/lib/session";
+import { randomUUID } from "@/lib/session";
 
 const STALLED = "Saving your rating is taking too long. Tap a score to try again.";
+export const COMMENT_MAX_LENGTH = 500;
 
-/** The one-tap rating a seated player sees after a game. */
+interface Rating {
+  id: string;
+  score?: number;
+  /** The optional question has been sent or skipped. */
+  answered?: boolean;
+}
+
+/** Kept on the device so each game asks, and thanks, only once. */
+function readRating(key: string): Rating | null {
+  try {
+    return JSON.parse(window.localStorage.getItem(key) ?? "null") as Rating | null;
+  } catch {
+    return null;
+  }
+}
+
+function keepRating(key: string, rating: Rating) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(rating));
+  } catch {
+    // Without storage the card simply asks again next visit.
+  }
+}
+
+/** The coffee link follows a 5 once the optional question is out of the way. */
+export function RatingThanks({ score, supportUrl = SUPPORT_URL }: { score: number; supportUrl?: string | null }) {
+  return (
+    <p role="status" className="flex flex-wrap items-center justify-between gap-x-3 font-semibold">
+      Thanks, that helps.
+      {score === 5 && supportUrl ? (
+        <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-gray-600 underline underline-offset-4">
+          Buy me a coffee
+        </a>
+      ) : null}
+    </p>
+  );
+}
+
+/** A score saved on the first tap, then one optional question. */
 export default function GameRating({ gameId }: { gameId: string }) {
+  const key = `mainpot_game_rating_${gameId}`;
   const { toast } = useToast();
-  const [sent, setSent] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const [rating, setRating] = useState<Rating | null>(() => (typeof window === "undefined" ? null : readRating(key)));
+  // A card answered on an earlier visit stays away.
+  const [answeredBefore] = useState(() => Boolean(rating?.answered));
+  const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
-  const saveStarted = useRef(false);
-  const dismissedMeanwhile = useRef(false);
-  const ratingId = useRef<string | null>(null);
-  const dismissalKey = `ante_game_feedback_dismissed_${gameId}`;
+  const inFlight = useRef(false);
+  const ratingId = useRef(rating?.id ?? null);
 
-  useEffect(() => {
-    setDismissed(getTabHint(dismissalKey) === "true");
-  }, [dismissalKey]);
+  function keep(next: Rating) {
+    keepRating(key, next);
+    setRating(next);
+  }
 
-  async function saveScore(score: number) {
+  async function save(work: () => Promise<void>, failed: string) {
     // A ref, so a second tap in the same frame cannot write twice.
-    if (saveStarted.current) return;
-    saveStarted.current = true;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
-    // One id for every try, so a save that lands late is not stored again.
-    const idKey = `ante_game_rating_id_${gameId}`;
-    ratingId.current ??= getTabHint(idKey) ?? randomUUID();
-    setTabHint(idKey, ratingId.current);
     try {
-      await withTimeout(submitGameFeedback(gameId, score, ratingId.current), STALLED);
-      setTabHint(dismissalKey, "true");
-      setSent(true);
+      await work();
     } catch (error) {
-      saveStarted.current = false;
-      if (dismissedMeanwhile.current) return;
-      toast(error instanceof Error && error.message === STALLED
-        ? STALLED
-        : "Couldn't save your rating. Tap a score to try again.", "error");
+      toast(error instanceof Error && error.message === STALLED ? STALLED : failed, "error");
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
 
-  function dismiss() {
-    dismissedMeanwhile.current = true;
-    setTabHint(dismissalKey, "true");
-    setDismissed(true);
+  function saveScore(score: number) {
+    // One id for every try, so a save that lands late is not stored again.
+    const id = (ratingId.current ??= randomUUID());
+    keepRating(key, { id });
+    void save(async () => {
+      await withTimeout(submitGameFeedback(gameId, score, id), STALLED);
+      keep({ id, score });
+    }, "Couldn't save your rating. Tap a score to try again.");
   }
 
-  if (dismissed) return null;
+  function send(event: FormEvent) {
+    event.preventDefault();
+    if (!rating?.score) return;
+    const text = comment.trim();
+    void save(async () => {
+      if (text) await withTimeout(submitFeedbackComment(rating.id, text), "Saving timed out.");
+      keep({ ...rating, answered: true });
+    }, "Couldn't send that. Try again or skip.");
+  }
+
+  if (answeredBefore) return null;
+  const score = rating?.score;
+  const question = score && score <= 3 ? "What was hard?" : "Anything you’d change?";
 
   return (
-    <section aria-label="Feedback" className="mt-8 border-t border-(--ante-border) pt-4 wrap-break-word">
-      {sent ? (
-        <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
-          Thanks for the rating.
-          <Link href="/feedback" className="inline-flex min-h-11 items-center font-semibold text-gray-950 underline underline-offset-4">
-            Tell us more
-          </Link>
-        </p>
+    <section aria-label="Feedback" className="rounded-2xl bg-(--ante-soft) p-4 wrap-break-word">
+      {!score ? (
+        <>
+          <h2 className="font-semibold">How easy was Mainpot tonight?</h2>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Ease of use score">
+            {[1, 2, 3, 4, 5].map((value) => (
+              <button key={value} type="button" onClick={() => saveScore(value)} aria-disabled={saving || undefined}
+                aria-label={`${value} of 5${value === 1 ? ": hard" : value === 5 ? ": easy" : ""}`}
+                className="min-h-[50px] min-w-11 flex-1 rounded-[10px] bg-white font-semibold focus-visible:outline-2 focus-visible:outline-(--ante-accent) aria-disabled:cursor-wait aria-disabled:opacity-50">
+                {value}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 flex justify-between text-sm text-gray-600"><span>Hard</span><span>Easy</span></p>
+        </>
+      ) : rating.answered ? (
+        <RatingThanks score={score} />
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div>
-            <h2 className="text-sm font-medium text-gray-600">
-              How easy was Mainpot to use?
-            </h2>
-            <p className="text-xs text-gray-600">
-              <span role="status">{saving ? "Saving your rating…" : ""}</span>
-              {saving ? null : "1 difficult · 5 easy"}
-            </p>
+        <form onSubmit={send}>
+          <label className="block font-semibold">
+            {question}
+            <textarea rows={2} maxLength={COMMENT_MAX_LENGTH} placeholder="Optional" value={comment} onChange={(event) => setComment(event.target.value)}
+              className="mt-2 block w-full rounded-[10px] border border-(--ante-field-border) bg-white p-3 text-base font-normal" />
+          </label>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Button variant="secondary" className="bg-white!" onClick={() => keep({ ...rating, answered: true })}>Skip</Button>
+            <Button type="submit" loading={saving}>Send</Button>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Ease of use score">
-              {[1, 2, 3, 4, 5].map((score) => (
-                <button
-                  key={score}
-                  type="button"
-                  onClick={() => void saveScore(score)}
-                  aria-disabled={saving || undefined}
-                  aria-label={`${score} of 5${score === 1 ? ": difficult" : score === 5 ? ": easy" : ""}`}
-                  className="grid h-11 w-11 place-items-center rounded-lg border border-(--ante-border) bg-(--ante-surface) text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50"
-                >
-                  {score}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={dismiss}
-              aria-label="Dismiss feedback prompt"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950"
-            >
-              <X aria-hidden size={16} />
-            </button>
-          </div>
-        </div>
+        </form>
       )}
     </section>
   );

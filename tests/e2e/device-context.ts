@@ -1,5 +1,4 @@
 import { test, type Browser } from "@playwright/test";
-import { stubPasswordRange } from "./password-range-stub";
 
 type ContextOptions = NonNullable<Parameters<Browser["newContext"]>[0]>;
 
@@ -24,7 +23,6 @@ export async function createDeviceContext(
     serviceWorkers: "block",
     ...explicitOptions,
   });
-  await stubPasswordRange(context);
   if (process.env.PLAYWRIGHT_INPUT_DIAGNOSTICS === "1") {
     await context.addInitScript(() => {
       const nodes = new WeakMap<Element, number>();

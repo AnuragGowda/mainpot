@@ -69,6 +69,9 @@ async function run() {
   const status = async (gameId: string) => (await ok(admin.from("games").select("status,ended_at,discrepancy_allocation").eq("id", gameId).single()));
   const events = async (gameId: string, type: string) => (await ok(admin.from("game_events").select("id").eq("game_id", gameId).eq("event_type", type))).length;
 
+  const directInsert = (gameId: string, playerId: string) =>
+    host.from("buy_ins").insert({ game_id: gameId, player_id: playerId, amount: 20, type: "rebuy", verified: true });
+
   async function table(label: string, hostIsPlaying = true) {
     const gameCode = Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 30)]).join("");
     const rows = await ok(host.rpc("create_game_guarded", { input_code: gameCode, input_game_name: label, input_host_name: "Sam", input_buy_in: 20, input_session_id: randomUUID(), input_host_is_playing: hostIsPlaying }));
@@ -152,5 +155,29 @@ async function run() {
     assert((await status(race.gameId)).status === (back.error ? "ended" : "active"), "the winner decides the phase");
   }
   console.log("✓ only the host can go back to the game, counts survive, and finalized games stay closed");
+
+  const forgot = await table("Forgotten rebuy");
+  const rebuy = (client: SupabaseClient, playerId: string, key: string = randomUUID()) =>
+    client.rpc("add_rebuy_during_count_guarded", { input_game_id: forgot.gameId, input_player_id: playerId, input_operation_key: key });
+  const entries = async () => (await ok(admin.from("buy_ins").select("id").eq("game_id", forgot.gameId))).length;
+  assert((await rebuy(host, forgot.guestId)).error, "a running game uses the normal rebuy");
+  await ok(end(forgot.gameId));
+  await ok(count(forgot.gameId, forgot.hostId, 25));
+  await ok(count(forgot.gameId, forgot.guestId, 35));
+  const typed = await counts(forgot.gameId);
+  const before = await entries();
+  for (const client of [guest, outsider, anonymous]) assert((await rebuy(client, forgot.guestId)).error, "only the host can add it");
+  assert((await directInsert(forgot.gameId, forgot.guestId)).error, "a direct insert is still refused while counting");
+  assert((await rebuy(host, observer.hostId)).error, "another table's seat is refused");
+  const key = randomUUID();
+  await ok(rebuy(host, forgot.guestId, key));
+  await ok(rebuy(host, forgot.guestId, key));
+  assert(await entries() === before + 1, "a retry adds nothing");
+  assert((await status(forgot.gameId)).status === "settling", "the count goes on");
+  assert(JSON.stringify(await counts(forgot.gameId)) === JSON.stringify(typed), "typed counts stay");
+  assert(await events(forgot.gameId, "buy_in_added") >= 1, "it appears in the log");
+  await ok(finalize(forgot.gameId));
+  assert((await rebuy(host, forgot.guestId)).error && await entries() === before + 1, "a locked result refuses it");
+  console.log("✓ only the host can add a forgotten rebuy during the count, and a locked result refuses it");
 }
 try { await run(); } finally { for (const id of games) await admin.from("games").delete().eq("id", id); for (const id of users) await admin.auth.admin.deleteUser(id); }

@@ -9,7 +9,6 @@ export type ProductOpsEvent =
   | "game.finalized"
   | "host.returned_to_create"
   | "acquisition.referrer_attributed"
-  | "acquisition.self_reported"
   | "feedback.submitted";
 
 type Properties = Record<string, string | number | boolean>;

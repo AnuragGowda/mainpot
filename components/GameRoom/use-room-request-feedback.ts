@@ -13,10 +13,7 @@ export function useRoomRequestFeedback(snapshot: GameSnapshot | null, playerId: 
   const { toast } = useToast();
   const previousSnapshot = useRef<{ snapshot: GameSnapshot; playerId: string } | null>(null);
   const announcedIds = useRef(new Set<string>());
-  const [evidence, setEvidence] = useState({
-    requestedIds: new Set<string>(),
-    declinedEventIds: new Set<string>(),
-  });
+  const [declinedEventIds, setDeclinedEventIds] = useState<ReadonlySet<string>>(new Set<string>());
 
   useEffect(() => {
     if (snapshot?.game.status !== "active" || !playerId) {
@@ -27,7 +24,6 @@ export function useRoomRequestFeedback(snapshot: GameSnapshot | null, playerId: 
     const previous = previousSnapshot.current;
     if (previous?.snapshot === snapshot && previous.playerId === playerId) return;
     previousSnapshot.current = { snapshot, playerId };
-    const pending = snapshot.buyIns.filter(entry => !entry.verified);
     const oldPending = previous?.playerId === playerId && previous.snapshot.game.id === snapshot.game.id
       ? previous.snapshot.buyIns.filter(entry => !entry.verified)
       : [];
@@ -46,11 +42,8 @@ export function useRoomRequestFeedback(snapshot: GameSnapshot | null, playerId: 
       return event.event_type === "buy_in_removed" && id && !currentIds.has(id)
         && !approvedIds.has(id) && oldPending.some(entry => entry.id === id);
     });
-    if (pending.some(entry => !evidence.requestedIds.has(entry.id)) || declined.length) {
-      setEvidence(current => ({
-        requestedIds: new Set([...current.requestedIds, ...pending.map(entry => entry.id)]),
-        declinedEventIds: new Set([...current.declinedEventIds, ...declined.map(event => event.id)]),
-      }));
+    if (declined.length) {
+      setDeclinedEventIds(current => new Set([...current, ...declined.map(event => event.id)]));
     }
 
     if (isHost) return;
@@ -65,7 +58,7 @@ export function useRoomRequestFeedback(snapshot: GameSnapshot | null, playerId: 
       rejected.length ? decisionText(rejected, "declined") : null,
     ].filter(Boolean).join(" ");
     toast(message, rejected.length ? "info" : "success");
-  }, [snapshot, playerId, isHost, evidence.requestedIds, toast]);
+  }, [snapshot, playerId, isHost, toast]);
 
-  return evidence;
+  return declinedEventIds;
 }

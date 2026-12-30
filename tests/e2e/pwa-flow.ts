@@ -31,6 +31,6 @@ export async function checkPwaRecovery(page: Page, evidencePrefix: string) {
   await page.getByRole("link", { name: "Try again" }).click();
   await expect(page).toHaveURL(url);
   await expect(page.getByRole("heading", { name: "PWA recovery table" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add a rebuy" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Add $20 for Casey" })).toBeEnabled();
   await page.screenshot({ path: `${evidencePrefix}-recovered.png`, fullPage: true });
 }

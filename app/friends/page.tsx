@@ -260,7 +260,7 @@ export default function FriendsPage() {
             <h2 className="text-base font-semibold text-gray-950">Sent requests · {outgoing.length}</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {outgoing.map(({ friendship, profile }) => (
-                <button key={friendship.id} type="button" aria-label={`Cancel friend request to ${profile.display_name || profile.username || "Player"}`} disabled={busyId === friendship.id} onClick={() => act(friendship.id, () => cancelFriendRequest(friendship.id), "Request canceled")} className="inline-flex max-w-full items-center gap-2 rounded-full border border-gray-200 bg-white py-1.5 pl-1.5 pr-3 text-sm text-gray-700 shadow-sm transition hover:border-red-200 hover:text-red-600 disabled:opacity-50">
+                <button key={friendship.id} type="button" aria-label={`Cancel friend request to ${profile.display_name || profile.username || "Player"}`} disabled={busyId === friendship.id} onClick={() => act(friendship.id, () => cancelFriendRequest(friendship.id), "Request canceled")} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-gray-200 bg-white py-1.5 pl-1.5 pr-3 text-sm text-gray-700 shadow-sm transition hover:border-red-200 hover:text-red-600 disabled:opacity-50">
                   <Avatar profile={profile} size="sm" />
                   <span data-testid="friend-name" className="min-w-0 break-words text-left">{profile.display_name || profile.username || "Player"}</span>
                   <span aria-hidden="true">×</span>

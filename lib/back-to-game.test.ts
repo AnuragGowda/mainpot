@@ -1,12 +1,10 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ActivityFeed from "@/components/GameRoom/ActivityFeed";
 import {
-  addBuyIn, addCashOut, approveEarlyCashOut, createGame, endGame, getGameSnapshot, joinGame,
+  addBuyIn, addRebuyDuringCount, addCashOut, approveEarlyCashOut, createGame, endGame, getGameSnapshot, joinGame,
   markEnded, removePlayer, requestEarlyCashOut, resumeGame, verifyBuyIn,
 } from "./data";
 import { uncheckedCashOutPlayerIds } from "./game";
+import { buildGameLog } from "./game-log";
 import { randomUUID } from "./session";
 
 vi.mock("./supabase", () => ({ isSupabaseConfigured: false }));
@@ -120,14 +118,34 @@ describe("going back to the game on this device", () => {
   it("names the host in the activity log", async () => {
     const { gameId } = await countedTable();
     await resumeGame(gameId);
-    const markup = renderToStaticMarkup(createElement(ActivityFeed, {
-      snapshot: await getGameSnapshot(gameId),
-      isHost: true,
-      requestEvidence: { requestedIds: new Set<string>(), declinedEventIds: new Set<string>() },
-      onEdit: async () => {},
-      onRemoveBuyIn: () => {},
-      onRemovePlayer: () => {},
-    }));
-    expect(markup).toContain("Sam went back to the game");
+    const lines = buildGameLog(await getGameSnapshot(gameId)).map((entry) => entry.text);
+    expect(lines).toContain("Sam went back to the game");
+  });
+});
+
+describe("a forgotten rebuy found at the count, on this device", () => {
+  it("adds it, keeps the typed counts and logs it once", async () => {
+    const { gameId, guestId } = await countedTable();
+    const before = await amounts(gameId);
+    const key = randomUUID();
+    await addRebuyDuringCount(gameId, guestId, key);
+    await addRebuyDuringCount(gameId, guestId, key);
+    const snapshot = await getGameSnapshot(gameId);
+    expect(snapshot.game.status).toBe("settling");
+    expect(await amounts(gameId)).toEqual(before);
+    expect(snapshot.buyIns.filter((entry) => entry.operation_key === key))
+      .toMatchObject([{ player_id: guestId, amount: 20, type: "rebuy", verified: true }]);
+    expect(snapshot.events.filter((event) => event.event_type === "buy_in_added" && event.metadata.buy_in_id === snapshot.buyIns.at(-1)!.id)).toHaveLength(1);
+    expect(buildGameLog(snapshot, new Set())[0].text).toContain("Guest rebought $20");
+    expect(uncheckedCashOutPlayerIds(snapshot).size).toBe(0);
+  });
+
+  it("refuses anyone but the host, and a locked result", async () => {
+    const { gameId, guestId } = await countedTable();
+    await asGuest(() => expect(addRebuyDuringCount(gameId, guestId, randomUUID())).rejects.toThrow("Only the host"));
+    await addCashOut(gameId, guestId, 5);
+    await markEnded(gameId);
+    await expect(addRebuyDuringCount(gameId, guestId, randomUUID())).rejects.toThrow();
+    expect((await getGameSnapshot(gameId)).buyIns).toHaveLength(2);
   });
 });

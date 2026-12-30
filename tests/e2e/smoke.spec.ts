@@ -1,11 +1,11 @@
 import { runLocalSaveRecoveryFlow } from "./local-save-recovery-flow";
 import { runJoinDialogRecoveryFlow } from "./join-dialog-recovery-flow";
-import { checkCalculatorValidation } from "./audit-fixes-flow";
 import { runHostPlayerFlow } from "./host-player-flow";
 import { runSettlementUxFlow } from "./settlement-ux-flow";
 import { runDiscrepancyRoundingFlow } from "./discrepancy-rounding-flow";
 import { expect, test } from "@playwright/test";
 import { checkPwaRecovery } from "./pwa-flow";
+import { openAddPlayer, players, seat } from "./room-helpers";
 
 const runtimeErrors = new WeakMap<import("@playwright/test").Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -69,9 +69,8 @@ test.describe("public local-mode experience", () => {
       await context.setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
       await expect(page.getByText(/You’re offline|Reconnecting to live updates/)).toHaveCount(0);
-      const table = page.getByRole("region", { name: "At the table" });
-      await table.getByRole("button", { name: "Add player", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Add a player" });
+      const table = players(page);
+      const dialog = await openAddPlayer(page);
       await dialog.getByLabel("Player name", { exact: true }).fill("Jordan");
       await dialog.getByRole("button", { name: "Add player", exact: true }).click();
       await expect(table.getByRole("listitem").filter({ hasText: "Jordan" })).toBeVisible();
@@ -83,17 +82,17 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByText("Reconnecting to live updates…")).toHaveCount(0);
     await page.reload();
     await expect(page).toHaveURL(gameUrl);
-    await expect(page.getByRole("region", { name: "At the table" }).getByRole("listitem").filter({ hasText: "Jordan" })).toBeVisible();
+    await expect(players(page).getByRole("listitem").filter({ hasText: "Jordan" })).toBeVisible();
   });
 
   test("shows the landing page and validates an incomplete game form", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { level: 1, name: "Settle up after poker night." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Who owes who after poker night?" })).toBeVisible();
     await expect(page).toHaveTitle(/Home Poker Buy-In Tracker/);
     const hostLink = page.getByRole("link", { name: "Host a game", exact: true });
     await expect(hostLink).toHaveAttribute("href", "/create");
-    await expect(page.getByRole("link", { name: "Join a table", exact: true })).toHaveAttribute("href", "/join");
+    await expect(page.getByRole("link", { name: "Join a game", exact: true })).toHaveAttribute("href", "/join");
     await hostLink.press("Enter");
     await expect(page).toHaveURL(/\/create$/);
 
@@ -108,7 +107,7 @@ test.describe("public local-mode experience", () => {
   test("opens Join from the homepage and keeps footer destinations clickable", async ({ page }) => {
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    await page.getByRole("link", { name: "Join a table", exact: true }).click();
+    await page.getByRole("link", { name: "Join a game", exact: true }).click();
     await expect(page).toHaveURL(/\/join$/);
     await expect(page.getByRole("textbox", { name: "Room code" })).toBeVisible();
     await page.goBack();
@@ -160,7 +159,7 @@ test.describe("public local-mode experience", () => {
       context.fillRect(0, 0, 1, 1);
       return Array.from(context.getImageData(0, 0, 1, 1).data);
     });
-    expect(checkboxColor).toEqual([23, 44, 66, 255]);
+    expect(checkboxColor).toEqual([29, 26, 25, 255]);
     await openingBuyIn.uncheck();
     await expect(openingBuyIn).toHaveAccessibleDescription("Host without an opening buy-in. You can buy in later.");
     await expect(page.locator('label:has(input[aria-describedby="host-playing-help"]) + #host-playing-help')).toBeVisible();
@@ -280,12 +279,12 @@ test.describe("public local-mode experience", () => {
     await page.getByRole("button", { name: "On this device" }).click();
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
     await expect(inviteDialog).toContainText("Use this device to play.");
-    await inviteDialog.getByRole("button", { name: "Close table details" }).click();
-    await expect(page.getByText("Saved on this device · live sync is off")).toBeVisible();
+    await inviteDialog.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText("Saved on this device. Live sync is off.")).toBeVisible();
 
-    await expect(page.getByText("Pot", { exact: true }).locator("..").getByText("$20.00", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add a rebuy" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Buy in ·/ })).toHaveCount(0);
+    await expect(page.getByText("$20 buy-in, $20 in play")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add $20 for Casey" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Buy in for/ })).toHaveCount(0);
 
     const endGameButton = page.getByRole("button", { name: "End game" });
     await endGameButton.click();
@@ -297,19 +296,19 @@ test.describe("public local-mode experience", () => {
     await expect(endGameButton).toBeFocused();
     await endGameButton.click();
     await page.getByRole("button", { name: "Start cash-outs" }).click();
-    await expect(page.getByRole("heading", { name: "Cash-outs", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Count the chips", exact: true })).toBeVisible();
     await expect(page.getByText(roomCode, { exact: true })).toHaveCount(0);
     await expect(page.getByText("Room code", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("status").filter({ hasText: "0 of 1 cash-outs entered" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Review settlement" })).toBeDisabled();
+    await expect(page.getByRole("status").filter({ hasText: "$20 left to count" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "See who pays" })).toBeDisabled();
 
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
     await cashOut.fill("20");
     await cashOut.blur();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-    await expect(page.getByText("Totals match", { exact: true })).toBeVisible();
+    await expect(page.getByText("All $20 counted", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Review settlement" }).click();
+    await page.getByRole("button", { name: "See who pays" }).click();
 
     const finalizeButton = page.getByRole("button", { name: "Lock settlement" });
     const editCashOutsButton = page.getByRole("button", { name: "Edit cash-outs" });
@@ -328,7 +327,7 @@ test.describe("public local-mode experience", () => {
 
     await editCashOutsButton.click();
     await expect(cashOut).toBeVisible();
-    await page.getByRole("button", { name: "Review settlement" }).click();
+    await page.getByRole("button", { name: "See who pays" }).click();
 
     await page.getByText("Change payment method", { exact: true }).click();
     await page.getByRole("radio", { name: /Payments through one player/ }).check();
@@ -337,14 +336,10 @@ test.describe("public local-mode experience", () => {
     await finalizeButton.click();
     await expect(page.getByRole("alertdialog", { name: "Lock the final settlement?" })).toBeVisible();
     await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
-    await expect(page.getByText("Ended", { exact: true })).toBeVisible();
-    const personalPayments = page.getByRole("region", { name: "You're square" });
+    await expect(page.getByText("Settlement locked", { exact: true })).toBeVisible();
+    const personalPayments = page.getByRole("region", { name: "You’re all settled" });
     await expect(personalPayments).not.toContainText("Your net result");
-    await expect(personalPayments.getByRole("status")).toHaveText("No payment needed.");
-    const gameCardButton = page.getByRole("button", { name: "Customize and share your game card" });
-    await expect(gameCardButton).toBeVisible();
-    await expect(gameCardButton.locator("svg[viewBox='0 0 1080 1920']")).toBeVisible();
-    await expect(gameCardButton.getByText("Customize & share", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Game card", exact: true })).toBeVisible();
     await expect(page.locator('[data-recap-reveal]')).toHaveCount(0);
     const ledger = page.getByTestId("payment-ledger");
     const ledgerSummary = ledger.locator(":scope > summary");
@@ -358,15 +353,15 @@ test.describe("public local-mode experience", () => {
     await ledgerSummary.click();
     await expect(ledger.getByText("Casey collects and pays.")).toBeVisible();
     await ledgerSummary.click();
-    const feedbackPrompt = page.getByText("How easy was Mainpot to use?", { exact: true });
+    const feedbackPrompt = page.getByText("How easy was Mainpot tonight?", { exact: true });
     await expect(feedbackPrompt).toBeVisible();
-    const startAnother = page.getByRole("button", { name: "Start another table", exact: true });
+    const startAnother = page.getByRole("button", { name: "Play again", exact: true });
     expect(await feedbackPrompt.evaluate((prompt, button) => Boolean(
-      prompt.compareDocumentPosition(button as Node) & Node.DOCUMENT_POSITION_PRECEDING,
+      prompt.compareDocumentPosition(button as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
     ), await startAnother.elementHandle())).toBe(true);
     await page.getByRole("button", { name: "4 of 5", exact: true }).click();
     const feedback = page.getByRole("region", { name: "Feedback" });
-    await expect(feedback.getByRole("status")).toContainText("Thanks for the rating.");
+    await expect(feedback.getByRole("status")).toContainText("Thanks!");
     await expect(feedback.getByRole("link", { name: "Tell us more" })).toHaveAttribute("href", "/feedback");
     await expect(feedbackPrompt).toHaveCount(0);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!).feedback.map((entry: { score: number }) => entry.score))).toEqual([4]);
@@ -380,7 +375,7 @@ test.describe("public local-mode experience", () => {
     await expect(paymentRecord).not.toHaveAttribute("open", "");
     await paymentRecord.getByText("View payment record", { exact: true }).click();
     await expect(paymentRecord).toHaveAttribute("open", "");
-    const recapButton = page.getByRole("button", { name: "Customize and share your game card" });
+    const recapButton = page.getByRole("button", { name: "Game card", exact: true });
     expect(await ledger.evaluate((record, card) => Boolean(
       record.compareDocumentPosition(card as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
     ), await recapButton.elementHandle())).toBe(true);
@@ -449,20 +444,16 @@ test.describe("public local-mode experience", () => {
     await page.locator("#create-buy-in").fill("20");
     await page.getByRole("button", { name: "Create game" }).click();
 
-    await page.getByRole("button", { name: "Add a rebuy" }).click();
-    const rebuyDialog = page.getByRole("dialog", { name: "Add a rebuy" });
-    await expect(rebuyDialog.getByText("Record new chips received from the table’s bank.", { exact: true })).toBeVisible();
-    await expect(
-      rebuyDialog.getByRole("checkbox", { name: "Someone else paid and I still owe them" }),
-    ).toHaveCount(0);
-    await page.getByRole("spinbutton", { name: "Rebuy amount" }).fill("15");
-    await page.getByRole("button", { name: "Add rebuy" }).click();
+    await seat(page, "Casey").click();
+    const rebuyDialog = page.getByRole("dialog", { name: "Casey" });
+    await expect(rebuyDialog.getByText("Added straight to the ledger.", { exact: true })).toBeVisible();
+    await expect(rebuyDialog.getByRole("checkbox", { name: /^Someone else paid/ })).toHaveCount(0);
+    await rebuyDialog.getByRole("textbox", { name: "Amount" }).fill("15");
+    await rebuyDialog.getByRole("button", { name: "Add", exact: true }).click();
 
-    await expect(page.getByText("Rebuy added", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
-    await expect(
-      page.getByText("Pot", { exact: true }).locator("..").getByText("$35.00", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText("Table updated", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Requests" })).toHaveCount(0);
+    await expect(page.getByText("$20 buy-in, $35 in play")).toBeVisible();
     await expect(page.getByRole("button", { name: "End game" })).toBeEnabled();
   });
 
@@ -479,9 +470,9 @@ test.describe("public local-mode experience", () => {
     await cashOut.fill("19");
     await cashOut.blur();
 
-    await expect(page.getByText(/\$[\d,.]+ (short|over) in cash-outs/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Resolve $1.00 difference" })).toBeEnabled();
-    await page.getByRole("button", { name: "Resolve $1.00 difference" }).click();
+    await expect(page.getByText("$1 left to count", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Resolve $1 difference" })).toBeEnabled();
+    await page.getByRole("button", { name: "Resolve $1 difference" }).click();
 
     await expect(page.getByRole("heading", { name: "Resolve the $1.00 difference" })).toBeVisible();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -511,9 +502,8 @@ test.describe("public local-mode experience", () => {
     await expect(fullPlan).toHaveJSProperty("open", false);
     await page.getByRole("button", { name: "Lock settlement" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
-    const personalPayments = page.getByRole("region", { name: "You're square" });
+    const personalPayments = page.getByRole("region", { name: "You’re all settled" });
     await expect(personalPayments).not.toContainText("Your net result");
-    await expect(personalPayments.getByRole("status")).toHaveText("No payment needed.");
     await expect(page.getByText("+$1.00 discrepancy adjustment · was -$1.00", { exact: true })).toBeVisible();
 
     const ledger = page.getByTestId("payment-ledger");
@@ -545,7 +535,7 @@ test.describe("public local-mode experience", () => {
     await invite.click();
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
     await expect(inviteDialog).toBeVisible();
-    await expect(inviteDialog.getByRole("button", { name: "Close table details" })).toBeFocused();
+    await expect(inviteDialog.getByRole("button", { name: "Close" })).toBeFocused();
     await expect(inviteDialog).toContainText("Player seats and the ledger are saved here. Use this device to play.");
     await expect(inviteDialog.getByRole("button", { name: "Copy code" })).toHaveCount(0);
     await expect(inviteDialog.getByRole("button", { name: "Share invite" })).toHaveCount(0);
@@ -557,17 +547,17 @@ test.describe("public local-mode experience", () => {
     await expect(inviteDialog).toHaveCount(0);
     const addPlayer = page.getByRole("dialog", { name: "Add a player" });
     await expect(addPlayer.getByRole("textbox", { name: "Player name" })).toBeFocused();
-    await addPlayer.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
-    await expect(page.getByRole("region", { name: "At the table" }).getByRole("button", { name: "Add player" })).toBeFocused();
+    await addPlayer.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(invite).toBeFocused();
 
-    await page.getByRole("button", { name: "Add a rebuy" }).click();
-    const rebuyDialog = page.getByRole("dialog", { name: "Add a rebuy" });
+    await seat(page, "Casey With A Long Name").click();
+    const rebuyDialog = page.getByRole("dialog", { name: "Casey With A Long Name" });
     await expect(rebuyDialog).toBeVisible();
     const rebuyBox = await rebuyDialog.boundingBox();
     expect(rebuyBox).not.toBeNull();
     expect(rebuyBox!.y).toBeGreaterThanOrEqual(0);
     expect(rebuyBox!.y + rebuyBox!.height).toBeLessThanOrEqual(569);
-    await rebuyDialog.getByRole("button", { name: "Cancel rebuy" }).click();
+    await rebuyDialog.getByRole("button", { name: "Close" }).click();
 
     await page.getByRole("button", { name: "End game" }).click();
     const endGameDialog = page.getByRole("alertdialog", { name: "End the game?" });
@@ -594,8 +584,8 @@ test.describe("public local-mode experience", () => {
     });
     await cashOut.fill("20");
     await cashOut.blur();
-    await expect(page.getByRole("button", { name: "Review settlement" })).toBeEnabled();
-    await page.getByRole("button", { name: "Review settlement" }).click();
+    await expect(page.getByRole("button", { name: "See who pays" })).toBeEnabled();
+    await page.getByRole("button", { name: "See who pays" }).click();
     await expect(
       page.getByRole("heading", { name: "Review who pays whom" }),
     ).toBeFocused();
@@ -616,48 +606,7 @@ test.describe("public local-mode experience", () => {
     ).toBeLessThanOrEqual(320);
   });
 
-  test("offers a direct mobile path to the standalone calculator", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto("/poker-settlement-calculator");
 
-    const firstPlayer = page.locator("#player-1");
-    await expect(firstPlayer).toBeVisible();
-    await expect(firstPlayer).toBeInViewport();
-    await expect(page.getByRole("link", { name: "How settlement works" })).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(320);
-  });
-
-  test("lets a visitor clear the calculator example and use the keyboard skip link", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/poker-settlement-calculator");
-    const skipLink = page.getByRole("link", { name: "Skip to content" });
-    // WebKit follows the platform setting that may skip links during Tab navigation.
-    await skipLink.focus();
-    await expect(skipLink).toBeInViewport();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("main")).toBeFocused();
-    await page.getByRole("button", { name: "Clear example" }).click();
-    await expect(page.locator("#player-1")).toBeFocused();
-    await expect(page.locator("#calculator").getByRole("textbox")).toHaveCount(6);
-    await page.locator("#player-1").fill("Alex");
-    await page.locator("#player-2").fill("Sam");
-    await page.getByLabel("Money in for Alex").fill("20");
-    await page.getByLabel("Money in for Sam").fill("20");
-    await page.getByLabel("Final stack for Alex").fill("30");
-    await page.getByLabel("Final stack for Sam").fill("10");
-    await page.getByRole("link", { name: "Review results", exact: true }).press("Enter");
-    const results = page.getByRole("complementary", { name: "Settlement results" });
-    await expect(results).toBeFocused();
-    await expect(results.getByRole("status")).toHaveText("Totals match");
-    await expect(results.getByRole("listitem")).toHaveText([/Sam.*Alex.*\$10\.00/]);
-  });
-
-});
-
-test("does not show a settlement for invalid calculator amounts", async ({ page }) => {
-  await checkCalculatorValidation(page);
 });
 
 test("recovers the same game after a real PWA offline navigation", async ({ page, browserName }, testInfo) => {

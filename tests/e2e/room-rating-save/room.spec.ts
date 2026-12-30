@@ -49,7 +49,7 @@ test("shows a rating saving, stops waiting on a stalled save and retries with th
   await openFixture(page, baseURL!);
   const scores = page.getByRole("group", { name: "Ease of use score" }).getByRole("button");
   const saves = () => page.evaluate(() => window.ratingSaves);
-  const thanks = page.getByText("Thanks for the rating.");
+  const thanks = page.getByText("Thanks!");
 
   await scores.nth(3).press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Saving your rating…" })).toBeVisible();

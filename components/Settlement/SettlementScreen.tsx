@@ -2,8 +2,6 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import Badge from "@/components/ui/Badge";
-import type { BadgeVariant } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
@@ -12,61 +10,34 @@ import { useToast } from "@/components/ui/Toast";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import EarlyCashOuts from "@/components/GameRoom/EarlyCashOuts";
 import { addCashOut, markEnded, resumeGame, saveDiscrepancyAllocation, usingLocalStorage } from "@/lib/data";
-import { formatCurrency, round2 } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
-import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
+import { totalPot } from "@/lib/game";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
-import { navigateToFreshAppPage } from "@/lib/navigation";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import { settlementPaymentKey } from "@/lib/payments";
-import { canReadPaymentStatuses, useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
-import {
-  applyFundingAdjustments,
-  applyDiscrepancyAllocation,
-  calculateBankSettlement,
-  calculateMinTransfers,
-  getEarlyCashOutTransfer,
-  getFullNightNets,
-  isPlayerInTransfer,
-  rollForwardEarlyCashOuts,
-} from "@/lib/settlement";
+import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import type { DiscrepancyAllocationMethod } from "@/lib/settlement";
-import type { SettlementPaymentTransfer } from "@/lib/settlement";
-import type { GameSnapshot, GameStatus } from "@/lib/types";
+import { buildSettlementPlan, countDifference } from "@/lib/settlement-plan";
+import type { GameSnapshot } from "@/lib/types";
 import CashOutEntry, { type CashOutEntryHandle } from "./CashOutEntry";
+import CountScreen from "./CountScreen";
 import DiscrepancyImpact from "./DiscrepancyImpact";
 import FundingNotes from "./FundingNotes";
 import NetList from "./NetList";
-import PaymentStatusNotice from "./PaymentStatusNotice";
-import GameRating from "./GameRating";
-import PlayerSettlementSummary from "./PlayerSettlementSummary";
-import ReconciliationBar from "./ReconciliationBar";
 import SettlementSummary from "./SettlementSummary";
-import SettlementReviewPayments, { paymentRecordStatus, missingEarlyPaymentDetails } from "./SettlementReviewPayments";
+import SettlementReviewPayments from "./SettlementReviewPayments";
 import TransferList from "./TransferList";
-import LockedEarlyCashOuts from "./LockedEarlyCashOuts";
 import styles from "./Settlement.module.css";
-import { trackProductOpsEvent } from "@/lib/product-ops";
-import { clearActiveGame } from "@/lib/session";
 
 type SettlementMode = "entry" | "allocation" | "results";
 type ResultsTab = "min" | "bank";
-
 
 export interface SettlementScreenProps {
   snapshot: GameSnapshot;
   onRefresh?: () => Promise<void>;
 }
-
-const statusMeta: Record<
-  GameStatus,
-  { label: string; variant: BadgeVariant }
-> = {
-  active: { label: "Active", variant: "green" },
-  settling: { label: "Settling", variant: "gray" },
-  ended: { label: "Ended", variant: "gray" },
-};
 
 function defaultBankId(players: GameSnapshot["players"]): string {
   const eligiblePlayers = players.filter((player) => !player.left_at);
@@ -142,22 +113,13 @@ function ExactAllocationField({ name, limit, value, onChange }: {
   );
 }
 
-/**
- * Settlement flow for non-active games: cash-out reconciliation (entry mode)
- * and transfer planning and payment tracking (results mode).
- * Self-contained — the current player is derived from the account and browser session.
- */
+/** A game being counted: chips, then the split of any difference, then the review that locks it. */
 export default function SettlementScreen({ snapshot, onRefresh }: SettlementScreenProps) {
   const { toast, clearSuccess } = useToast();
-
-  const { sessionId, userId, resolved: identityResolved } = usePlayerIdentity();
-  const [mode, setMode] = useState<SettlementMode>(() =>
-    snapshot.game.status === "ended" ? "results" : "entry"
-  );
+  const { sessionId, userId } = usePlayerIdentity();
+  const [mode, setMode] = useState<SettlementMode>("entry");
   const [tab, setTab] = useState<ResultsTab>("min");
-  const [bankPlayerId, setBankPlayerId] = useState<string>(() =>
-    defaultBankId(snapshot.players)
-  );
+  const [bankPlayerId, setBankPlayerId] = useState<string>(() => defaultBankId(snapshot.players));
   const [finalizing, setFinalizing] = useState(false);
   const [resuming, setResuming] = useState(false);
   const cashOutEntryRef = useRef<CashOutEntryHandle>(null);
@@ -169,45 +131,23 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   );
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>(
     () => Object.fromEntries(
-      (snapshot.game.discrepancy_allocation?.player_allocations ?? []).map(
-        (item) => [item.player_id, String(item.amount)]
-      )
+      (snapshot.game.discrepancy_allocation?.player_allocations ?? []).map((item) => [item.player_id, String(item.amount)])
     )
   );
   const [allocationSaving, setAllocationSaving] = useState(false);
-  const [trackingFirstGame, setTrackingFirstGame] = useState<string | null>(null);
-  const trackingLayoutChosenFor = useRef<string | null>(null);
-  const paymentLedgerRef = useRef<HTMLDetailsElement>(null);
-  const trackingRetryFocus = useRef<{ gameId: string; button: HTMLButtonElement; controller: AbortController } | null>(null);
   const stageHeadingRef = useRef<HTMLElement | null>(null);
   const setStageHeadingRef = (element: HTMLElement | null) => {
     stageHeadingRef.current = element;
   };
-  const entryFooterRef = useRef<HTMLDivElement>(null);
-  const previousStageRef = useRef<{ mode: SettlementMode; status: GameStatus } | null>(null);
-
-  useEffect(() => {
-    if (snapshot.game.status === "ended") {
-      setMode("results");
-    }
-  }, [snapshot.game.status]);
+  const previousModeRef = useRef<SettlementMode>(mode);
 
   useLayoutEffect(() => {
-    const currentStage = { mode, status: snapshot.game.status };
-    const previousStage = previousStageRef.current;
-    previousStageRef.current = currentStage;
-    if (previousStage?.mode === mode && previousStage.status === snapshot.game.status) {
-      return;
-    }
+    if (previousModeRef.current === mode) return;
+    previousModeRef.current = mode;
     clearSuccess();
-    if (!previousStage) return;
-
-    const heading = stageHeadingRef.current;
-    if (!heading) return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
-  }, [mode, snapshot.game.status, clearSuccess]);
+    stageHeadingRef.current?.focus({ preventScroll: true });
+    stageHeadingRef.current?.scrollIntoView({ block: "start" });
+  }, [mode, clearSuccess]);
 
   useEffect(() => {
     const saved = snapshot.game.discrepancy_allocation;
@@ -222,55 +162,19 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   // Keep the selected bank valid when the player list changes.
   useEffect(() => {
     setBankPlayerId((current) => {
-      if (current && snapshot.players.some((player) => player.id === current && !player.left_at)) {
-        return current;
-      }
+      if (current && snapshot.players.some((player) => player.id === current && !player.left_at)) return current;
       return defaultBankId(snapshot.players);
     });
   }, [snapshot.players]);
 
   const players = snapshot.players;
-  const totalBoughtIn = totalPot(snapshot);
-  const totalCashedOut = snapshot.cashOuts.reduce(
-    (sum, cashOut) => sum + cashOut.amount,
-    0
-  );
-  const difference = round2(totalBoughtIn - totalCashedOut);
-  const balanced = Math.abs(difference) < 0.005;
-  const cashOutCount = new Set(snapshot.cashOuts.map((cashOut) => cashOut.player_id)).size;
-  const allCashOutsEntered = cashOutCount >= players.length;
-
   const currentPlayer = resolveCurrentPlayer(players, sessionId, userId);
   const currentPlayerId = currentPlayer?.id ?? null;
   const isHost = currentPlayer?.is_host === true;
-  const showEntryFooter = isHost && mode === "entry" && players.length > 0;
 
-  useEffect(() => {
-    const footer = entryFooterRef.current;
-    const entry = footer?.parentElement;
-    if (!showEntryFooter || !footer || !entry) return;
-    const reserveScrollSpace = () => {
-      entry.style.setProperty("--settlement-scroll-margin", `${footer.offsetHeight + 8}px`);
-    };
-    reserveScrollSpace();
-    const observer = new ResizeObserver(reserveScrollSpace);
-    observer.observe(footer);
-    return () => observer.disconnect();
-  }, [showEntryFooter]);
-
-  const rawNets = applyFundingAdjustments(
-    players.map((player) => ({
-      playerId: player.id,
-      name: player.name,
-      net: round2(
-        (getPlayerCashOut(snapshot, player.id)?.amount ?? 0) -
-          playerInvested(snapshot, player.id)
-      ),
-    })),
-    snapshot.buyIns
-  );
-  const nets = rollForwardEarlyCashOuts(rawNets, snapshot.earlyCashOuts);
-
+  const difference = countDifference(snapshot);
+  const balanced = Math.abs(difference) < 0.005;
+  const { nets, rawNets } = buildSettlementPlan(snapshot);
   const allocationEligible = nets.filter((player) =>
     difference > 0 ? player.net < -0.005 : player.net > 0.005
   );
@@ -280,9 +184,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       amount: validateCurrencyAmount(customAmounts[player.playerId] ?? "") ? 0 : Number(customAmounts[player.playerId]),
     }))
     .filter((item) => Number.isFinite(item.amount) && item.amount >= 0.005);
-  const customAllocatedTotal = round2(
-    customPlayerAllocations.reduce((sum, item) => sum + item.amount, 0)
-  );
+  const customAllocatedTotal = Math.round(customPlayerAllocations.reduce((sum, item) => sum + item.amount, 0) * 100) / 100;
   const customHasInvalidAmount = allocationEligible.some((player) => {
     const raw = customAmounts[player.playerId] ?? "";
     if (raw.trim() === "") return false;
@@ -291,40 +193,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const customAllocationValid = customPlayerAllocations.length > 0
     && !customHasInvalidAmount
     && Math.abs(customAllocatedTotal - Math.abs(difference)) < 0.005;
-  const savedAllocation = snapshot.game.discrepancy_allocation;
-  // Results always reconstruct the saved decision, including changes from
-  // another host tab. Only the editing preview chooses the new algorithm.
-  const allocation = !balanced
-    ? mode !== "allocation" && savedAllocation ? {
-        method: savedAllocation.method,
-        roundingVersion: savedAllocation.rounding_version ?? 1,
-        playerIds: savedAllocation.player_ids,
-        playerAllocations: savedAllocation.player_allocations?.map((item) => ({
-          playerId: item.player_id, amount: item.amount,
-        })),
-      } : {
-        method: allocationMethod,
-        roundingVersion: 2 as const,
-        playerIds: allocationMethod === "proportional"
-          ? allocationEligible.map((player) => player.playerId)
-          : allocationMethod === "custom"
-            ? customPlayerAllocations.map((item) => item.playerId)
-            : selectedPlayerIds,
-        playerAllocations: allocationMethod === "custom"
-          ? customPlayerAllocations
-          : undefined,
-      }
-    : null;
-  const allocatedNets = allocation
-    ? applyDiscrepancyAllocation(nets, difference, allocation)
-    : nets;
-  const fullNightNets = getFullNightNets(rawNets, nets, allocatedNets);
-  const currentPlayerNetBeforeDiscrepancy = rawNets.find(
-    (player) => player.playerId === currentPlayerId
-  )?.net;
-  const currentPlayerFinalNet = fullNightNets.find(
-    (player) => player.playerId === currentPlayerId
-  )?.net;
   const selectedCapacity = allocationEligible
     .filter((player) => selectedPlayerIds.includes(player.playerId))
     .reduce((sum, player) => sum + Math.abs(player.net), 0);
@@ -332,164 +200,50 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     || (allocationMethod === "selected"
       ? selectedPlayerIds.length > 0 && selectedCapacity + 0.005 >= Math.abs(difference)
       : customAllocationValid);
-  const minTransfers = calculateMinTransfers(allocatedNets);
-  const eligibleBankPlayers = players.filter((player) => !player.left_at);
-  // A pre-plan game predates this feature and therefore has the legacy
-  // fewest-payments plan. Do not let a local tab choice rewrite an ended game.
-  const finalizedMode: ResultsTab = snapshot.game.settlement_mode === "bank"
-    && Boolean(snapshot.game.settlement_bank_player_id)
-    ? "bank"
-    : "min";
-  const displayedTab: ResultsTab = snapshot.game.status === "ended" ? finalizedMode : tab;
-  const selectedBankPlayerId = snapshot.game.status === "ended"
-    ? snapshot.game.settlement_bank_player_id ?? ""
-    : bankPlayerId;
-  const bankPlayer =
-    players.find((player) => player.id === selectedBankPlayerId) ?? null;
-  const bankTransfers = selectedBankPlayerId
-    ? calculateBankSettlement(allocatedNets, selectedBankPlayerId).map((transfer) => ({
-        ...transfer,
-        from: transfer.fromPlayerId === selectedBankPlayerId ? bankPlayer?.name ?? "Bank" : transfer.from,
-        to: transfer.toPlayerId === selectedBankPlayerId ? bankPlayer?.name ?? "Bank" : transfer.to,
-      }))
-    : [];
-  const activeTabTransfers = displayedTab === "min" ? minTransfers : bankTransfers;
-  const lockedEarlyCashOuts = snapshot.earlyCashOuts.filter(
-    (earlyCashOut) => earlyCashOut.status === "locked"
-  );
-  const earlyCashOutPayments = lockedEarlyCashOuts.flatMap((earlyCashOut) => {
-    const transfer = getEarlyCashOutTransfer(earlyCashOut, snapshot.players);
-    return transfer ? [{ earlyCashOut, transfer }] : [];
+
+  const plan = buildSettlementPlan(snapshot, {
+    mode: tab,
+    bankPlayerId,
+    // Only the editor previews an unsaved decision; other stages show the saved one.
+    ...(mode === "allocation" ? {
+      allocation: {
+        method: allocationMethod,
+        roundingVersion: 2 as const,
+        playerIds: allocationMethod === "proportional"
+          ? allocationEligible.map((player) => player.playerId)
+          : allocationMethod === "custom"
+            ? customPlayerAllocations.map((item) => item.playerId)
+            : selectedPlayerIds,
+        playerAllocations: allocationMethod === "custom" ? customPlayerAllocations : undefined,
+      },
+    } : {}),
   });
+  const { allocation, fullNightNets, transfers: activeTabTransfers, lockedEarlyCashOuts } = plan;
+  const savedAllocation = snapshot.game.discrepancy_allocation;
+  const displayedTab = tab;
+  const bankPlayer = players.find((player) => player.id === bankPlayerId) ?? null;
+  const eligibleBankPlayers = players.filter((player) => !player.left_at);
+  const earlyCashOutPayments = plan.earlyPayments;
   const earlyCashOutTransfers = earlyCashOutPayments.map(({ transfer }) => transfer);
-  const identifiedEarlyCashOutIds = new Set(earlyCashOutPayments.map(({ earlyCashOut }) => earlyCashOut.id));
-  const earlyCashOutsMissingDetails = lockedEarlyCashOuts.filter((earlyCashOut) =>
-    !identifiedEarlyCashOutIds.has(earlyCashOut.id) && earlyCashOut.net_amount !== 0
-  );
-  const hasMissingEarlyDetails = earlyCashOutsMissingDetails.length > 0;
-  const isEnded = snapshot.game.status === "ended";
-  const reviewing = isHost && snapshot.game.status === "settling";
-  const reviewingEarlyPayments = reviewing && mode === "results" && earlyCashOutPayments.length > 0;
-  const personalPayments: SettlementPaymentTransfer[] = [
-    ...earlyCashOutPayments.map(({ earlyCashOut, transfer }) => ({
-      mode: "early_exit" as const,
-      transfer,
-      earlyCashOut,
-    })),
-    ...activeTabTransfers.map((transfer) => ({ mode: displayedTab, transfer })),
-  ];
-  const paymentStatus = useSettlementPaymentStatus(
-    snapshot.game.id,
-    isEnded || reviewingEarlyPayments,
-  );
-  const isTableOnlyHost = isHost && personalPayments.length > 0
-    && !personalPayments.some(({ transfer }) => isPlayerInTransfer(transfer, currentPlayerId));
-  const hasTableOnlyTracking = isTableOnlyHost && paymentStatus.canMutate;
-  const canRestoreTrackingRetryFocus = isEnded && isTableOnlyHost && !hasMissingEarlyDetails;
-  const settledPlanPaymentCount = activeTabTransfers.filter((transfer) =>
-    paymentStatus.settledKeys.has(settlementPaymentKey(displayedTab, transfer))
-  ).length;
-  const settledEarlyCashOutPaymentCount = earlyCashOutPayments.filter(({ transfer }) =>
-    paymentStatus.settledKeys.has(settlementPaymentKey("early_exit", transfer))
-  ).length;
-  const paymentCount = activeTabTransfers.length + earlyCashOutPayments.length;
-  const settledPaymentCount = settledPlanPaymentCount + settledEarlyCashOutPaymentCount;
-  const remainingPaymentCount = paymentCount - settledPaymentCount;
-  const trackingLabel = remainingPaymentCount > 0
-    ? `Track ${remainingPaymentCount} unmarked ${remainingPaymentCount === 1 ? "payment" : "payments"}`
-    : "Tracking complete";
-  const trackingFirst = trackingFirstGame === snapshot.game.id;
-  const showTrackingPriority = trackingFirst && hasTableOnlyTracking && !hasMissingEarlyDetails;
+  const hasMissingEarlyDetails = lockedEarlyCashOuts.some((item) =>
+    item.net_amount !== 0 && !earlyCashOutPayments.some(({ earlyCashOut }) => earlyCashOut.id === item.id));
+  const reviewing = isHost && mode === "results";
+  const paymentStatus = useSettlementPaymentStatus(snapshot.game.id, reviewing && earlyCashOutPayments.length > 0);
 
-  useLayoutEffect(() => {
-    const ledger = paymentLedgerRef.current;
-    if (!ledger || !isHost || paymentStatus.phase !== "known"
-      || trackingLayoutChosenFor.current === snapshot.game.id) return;
-    // Only a reliable read can choose the order. Ledger interaction during
-    // loading or recovery takes precedence over prioritizing it.
-    trackingLayoutChosenFor.current = snapshot.game.id;
-    if (hasTableOnlyTracking && !hasMissingEarlyDetails && remainingPaymentCount > 0
-      && window.location.hash !== "#payment-ledger" && !ledger.open) {
-      setTrackingFirstGame(snapshot.game.id);
-    }
-  }, [hasMissingEarlyDetails, hasTableOnlyTracking, isHost, mode, paymentStatus.phase, remainingPaymentCount, snapshot.game.id]);
-
-  function retryTrackingStatus() {
-    trackingRetryFocus.current?.controller.abort();
-    const focused = document.activeElement;
-    if (paymentStatus.phase === "unavailable" && canReadPaymentStatuses()
-      && focused instanceof HTMLButtonElement
-      && focused.closest('[aria-labelledby="your-settlement-heading"]')) {
-      const controller = new AbortController();
-      const attempt = { gameId: snapshot.game.id, button: focused, controller };
-      trackingRetryFocus.current = attempt;
-      controller.signal.addEventListener("abort", () => {
-        if (trackingRetryFocus.current === attempt) trackingRetryFocus.current = null;
-      }, { once: true });
-      const stopFollowingRetry = () => controller.abort();
-      // The triggering click has already passed capture. Any subsequent
-      // navigation or intentional scroll supersedes that Retry interaction.
-      for (const event of ["pointerdown", "click", "keydown", "focusin", "wheel", "touchmove"]) {
-        window.addEventListener(event, stopFollowingRetry, {
-          capture: true,
-          passive: true,
-          signal: controller.signal,
-        });
-      }
-    }
-    paymentStatus.retry();
-  }
-
-  useEffect(() => () => {
-    const retry = trackingRetryFocus.current;
-    if (retry?.gameId === snapshot.game.id) retry.controller.abort();
-  }, [snapshot.game.id]);
-
-  useEffect(() => {
-    const retry = trackingRetryFocus.current;
-    if (!retry || retry.gameId !== snapshot.game.id) return;
-    if (!canRestoreTrackingRetryFocus) {
-      retry.controller.abort();
-      return;
-    }
-    if (paymentStatus.phase === "loading") return;
-
-    const frame = window.requestAnimationFrame(() => {
-      if (retry.controller.signal.aborted) return;
-      retry.controller.abort();
-      // If Retry was removed, replace only the focus lost from that control.
-      if (retry.button.isConnected || document.activeElement !== document.body || !document.hasFocus()) return;
-      const target = paymentStatus.phase === "known"
-        ? paymentLedgerRef.current?.querySelector<HTMLElement>(":scope > summary")
-        : document.querySelector<HTMLElement>('[aria-labelledby="your-settlement-heading"] [role="alert"] button');
-      target?.focus();
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [canRestoreTrackingRetryFocus, paymentStatus.phase, snapshot.game.id]);
-
-  const status = statusMeta[snapshot.game.status];
   const guestExpiry = !usingLocalStorage() && snapshot.game.host_is_anonymous && snapshot.game.expires_at
     ? new Date(snapshot.game.expires_at)
     : null;
+  const guestExpiryNotice = guestExpiry && Number.isFinite(guestExpiry.getTime()) ? (
+    <p className="px-1 text-sm text-gray-600">
+      Guest room access ends <time dateTime={guestExpiry.toISOString()}>{guestExpiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
+    </p>
+  ) : null;
 
-  useEffect(() => {
-    if (snapshot.game.status !== "ended" || window.location.hash !== "#payment-ledger") return;
-    const ledger = document.getElementById("payment-ledger") as HTMLDetailsElement | null;
-    if (ledger) ledger.open = true;
-  }, [snapshot.game.status]);
-
-  async function handleSaveCashOut(
-    playerId: string,
-    amount: number,
-    operationKey: string,
-  ) {
+  async function handleSaveCashOut(playerId: string, amount: number, operationKey: string) {
     try {
       return await addCashOut(snapshot.game.id, playerId, amount, operationKey);
     } catch (err) {
-      toast(
-        err instanceof Error ? err.message : "Failed to save cash-out.",
-        "error"
-      );
+      toast(err instanceof Error ? err.message : "Failed to save cash-out.", "error");
       return null;
     }
   }
@@ -501,16 +255,10 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     }
     setFinalizing(true);
     try {
-      await markEnded(snapshot.game.id, {
-        mode: tab,
-        bankPlayerId: tab === "bank" ? bankPlayerId : null,
-      });
+      await markEnded(snapshot.game.id, { mode: tab, bankPlayerId: tab === "bank" ? bankPlayerId : null });
       toast("Game finalized", "success");
     } catch (err) {
-      toast(
-        err instanceof Error ? err.message : "Failed to finalize the game.",
-        "error"
-      );
+      toast(err instanceof Error ? err.message : "Failed to finalize the game.", "error");
     } finally {
       setFinalizing(false);
     }
@@ -540,10 +288,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         player_ids: allocation?.playerIds ?? [],
         amount: Math.abs(difference),
         player_allocations: allocationMethod === "custom"
-          ? customPlayerAllocations.map((item) => ({
-              player_id: item.playerId,
-              amount: item.amount,
-            }))
+          ? customPlayerAllocations.map((item) => ({ player_id: item.playerId, amount: item.amount }))
           : undefined,
       });
       // Show authoritative amounts before moving from the editor to review.
@@ -556,175 +301,62 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     }
   }
 
-  function startAnotherTable() {
-    if (isEnded) {
-      if (isHost) trackProductOpsEvent("host.returned_to_create", {}, snapshot.game.id);
-      clearActiveGame(snapshot.game.code);
-    }
-    navigateToFreshAppPage(`/create?name=${encodeURIComponent(snapshot.game.name)}&buyin=${snapshot.game.buy_in_amount}`);
+  if (mode === "entry") {
+    return (
+      <CountScreen
+        snapshot={snapshot}
+        currentPlayerId={currentPlayerId}
+        isHost={isHost}
+        nets={nets}
+        headingRef={setStageHeadingRef}
+        expiryNotice={guestExpiryNotice}
+        entryRef={cashOutEntryRef}
+        onSaveCashOut={handleSaveCashOut}
+        onKeepPlaying={() => void handleResume()}
+        keepingPlaying={resuming}
+        onRefresh={onRefresh}
+        onSeePays={() => setMode("results")}
+        onChooseWho={() => setMode("allocation")}
+      />
+    );
   }
-
-  const guestExpiryNotice = guestExpiry && Number.isFinite(guestExpiry.getTime()) ? (
-    <p className="px-1 text-sm text-gray-600">
-      Guest room access ends <time dateTime={guestExpiry.toISOString()}>{guestExpiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
-      {isEnded ? isHost
-        ? " Copy the payment record from the ledger before then."
-        : " Save your game card before then." : null}
-    </p>
-  ) : null;
-
-  const startAnotherTableAction = (
-    <Button variant="ghost" className="h-auto min-h-11 py-2 underline-offset-4 hover:underline" onClick={startAnotherTable}>
-      Start another table
-    </Button>
-  );
 
   const earlyCashOutLedger = lockedEarlyCashOuts.length > 0 ? (
     <RoomSectionBoundary key={`early-${snapshot.game.id}`} gameId={snapshot.game.id} name="Early cash-outs" onRetry={onRefresh}>
-      <EarlyCashOuts
-        snapshot={snapshot}
-        currentPlayerId={currentPlayerId ?? ""}
-        isHost={isHost}
-        paymentStatus={reviewingEarlyPayments ? paymentStatus : undefined}
-      />
+      <EarlyCashOuts snapshot={snapshot} currentPlayerId={currentPlayerId ?? ""} isHost={isHost} paymentStatus={paymentStatus} />
     </RoomSectionBoundary>
   ) : null;
 
-  const hostRecord = isHost ? (
+  const hostRecord = (
     <>
       <FundingNotes snapshot={snapshot} />
       <section aria-labelledby="settlement-net-results">
         <h2 id="settlement-net-results" className="mb-2 text-sm font-semibold text-gray-950">Net results</h2>
-        <NetList nets={fullNightNets} compact={isEnded} />
+        <NetList nets={fullNightNets} />
       </section>
       <SettlementSummary
-        snapshot={snapshot}
         game={snapshot.game}
         transfers={activeTabTransfers}
         earlyCashOutTransfers={earlyCashOutTransfers}
         nets={fullNightNets}
         mode={displayedTab}
         bankName={bankPlayer?.name}
-        totalBoughtIn={totalBoughtIn}
-        finalized={isEnded}
-        presentation="record"
-        earlyPaymentStatuses={earlyCashOutTransfers.map((transfer) =>
-          paymentRecordStatus(paymentStatus, settlementPaymentKey("early_exit", transfer))
-        )}
-        finalPaymentStatuses={activeTabTransfers.map((transfer) => isEnded
-          ? paymentRecordStatus(paymentStatus, settlementPaymentKey(displayedTab, transfer))
-          : "Proposed")}
-        earlyPaymentDetailsNotice={hasMissingEarlyDetails ? missingEarlyPaymentDetails : undefined}
+        totalBoughtIn={totalPot(snapshot)}
+        earlyPaymentDetailsNotice={hasMissingEarlyDetails ? "Some locked early cash-out payment details are unavailable." : undefined}
         discrepancyAllocation={allocation}
         discrepancyAmount={balanced ? 0 : Math.abs(difference)}
         beforeDiscrepancyNets={rawNets}
       />
     </>
-  ) : null;
-
-  const personalSummary = currentPlayerId && (!isHost || isEnded) ? (
-    <PlayerSettlementSummary
-      payments={personalPayments}
-      gameId={snapshot.game.id}
-      currentPlayerId={currentPlayerId}
-      beforeDiscrepancyNet={currentPlayerNetBeforeDiscrepancy}
-      finalNet={currentPlayerFinalNet}
-      paymentStatus={canRestoreTrackingRetryFocus ? { ...paymentStatus, retry: retryTrackingStatus } : paymentStatus}
-      hasTableOnlyTracking={hasTableOnlyTracking}
-      quiet={trackingFirst && hasTableOnlyTracking && !hasMissingEarlyDetails}
-      hasMissingPaymentDetails={earlyCashOutsMissingDetails.some((cashOut) =>
-        cashOut.player_id === currentPlayerId || cashOut.bank_player_id === currentPlayerId
-        || (isHost && cashOut.bank_player_id == null)
-      )}
-    />
-  ) : null;
+  );
 
   return (
-    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-[16px] pt-5 [overflow-wrap:anywhere] focus:outline-none sm:px-6 md:pt-8 ${showEntryFooter ? "pb-8" : "pb-16"}`}>
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-md px-[20px] pt-4 pb-16 [overflow-wrap:anywhere] focus:outline-none">
       <header>
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className={`app-display-title min-w-0 break-words text-2xl min-[360px]:text-[clamp(1.875rem,4.5vw,2.5rem)] ${isEnded ? "max-[359px]:-mx-[8px]" : ""}`}>
-                {snapshot.game.name}
-              </h1>
-              <Badge variant={status.variant}>{status.label}</Badge>
-            </div>
-            <p className="mt-1 text-sm text-gray-500">
-              Hosted by {snapshot.game.host_name}
-            </p>
-          </div>
-        </div>
+        <h1 className="app-display-title mb-4 text-[1.625rem]">{snapshot.game.name}</h1>
       </header>
 
-      {players.length === 0 ? (
-        <Card padding="md" className="mt-6">
-          <p className="text-sm text-gray-500">No players.</p>
-        </Card>
-      ) : mode === "entry" ? (
-        <div className={`mt-6 space-y-6 ${showEntryFooter ? "pb-[var(--settlement-scroll-margin,6rem)]" : ""}`}>
-          <h2 ref={setStageHeadingRef} tabIndex={-1} className="scroll-mt-6 sr-only">
-            Enter cash-outs
-          </h2>
-          <ReconciliationBar
-            totalBoughtIn={totalBoughtIn}
-            totalCashedOut={totalCashedOut}
-            difference={difference}
-            balanced={balanced}
-            cashOutCount={cashOutCount}
-            playerCount={players.length}
-            showProgress={!isHost}
-          />
-
-          <FundingNotes snapshot={snapshot} />
-
-          <CashOutEntry
-            ref={cashOutEntryRef}
-            snapshot={snapshot}
-            currentPlayerId={currentPlayerId}
-            isHost={isHost}
-            onSaveCashOut={handleSaveCashOut}
-          />
-
-          {guestExpiryNotice}
-          {isHost ? (
-            <Button variant="secondary" className="h-auto min-h-11 py-2" onClick={handleResume} loading={resuming}>
-              Back to game
-            </Button>
-          ) : null}
-          {startAnotherTableAction}
-          {isHost ? (
-            <div ref={entryFooterRef} data-focus-obstacle="bottom" className={`${styles.entryFooter} fixed inset-x-0 bottom-0 z-20 border-t border-(--ante-border) bg-(--ante-surface) pt-2 backdrop-blur`}>
-              <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-y-1.5 px-[16px] sm:flex-row sm:items-center sm:justify-between sm:gap-x-6 sm:px-6">
-                <p role="status" className="min-w-0 text-sm text-gray-600">
-                  {cashOutCount} of {players.length} <span className="sr-only @min-[14rem]:not-sr-only">cash-outs </span>entered
-                </p>
-                <Button
-                  size="md"
-                  className="h-auto min-h-[44px] w-full max-w-full px-[12px] py-1.5 sm:w-auto sm:flex-none sm:px-4 sm:whitespace-nowrap"
-                  disabled={!allCashOutsEntered}
-                  onClick={() => setMode(balanced ? "results" : "allocation")}
-                >
-                  {allCashOutsEntered && !balanced ? `Resolve ${formatCurrency(Math.abs(difference))} difference` : "Review settlement"}
-                </Button>
-              </div>
-            </div>
-          ) : allCashOutsEntered ? (
-            balanced ? (
-              <Card padding="md" className="border-gray-300 bg-gray-50/60 text-center">
-                <p className="text-sm font-semibold text-gray-950">Cash-outs are in.</p>
-                <p role="status" className="mt-1 text-sm leading-6 text-gray-600">
-                  Waiting for {snapshot.game.host_name} to finalize the settlement. Payment instructions will appear once it&apos;s locked.
-                </p>
-              </Card>
-            ) : (
-              <p className="pt-1 text-center text-sm text-gray-500">
-                {snapshot.game.host_name} needs to resolve the {formatCurrency(Math.abs(difference))} difference before locking the payments.
-              </p>
-            )
-          ) : null}
-        </div>
-      ) : mode === "allocation" ? (
+      {mode === "allocation" ? (
         <div className="mt-6 space-y-6">
           <Card padding="md" className="max-[359px]:p-[12px]">
             <h2 ref={setStageHeadingRef} tabIndex={-1} className="app-display-title scroll-mt-6 text-[1.375rem] leading-[1.15] tracking-[-0.025em] focus:outline-none">Resolve the {formatCurrency(Math.abs(difference))} difference</h2>
@@ -815,6 +447,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       ) : (
         <div className="mt-6 space-y-6">
           {reviewing ? (
+            <>
             <section aria-labelledby="proposed-payments-heading" className="space-y-4">
               <h2 id="proposed-payments-heading" ref={setStageHeadingRef} tabIndex={-1} className="app-display-title scroll-mt-6 text-[1.375rem] leading-[1.15] tracking-[-0.025em] focus:outline-none">
                 Review who pays whom
@@ -855,17 +488,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 </section>
               ) : null}
             </section>
-          ) : (
-            <p
-              ref={setStageHeadingRef}
-              tabIndex={-1}
-              className="scroll-mt-6 text-sm text-gray-600 focus:outline-none"
-            >
-              Settlement locked
-            </p>
-          )}
-          {reviewing ? (
-            <>
               <section aria-labelledby="finalization-heading" className="rounded-xl border border-(--ante-border) bg-(--ante-surface) p-4 sm:p-5">
                 <div>
                   <h2 id="finalization-heading" className="app-display-title text-[1.375rem] leading-[1.15] tracking-[-0.025em]">Ready to settle?</h2>
@@ -899,7 +521,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
                 </summary>
                 <fieldset className="min-w-0 border-t border-(--ante-border) p-4">
                   <legend className="sr-only">Payment method</legend>
-                  <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="mt-2 grid grid-cols-1 gap-3">
                     <label className="flex cursor-pointer gap-3 rounded-lg border border-(--ante-border) p-3 has-[:checked]:border-gray-950 has-[:checked]:bg-gray-50">
                       <input type="radio" name="settlement-method" checked={tab === "min"} onChange={() => setTab("min")} className="mt-0.5 h-4 w-4 shrink-0 accent-gray-950" />
                       <span className="min-w-0 flex-1 break-words"><span className="block text-sm font-semibold text-gray-900">Direct payments</span><span className="mt-1 block text-xs leading-5 text-gray-600">Match players who owe with players who are owed.</span></span>
@@ -937,128 +559,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
               </details>
             </>
           ) : null}
-
-          {!trackingFirst ? personalSummary : null}
-          {isEnded && identityResolved && !currentPlayerId ? (
-            <p className="text-sm text-gray-600">
-              You weren&apos;t seated at this table. View all table payments below.
-            </p>
-          ) : null}
-
-          {snapshot.game.status === "ended" ? (
-            <details
-              id="payment-ledger"
-              ref={paymentLedgerRef}
-              onFocusCapture={() => { trackingLayoutChosenFor.current = snapshot.game.id; }}
-              data-testid="payment-ledger"
-              className="group/ledger rounded-xl border border-(--ante-border) bg-(--ante-surface)"
-            >
-              <summary
-                onClick={() => { trackingLayoutChosenFor.current = snapshot.game.id; }}
-                className="app-touch-row flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950"
-              >
-                <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open/ledger:rotate-90" />
-                <span>
-                  {showTrackingPriority ? (
-                    <>
-                      <span className="block text-base font-semibold text-gray-950 group-open/ledger:hidden">
-                        {trackingLabel}
-                      </span>
-                      <span className="hidden text-base font-semibold text-gray-950 group-open/ledger:block">
-                        Track table payments
-                      </span>
-                      <span className="mt-0.5 block text-sm text-gray-700">All table payments</span>
-                    </>
-                  ) : <span className="block text-sm font-semibold text-gray-950">All table payments</span>}
-                  <span className="mt-0.5 block text-sm text-gray-700">
-                    {paymentStatus.phase === "known" || paymentStatus.phase === "stale"
-                      ? <>{settledPaymentCount} of {paymentCount} {paymentCount === 1 ? "payment" : "payments"} marked sent{paymentStatus.phase === "stale" ? " · status needs refresh" : null}{lockedEarlyCashOuts.length ? " · includes early cash-outs" : null}</>
-                      : paymentStatus.phase === "loading"
-                        ? "Checking payment status"
-                        : "Payment status unavailable"}
-                  </span>
-                  {!showTrackingPriority && hasTableOnlyTracking && remainingPaymentCount > 0 ? (
-                    <span className="mt-0.5 block text-sm font-medium text-gray-950">{trackingLabel}</span>
-                  ) : null}
-                </span>
-              </summary>
-              <div className="space-y-4 border-t border-(--ante-border) p-3 sm:p-5">
-                {!currentPlayerId && paymentStatus.phase !== "known" ? <PaymentStatusNotice status={paymentStatus} /> : null}
-                {hasTableOnlyTracking ? (
-                  <p className="text-sm text-gray-700">Check after players pay each other outside Mainpot. Uncheck to undo.</p>
-                ) : null}
-                <LockedEarlyCashOuts
-                  cashOuts={lockedEarlyCashOuts}
-                  payments={earlyCashOutPayments}
-                  players={players}
-                  currentPlayerId={currentPlayerId}
-                  isHost={isHost}
-                  paymentStatus={paymentStatus}
-                />
-                <section aria-labelledby="final-settlement-payments-heading">
-                  <h2 id="final-settlement-payments-heading" className="mb-2 text-sm font-semibold text-gray-950">
-                    Final settlement
-                  </h2>
-                  {displayedTab === "bank" ? <p className="mb-2 text-sm text-gray-600">{bankPlayer?.name ?? "The bank"} collects and pays.</p> : null}
-                  <TransferList
-                    transfers={activeTabTransfers}
-                    gameId={snapshot.game.id}
-                    mode={displayedTab}
-                    currentPlayerId={currentPlayerId}
-                    isHost={isHost}
-                    actionsEnabled
-                    inLedger
-                    paymentStatus={paymentStatus}
-                    emptyMessage="No new transfers from final cash-outs."
-                  />
-                </section>
-                {isHost && allocation ? (
-                  <DiscrepancyImpact
-                    amount={Math.abs(difference)}
-                    allocation={allocation}
-                    beforeNets={rawNets}
-                    finalNets={fullNightNets}
-                  />
-                ) : null}
-                {hostRecord}
-                {!isHost ? (
-                  <section aria-labelledby="locked-table-players">
-                    <h2 id="locked-table-players" className="mb-2 text-sm font-semibold text-gray-950">Players</h2>
-                    <ul className="divide-y divide-gray-200 border-y border-gray-200">
-                      {players.map((player) => (
-                        <li key={player.id} className="py-2 text-sm text-gray-900"><bdi>{player.name}</bdi></li>
-                      ))}
-                    </ul>
-                  </section>
-                ) : null}
-              </div>
-            </details>
-          ) : null}
-          {trackingFirst ? personalSummary : null}
-
-          {snapshot.game.status === "ended" ? (
-            <SettlementSummary
-              snapshot={snapshot}
-              game={snapshot.game}
-              transfers={activeTabTransfers}
-              earlyCashOutTransfers={earlyCashOutTransfers}
-              nets={fullNightNets}
-              mode={displayedTab}
-              bankName={bankPlayer?.name}
-              totalBoughtIn={totalBoughtIn}
-              finalized
-              featuredPlayerId={currentPlayerId ?? undefined}
-              discrepancyAllocation={allocation}
-              discrepancyAmount={balanced ? 0 : Math.abs(difference)}
-              beforeDiscrepancyNets={rawNets}
-            />
-          ) : null}
-
         </div>
       )}
-      {isEnded ? <div className="mt-4">{startAnotherTableAction}</div> : null}
-      {(players.length === 0 || mode !== "entry") && guestExpiryNotice ? <div className="mt-2">{guestExpiryNotice}</div> : null}
-      {isEnded && currentPlayerId ? <GameRating key={snapshot.game.id} gameId={snapshot.game.id} /> : null}
+      {guestExpiryNotice ? <div className="mt-4">{guestExpiryNotice}</div> : null}
     </main>
   );
 }

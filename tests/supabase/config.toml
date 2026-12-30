@@ -55,6 +55,15 @@ max_frequency = "1s"
 otp_length = 6
 otp_expiry = 3600
 
+# Sign-in is by six-digit code. New players with confirmations on get the second one.
+[auth.email.template.magic_link]
+subject = "Your Mainpot code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.confirmation]
+subject = "Your Mainpot code"
+content_path = "./supabase/templates/code.html"
+
 [auth.sms]
 enable_signup = false
 enable_confirmations = false

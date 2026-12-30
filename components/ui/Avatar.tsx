@@ -27,7 +27,7 @@ function initials(profile: AvatarProps["profile"], email?: string | null) {
 }
 
 export default function Avatar({ profile, email, size = "md" }: AvatarProps) {
-  const classes = `${sizes[size]} shrink-0 rounded-full`;
+  const classes = `${sizes[size]} shrink-0 rounded-lg`;
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const url = profile?.avatar_url;
 

@@ -438,25 +438,6 @@ async function createGameLocal(
   return { code, gameId };
 }
 
-async function setGameAcquisitionSourceLocal(
-  gameId: string,
-  source: AcquisitionSource
-): Promise<void> {
-  const store = loadStore();
-  const game = store.games.find((item) => item.id === gameId);
-  if (!game) throw new Error("Game not found.");
-  if (game.status !== "active") {
-    throw new Error("Acquisition details can only be added to an active game.");
-  }
-  const currentHost = store.players.find(
-    (player) => player.game_id === gameId && player.is_host && player.session_id === getSessionId()
-  );
-  if (!currentHost) throw new Error("Only the host can update this game.");
-  game.acquisition_source = source;
-  persistStore(store);
-  emitSnapshot(gameId, store);
-}
-
 async function joinGameLocal(
   code: string,
   playerName: string,
@@ -1323,6 +1304,43 @@ async function resumeGameLocal(gameId: string): Promise<void> {
   emitSnapshot(gameId, store);
 }
 
+async function addRebuyDuringCountLocal(gameId: string, playerId: string, operationKey: string): Promise<void> {
+  const store = loadStore();
+  const game = store.games.find((item) => item.id === gameId);
+  if (!game) throw new Error("Game not found.");
+  const actorPlayerId = currentLocalPlayerId(store, gameId);
+  const host = store.players.find((player) => player.id === actorPlayerId && player.is_host && !player.left_at);
+  if (!host) throw new Error("Only the host can add a rebuy during the count.");
+  if (store.buyIns.some((entry) => entry.game_id === gameId && entry.operation_key === operationKey)) return;
+  requireLocalGameStatus(store, gameId, "settling");
+  const player = store.players.find((item) => item.id === playerId && item.game_id === gameId);
+  if (!player) throw new Error("Player not found.");
+  if (lockedEarlyCashOutForPlayer(store, gameId, playerId)) throw new Error("This player has already cashed out.");
+  const entry: BuyIn = {
+    id: randomUUID(),
+    game_id: gameId,
+    player_id: playerId,
+    amount: game.buy_in_amount,
+    type: store.buyIns.some((item) => item.game_id === gameId && item.player_id === playerId) ? "rebuy" : "buy_in",
+    fronted_by_player_id: null,
+    verified: true,
+    created_at: new Date().toISOString(),
+    operation_key: operationKey,
+  };
+  store.buyIns.push(entry);
+  game.discrepancy_allocation = null;
+  addLocalEvent(store, {
+    gameId,
+    eventType: "buy_in_added",
+    actorPlayerId: host.id,
+    subjectPlayerId: playerId,
+    amount: entry.amount,
+    metadata: { player_name: player.name, buy_in_id: entry.id, buy_in_type: entry.type },
+  });
+  persistStore(store);
+  emitSnapshot(gameId, store);
+}
+
 async function markEndedLocal(gameId: string, plan?: FinalSettlementPlan): Promise<void> {
   const store = loadStore();
   const game = requireLocalGameStatus(store, gameId, "settling");
@@ -1563,22 +1581,6 @@ async function createGameSupabase(
     throw error ?? new Error("Could not create the game.");
   }
   throw new Error("Could not generate a unique room code. Please try again.");
-}
-
-async function setGameAcquisitionSourceSupabase(
-  gameId: string,
-  source: AcquisitionSource
-): Promise<void> {
-  const { client } = await ensureSupabaseReady();
-  const { data, error } = await client
-    .from("games")
-    .update({ acquisition_source: source })
-    .eq("id", gameId)
-    .eq("status", "active")
-    .select("id")
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error("Only the host can update an active game.");
 }
 
 async function joinGameSupabase(
@@ -2014,6 +2016,17 @@ async function endGameSupabase(gameId: string): Promise<void> {
   if (error) throw error;
 }
 
+async function addRebuyDuringCountSupabase(gameId: string, playerId: string, operationKey: string): Promise<void> {
+  const { client } = await ensureSupabaseReady();
+  const { error } = await client.rpc("add_rebuy_during_count_guarded", {
+    input_game_id: gameId,
+    input_player_id: playerId,
+    input_operation_key: operationKey,
+  });
+  if (error?.code === "PGRST202") throw new Error("Update this game database to add a rebuy during the count.");
+  if (error) throw new Error(error.message);
+}
+
 async function resumeGameSupabase(gameId: string): Promise<void> {
   const { client } = await ensureSupabaseReady();
   const { error } = await client.rpc("resume_game_guarded", { input_game_id: gameId });
@@ -2182,17 +2195,6 @@ export async function createGame(
   return result;
 }
 
-export async function setGameAcquisitionSource(
-  gameId: string,
-  source: AcquisitionSource
-): Promise<void> {
-  const localStorageMode = usingLocalStorage();
-  await (localStorageMode
-    ? setGameAcquisitionSourceLocal(gameId, source)
-    : setGameAcquisitionSourceSupabase(gameId, source));
-  trackProductOpsEvent("acquisition.self_reported", { source }, gameId);
-}
-
 export async function recordGameEvent(
   gameId: string,
   eventType: GameEventType,
@@ -2236,6 +2238,21 @@ export async function submitGameFeedback(
   if (error?.code === "23505" && error.message.includes("game_feedback_pkey")) return;
   if (error) throw error;
   trackProductOpsEvent("feedback.submitted", { score, feedback_present: false }, gameId);
+}
+
+/** Adds the optional text to a saved rating. */
+export async function submitFeedbackComment(ratingId: string, text: string): Promise<void> {
+  if (usingLocalStorage()) {
+    const store = loadStore();
+    const rating = store.feedback.find((item) => item.id === ratingId);
+    if (!rating) throw new Error("That rating was not saved.");
+    rating.confusing = text;
+    persistStore(store);
+    return;
+  }
+  const { data, error } = await assertSupabase().from("game_feedback").update({ confusing: text }).eq("id", ratingId).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("That rating was not saved.");
 }
 
 export async function joinGame(
@@ -2478,6 +2495,13 @@ export async function endGame(gameId: string): Promise<void> {
   await (localStorageMode ? endGameLocal(gameId) : endGameSupabase(gameId));
   trackProductOpsEvent("game.entered_settling", { storage_mode: localStorageMode ? "local_storage" : "supabase" }, gameId);
   if (!localStorageMode) dispatchGamePush(gameId, "game_settling");
+}
+
+/** Records a forgotten rebuy of the table amount without leaving the chip count. */
+export async function addRebuyDuringCount(gameId: string, playerId: string, operationKey: string): Promise<void> {
+  return usingLocalStorage()
+    ? addRebuyDuringCountLocal(gameId, playerId, operationKey)
+    : addRebuyDuringCountSupabase(gameId, playerId, operationKey);
 }
 
 export async function resumeGame(gameId: string): Promise<void> {

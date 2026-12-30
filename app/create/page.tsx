@@ -1,16 +1,13 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ResumeGameCard } from "@/components/ResumeBanner";
-import Card from "@/components/ui/Card";
+import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import GameSetupShell from "@/components/GameSetupShell";
 import TemplateManager from "@/components/TemplateManager";
 import TemplateRosterFields, { templateRosterNames } from "@/components/TemplateRosterFields";
 import TemplateTextField from "@/components/TemplateTextField";
-import styles from "./rematch-layout.module.css";
 import { focusEntryField } from "@/components/focus-entry-field";
 import RegularRoster from "@/components/RegularRoster";
 import { useToast } from "@/components/ui/Toast";
@@ -31,13 +28,14 @@ import {
   validatePlayerName,
 } from "@/lib/name-validation";
 
-import { useResumableGames } from "@/lib/use-resumable-games";
 import { MAX_REGULAR_SEATS, uniqueRosterNames } from "@/lib/regular-roster";
 
 import { withTimeout } from "@/lib/request-timeout";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 
 const GameTemplateSelect = lazy(() => import("@/components/GameTemplateSelect"));
+
+const BUY_INS = ["20", "40", "60"];
 
 function singleLineGameName(value: string) {
   return value.replace(/(?:\r\n|\r|\n)+/g, " ");
@@ -59,7 +57,8 @@ export default function CreateGamePage() {
   const nameEdited = useRef(false);
   const creationInFlight = useRef(false);
   const [gameName, setGameName] = useState("");
-  const [buyIn, setBuyIn] = useState("");
+  const [buyIn, setBuyIn] = useState("40");
+  const [otherBuyIn, setOtherBuyIn] = useState(false);
   const [hostIsPlaying, setHostIsPlaying] = useState(true);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [templates, setTemplates] = useState<GameTemplate[]>([]);
@@ -75,18 +74,6 @@ export default function CreateGamePage() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
   const [creationError, setCreationError] = useState<string | null>(null);
-  const [showNewTable, setShowNewTable] = useState(false);
-  const pendingFocusId = useRef<string | null>(null);
-  const resumeGames = useResumableGames();
-  const showResume = resumeGames.length > 0 && !showNewTable && !loading;
-
-  useLayoutEffect(() => {
-    const targetId = pendingFocusId.current;
-    if (!targetId) return;
-    pendingFocusId.current = null;
-    document.getElementById(targetId)?.focus();
-  }, [showResume]);
-
   useEffect(() => {
     setName((current) => current || getPlayerName() || "");
     setReady(true);
@@ -118,8 +105,7 @@ export default function CreateGamePage() {
     const suggestedName = singleLineGameName(params.get("name") ?? "").trim();
     const suggestedBuyIn = Number(params.get("buyin"));
     const rematchCode = params.get("rematch");
-    if (suggestedName || suggestedBuyIn > 0 || rematchCode) setShowNewTable(true);
-    if (suggestedName) setGameName(suggestedName);
+    setGameName((current) => current || suggestedName || `${new Date().toLocaleDateString("en-US", { weekday: "long" })} Night`);
     if (Number.isFinite(suggestedBuyIn) && suggestedBuyIn > 0) {
       setBuyIn(String(suggestedBuyIn));
     }
@@ -187,8 +173,7 @@ export default function CreateGamePage() {
       : nextErrors.newRegular ? "create-regular" : null;
     if (invalidField) {
       const input = document.getElementById(invalidField);
-      const disclosure = input?.closest("details");
-      if (disclosure) disclosure.open = true;
+      for (let parent = input?.closest("details"); parent; parent = parent.parentElement?.closest("details")) parent.open = true;
       focusEntryField(input);
       return;
     }
@@ -248,88 +233,91 @@ export default function CreateGamePage() {
     }
   }
 
-  const buyInAmount = Number(buyIn);
-  const hostBuyInNote = hostIsPlaying
-    ? !validateCurrencyAmount(buyIn, { allowZero: false })
-      ? `Your opening buy-in of $${buyInAmount.toFixed(2)} will be recorded when you create the game.`
-      : null
-    : "Host without an opening buy-in. You can buy in later.";
-
-  const managingTemplates = templatesOpen && templates.length > 0;
+  const showOtherBuyIn = otherBuyIn || !BUY_INS.includes(buyIn);
   const hostKey = lobbyNameKey(name);
-  const returningKeys = new Set(rematch?.players.map(lobbyNameKey).filter((key) => key !== hostKey));
-  const showReturningControls = returningKeys.size > 0;
-  const selectedReturning = regularNames.filter((player) => returningKeys.has(lobbyNameKey(player))).length;
-  const setupDescription = rematch
-    ? `From ${rematch.gameName}.`
-    : "Your name, game name and buy-in are required.";
+  const hasReturning = Boolean(rematch?.players.some((player) => lobbyNameKey(player) !== hostKey));
 
-  function jumpToReturningPlayers() {
-    const summary = document.getElementById("returning-players");
-    const disclosure = summary?.closest("details");
-    if (!summary || !disclosure) return;
-    disclosure.open = true;
-    summary.scrollIntoView({ block: "start", behavior: "instant" });
-    focusEntryField(summary);
+  function chooseBuyIn(amount: string | null) {
+    setOtherBuyIn(amount === null);
+    setBuyIn(amount ?? "");
+    setErrors((current) => ({ ...current, buyIn: undefined }));
   }
 
   return (
-    <GameSetupShell
-      title={showResume ? `Unfinished ${resumeGames.length === 1 ? "table" : "tables"}` : managingTemplates ? "Templates" : rematch ? "Set up a rematch" : "Start a game"}
-      description={!showResume && !managingTemplates ? setupDescription : undefined}
-      contentClassName={rematch && !showResume && !managingTemplates ? styles.rematchContent : undefined}
-    >
-      {showResume ? (
-        <div className="space-y-3 [&>section]:max-w-none [&>section_button]:min-h-11">
-          <ResumeGameCard game={resumeGames[0]} />
-          {resumeGames.slice(1).map((game) => (
-            <section key={game.code} aria-label={game.status === "settling" ? "Finish game cash-outs" : "Resume active game"}>
-              <Button variant="secondary" fullWidth className="h-auto! min-h-11 py-2 [overflow-wrap:anywhere]" onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>
-                <span>{game.status === "settling" ? "Finish cash-outs for" : "Resume"} <bdi>{game.name}</bdi></span>
-              </Button>
-            </section>
-          ))}
-          <Button
-            id="start-new-table"
-            variant="ghost"
-            aria-expanded={false}
-            aria-controls="new-table-form"
-            onClick={() => {
-              pendingFocusId.current = "create-name";
-              setShowNewTable(true);
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 wrap-anywhere focus:outline-none">
+      <header className="flex min-h-[60px] items-center justify-between gap-3 pt-2">
+        <h1 className="app-display-title text-[1.6875rem]">New game</h1>
+        <Link href="/" className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-gray-600">Cancel</Link>
+      </header>
+      <form aria-label="Game details" onSubmit={handleSubmit} noValidate className="flex min-w-0 flex-1 flex-col">
+        <div className="mt-3 space-y-4">
+          <TemplateTextField
+            disabled={!ready || loading}
+            id="create-game-name"
+            label="Name"
+            value={gameName}
+            onChange={changeGameName}
+            onPaste={(event) => {
+              const text = event.clipboardData.getData("text/plain");
+              const line = singleLineGameName(text);
+              if (line === text) return;
+              event.preventDefault();
+              const field = event.currentTarget;
+              field.setRangeText(line, field.selectionStart, field.selectionEnd, "end");
+              changeGameName(field.value);
             }}
-          >
-            Start a new table
-          </Button>
+            required
+            submitOnEnter
+            error={errors.gameName}
+          />
+          <fieldset disabled={!ready || loading} className="min-w-0">
+            <legend className="mb-1.5 text-sm font-medium text-gray-700">Buy-in</legend>
+            <div className="grid grid-cols-4 gap-2">
+              {[...BUY_INS, null].map((amount) => {
+                const pressed = amount === null ? showOtherBuyIn : !showOtherBuyIn && buyIn === amount;
+                return (
+                  <button key={amount ?? "other"} type="button" aria-pressed={pressed} onClick={() => chooseBuyIn(amount)}
+                    className={`min-h-[50px] rounded-[10px] font-semibold ${pressed ? "bg-(--ante-accent) text-white" : "bg-(--ante-soft)"}`}>
+                    {amount ? `$${amount}` : "Other"}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          {showOtherBuyIn ? (
+            <Input
+              disabled={!ready || loading}
+              id="create-buy-in"
+              label="Buy-in amount"
+              type="text"
+              inputMode="decimal"
+              prefix="$"
+              autoFocus={otherBuyIn}
+              className="h-[54px]!"
+              value={buyIn}
+              onChange={(event) => { setOtherBuyIn(true); setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
+              required
+              error={errors.buyIn}
+            />
+          ) : errors.buyIn ? <p role="alert" className="text-sm text-red-700">{errors.buyIn}</p> : null}
+          <Input
+            disabled={!ready || loading}
+            id="create-name"
+            label="Your name"
+            value={name}
+            onChange={(event) => { nameEdited.current = true; setName(event.target.value); setErrors({ ...errors, name: undefined }); }}
+            required
+            autoComplete="name"
+            className="h-[54px]!"
+            maxLength={PLAYER_NAME_MAX_LENGTH}
+            error={errors.name}
+          />
+          <p className="text-gray-600">Everyone else joins with a code.</p>
         </div>
-      ) : null}
-      <div id="new-table-form" data-rematch={rematch ? "" : undefined} hidden={showResume} className={`space-y-4 has-[>details[open]]:pb-0 sm:pb-0 ${styles.setupSections} ${showReturningControls ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-[calc(4.5rem+env(safe-area-inset-bottom))]"}`}>
-        {showReturningControls && !managingTemplates ? (
-          <Button variant="secondary" className={`h-auto! min-h-11 py-2 ${styles.inlineRosterJump}`} disabled={loading} onClick={jumpToReturningPlayers}>
-            Choose returning players
-          </Button>
-        ) : null}
-        {canSaveTemplate && templates.length > 0 && !loading ? (
-          <TemplateManager templates={templates} onChanged={setTemplates} open={templatesOpen} onOpenChange={setTemplatesOpen} />
-        ) : null}
-        {resumeGames.length ? (
-          <div className="peer-open/templates:hidden">
-            <Button
-              variant="ghost"
-              className="px-2"
-              disabled={loading}
-              onClick={() => {
-                pendingFocusId.current = "start-new-table";
-                setShowNewTable(false);
-              }}
-            >
-              Back to unfinished tables
-            </Button>
-          </div>
-        ) : null}
-        {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="peer-open/templates:hidden rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <Card padding="none" className={`peer-open/templates:hidden px-[clamp(16px,4.1vw,24px)] py-4 sm:py-6 ${styles.formSection}`}>
-          <form aria-label="Game details" onSubmit={handleSubmit} onChange={() => setShowNewTable(true)} noValidate className="min-w-0 space-y-3">
+
+        <details open={hasReturning || undefined} className="mt-3">
+          <summary className="app-touch-row cursor-pointer py-2 text-gray-600">More options</summary>
+          <div className="space-y-3 pb-3">
             {templates.length ? (
               <Suspense fallback={null}>
                 <GameTemplateSelect
@@ -337,87 +325,42 @@ export default function CreateGamePage() {
                   templates={templates}
                   onSelect={(template) => {
                     const roster = uniqueRosterNames(template.preferred_roster);
-                    const hostKey = lobbyNameKey(name);
-                    setShowNewTable(true);
                     setErrors({});
                     setGameName(singleLineGameName(template.game_name));
                     setBuyIn(String(template.buy_in_amount));
+                    setOtherBuyIn(false);
                     setPreferredRoster(roster.join("\n"));
                     setRegularNames(roster.filter((player) => lobbyNameKey(player) !== hostKey).slice(0, MAX_REGULAR_SEATS));
                   }}
                 />
               </Suspense>
             ) : null}
-            <Input
-              disabled={!ready || loading}
-              id="create-name"
-              label="Your name"
-              value={name}
-              onChange={(event) => { nameEdited.current = true; setName(event.target.value); setErrors({ ...errors, name: undefined }); }}
-              required
-              autoComplete="name"
-              maxLength={PLAYER_NAME_MAX_LENGTH}
-              error={errors.name}
-            />
-            <TemplateTextField
-              disabled={!ready || loading}
-              id="create-game-name"
-              label="Game name"
-              value={gameName}
-              onChange={changeGameName}
-              onPaste={(event) => {
-                const text = event.clipboardData.getData("text/plain");
-                const line = singleLineGameName(text);
-                if (line === text) return;
-                event.preventDefault();
-                const field = event.currentTarget;
-                field.setRangeText(line, field.selectionStart, field.selectionEnd, "end");
-                changeGameName(field.value);
+            <label className="app-touch-row flex cursor-pointer items-center gap-2.5 py-2">
+              <input type="checkbox" checked={hostIsPlaying} disabled={loading} onChange={(event) => setHostIsPlaying(event.target.checked)} className="size-4 shrink-0 accent-gray-950" />
+              Add my opening buy-in
+            </label>
+            {rematchLoading ? <p role="status" className="text-sm text-gray-600">Loading last game’s players…</p> : null}
+            {rematchError ? <p role="status" className="text-sm text-gray-600">Could not load last game’s players. You can include them below.</p> : null}
+            <RegularRoster
+              hostName={name}
+              suggestions={[...templateRosterNames(preferredRoster), ...(rematch?.players ?? [])]}
+              selected={regularNames}
+              onChange={(names) => {
+                setRegularNames(names);
+                setErrors((current) => ({ ...current, name: undefined, newRegular: undefined }));
               }}
-              required
-              submitOnEnter
-              error={errors.gameName}
+              newName={newRegular}
+              onNewNameChange={(value) => {
+                setNewRegular(value);
+                setErrors((current) => ({ ...current, newRegular: undefined }));
+              }}
+              draftError={errors.newRegular}
+              disabled={loading}
+              canShareSeats={!usingLocalStorage()}
             />
-            <div className={styles.buyInGroup}>
-              <Input
-                disabled={!ready || loading}
-                id="create-buy-in"
-                label="Buy-in amount"
-                className={styles.buyInInput}
-                type="text"
-                min={1}
-                step={0.01}
-                inputMode="decimal"
-                pattern="[0-9]*[.]?[0-9]*"
-                prefix="$"
-                value={buyIn}
-                onChange={(event) => { setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
-                required
-                error={errors.buyIn}
-              />
-              <div className="border-y border-(--ante-border)" data-opening-buy-in>
-                <label className="app-touch-row flex cursor-pointer items-center gap-2.5 py-2 text-sm font-medium text-gray-800">
-                  <input
-                    type="checkbox"
-                    checked={hostIsPlaying}
-                    disabled={loading}
-                    onChange={(event) => setHostIsPlaying(event.target.checked)}
-                    aria-describedby={hostBuyInNote ? "host-playing-help" : undefined}
-                    className="h-4 w-4 shrink-0 rounded border-gray-300 accent-gray-950 focus:ring-gray-950"
-                  />
-                  Add my opening buy-in
-                </label>
-                {hostBuyInNote ? <p id="host-playing-help" className="pb-2 pl-6.5 text-sm leading-5 text-gray-600">{rematch && hostIsPlaying ? (
-                    <>
-                      <span className={styles.fullBuyInNote}>{hostBuyInNote}</span>
-                      <span className={styles.shortBuyInNote}>${buyInAmount.toFixed(2)} will be recorded when you create.</span>
-                    </>
-                  ) : hostBuyInNote}</p> : null}
-              </div>
-            </div>
-            {canSaveTemplate ? <fieldset disabled={loading} className="min-w-0 rounded-lg border border-gray-200 bg-gray-50 p-3.5">
-              <label className="app-touch-row flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
-                <input type="checkbox" checked={saveTemplate} onChange={(event) => setSaveTemplate(event.target.checked)} className="h-4 w-4 rounded border-gray-300 accent-gray-950 focus:ring-gray-950" />
+            {canSaveTemplate ? <fieldset disabled={loading} className="min-w-0">
+              <label className="app-touch-row flex cursor-pointer items-center gap-2.5">
+                <input type="checkbox" checked={saveTemplate} onChange={(event) => setSaveTemplate(event.target.checked)} className="size-4 accent-gray-950" />
                 Save as a game template
               </label>
               {saveTemplate ? (
@@ -435,65 +378,19 @@ export default function CreateGamePage() {
                 </div>
               ) : null}
             </fieldset> : null}
-            {rematchLoading ? <p role="status" className="text-sm text-gray-600">Loading last game’s players…</p> : null}
-            {rematchError ? <p role="status" className="text-sm text-gray-600">Could not load last game’s players. You can include them below.</p> : null}
-            <RegularRoster
-              disclosureId={showReturningControls ? "returning-players" : undefined}
-              hostName={name}
-              suggestions={[...templateRosterNames(preferredRoster), ...(rematch?.players ?? [])]}
-              selected={regularNames}
-              onChange={(names) => {
-                setRegularNames(names);
-                setErrors((current) => ({ ...current, name: undefined, newRegular: undefined }));
-              }}
-              newName={newRegular}
-              onNewNameChange={(value) => {
-                setNewRegular(value);
-                setErrors((current) => ({ ...current, newRegular: undefined }));
-              }}
-              draftError={errors.newRegular}
-              disabled={loading}
-              canShareSeats={!usingLocalStorage()}
-            />
-            <div
-              data-focus-obstacle="bottom"
-              className={[
-                "fixed inset-x-0 bottom-0 z-20 border-t border-(--ante-border) bg-(--ante-surface) px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none",
-                showReturningControls && styles.returningDock,
-                rematch && "[@media(min-width:1024px)_and_(min-height:760px)]:sticky [@media(min-width:1024px)_and_(min-height:760px)]:border-t [@media(min-width:1024px)_and_(min-height:760px)]:border-(--ante-border) [@media(min-width:1024px)_and_(min-height:760px)]:bg-(--ante-surface) [@media(min-width:1024px)_and_(min-height:760px)]:py-3",
-              ].filter(Boolean).join(" ")}
-            >
-              {showReturningControls ? (
-                <p id="returning-player-count" role="status" className="mb-2 text-xs leading-tight text-gray-600">
-                  <span>{selectedReturning} returning {selectedReturning === 1 ? "player" : "players"}</span>
-                  <span className="sr-only"> selected</span>
-                </p>
-              ) : null}
-              {showReturningControls ? (
-                <Button
-                  variant="secondary"
-                  disabled={loading}
-                  onClick={jumpToReturningPlayers}
-                  aria-describedby="returning-player-count"
-                  className={`h-auto! min-h-11 py-2 ${styles.dockedRosterJump}`}
-                >
-                  Choose players
-                </Button>
-              ) : null}
-              <Button type="submit" fullWidth loading={loading} disabled={!ready} aria-describedby={showReturningControls ? "returning-player-count" : undefined} className="h-auto! min-h-11 py-2">
-                {ready ? "Create game" : "Loading game setup…"}
-              </Button>
-            </div>
-          </form>
-        </Card>
-        <div className="peer-open/templates:hidden text-sm leading-5 text-gray-600">
-          <p>Mainpot suggests who owes whom. If someone collected cash buy-ins, work out that payout separately.</p>
-          <details className="mt-1">
-            <summary className="app-touch-row cursor-pointer font-medium text-gray-700">Guest game limits</summary>
-            <p>Guests can keep two unfinished tables open. Resume or finish one before starting another, or sign in for more history.</p>
-          </details>
+          </div>
+        </details>
+        {canSaveTemplate && templates.length > 0 && !loading ? (
+          <TemplateManager templates={templates} onChanged={setTemplates} open={templatesOpen} onOpenChange={setTemplatesOpen} />
+        ) : null}
+
+        {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
+        <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-[54px] py-2">
+            {ready ? "Start game" : "Loading game setup…"}
+          </Button>
         </div>
-      </div>
-    </GameSetupShell>
+      </form>
+    </main>
   );
 }

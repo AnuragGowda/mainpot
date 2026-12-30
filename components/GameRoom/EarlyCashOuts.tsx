@@ -23,7 +23,6 @@ interface EarlyCashOutsProps {
   paymentStatus?: SettlementPaymentStatusState;
   sectionHeadingId?: string;
   paymentReviewSecondary?: boolean;
-  inLedger?: boolean;
 }
 
 type Review = ReturnType<typeof getEarlyCashOutReview>;
@@ -49,7 +48,6 @@ export default function EarlyCashOuts({
   paymentStatus,
   sectionHeadingId,
   paymentReviewSecondary,
-  inLedger = false,
 }: EarlyCashOutsProps) {
   const generatedHeadingId = useId();
   const headingId = sectionHeadingId ?? generatedHeadingId;
@@ -264,7 +262,7 @@ export default function EarlyCashOuts({
                   </p>
                   {transfer ? (
                     <>
-                    {!inLedger && activePaymentStatus.canMutate && (isHost || transfer.fromPlayerId === currentPlayerId || transfer.toPlayerId === currentPlayerId) ? (
+                    {activePaymentStatus.canMutate && (isHost || transfer.fromPlayerId === currentPlayerId || transfer.toPlayerId === currentPlayerId) ? (
                       <p className="mb-2 text-sm text-gray-600">{markSentInstruction}</p>
                     ) : null}
                     <TransferList
@@ -274,7 +272,6 @@ export default function EarlyCashOuts({
                       currentPlayerId={currentPlayerId}
                       isHost={isHost}
                       actionsEnabled
-                      inLedger={inLedger}
                       earlyCashOut={earlyCashOut}
                       paymentStatus={activePaymentStatus}
                     />

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openAddPlayer } from "./room-helpers";
 
 /** Exercise cents allocation, locking, payment acknowledgement and reload. */
 export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = false) {
@@ -10,8 +11,7 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   await page.getByRole("button", { name: "Create game" }).click();
   await expect(page.getByRole("heading", { name: "Cents rounding test" })).toBeVisible();
   for (const name of names.slice(1)) {
-    await page.getByRole("button", { name: "Add player", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Add a player" });
+    const dialog = await openAddPlayer(page);
     await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
     await dialog.getByRole("button", { name: "Add player", exact: true }).click();
     // Match the application's guarded mutation deadline. Preserve evidence if
@@ -68,20 +68,21 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
   await expect(personal.getByRole("heading")).toHaveText("You owe $0.99");
   await ledger.locator(":scope > summary").click();
-  for (const [i, name] of names.slice(0, 4).entries()) {
-    const group = i === 0 ? personal : ledger;
-    const amountAndDirection = `$${i < 2 ? "0.99" : "1.00"} from ${name} to Elliot`;
-    const checkbox = group.getByRole("checkbox", { name: `Mark sent: ${amountAndDirection}`, exact: true });
+  await personal.getByRole("button", { name: "I paid Elliot" }).click();
+  await expect(personal.getByRole("button", { name: /^Undo: / })).toBeVisible();
+  for (const [i, name] of names.slice(1, 4).entries()) {
+    const amountAndDirection = `$${i < 1 ? "0.99" : "1.00"} from ${name} to Elliot`;
+    const checkbox = ledger.getByRole("checkbox", { name: `Mark sent: ${amountAndDirection}`, exact: true });
     await expect(checkbox).toBeEnabled();
     // Click the visible label, which owns the custom checkbox hit target.
     await checkbox.locator("..").click();
-    await expect(group.getByRole("checkbox", { name: `Marked sent: ${amountAndDirection}`, exact: true })).toBeChecked();
+    await expect(ledger.getByRole("checkbox", { name: `Marked sent: ${amountAndDirection}`, exact: true })).toBeChecked();
   }
   await expect(ledger.locator(":scope > summary")).toContainText("4 of 4 payments marked sent");
   await page.reload();
   await expect(ledger.locator(":scope > summary")).toContainText("4 of 4 payments marked sent");
   await ledger.locator(":scope > summary").click();
-  await expect(personal.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await expect(personal.getByRole("button", { name: /^Undo: / })).toHaveCount(1);
   await expect(ledger.getByRole("checkbox", { checked: true })).toHaveCount(3);
   const hostPayment = ledger.getByRole("listitem").filter({ hasText: "Casey pays Elliot" });
   await expect(hostPayment).toContainText("Marked sent");

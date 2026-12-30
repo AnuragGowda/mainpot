@@ -1,13 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter } from "next/font/google";
+import { Caprasimo, Gabarito } from "next/font/google";
 import Providers from "@/components/Providers";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-const inter = Inter({
+const bodyFace = Gabarito({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--face-body",
+});
+
+const logoFace = Caprasimo({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--face-logo",
 });
 
 export const metadata: Metadata = {
@@ -73,7 +79,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "light",
-  themeColor: "#faf5e9",
+  themeColor: "#ffffff",
   viewportFit: "cover",
 };
 
@@ -83,7 +89,7 @@ export default function RootLayout({
   children: ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${bodyFace.variable} ${logoFace.variable}`}>
       <body className="min-h-screen font-sans">
         <a href="#main-content" className="app-skip-link fixed left-4 z-[100] max-w-[calc(100%-2rem)] rounded-lg bg-gray-950 px-4 py-3 font-medium text-white focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-gray-950">
           Skip to content

@@ -87,7 +87,7 @@ export default function SiteNav() {
     <header className="app-site-nav relative top-0! z-30 border-b">
       <div className="@container mx-auto w-full max-w-6xl px-[16px] sm:px-[24px]">
         <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-x-4 gap-y-1 py-[4px]">
-          <BrandHomeLink />
+          <BrandHomeLink animate={home} />
 
           {hasAccount ? (
             <>

@@ -114,7 +114,7 @@ export default function PwaInstallCard({ gameCode }: { gameCode: string }) {
   return (
     <section
       aria-labelledby="install-mainpot-heading"
-      className="mt-4 rounded-xl border border-(--ante-border) bg-(--ante-surface) p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-5"
+      className="mt-4 rounded-xl border border-(--ante-border) bg-(--ante-surface) p-4 shadow-sm"
     >
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">
@@ -135,7 +135,7 @@ export default function PwaInstallCard({ gameCode }: { gameCode: string }) {
           </div>
         ) : null}
       </div>
-      <div className="mt-4 flex shrink-0 flex-wrap gap-2 sm:mt-0">
+      <div className="mt-4 flex flex-wrap gap-2">
         {showSteps ? (
           <Button size="sm" onClick={dismiss}>Got it</Button>
         ) : (

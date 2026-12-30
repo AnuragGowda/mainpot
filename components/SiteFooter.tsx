@@ -7,7 +7,6 @@ export default function SiteFooter({ page }: { page?: "home" | "feedback" | "sel
     <footer className={styles.footer}>
       <div className={styles.frame}>
         <nav aria-label="Footer navigation" className={styles.links}>
-          {page !== "home" && <Link href="/#game-steps">Tools and help</Link>}
           {page !== "feedback" && <Link href="/feedback">Support &amp; feedback</Link>}
           {page !== "self-host" && <Link href="/self-host">Self-host</Link>}
           {page !== "self-host" && (

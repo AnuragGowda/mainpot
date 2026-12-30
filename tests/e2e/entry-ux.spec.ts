@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { seat } from "./room-helpers";
 import { readFileSync } from "node:fs";
 import { createDeviceContext } from "./device-context";
 import type { BuyIn, Game, GameEvent, Player } from "../../lib/types";
@@ -64,10 +65,8 @@ test.describe("entry and calculator safeguards", () => {
     await expect(host).toHaveAccessibleDescription(/host seat/);
     await host.fill("Casey");
     await create.click();
-    await expect(page.getByText(/Use Manage to record/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Manage Taylor" })).toBeVisible();
-    await expect(page.locator("#player-list li").filter({ hasText: "Taylor" })).toContainText("$0.00");
-    await expect(page.locator("#player-list li").filter({ hasText: "Casey" })).toContainText("$20.05");
+    await expect(seat(page, "Taylor")).toContainText("$0");
+    await expect(seat(page, "Casey")).toContainText("$20.05");
   });
 
   test("a failed ledger write allows retry, a missing shortcut never creates a second table", async ({ page }) => {
@@ -94,7 +93,7 @@ test.describe("entry and calculator safeguards", () => {
     await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
     await expect(page.getByText(/Bookmark this page/)).toBeVisible();
     await page.reload();
-    await expect(page.locator("#player-list")).toContainText("$20.00");
+    await expect(seat(page, "Casey")).toContainText("$20");
     const store = await page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!));
     expect(store.games).toHaveLength(1);
     expect(store.buyIns).toMatchObject([{ amount: 20 }]);
@@ -461,14 +460,14 @@ test.describe("entry and calculator safeguards", () => {
     await expect(page.getByText(/that name is already used/i)).toBeVisible();
     await page.getByLabel("Your name").fill("Taylor");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
-    await expect(page.getByRole("button", { name: "Request buy-in · $20.00" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
     expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
 
     await page.goto("/join");
     await page.getByLabel("Room code").fill(code);
     await page.getByRole("button", { name: "View table details" }).click();
     await page.getByRole("button", { name: "Join and request $20.00 buy-in" }).click();
-    await expect(page.getByRole("button", { name: "Request buy-in · $20.00" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
     expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
 
     await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
@@ -477,11 +476,11 @@ test.describe("entry and calculator safeguards", () => {
     await page.getByLabel("Room code").fill(code);
     await page.getByRole("button", { name: "View table details" }).click();
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
-    await expect(page.getByRole("button", { name: "Request buy-in · $20.00" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
     expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
-    await page.getByRole("button", { name: "Request buy-in · $20.00" }).click();
-    await page.getByRole("button", { name: "Request buy-in", exact: true }).click();
-    await expect(page.getByText("$20.00 awaiting host confirmation")).toBeVisible();
+    await page.getByRole("button", { name: "Buy in for $20" }).click();
+    await page.getByRole("button", { name: "Ask Casey to approve" }).click();
+    await expect(page.getByText("Waiting for Casey to approve $20")).toBeVisible();
     const ledger = await readLocalLedger(page, code);
     expect(ledger.players.map((player) => player.name).sort()).toEqual(["Casey", "Jordan Doe", "Sam", "Taylor"]);
     expect(ledger.buyIns).toMatchObject([
@@ -572,9 +571,7 @@ test.describe("entry and calculator safeguards", () => {
     await page.getByRole("button", { name: "View table details" }).click();
     await page.getByRole("button", { name: "Join and request $37.00 buy-in" }).click();
     await expect(page).toHaveURL(new RegExp(`/game/${code}$`));
-    const pending = page.getByRole("region", { name: "At the table" }).getByRole("listitem").filter({ hasText: "Jordan" });
-    await expect(pending).toContainText("Jordan");
-    await expect(pending).toContainText("$37.00 awaiting host confirmation");
+    await expect(page.getByText("Waiting for Casey to approve $37")).toBeVisible();
   });
 
   test("does not create payment-ready results until every amount is explicit", async ({ page }) => {
