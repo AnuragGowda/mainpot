@@ -58,14 +58,15 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
 
     await seat(host, "Jordan").click();
     const manageJordan = host.getByRole("dialog", { name: "Jordan" });
-    await manageJordan.getByRole("button", { name: "Create seat link", exact: true }).click();
-    const seatLinkInput = manageJordan.getByRole("textbox", { name: "Seat link", exact: true });
-    await expect(seatLinkInput).toBeVisible();
-    const seatLink = await seatLinkInput.inputValue();
-    const seatLinkFragment = new URL(seatLink).hash;
-    expect(seatLinkFragment.length).toBeGreaterThan(1);
-    await manageJordan.getByRole("button", { name: "Close seat link", exact: true }).click();
-    await expect(seatLinkInput).toHaveCount(0);
+    // Stand in for the share menu and keep what it was given.
+    await host.evaluate(() => Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data: ShareData) => { (window as unknown as { shared: string }).shared = data.url!; },
+    }));
+    await manageJordan.getByRole("button", { name: "Move to their phone" }).click();
+    await expect(manageJordan.getByText("The link works for 15 minutes.")).toBeVisible();
+    const seatLink = await host.evaluate(() => (window as unknown as { shared: string }).shared);
+    expect(new URL(seatLink).hash.length).toBeGreaterThan(1);
     await manageJordan.getByRole("button", { name: "Close", exact: true }).click();
     await expect(manageJordan).toHaveCount(0);
 

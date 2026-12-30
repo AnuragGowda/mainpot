@@ -7,68 +7,6 @@ import type { BuyIn, Game, GameEvent, Player } from "../../lib/types";
 test.describe("entry safeguards", () => {
   test.use({ serviceWorkers: "block" });
 
-  test("keeps wrapped roster names aligned with their checkboxes", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto("/create");
-    await openRegulars(page);
-    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-    const name = "Alexandria Fitzsimons-Waterson";
-    const draft = page.getByLabel("New player", { exact: true });
-    await draft.fill(name);
-    await draft.press("Enter");
-    const check = page.getByRole("checkbox", { name, exact: true });
-    await expect(check).toBeChecked();
-    await check.focus();
-    await expect(check).toBeFocused();
-    // Sample both rectangles in the same viewport before focus scrolling can move either.
-    const geometry = await check.evaluate((input) => {
-      const name = input.closest("label")?.querySelector("bdi");
-      if (!name) throw new Error("The roster checkbox must label a player name.");
-      const checkbox = input.getBoundingClientRect();
-      const playerName = name.getBoundingClientRect();
-      return {
-        checkboxTop: checkbox.top,
-        nameTop: playerName.top,
-        nameHeight: playerName.height,
-        scrollY: window.scrollY,
-        scrollWidth: document.documentElement.scrollWidth,
-      };
-    });
-    expect(geometry.nameHeight).toBeGreaterThan(40);
-    expect(Math.abs(geometry.checkboxTop - geometry.nameTop), JSON.stringify(geometry)).toBeLessThan(16);
-    expect(geometry.scrollWidth).toBe(320);
-    await check.press("Space");
-    await expect(check).not.toBeChecked();
-  });
-
-  test("protects a collapsed draft and a renamed host before opening a table", async ({ page }) => {
-    await page.goto("/create");
-    const create = page.getByRole("button", { name: "Start game", exact: true });
-    const host = page.getByLabel("Your name");
-    const draft = page.getByLabel("New player");
-    await host.fill("Casey");
-    await page.locator("#create-game-name").fill("Friday");
-    await fillBuyIn(page, "20.005");
-    await fillBuyIn(page, "20.05");
-    const summary = page.getByText("Add regulars (optional)", { exact: true });
-    await page.getByText("More options", { exact: true }).click();
-    await summary.click();
-    await draft.fill("Taylor");
-    await summary.click();
-    await create.click();
-    await expect(draft).toBeFocused();
-    await expect(draft).toHaveAccessibleDescription(/Include player/);
-    await draft.press("Enter");
-    await host.fill("ＴＡＹＬＯＲ");
-    await create.click();
-    await expect(host).toBeFocused();
-    await expect(host).toHaveAccessibleDescription(/host seat/);
-    await host.fill("Casey");
-    await create.click();
-    await expect(seat(page, "Taylor")).toContainText("$0");
-    await expect(seat(page, "Casey")).toContainText("$20.05");
-  });
-
   test("a failed ledger write allows retry, a missing shortcut never creates a second table", async ({ page }) => {
     await page.addInitScript(() => {
       const write = Storage.prototype.setItem;
@@ -213,63 +151,23 @@ test.describe("entry safeguards", () => {
     await expect(page.getByRole("heading", { name: `Join ${title}` })).toBeVisible();
   });
 
-  test("creates a rematch with selected regulars and a newcomer, each with zero opening entries", async ({ page }) => {
+  test("starts with the last buy-in this phone used, unless the link names one", async ({ page }) => {
+    const chosen = (name: string) => expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.goto("/create");
-    await page.getByLabel("Your name").fill("Casey");
-    await page.locator("#create-game-name").fill("Friday night");
-    await fillBuyIn(page, "20");
-    await openRegulars(page);
-    for (const name of ["Jordan", "Alex"]) {
-      await page.getByLabel("New player").fill(name);
-      await page.getByRole("button", { name: "Include player" }).click();
-    }
+    await chosen("$40");
+    await page.locator("#create-name").fill("Casey");
+    await fillBuyIn(page, "25");
     await page.getByRole("button", { name: "Start game" }).click();
     await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
-    const oldCode = page.url().split("/").at(-1)!;
 
-    // Use a finished local fixture with an old verified money entry. The
-    // rematch must carry names only from this game.
-    await page.evaluate((code) => {
-      const store = JSON.parse(localStorage.getItem("ante_store")!) as {
-        games: Game[]; players: Player[]; buyIns: BuyIn[];
-      };
-      const game = store.games.find((item) => item.code === code)!;
-      game.status = "ended";
-      game.ended_at = new Date().toISOString();
-      const player = store.players.find((item) => item.game_id === game.id && item.name === "Jordan")!;
-      store.buyIns.push({
-        id: crypto.randomUUID(), game_id: game.id, player_id: player.id, amount: 60,
-        type: "buy_in", fronted_by_player_id: null, verified: true, created_at: game.ended_at,
-      });
-      localStorage.setItem("ante_store", JSON.stringify(store));
-    }, oldCode);
+    await page.goto("/create");
+    await chosen("Other");
+    const amount = page.getByLabel("Buy-in amount");
+    await expect(amount).toHaveValue("25");
+    await expect(amount).not.toBeFocused();
 
-    await page.goto(`/create?name=Friday%20again&buyin=20&rematch=${oldCode}`);
-    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Friday again");
-    await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).not.toBeChecked();
-    await page.getByRole("checkbox", { name: "Jordan", exact: true }).check();
-    await page.getByRole("checkbox", { name: "Jordan", exact: true }).uncheck();
-    await page.getByRole("checkbox", { name: "Jordan", exact: true }).check();
-    const alex = page.getByRole("checkbox", { name: "Alex", exact: true });
-    await alex.check();
-    await alex.uncheck();
-    await page.getByLabel("New player").fill("Ｊｏｒｄａｎ");
-    await page.getByRole("button", { name: "Include player" }).click();
-    await expect(page.getByText("This player is already included.")).toBeVisible();
-    await page.getByLabel("New player").fill("Taylor");
-    await page.getByLabel("New player").press("Enter");
-    await page.getByLabel("Add my opening buy-in").uncheck();
-    await page.getByRole("button", { name: "Start game" }).click();
-    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
-    const code = page.url().split("/").at(-1)!;
-    const ledger = await readLocalLedger(page, code);
-    expect(ledger.players.map((player) => player.name).sort()).toEqual(["Casey", "Jordan", "Taylor"]);
-    expect(ledger.players.filter((player) => !player.is_host)).toMatchObject([
-      { user_id: null, session_id: null },
-      { user_id: null, session_id: null },
-    ]);
-    expect(ledger.buyIns).toEqual([]);
-    expect(ledger.events.filter((event) => event.event_type === "buy_in_added")).toEqual([]);
+    await page.goto("/create?name=Again&buyin=60");
+    await chosen("$60");
   });
 
   test("shows and submits the full setup game name at large text", async ({ page }) => {
@@ -296,90 +194,31 @@ test.describe("entry safeguards", () => {
     await expect(page.getByRole("heading", { name: longName, exact: true })).toBeVisible();
   });
 
-  test("keeps all eleven rematch suggestions within 320px and selects long names with the keyboard", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto("/create");
-    await page.locator("#create-name").fill("Casey");
-    await page.locator("#create-game-name").fill("Rematch setup");
-    await fillBuyIn(page, "20");
-    await page.getByRole("button", { name: "Start game" }).click();
-    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
-    const code = page.url().split("/").at(-1)!;
-    const names = [
-      "KonstantinOberhauserWettstenWren", "KonstantinOberhauserWettstenWolf",
-      "نور الهدى عبد الرحمن", "Đặng Thị Ngọc Hân", "王秀英", "Jo", "👩🏽‍💻 Priya",
-      "Seán O'Brien-Ó Súilleabháin", "María José de la Cruz", "Ólafur Darri Ólafsson", "🦊 Fox",
-    ];
-    await page.evaluate(({ code, names }) => {
-      const store = JSON.parse(localStorage.getItem("ante_store")!) as { games: Game[]; players: Player[] };
-      const game = store.games.find((item) => item.code === code)!;
-      game.status = "ended";
-      game.ended_at = new Date().toISOString();
-      for (const name of names) {
-        store.players.push({
-          id: crypto.randomUUID(), game_id: game.id, name, is_host: false,
-          user_id: null, session_id: null, joined_at: game.created_at, left_at: null,
-        });
-      }
-      localStorage.setItem("ante_store", JSON.stringify(store));
-    }, { code, names });
-
-    await page.goto(`/create?name=Rematch%20setup&buyin=20&rematch=${code}`);
-    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-    const roster = page.getByRole("group", { name: "Players tonight" });
-    await expect(roster.getByRole("checkbox")).toHaveCount(11);
-    const first = roster.getByRole("checkbox", { name: names[0], exact: true });
-    await first.focus();
-    await page.keyboard.press("Space");
-    await expect(first).toBeChecked();
-    await expect(roster.getByRole("checkbox", { name: names[1], exact: true })).not.toBeChecked();
-    await expect(roster.locator("[aria-live=polite]")).toContainText("1 of 11 additional seats selected");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-
-    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
-    await expect(page.getByLabel("Your name", { exact: true })).toHaveValue("Casey");
-    await expect(page.getByRole("button", { name: "Start game", exact: true })).toBeInViewport({ ratio: 1 });
-
-    const name = page.getByLabel("New player", { exact: true });
-    await name.press("Enter");
-    await expect(name).toBeFocused();
-    await expect(name).toHaveAccessibleDescription("Enter a player name.");
-    const message = page.locator("#create-regular-error");
-    await expect.poll(() => message.evaluate((element) => {
-      const dock = document.querySelector('[data-focus-obstacle="bottom"]');
-      const bounds = element.getBoundingClientRect();
-      return Boolean(dock && bounds.top >= 0 && bounds.bottom <= dock.getBoundingClientRect().top);
-    })).toBe(true);
-  });
-
   test("allows direct and code guests to join before a buy-in, with only one later request", async ({ page }) => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Seat first");
     await fillBuyIn(page, "20");
-    await page.getByText("More options", { exact: true }).click();
-    await page.getByLabel("Add my opening buy-in").uncheck();
-    await page.getByText("Add regulars (optional)", { exact: true }).click();
-    await page.getByLabel("New player").fill("Jordan Doe");
-    await page.getByRole("button", { name: "Include player" }).click();
     await page.getByRole("button", { name: "Start game" }).click();
     await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
     const code = page.url().split("/").at(-1)!;
     await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
     await page.goto(`/game/${code}`);
-    await page.getByLabel("Your name").fill("JORDAN  DOE");
+    await page.getByLabel("Your name").fill("CASEY");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
     await expect(page.getByText(/that name is already used/i)).toBeVisible();
     await page.getByLabel("Your name").fill("Taylor");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
     await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
-    expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
+    // Only the host's own opening entry.
+    expect((await readLocalLedger(page, code)).buyIns).toHaveLength(1);
 
     await page.goto("/join");
     await page.getByLabel("Room code").fill(code);
     await page.getByRole("button", { name: "Join", exact: true }).click();
     await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
-    expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
+    // Only the host's own opening entry.
+    expect((await readLocalLedger(page, code)).buyIns).toHaveLength(1);
 
     await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
     await page.goto("/join");
@@ -388,16 +227,18 @@ test.describe("entry safeguards", () => {
     await page.getByLabel("Your name").fill("Sam");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
     await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
-    expect((await readLocalLedger(page, code)).buyIns).toEqual([]);
+    // Only the host's own opening entry.
+    expect((await readLocalLedger(page, code)).buyIns).toHaveLength(1);
     await page.getByRole("button", { name: "Buy in for $20" }).click();
     await page.getByRole("button", { name: "Ask Casey to approve" }).click();
     await expect(page.getByText("Waiting for Casey to approve $20")).toBeVisible();
     const ledger = await readLocalLedger(page, code);
-    expect(ledger.players.map((player) => player.name).sort()).toEqual(["Casey", "Jordan Doe", "Sam", "Taylor"]);
+    expect(ledger.players.map((player) => player.name).sort()).toEqual(["Casey", "Sam", "Taylor"]);
     expect(ledger.buyIns).toMatchObject([
+      { verified: true },
       { player_id: ledger.players.find((player) => player.name === "Sam")?.id, amount: 20, verified: false },
     ]);
-    expect(ledger.events.filter((event) => event.event_type === "buy_in_added")).toHaveLength(1);
+    expect(ledger.events.filter((event) => event.event_type === "buy_in_added")).toHaveLength(2);
   });
 
   test("keeps local-only failures actionable without discarding a typed join request", async ({ browser, baseURL }) => {
@@ -515,11 +356,6 @@ test.describe("entry safeguards", () => {
   });
 
 });
-
-async function openRegulars(page: import("@playwright/test").Page) {
-  await page.getByText("More options", { exact: true }).click();
-  await page.getByText("Add regulars (optional)", { exact: true }).click();
-}
 
 async function readLocalLedger(page: import("@playwright/test").Page, code: string) {
   return page.evaluate((gameCode) => {

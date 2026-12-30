@@ -66,6 +66,9 @@ async function run() {
     return (rows as { id: string }[])[0].id;
   };
   const counts = async (gameId: string) => Object.fromEntries((await ok(admin.from("cash_outs").select("player_id,amount").eq("game_id", gameId))).map((row) => [row.player_id, Number(row.amount)]));
+  /** Rows come back in no fixed order. */
+  const sameCounts = (left: Record<string, number>, right: Record<string, number>) =>
+    Object.keys(left).length === Object.keys(right).length && Object.entries(right).every(([id, amount]) => left[id] === amount);
   const status = async (gameId: string) => (await ok(admin.from("games").select("status,ended_at,discrepancy_allocation").eq("id", gameId).single()));
   const events = async (gameId: string, type: string) => (await ok(admin.from("game_events").select("id").eq("game_id", gameId).eq("event_type", type))).length;
 
@@ -175,7 +178,7 @@ async function run() {
   await ok(rebuy(host, forgot.guestId, key));
   assert(await entries() === before + 1, "a retry adds nothing");
   assert((await status(forgot.gameId)).status === "settling", "the count goes on");
-  assert(JSON.stringify(await counts(forgot.gameId)) === JSON.stringify(typed), "typed counts stay");
+  assert(sameCounts(await counts(forgot.gameId), typed), "typed counts stay");
   assert(await events(forgot.gameId, "buy_in_added") >= 1, "it appears in the log");
 
   // The log stays open to the host during the count.
@@ -199,7 +202,7 @@ async function run() {
   await split();
   await ok(putBack(host));
   assert(await entries() === before + 1 && await cleared(), "a removed entry can be put back");
-  assert(JSON.stringify(await counts(forgot.gameId)) === JSON.stringify(typed), "typed counts stay through corrections");
+  assert(sameCounts(await counts(forgot.gameId), typed), "typed counts stay through corrections");
 
   await ok(finalize(forgot.gameId));
   assert((await rebuy(host, forgot.guestId)).error && await entries() === before + 1, "a locked result refuses it");
@@ -223,7 +226,7 @@ async function run() {
   assert((await status(fix.gameId)).status === "settling", "the count is open again");
   assert((await nets()).length === 0 && await paymentRows() === 0, "the saved results and payments are gone");
   assert(await events(fix.gameId, "game_finalized") === 0, "the lock is gone from the log");
-  assert(JSON.stringify(await counts(fix.gameId)) === JSON.stringify({ [fix.hostId]: 15, [fix.guestId]: 25 }), "counts stay");
+  assert(sameCounts(await counts(fix.gameId), { [fix.hostId]: 15, [fix.guestId]: 25 }), "counts stay");
   assert((await mark(true, 5)).error, "nothing can be marked while counting");
   await ok(count(fix.gameId, fix.hostId, 10));
   await ok(count(fix.gameId, fix.guestId, 30));

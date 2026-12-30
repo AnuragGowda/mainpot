@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addBuyIn, addRebuyDuringCount, addCashOut, approveEarlyCashOut, createGame, endGame, getGameSnapshot, joinGame,
-  markEnded, removePlayer, requestEarlyCashOut, resumeGame, verifyBuyIn,
-} from "./data";
+  markEnded, removePlayer, requestEarlyCashOut, resumeGame, verifyBuyIn, removeBuyIn } from "./data";
 import { uncheckedCashOutPlayerIds } from "./game";
 import { buildGameLog } from "./game-log";
 import { randomUUID } from "./session";
@@ -41,7 +40,8 @@ async function asGuest<T>(work: () => Promise<T>): Promise<T> {
 }
 
 async function countedTable(observerHost = false) {
-  const game = await createGame("Friday", "Sam", 20, null, null, { hostIsPlaying: !observerHost });
+  const game = await createGame("Friday", "Sam", 20);
+  if (observerHost) await removeBuyIn((await getGameSnapshot(game.gameId)).buyIns[0].id);
   const guest = await asGuest(() => joinGame(game.code, "Guest"));
   for (const pending of (await getGameSnapshot(game.gameId)).buyIns.filter((row) => !row.verified)) {
     await verifyBuyIn(pending.id);

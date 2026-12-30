@@ -73,6 +73,17 @@ export function setPlayerName(name: string): void {
   optionalWrite("localStorage", PLAYER_NAME_KEY, name);
 }
 
+const BUY_IN_KEY = "mainpot:buy-in";
+
+/** The buy-in this phone last started a game with. */
+export function getLastBuyIn(): string | null {
+  return optionalRead("localStorage", BUY_IN_KEY);
+}
+
+export function setLastBuyIn(amount: number): void {
+  optionalWrite("localStorage", BUY_IN_KEY, String(amount));
+}
+
 const ASKING_KEY = "mainpot:asking:";
 
 /** A seat this device took by asking for a buy-in, not yet given chips. */

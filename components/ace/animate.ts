@@ -1,6 +1,6 @@
 import { COORDINATES_PER_COMMAND, DRAWINGS, SHAPES } from "./drawing";
 
-export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think" | "wait";
+export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think" | "wait" | "sleep";
 
 type Frame = number[][];
 interface Move { x?: number; y?: number; r?: number; ease?: (t: number) => number }
@@ -36,6 +36,8 @@ const blink = (frame: Frame) => frame.map((shape, i) => {
   middle /= shape.length / 2;
   return shape.map((value, k) => (k % 2 ? middle + (value - middle) * 0.12 : value));
 });
+
+ALL.sleep = blink(DRAWINGS.neutral);
 
 const pathData = (commands: string, values: number[]) => {
   let i = 0, path = "";
@@ -101,7 +103,7 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
   const idle = async () => {
     for (;;) {
       await wait(2600 + Math.random() * 2600);
-      if (!visible()) continue;
+      if (!visible() || resting === "sleep") continue;
       // While waiting he sometimes glances the other way.
       if (resting !== "wait" || Math.random() < 0.5) await wink();
       else {

@@ -215,7 +215,77 @@ body {
   width: 100%;
   height: auto;
 }
+/* The places he turns up in (components/AcePeek.tsx). Each has its own room, so he covers nothing. */
+.ace-spot {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ace-spot .ace {
+  flex-shrink: 0;
+  width: 64px;
+  height: auto;
+}
+.ace-spot[data-spot="bottom"] {
+  width: 72px;
+  height: 56px;
+}
+.ace-spot[data-spot="top"] {
+  width: 72px;
+  height: 54px;
+}
+.ace-spot[data-spot="top"] .ace {
+  margin-top: -19px;
+  rotate: 180deg;
+}
+.ace-spot[data-spot="right"] {
+  width: 46px;
+  height: 80px;
+  align-items: center;
+  justify-content: flex-start;
+}
+.ace-spot[data-spot="right"] .ace {
+  margin-left: 2px;
+  rotate: -90deg;
+}
+.ace-spot[data-spot="tilt"] {
+  width: 96px;
+  height: 92px;
+  align-items: center;
+}
+.ace-spot[data-spot="tilt"] .ace {
+  rotate: -14deg;
+}
+.ace-spot[data-spot="lie"] {
+  width: 96px;
+  height: 72px;
+  align-items: center;
+}
+.ace-spot[data-spot="lie"] .ace {
+  rotate: 90deg;
+}
+.ace-spot.ace-lean .ace {
+  rotate: 11deg;
+}
+/* Too short a screen has no room to spare for him. */
+@media (max-height: 599px) {
+  .ace-spot {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .ace-spot[data-spot="bottom"] .ace {
+    animation: ace-rise 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
+  }
+  .ace-spot[data-spot="top"] .ace {
+    animation: ace-drop 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
+  }
+  .ace-spot[data-spot="right"] .ace {
+    animation: ace-slide 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
+  }
   .ace-breathe {
     transform-origin: 195px 378px;
     animation: ace-breathe 4.6s ease-in-out infinite;
@@ -234,6 +304,16 @@ body {
 }
 @keyframes ace-rise {
   from {
-    transform: translateY(100%);
+    translate: 0 100%;
+  }
+}
+@keyframes ace-drop {
+  from {
+    translate: 0 -100%;
+  }
+}
+@keyframes ace-slide {
+  from {
+    translate: 100% 0;
   }
 }

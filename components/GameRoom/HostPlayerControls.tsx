@@ -6,12 +6,13 @@ import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import Input from "@/components/ui/Input";
 import { addBuyIn, addHostPlayer } from "@/lib/data";
+import { copyText } from "@/lib/clipboard";
+import { mintHostManagedSeatClaim, seatClaimUrl } from "@/lib/seat-claim";
 import { formatMoney, round2 } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { PLAYER_NAME_MAX_LENGTH } from "@/lib/name-validation";
 import { randomUUID } from "@/lib/session";
 import { calculateEarlyCashOutNet, getEarlyCashOutCarry } from "@/lib/settlement";
-import HostManagedSeatClaimLink from "./HostManagedSeatClaimLink";
 import RoomAmountInput, { moveAmountCaret } from "./RoomAmountInput";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { restorePlayerToTable } from "@/lib/seat-recovery";
@@ -180,6 +181,49 @@ function MenuRow({ label, hint, danger = false, onClick }: { label: string; hint
   );
 }
 
+/** Hands a player the host added by name their seat, by a private link that works once. */
+function MoveToPhone({ gameId, gameCode, player }: { gameId: string; gameCode: string; player: Player }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function send() {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      let url = link;
+      if (!url) {
+        url = seatClaimUrl(gameCode, (await mintHostManagedSeatClaim(gameId, player.id)).token);
+        setLink(url);
+      }
+      if (navigator.share) {
+        await navigator.share({ title: `Mainpot seat for ${player.name}`, url });
+        setMessage("The link works for 15 minutes.");
+      } else {
+        await copyText(url);
+        setMessage("Link copied. It works for 15 minutes.");
+      }
+      setRefused(false);
+    } catch (error) {
+      const name = (error as { name?: string }).name;
+      // iPhones refuse a share that starts too long after the tap; the next tap has the link ready.
+      if (name === "NotAllowedError") setRefused(true);
+      else if (name !== "AbortError") setMessage(error instanceof Error ? error.message : "Could not make the link. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <MenuRow label={refused ? "Share link" : "Move to their phone"} hint="They keep their buy-ins" onClick={() => void send()} />
+      <p role="status" className={message ? "pb-2 text-sm text-gray-600" : "sr-only"}>{message}</p>
+    </>
+  );
+}
+
 /** Everything the host does for one seat, opened from the player's name. */
 export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMakeHost, onSaved, onRemovePlayer, onMarkRepaid, onClose }: {
   snapshot: GameSnapshot;
@@ -293,8 +337,8 @@ export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMa
         <MenuRow key={entry.id} label={`Mark ${formatMoney(entry.amount)} to ${snapshot.players.find((item) => item.id === entry.fronted_by_player_id)?.name} repaid`}
           onClick={() => void onMarkRepaid(entry.id)} />
       ))}
-      {isSupabaseConfigured && !pendingCashOut && !closed ? (
-        <div className="border-t border-(--ante-border) py-2 empty:hidden"><HostManagedSeatClaimLink gameId={snapshot.game.id} gameCode={snapshot.game.code} player={player} /></div>
+      {isSupabaseConfigured && !pendingCashOut && !closed && !player.is_host && !player.left_at && !player.user_id && !player.session_id ? (
+        <MoveToPhone key={player.id} gameId={snapshot.game.id} gameCode={snapshot.game.code} player={player} />
       ) : null}
       {!player.is_host && !player.left_at ? <MenuRow label="Remove from game" danger onClick={() => setView("remove")} /> : null}
     </Sheet>

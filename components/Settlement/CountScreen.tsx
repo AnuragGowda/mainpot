@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type Ref } from "react";
+import AcePeek from "@/components/AcePeek";
 import GameLogPanel from "@/components/GameRoom/GameLog";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
@@ -161,6 +162,9 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         </div>
       </div>
 
+      <div className="flex shrink-0 justify-end border-b border-(--ante-border) px-5">
+        <AcePeek spot="bottom" pose={ready ? "glad" : missing.length === 0 ? "worry" : "neutral"} />
+      </div>
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
         {mismatch && isHost ? (
           <section aria-label="The count does not add up" className="mb-3 rounded-2xl bg-white p-4 text-left shadow-[0_0_0_1px_var(--ante-border),0_4px_16px_rgb(40_20_50/0.14)]">

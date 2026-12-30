@@ -1,40 +1,29 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import TemplateManager from "@/components/TemplateManager";
-import TemplateRosterFields, { templateRosterNames } from "@/components/TemplateRosterFields";
-import TemplateTextField from "@/components/TemplateTextField";
+import WrappingTextField from "@/components/WrappingTextField";
 import { focusEntryField } from "@/components/focus-entry-field";
-import RegularRoster from "@/components/RegularRoster";
 import { useToast } from "@/components/ui/Toast";
-import { createGame, getGame, getRematchSetup, type RematchSetup, recordGameEvent, usingLocalStorage } from "@/lib/data";
-import { getGameTemplates, saveGameTemplate, type GameTemplate } from "@/lib/account-data";
+import { createGame, getGame, recordGameEvent, usingLocalStorage } from "@/lib/data";
 import { getCurrentUser, getCurrentUserId } from "@/lib/auth-client";
 import { getProfileById } from "@/lib/friends";
 import { classifyProductOpsFailure, trackProductOpsEvent } from "@/lib/product-ops";
-import { getActiveGames, getPlayerName, getSessionId, setActiveGame, setPlayerName, setTabHint } from "@/lib/session";
+import { getActiveGames, getLastBuyIn, getPlayerName, getSessionId, setActiveGame, setLastBuyIn, setPlayerName, setTabHint } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { onPageRestored } from "@/lib/restore";
 import {
-  TEMPLATE_NAME_MAX_LENGTH,
-  lobbyNameKey,
   PLAYER_NAME_MAX_LENGTH,
   validateGameName,
-  validateHumanName,
   validatePlayerName,
 } from "@/lib/name-validation";
 
-import { MAX_REGULAR_SEATS, uniqueRosterNames } from "@/lib/regular-roster";
-
 import { withTimeout } from "@/lib/request-timeout";
 import { validateCurrencyAmount } from "@/lib/currency-input";
-
-const GameTemplateSelect = lazy(() => import("@/components/GameTemplateSelect"));
 
 const BUY_INS = ["20", "40", "60"];
 
@@ -46,13 +35,10 @@ interface FormErrors {
   name?: string;
   gameName?: string;
   buyIn?: string;
-  newRegular?: string;
-  templateName?: string;
 }
 
 export default function CreateGamePage() {
   const { toast } = useToast();
-
   const [name, setName] = useState("");
   const [ready, setReady] = useState(false);
   const nameEdited = useRef(false);
@@ -60,18 +46,6 @@ export default function CreateGamePage() {
   const [gameName, setGameName] = useState("");
   const [buyIn, setBuyIn] = useState("40");
   const [otherBuyIn, setOtherBuyIn] = useState(false);
-  const [hostIsPlaying, setHostIsPlaying] = useState(true);
-  const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [templates, setTemplates] = useState<GameTemplate[]>([]);
-  const [canSaveTemplate, setCanSaveTemplate] = useState(false);
-  const [saveTemplate, setSaveTemplate] = useState(false);
-  const [templateName, setTemplateName] = useState("");
-  const [preferredRoster, setPreferredRoster] = useState("");
-  const [regularNames, setRegularNames] = useState<string[]>([]);
-  const [newRegular, setNewRegular] = useState("");
-  const [rematch, setRematch] = useState<RematchSetup | null>(null);
-  const [rematchLoading, setRematchLoading] = useState(false);
-  const [rematchError, setRematchError] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
   const [creationError, setCreationError] = useState<string | null>(null);
@@ -108,32 +82,17 @@ export default function CreateGamePage() {
     }
     const params = new URLSearchParams(window.location.search);
     const suggestedName = singleLineGameName(params.get("name") ?? "").trim();
-    const suggestedBuyIn = Number(params.get("buyin"));
-    const rematchCode = params.get("rematch");
+    const suggestedBuyIn = Number(params.get("buyin") ?? getLastBuyIn());
     setGameName((current) => current || suggestedName || `${new Date().toLocaleDateString("en-US", { weekday: "long" })} Night`);
     if (Number.isFinite(suggestedBuyIn) && suggestedBuyIn > 0) {
       setBuyIn(String(suggestedBuyIn));
     }
-    if (rematchCode) {
-      setRematchLoading(true);
-      void withTimeout(getRematchSetup(rematchCode), "Could not load last game's players.")
-        .then(setRematch)
-        .catch(() => setRematchError(true))
-        .finally(() => setRematchLoading(false));
-    }
     void getCurrentUser().then((currentUser) => {
-      if (currentUser && !currentUser.is_anonymous) {
-        setCanSaveTemplate(true);
-        void getProfileById(currentUser.id).then((profile) => {
-          const displayName = profile?.display_name?.trim();
-          if (displayName && !nameEdited.current && !creationInFlight.current) {
-            setName(displayName);
-            const hostKey = lobbyNameKey(displayName);
-            setRegularNames((names) => names.filter((player) => lobbyNameKey(player) !== hostKey));
-          }
-        }).catch(() => undefined);
-        return getGameTemplates(currentUser.id).then(setTemplates);
-      }
+      if (!currentUser || currentUser.is_anonymous) return;
+      return getProfileById(currentUser.id).then((profile) => {
+        const displayName = profile?.display_name?.trim();
+        if (displayName && !nameEdited.current && !creationInFlight.current) setName(displayName);
+      });
     }).catch(() => undefined);
   }, []);
 
@@ -152,33 +111,15 @@ export default function CreateGamePage() {
 
     const nextErrors: FormErrors = {};
     nextErrors.name = validatePlayerName(trimmedName) ?? undefined;
-    if (!nextErrors.name && regularNames.some((player) => lobbyNameKey(player) === lobbyNameKey(trimmedName))) {
-      nextErrors.name = "You already have a host seat. Uncheck your name in Players tonight or use a different name.";
-    }
     nextErrors.gameName = validateGameName(trimmedGameName) ?? undefined;
     nextErrors.buyIn = buyIn.trim() ? validateCurrencyAmount(buyIn, { allowZero: false }) ?? undefined : "Enter the buy-in.";
-    if (saveTemplate && canSaveTemplate) {
-      nextErrors.templateName = /[\r\n]/.test(templateName.trim())
-        ? "Keep the name on one line."
-        : validateHumanName(templateName, {
-          label: "Template name", maxLength: TEMPLATE_NAME_MAX_LENGTH, optional: true,
-        }) ?? undefined;
-    }
-    if (newRegular.trim()) {
-      nextErrors.newRegular = regularNames.length >= MAX_REGULAR_SEATS
-        ? "Uncheck a player to free a seat or clear this name."
-        : "Choose Include player or clear this name before creating the game.";
-    }
     setCreationError(null);
     setErrors(nextErrors);
     const invalidField = nextErrors.name ? "create-name"
       : nextErrors.gameName ? "create-game-name"
-      : nextErrors.buyIn ? "create-buy-in"
-      : nextErrors.templateName ? "create-template-name"
-      : nextErrors.newRegular ? "create-regular" : null;
+      : nextErrors.buyIn ? "create-buy-in" : null;
     if (invalidField) {
       const input = document.getElementById(invalidField);
-      for (let parent = input?.closest("details"); parent; parent = parent.parentElement?.closest("details")) parent.open = true;
       focusEntryField(input);
       return;
     }
@@ -188,29 +129,9 @@ export default function CreateGamePage() {
     try {
       setPlayerName(trimmedName);
       const userId = await withTimeout(getCurrentUserId(), "Could not confirm your session. Check your connection and try again.");
-      const { code } = await createGame(
-        trimmedGameName,
-        trimmedName,
-        parsedBuyIn,
-        userId,
-        undefined,
-        { hostIsPlaying, regularNames },
-      );
-      // Make the room resumable before waiting on an optional template save.
+      const { code } = await createGame(trimmedGameName, trimmedName, parsedBuyIn, userId);
       setActiveGame(code, { notify: false });
-      if (saveTemplate && canSaveTemplate && userId) {
-        try {
-          await withTimeout(saveGameTemplate({
-            userId,
-            name: templateName.trim() || trimmedGameName,
-            gameName: trimmedGameName,
-            buyInAmount: parsedBuyIn,
-            preferredRoster: preferredRoster.trim() ? templateRosterNames(preferredRoster) : regularNames,
-          }), "The table was created, but its recurring template could not be confirmed.");
-        } catch {
-          toast("Game created, but the recurring template could not be saved.", "error");
-        }
-      }
+      setLastBuyIn(parsedBuyIn);
       markPostGameEntry(code);
       setTabHint("ante_post_create_source_game", code);
       toast("Game created!", "success");
@@ -239,8 +160,6 @@ export default function CreateGamePage() {
   }
 
   const showOtherBuyIn = otherBuyIn || !BUY_INS.includes(buyIn);
-  const hostKey = lobbyNameKey(name);
-  const hasReturning = Boolean(rematch?.players.some((player) => lobbyNameKey(player) !== hostKey));
 
   function chooseBuyIn(amount: string | null) {
     setOtherBuyIn(amount === null);
@@ -256,7 +175,7 @@ export default function CreateGamePage() {
       </header>
       <form id="create-game" aria-label="Game details" onSubmit={handleSubmit} noValidate className="min-w-0">
         <div className="mt-3 space-y-4">
-          <TemplateTextField
+          <WrappingTextField
             disabled={!ready || loading}
             id="create-game-name"
             label="Name"
@@ -271,8 +190,6 @@ export default function CreateGamePage() {
               field.setRangeText(line, field.selectionStart, field.selectionEnd, "end");
               changeGameName(field.value);
             }}
-            required
-            submitOnEnter
             error={errors.gameName}
           />
           <fieldset disabled={!ready || loading} className="min-w-0">
@@ -319,78 +236,7 @@ export default function CreateGamePage() {
           />
           <p className="text-gray-600">Everyone else joins with a code.</p>
         </div>
-
-        <details open={hasReturning || undefined} className="mt-3">
-          <summary className="app-touch-row cursor-pointer py-2 text-gray-600">More options</summary>
-          <div className="space-y-3 pb-3">
-            {templates.length ? (
-              <Suspense fallback={null}>
-                <GameTemplateSelect
-                  disabled={loading}
-                  templates={templates}
-                  onSelect={(template) => {
-                    const roster = uniqueRosterNames(template.preferred_roster);
-                    setErrors({});
-                    setGameName(singleLineGameName(template.game_name));
-                    setBuyIn(String(template.buy_in_amount));
-                    setOtherBuyIn(false);
-                    setPreferredRoster(roster.join("\n"));
-                    setRegularNames(roster.filter((player) => lobbyNameKey(player) !== hostKey).slice(0, MAX_REGULAR_SEATS));
-                  }}
-                />
-              </Suspense>
-            ) : null}
-            <label className="app-touch-row flex cursor-pointer items-center gap-2.5 py-2">
-              <input type="checkbox" checked={hostIsPlaying} disabled={loading} onChange={(event) => setHostIsPlaying(event.target.checked)} className="size-4 shrink-0 accent-gray-950" />
-              Add my opening buy-in
-            </label>
-            {rematchLoading ? <p role="status" className="text-sm text-gray-600">Loading last game’s players…</p> : null}
-            {rematchError ? <p role="status" className="text-sm text-gray-600">Could not load last game’s players. You can include them below.</p> : null}
-            <RegularRoster
-              hostName={name}
-              suggestions={[...templateRosterNames(preferredRoster), ...(rematch?.players ?? [])]}
-              selected={regularNames}
-              onChange={(names) => {
-                setRegularNames(names);
-                setErrors((current) => ({ ...current, name: undefined, newRegular: undefined }));
-              }}
-              newName={newRegular}
-              onNewNameChange={(value) => {
-                setNewRegular(value);
-                setErrors((current) => ({ ...current, newRegular: undefined }));
-              }}
-              draftError={errors.newRegular}
-              disabled={loading}
-              canShareSeats={!usingLocalStorage()}
-            />
-            {canSaveTemplate ? <fieldset disabled={loading} className="min-w-0">
-              <label className="app-touch-row flex cursor-pointer items-center gap-2.5">
-                <input type="checkbox" checked={saveTemplate} onChange={(event) => setSaveTemplate(event.target.checked)} className="size-4 accent-gray-950" />
-                Save as a game template
-              </label>
-              {saveTemplate ? (
-                <div className="mt-3 space-y-3">
-                  <TemplateTextField
-                    id="create-template-name"
-                    label="Template name"
-                    value={templateName}
-                    onChange={(value) => { setTemplateName(value); setErrors((current) => ({ ...current, templateName: undefined })); }}
-                    hint="Leave blank to use the game name."
-                    error={errors.templateName}
-                    maxLength={TEMPLATE_NAME_MAX_LENGTH}
-                  />
-                  <TemplateRosterFields value={preferredRoster} onChange={setPreferredRoster} />
-                </div>
-              ) : null}
-            </fieldset> : null}
-          </div>
-        </details>
       </form>
-
-      {/* The template editor has its own form, so it sits outside this one. */}
-      {canSaveTemplate && templates.length > 0 && !loading ? (
-        <TemplateManager templates={templates} onChanged={setTemplates} open={templatesOpen} onOpenChange={setTemplatesOpen} />
-      ) : null}
 
       {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
       <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
