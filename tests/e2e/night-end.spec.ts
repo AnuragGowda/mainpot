@@ -105,6 +105,30 @@ test("the host ticks and unticks anyone’s payment, then ticks all", async ({ p
   await expect(page.getByText("All 2 payments done")).toBeVisible();
 });
 
+test("a payment that could not be saved is not announced as paid", async ({ page }) => {
+  await openNight(page);
+  await page.getByRole("button", { name: /Edit$/ }).click();
+  await expect(page.getByRole("button", { name: "Tick all" })).toBeVisible();
+  // The first save works; every later one fails.
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    let saves = 0;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key.includes("payment") && ++saves > 1) throw new Error("Could not save.");
+      save.call(this, key, value);
+    };
+  });
+  await page.getByRole("button", { name: "Tick all" }).click();
+  await expect(page.getByText("Could not save.")).toBeVisible();
+  await expect(page.getByText("1 of 2 payments done")).toBeVisible();
+  await expect(page.getByText("Marked 2 payments")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await everyone(page).getByRole("checkbox", { checked: false }).click();
+  await expect(page.getByText("Could not save.").first()).toBeVisible();
+  // The only undo on offer is still for the one that was saved.
+  await expect(page.getByRole("status").filter({ hasText: "Undo" })).toContainText(/Got|paid/);
+});
+
 for (const { score, question, text } of [
   { score: "2 of 5", question: "What was hard?", text: "Finding the code" },
   { score: "5 of 5: easy", question: "Anything you’d change?", text: "" },

@@ -159,28 +159,35 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     status.retry();
   }
 
+  /** Returns the payments it saved. */
   async function change(payments: SettlementPaymentTransfer[], marked: boolean) {
-    if (busy.current) return;
+    const saved: SettlementPaymentTransfer[] = [];
+    if (busy.current) return saved;
     busy.current = true;
     try {
-      for (const payment of payments) await write(payment, marked);
+      for (const payment of payments) {
+        await write(payment, marked);
+        saved.push(payment);
+      }
     } catch (error) {
       toast(error instanceof Error ? error.message : "Could not update payment.", "error");
     } finally {
       busy.current = false;
     }
+    return saved;
   }
 
   async function mark(payments: SettlementPaymentTransfer[]) {
-    await change(payments, true);
-    const [first] = payments;
+    const saved = await change(payments, true);
+    const [first] = saved;
+    if (!first) return;
     const { fromPlayerId, toPlayerId, from, to, amount } = first.transfer;
     offer({
-      message: payments.length > 1 ? `Marked ${payments.length} payments`
+      message: saved.length > 1 ? `Marked ${saved.length} payments`
         : fromPlayerId === me?.id ? `Paid ${to} ${formatMoney(amount)}`
         : toPlayerId === me?.id ? `Got ${formatMoney(amount)} from ${from}`
         : `${from} paid ${to}`,
-      undo: () => change(payments, false),
+      undo: async () => { await change(saved, false); },
     });
   }
 
