@@ -10,6 +10,7 @@ import { runHostPlayerFlow } from "./host-player-flow";
 import { runSettlementUxFlow } from "./settlement-ux-flow";
 import { runDiscrepancyRoundingFlow } from "./discrepancy-rounding-flow";
 import { expect, test, type Route } from "@playwright/test";
+import { runWholeNightFlow } from "./whole-night-flow";
 import { createDeviceContext } from "./device-context";
 import { failureDiagnostics } from "./failure-diagnostics";
 import { writeFile } from "node:fs/promises";
@@ -111,34 +112,18 @@ function playerCard(page: import("@playwright/test").Page, name: string) {
   return players(page).getByRole("listitem").filter({ hasText: name });
 }
 
-test("syncs two guests' independent ledger entries and host approval", async ({ browser }) => {
-  const hostContext = await createDeviceContext(browser);
-  const jordanContext = await createDeviceContext(browser);
-  const taylorContext = await createDeviceContext(browser);
-  const host = await hostContext.newPage();
-  const jordan = await jordanContext.newPage();
-  const taylor = await taylorContext.newPage();
-
+test("plays a whole night on four phones", async ({ browser }, testInfo) => {
+  // One Chromium phone only: the job has a time limit.
+  const everyDevice = Boolean(process.env.PLAYWRIGHT_ALL_DEVICES);
+  test.skip(testInfo.project.name !== (everyDevice ? "mobile-chrome" : "chromium"), "Runs once, on a Chromium phone");
+  test.slow();
+  const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  const contexts = await Promise.all([1, 2, 3, 4].map(() => createDeviceContext(browser, phone)));
   try {
-    await createGame(host, "Realtime test game");
-
-    await joinGame(jordan, host.url(), "Jordan");
-    await joinGame(taylor, host.url(), "Taylor");
-    await expect(playerCard(host, "Jordan")).toBeVisible();
-    await expect(playerCard(host, "Taylor")).toBeVisible();
-
-    await expectAutomaticOpeningBuyIn(jordan);
-    await expectAutomaticOpeningBuyIn(taylor);
-    await expect(requests(host)).toContainText("1 of 2");
-
-    await approveAll(host, 2);
-    await expect(requests(host)).toHaveCount(0);
-    await expectEntries(host, "Jordan", 1);
-    await expectEntries(host, "Taylor", 1);
+    const [host, jordan, taylor, sam] = await Promise.all(contexts.map((context) => context.newPage()));
+    await runWholeNightFlow(host, jordan, taylor, sam);
   } finally {
-    await taylorContext.close();
-    await jordanContext.close();
-    await hostContext.close();
+    await Promise.all(contexts.map((context) => context.close()));
   }
 });
 
