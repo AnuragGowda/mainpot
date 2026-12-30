@@ -82,7 +82,9 @@ export default function JoinGamePage() {
       </header>
       <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="mt-3 space-y-4">
         <RoomCodeField
-          disabled={!ready || loading}
+          disabled={!ready}
+          // Stays focusable through a lookup, so focus can return to it on failure.
+          readOnly={loading}
           id="join-code"
           required
           value={code}
