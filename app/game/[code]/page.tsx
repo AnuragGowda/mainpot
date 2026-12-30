@@ -896,7 +896,7 @@ function GameRoom({ code }: { code: string }) {
   const deck = requests.length ? (
     <RequestDeck snapshot={snapshot} requests={requests} onApprove={handleApprove} onDecline={handleDecline} onEdit={handleEdit} />
   ) : null;
-  const endGameClass = "h-[54px] w-full lg:max-w-56";
+  const endGameClass = "h-[54px] w-full";
 
   if (waitingForHost) {
     return (
@@ -913,7 +913,7 @@ function GameRoom({ code }: { code: string }) {
       {wide ? (
         <div className="flex shrink-0 items-center justify-between px-5 py-3">
           <BrandHomeLink />
-          <Link href={userId ? "/dashboard" : "/signin"} className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-gray-600">
+          <Link href={userId ? "/dashboard" : "/signin"} className="inline-flex min-h-11 items-center rounded-lg px-3 -mr-3 font-semibold text-gray-600">
             {userId ? "You" : "Sign in"}
           </Link>
         </div>
@@ -966,7 +966,7 @@ function GameRoom({ code }: { code: string }) {
               wide ? null : log(false)
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5">
                   <span>You’re in for</span>
                   <strong className="text-[2.125rem] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>
                 </div>

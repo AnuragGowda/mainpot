@@ -149,11 +149,7 @@ export default function GameNotifications({
         ref={triggerRef}
         type="button"
         onClick={() => setExpanded(true)}
-        className={`mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 ${
-          subscription
-            ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-            : "bg-(--ante-surface) text-gray-700 shadow-sm ring-1 ring-(--ante-border) hover:bg-gray-50 hover:text-gray-950"
-        }`}
+        className="mt-4 inline-flex min-h-11 items-center gap-2 self-start rounded-lg text-sm font-semibold text-(--ante-accent) underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-(--ante-accent)"
       >
         {subscription ? <BellRing aria-hidden size={17} /> : <Bell aria-hidden size={17} />}
         {subscription ? "Game alerts on" : "Set up game alerts"}
@@ -167,56 +163,44 @@ export default function GameNotifications({
     <section
       ref={cardRef}
       aria-labelledby="game-alerts-heading"
-      className="@container mt-5 overflow-hidden rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white shadow-sm"
+      className="@container mt-4 border-t border-(--ante-border) pt-4 wrap-anywhere"
     >
-      <div className="p-4 sm:p-5">
-        <div className="flex items-start gap-3.5 @max-[10em]:flex-col @max-[10em]:gap-2">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-900 text-white shadow-sm @max-[10em]:size-[40px]">
-            {subscription ? <BellRing aria-hidden size={19} /> : <Bell aria-hidden size={19} />}
-          </span>
-          <div className="min-w-0 flex-1 wrap-anywhere">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-800">
-              Game alerts
-            </p>
-            <h2 id="game-alerts-heading" className="mt-1 text-base font-semibold tracking-tight text-gray-950 sm:text-lg">
-              {subscription
-                ? "You’ll hear about the moments that matter."
-                : "Put your phone down. We’ll tell you when it matters."}
-            </h2>
-            <p className="mt-1.5 max-w-xl text-sm leading-6 text-gray-600">
-              {subscription
-                ? "Mainpot will alert this device when a player joins, cash-outs begin, or the final settlement is ready."
-                : isHost
-                  ? "Get a quiet alert when someone joins, cash-outs begin, or the final settlement is ready."
-                  : "Get a quiet alert when cash-outs begin or the final settlement is ready."}
-            </p>
+      <h2 id="game-alerts-heading" className="font-semibold">
+        {subscription
+          ? "You’ll hear about the moments that matter."
+          : "Put your phone down. We’ll tell you when it matters."}
+      </h2>
+      <p className="mt-1 text-sm text-gray-600">
+        {subscription
+          ? "Mainpot will alert this device when a player joins, cash-outs begin, or the final settlement is ready."
+          : isHost
+            ? "Get a quiet alert when someone joins, cash-outs begin, or the final settlement is ready."
+            : "Get a quiet alert when cash-outs begin or the final settlement is ready."}
+      </p>
 
-            {error ? (
-              <p role="alert" className="mt-3 text-sm font-medium text-red-700">{error}</p>
-            ) : null}
+      {error ? (
+        <p role="alert" className="mt-3 text-sm font-medium text-red-700">{error}</p>
+      ) : null}
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              {subscription ? (
-                <Button size="sm" variant="secondary" className={setupActionClass} loading={busy} onClick={handleUnsubscribe}>
-                  Turn off alerts
-                </Button>
-              ) : (
-                <Button size="sm" className={setupActionClass} loading={busy} leftIcon={<Bell aria-hidden size={16} className="shrink-0" />} onClick={handlePrimaryAction}>
-                  Turn on game alerts
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                className={setupActionClass}
-                disabled={busy}
-                onClick={closeAlerts}
-              >
-                {subscription ? "Done" : "Not now"}
-              </Button>
-            </div>
-          </div>
-        </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {subscription ? (
+          <Button size="sm" variant="secondary" className={setupActionClass} loading={busy} onClick={handleUnsubscribe}>
+            Turn off alerts
+          </Button>
+        ) : (
+          <Button size="sm" className={setupActionClass} loading={busy} leftIcon={<Bell aria-hidden size={16} className="shrink-0" />} onClick={handlePrimaryAction}>
+            Turn on game alerts
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          className={setupActionClass}
+          disabled={busy}
+          onClick={closeAlerts}
+        >
+          {subscription ? "Done" : "Not now"}
+        </Button>
       </div>
     </section>
   );

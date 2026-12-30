@@ -91,7 +91,7 @@ export default function SiteNav() {
 
           {hasAccount ? (
             <>
-              <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-[4px] @max-[25rem]:order-last @max-[25rem]:basis-full @min-[25rem]:ml-auto">
+              <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-[4px] -mr-[8px] @max-[25rem]:order-last @max-[25rem]:basis-full @min-[25rem]:ml-auto">
                 <Link href="/dashboard" aria-current={pathname === "/dashboard" ? "page" : undefined} className={`${navLink} inline-flex ${pathname === "/dashboard" ? activeLink : ""}`}>
                   Dashboard
                 </Link>
@@ -108,14 +108,14 @@ export default function SiteNav() {
                   onClick={handleSignOut}
                   disabled={signingOut}
                   aria-busy={signingOut}
-                  className={`${navLink} inline-flex underline decoration-gray-400 underline-offset-4 disabled:cursor-wait disabled:opacity-60`}
+                  className={`${navLink} -mr-[8px] inline-flex underline decoration-gray-400 underline-offset-4 disabled:cursor-wait disabled:opacity-60`}
                 >
                   {signingOut ? "Signing out…" : "Sign out"}
                 </button>
               </div>
             </>
           ) : pathname === "/signin" ? null : ready ? (
-            <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-1">
+            <nav aria-label="Main navigation" className="-mr-2 flex max-w-full flex-wrap items-center gap-1">
               {!home && (
                 <Link
                   href={publicAction.href}
