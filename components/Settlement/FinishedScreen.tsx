@@ -110,7 +110,11 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const stopWorkingOut = useCallback(() => setWorkingOut(false), []);
   useEffect(() => {
     // Saved on showing, so a reload does not show it again.
-    if (workingOut) window.localStorage.setItem(workedOutKey(game.id), "1");
+    try {
+      if (workingOut) window.localStorage.setItem(workedOutKey(game.id), "1");
+    } catch {
+      // Blocked or full storage only means the wait may show twice.
+    }
   }, [game.id, workingOut]);
 
   const known = status.phase === "known";

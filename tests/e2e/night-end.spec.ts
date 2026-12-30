@@ -352,6 +352,18 @@ test("a forgotten rebuy whose reply was lost does not swallow the next one", asy
   expect(await entries(page, "2")).toBe(3);
 });
 
+test("a finished game opens when the browser cannot write to storage", async ({ page }) => {
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key.startsWith("mainpot_worked_out_")) throw new Error("Storage is full.");
+      save.call(this, key, value);
+    };
+  });
+  await openNight(page);
+  await expect(title(page)).toHaveText("You’re getting $20");
+});
+
 for (const status of ["active", "settling"] as const) {
   test(`with 14 players only the list scrolls while the game is ${status}`, async ({ page }) => {
     const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`Player ${index + 1}`, 20]));
