@@ -54,7 +54,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     await createGame(host, "Payment status recovery");
     await joinGame(payer, host.url(), "Jordan");
     await joinGame(recipient, host.url(), "Taylor");
-    await approveAll(host);
+    await approveAll(host, 2);
     await expect(requests(host)).toHaveCount(0);
 
     setPhase("finalize");

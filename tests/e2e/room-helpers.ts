@@ -22,15 +22,16 @@ export function requests(page: Page) {
   return page.getByRole("region", { name: "Requests" });
 }
 
-/** Answers every waiting request, one card at a time. */
-export async function approveAll(page: Page) {
+/** Approves this many requests, waiting for each to arrive. */
+export async function approveAll(page: Page, expected: number) {
   const approve = requests(page).getByRole("button", { name: /^Approve / });
-  await expect(approve).toBeVisible();
-  while (await approve.count()) {
+  for (let answered = 0; answered < expected; answered += 1) {
+    await expect(approve).toBeVisible({ timeout: 15_000 });
     const name = await approve.getAttribute("aria-label");
     await approve.click();
     await expect(requests(page).getByRole("button", { name: name!, exact: true })).toHaveCount(0);
   }
+  await expect(approve).toHaveCount(0);
 }
 
 /** Wide rooms show the log beside the table; narrow ones open it in a sheet. */
