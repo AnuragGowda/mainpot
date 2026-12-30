@@ -311,17 +311,88 @@ Before expanding the cohort, attach evidence for each of these checks:
 `/api/health` confirms that the application is reachable; database and
 realtime health still require the user-flow checks above.
 
-### Account-data requests
+### Account and data deletion requests
 
-Permanent-account holders can download a JSON export and submit an in-product
-deletion request from **Dashboard → Your data**. Before launch, give the launch
-owner a private Supabase-dashboard view of `account_deletion_requests` and a
-support mailbox to reply from. At least weekly, process pending requests by
-verifying the requester's email and deleting the matching user through the
-Supabase Auth Users dashboard (or the Admin API). This removes the profile and
-account-owned template data automatically. Mark the request `completed`, record
-the completion time, and reply to the requester. Do not use a public issue for
-this workflow.
+`/delete-account` promises that a request is done within **30 days**. Nothing
+deletes an account automatically: a person does it with the steps below. Run the
+SQL in the Supabase **SQL Editor** (these change data, not the schema).
+
+Check at least weekly, for requests made in the app and for emails to the
+support address:
+
+```sql
+select u.email, r.requested_at
+from public.account_deletion_requests r join auth.users u on u.id = r.user_id
+where r.status = 'pending' order by r.requested_at;
+```
+
+**Delete an account.** For an emailed request, first check it comes from the
+account's own address. Put that address in the script and run it once. It
+replaces the person's name in past games, removes their rating comments and
+internal records, then deletes the user. The pending request row is deleted with
+the user, so there is nothing to mark completed.
+
+<!-- delete-account -->
+```sql
+do $$
+declare
+  who uuid := (select id from auth.users where lower(email) = lower('person@example.com'));
+  seat record;
+  alias text;
+begin
+  if who is null then raise exception 'No account with that email'; end if;
+  for seat in select id, game_id, name from public.players where user_id = who loop
+    alias := 'Deleted ' || left(seat.id::text, 8);
+    update public.players set name = alias where id = seat.id;
+    update public.games set host_name = alias where id = seat.game_id and host_name = seat.name;
+    update public.game_events
+      set metadata = replace(metadata::text, to_jsonb(seat.name)::text, to_jsonb(alias)::text)::jsonb
+      where game_id = seat.game_id;
+    update public.game_feedback set confusing = null where player_id = seat.id;
+    delete from mainpot_private.game_creation_requests where game_id = seat.game_id;
+  end loop;
+  delete from mainpot_private.game_creation_requests where owner_user_id = who;
+  delete from mainpot_private.cash_out_operations where actor_user_id = who;
+  delete from auth.users where id = who;
+end $$;
+```
+
+**Someone without an account** emails the table code and the name they used.
+If they hosted the game and want it gone, delete it:
+
+<!-- delete-game -->
+```sql
+delete from public.early_cash_outs where game_id in (select id from public.games where code = 'ABC123');
+delete from mainpot_private.game_creation_requests where code = 'ABC123';
+delete from public.games where code = 'ABC123';
+```
+
+If they played in someone else's game, replace their name instead:
+
+<!-- rename-player -->
+```sql
+do $$
+declare
+  seat record;
+  alias text;
+begin
+  select p.id, p.game_id, p.name into seat
+  from public.players p join public.games g on g.id = p.game_id
+  where g.code = 'ABC123' and lower(p.name) = lower('Their Name');
+  if seat.id is null then raise exception 'No such player at that table'; end if;
+  alias := 'Deleted ' || left(seat.id::text, 8);
+  update public.players set name = alias where id = seat.id;
+  update public.games set host_name = alias where id = seat.game_id and host_name = seat.name;
+  update public.game_events
+    set metadata = replace(metadata::text, to_jsonb(seat.name)::text, to_jsonb(alias)::text)::jsonb
+    where game_id = seat.game_id;
+  update public.game_feedback set confusing = null where player_id = seat.id;
+  delete from mainpot_private.game_creation_requests where game_id = seat.game_id;
+end $$;
+```
+
+Then reply to the person that it is done. Do not use a public issue for this.
+Account holders can also download a JSON export from the profile page.
 
 ## 9. Optional: deploy to Vercel
 

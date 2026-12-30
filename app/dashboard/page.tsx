@@ -8,6 +8,7 @@ import type { User } from "@supabase/supabase-js";
 import { ArrowRight, X } from "lucide-react";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import SiteNav from "@/components/SiteNav";
+import SiteFooter from "@/components/SiteFooter";
 import resumeStyles from "@/components/public-paper.module.css";
 import { withTimeout } from "@/lib/request-timeout";
 import { navigateToFreshAppPage } from "@/lib/navigation";
@@ -622,6 +623,7 @@ export default function DashboardPage() {
         </details>
         </>}
       </main>
+      <SiteFooter page="profile" />
     </div>
   );
 }

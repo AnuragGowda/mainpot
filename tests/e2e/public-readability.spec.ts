@@ -122,7 +122,7 @@ test("keeps the home tools and hosting action usable with enlarged text", async 
 
 test("keeps the demo's dollar amounts and the feedback address readable at 320px and 200% text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const path of ["/", "/feedback", "/poker-settlement-calculator", "/signin", "/privacy", "/terms"]) {
+  for (const path of ["/", "/feedback", "/poker-settlement-calculator", "/signin", "/privacy", "/delete-account", "/terms"]) {
     await page.goto(path);
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
