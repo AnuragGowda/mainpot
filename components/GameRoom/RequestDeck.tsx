@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import Button from "@/components/ui/Button";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { formatMoney } from "@/lib/format";
@@ -9,12 +9,14 @@ import type { BuyIn, GameSnapshot } from "@/lib/types";
 import RoomAmountInput, { moveAmountCaret, revealInvalidAmount } from "./RoomAmountInput";
 
 const SWIPE = 90;
+/** A card that just took the top ignores taps meant for the one before it. */
+const SETTLE_MS = 400;
 
 interface RequestDeckProps {
   snapshot: GameSnapshot;
   /** Pending requests, oldest first. The first is on top. */
   requests: BuyIn[];
-  onApprove: (buyIn: BuyIn) => Promise<void>;
+  onApprove: (buyIn: BuyIn) => void;
   onDecline: (buyIn: BuyIn) => void;
   onEdit: (buyInId: string, amount: number, operationKey: string) => Promise<void>;
 }
@@ -40,6 +42,13 @@ export default function RequestDeck({ snapshot, requests, onApprove, onDecline, 
     };
   }, []);
   const top = requests[0];
+  const [ready, setReady] = useState(top?.id);
+  const settling = ready !== top?.id;
+  useEffect(() => {
+    if (!settling) return;
+    const timer = window.setTimeout(() => setReady(top?.id), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [settling, top?.id]);
   if (!top) return null;
 
   const name = snapshot.players.find((player) => player.id === top.player_id)?.name ?? "A player";
@@ -49,7 +58,7 @@ export default function RequestDeck({ snapshot, requests, onApprove, onDecline, 
   const form = editing?.id === top.id ? editing : null;
 
   async function act(action: () => Promise<void> | void) {
-    if (inFlight.current) return;
+    if (inFlight.current || settling) return;
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -130,9 +139,9 @@ export default function RequestDeck({ snapshot, requests, onApprove, onDecline, 
           </form>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" className="h-auto! min-h-[48px] flex-[1_0_auto] px-[12px]! py-2 text-red-700!" aria-disabled={busy} aria-label={`No to ${name}’s ${amount} ${kind}`}
+            <Button variant="secondary" className="h-auto! min-h-[48px] flex-[1_0_auto] px-[12px]! py-2 text-red-700!" aria-disabled={busy || settling} aria-label={`No to ${name}’s ${amount} ${kind}`}
               onClick={() => void act(() => onDecline(top))}>No</Button>
-            <Button className="h-auto! min-h-[48px] flex-[1_0_auto] px-[12px]! py-2" aria-disabled={busy} aria-busy={busy} aria-label={`Approve ${name}’s ${amount} ${kind}`}
+            <Button className="h-auto! min-h-[48px] flex-[1_0_auto] px-[12px]! py-2" aria-disabled={busy || settling} aria-busy={busy} aria-label={`Approve ${name}’s ${amount} ${kind}`}
               onClick={() => void act(() => onApprove(top))}>Approve</Button>
           </div>
         )}

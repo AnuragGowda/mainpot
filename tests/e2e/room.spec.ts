@@ -167,6 +167,8 @@ test("a swipe approves or refuses, and the amount can be corrected first", async
   await expect(deck).toContainText("1 of 2");
   await swipe(160);
   await expect(deck).not.toContainText("1 of 2");
+  // The next card takes input a moment after it arrives.
+  await expect(deck.getByRole("button", { name: /^Approve / })).toBeEnabled();
   await swipe(-160);
   await expect(deck).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
@@ -268,6 +270,7 @@ test("keyboard approval keeps focus on the deck, then returns it to the table", 
   await approve.press("Enter");
   await expect(deck).not.toContainText("1 of 2");
   await expect(approve).toBeFocused();
+  await expect(approve).toBeEnabled();
   await approve.press("Enter");
   await expect(deck).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "MidsummerChampionshipInvitationalXXVIII" })).toBeFocused();

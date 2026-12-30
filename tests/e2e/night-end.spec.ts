@@ -11,6 +11,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function openNight(page: Page, {
   as = "Maya", status = "ended" as Game["status"], age = 0,
   chips = { Maya: 40, Sam: 30, Jordan: 0, Riley: 10 } as Record<string, number>,
+  asking = [] as string[],
 } = {}) {
   const at = new Date(Date.now() - age).toISOString();
   const names = Object.keys(chips);
@@ -27,6 +28,10 @@ async function openNight(page: Page, {
     id: `entry-${id}`, game_id: gameId, player_id: id, amount: 20, type: "buy_in", verified: true,
     fronted_by_player_id: null, created_at: at,
   }));
+  buyIns.push(...asking.map((name): BuyIn => ({
+    id: `asked-${name}`, game_id: gameId, player_id: String(names.indexOf(name)), amount: 20, type: "rebuy",
+    verified: false, fronted_by_player_id: null, created_at: at,
+  })));
   const cashOuts: CashOut[] = status === "active" ? [] : players.map(({ id, name }) => (
     { id: `out-${id}`, game_id: gameId, player_id: id, amount: chips[name], created_at: at }
   ));
@@ -248,6 +253,35 @@ test("when the rest add up, a tap fills in $0 for the last person", async ({ pag
   await page.getByRole("button", { name: "All $80 counted. Does Jordan have $0?" }).click();
   await expect(page.getByRole("spinbutton", { name: "Cash-out amount for Jordan" })).toHaveValue("0");
   await expect(page.getByRole("button", { name: "See who pays" })).toBeEnabled();
+});
+
+test("Undo after Approve puts the request back", async ({ page }) => {
+  await openNight(page, { status: "active", asking: ["Sam"] });
+  const card = page.getByTestId("request-card");
+  const asked = async () => (await stored(page)).buyIns.find((entry: BuyIn) => entry.id === "asked-Sam");
+  await card.getByRole("button", { name: /^Approve / }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByText("$100 in play")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(card).toContainText("Sam wants to rebuy $20");
+  await expect(page.getByText("$80 in play")).toBeVisible();
+  expect(await asked()).toMatchObject({ verified: false });
+  // Left alone, it is approved once Undo has passed.
+  await card.getByRole("button", { name: /^Approve / }).click();
+  await expect.poll(async () => (await asked()).verified, { timeout: 10_000 }).toBe(true);
+  await expect(page.getByText("$100 in play")).toBeVisible();
+});
+
+test("a double tap answers only one of two requests", async ({ page }) => {
+  await openNight(page, { status: "active", asking: ["Sam", "Jordan"] });
+  const card = page.getByTestId("request-card");
+  const box = (await card.getByRole("button", { name: /^No to / }).boundingBox())!;
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await page.mouse.click(...at);
+  await page.waitForTimeout(130);
+  await page.mouse.click(...at);
+  await expect(card).toContainText("Jordan wants to rebuy");
+  await expect(card.getByRole("button", { name: /^No to / })).toBeEnabled();
 });
 
 for (const status of ["active", "settling"] as const) {
