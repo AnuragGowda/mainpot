@@ -17,3 +17,34 @@ export function players(page: Page) {
 export function seat(page: Page, name: string) {
   return players(page).getByRole("button", { name: new RegExp(`^${name}`) });
 }
+
+export function requests(page: Page) {
+  return page.getByRole("region", { name: "Requests" });
+}
+
+export async function approveAll(page: Page) {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: /^Approve all \d+ requests$/ }).click();
+}
+
+/** The log holds one line for each confirmed buy-in or rebuy. */
+export async function expectEntries(page: Page, name: string, count: number) {
+  await page.getByRole("button", { name: /See log/ }).click();
+  const log = page.getByRole("dialog", { name: "Game log" });
+  await expect(log.getByRole("listitem").filter({ hasText: new RegExp(`^${name} (bought in|rebought)`) })).toHaveCount(count);
+  await log.getByRole("button", { name: "Done" }).click();
+}
+
+/** A player's own confirmed total. */
+export function ownTotal(page: Page) {
+  return page.getByText("You’re in for").locator("..");
+}
+
+/** The host records a custom amount for one seat. */
+export async function addForSeat(page: Page, name: string, amount: string) {
+  await seat(page, name).click();
+  const sheet = page.getByRole("dialog", { name });
+  await sheet.getByRole("textbox", { name: "Amount" }).fill(amount);
+  await sheet.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+}

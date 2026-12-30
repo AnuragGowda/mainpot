@@ -1,3 +1,4 @@
+import { players } from "./room-helpers";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
 import { createDeviceContext } from "./device-context";
@@ -109,11 +110,11 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     const cashout = resumed.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
     await cashout.fill("20");
     await cashout.blur();
-    await expect(host.getByText("Totals match", { exact: true })).toBeVisible();
-    await resumed.getByRole("button", { name: "Review settlement" }).click();
+    await expect(host.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
+    await resumed.getByRole("button", { name: "See who pays" }).click();
     await resumed.getByRole("button", { name: "Lock settlement", exact: true }).click();
     await resumed.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
-    await expect(resumed.getByRole("region", { name: "You're square" }).getByRole("status")).toHaveText("No payment needed.");
+    await expect(resumed.getByRole("heading", { name: "You’re all settled" })).toBeVisible();
     await resumed.goto("/dashboard");
     await expect(resumed.getByRole("region", { name: "Your unfinished games" })).toHaveCount(0);
     // An optional endpoint failure must not hide history or the user's profile.
@@ -129,7 +130,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await resumed.getByRole("button", { name: "Retry dashboard" }).click();
     await expect(resumed.getByText("Some dashboard sections are unavailable")).toHaveCount(0);
     await resumed.getByRole("link", { name: "Recovery regression", exact: true }).click();
-    await expect(resumed.getByRole("region", { name: "You're square" }).getByRole("status")).toHaveText("No payment needed.");
+    await expect(resumed.getByRole("heading", { name: "You’re all settled" })).toBeVisible();
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
     await resumed.goto("/dashboard");
     await resumed.getByText("Account data and deletion", { exact: true }).click();
@@ -195,7 +196,7 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
       await friendsGate;
       await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ message: "Injected friend-list failure" }) });
     });
-    await host.getByRole("button", { name: "Invite players", exact: true }).click();
+    await host.getByRole("button", { name: "Invite", exact: true }).click();
     const inviteDialog = host.getByRole("dialog");
     try {
       await expect(inviteDialog.getByRole("status").filter({ hasText: "Loading saved friends" })).toBeVisible();
@@ -217,7 +218,7 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await expect(friend.getByRole("heading", { name: "Invited game regression", exact: true })).toBeVisible();
     await expect(friend.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
     await host.keyboard.press("Escape");
-    await expect(host.getByRole("region", { name: "At the table" })).toContainText(names[1]);
+    await expect(players(host)).toContainText(names[1]);
   } finally {
     for (const context of contexts) await context.close();
   }

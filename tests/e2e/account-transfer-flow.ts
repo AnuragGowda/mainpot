@@ -1,3 +1,4 @@
+import { addForSeat, requests } from "./room-helpers";
 import { expect, type Browser } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 
@@ -34,11 +35,9 @@ export async function runGuestAccountTransfer(browser: Browser, baseURL: string)
     await expect(resumed).toHaveURL(gameUrl);
     await expect(resumed.locator("#join-prompt-name")).toHaveCount(0);
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
-    await resumed.getByRole("button", { name: "Add a rebuy" }).click();
-    await resumed.getByRole("spinbutton", { name: "Rebuy amount" }).fill("5");
-    await resumed.getByRole("button", { name: "Add rebuy", exact: true }).click();
-    await expect(resumed.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
-    await expect(resumed.getByText("Pot", { exact: true }).locator("..")).toContainText("$25.00");
+    await addForSeat(resumed, "Guest Casey", "5");
+    await expect(requests(resumed)).toHaveCount(0);
+    await expect(resumed.getByText(/\$25 in play/)).toBeVisible();
   } finally {
     await original.close();
     await fresh.close();

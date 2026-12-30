@@ -55,12 +55,12 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
 
     await page.getByRole("button", { name: "End game", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Start cash-outs", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Cash-outs", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Count the chips", exact: true })).toBeVisible();
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Account Casey" });
     await cashOut.fill("20");
     await cashOut.blur();
-    await expect(page.getByText("Totals match", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Review settlement", exact: true }).click();
+    await expect(page.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
+    await page.getByRole("button", { name: "See who pays", exact: true }).click();
     await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
     await expect(page.locator('[data-testid="payment-ledger"]')).toBeVisible({ timeout: 15_000 });

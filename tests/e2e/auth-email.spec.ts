@@ -74,8 +74,8 @@ test("confirms email, preserves guest ownership, signs in and recovers by email"
   await expect(page.getByRole("region", { name: "Your unfinished games" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: /^Return to table / }).click();
   await expect(page).toHaveURL(gameUrl);
-  await expect(page.getByRole("region", { name: "At the table" }).getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByText("Pot", { exact: true }).locator("..")).toContainText("$20.00");
+  await expect(page.getByRole("list", { name: "Players" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByText(/\$20 in play/)).toBeVisible();
 });
 
 test("handles invalid authentication callbacks without forwarding outside the app", async ({ page }) => {
