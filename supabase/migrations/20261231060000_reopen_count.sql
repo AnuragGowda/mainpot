@@ -31,7 +31,8 @@ $$;
 revoke all on function mainpot_private.refuse_mark_on_open_game() from public, anon, authenticated;
 create trigger refuse_mark_on_open_game
 before insert or update of settled on public.settlement_payments
-for each row when (new.settled)
+-- Early cash-outs are paid while the game runs, so only the final plan's rows are held back.
+for each row when (new.settled and new.mode <> 'early_exit')
 execute function mainpot_private.refuse_mark_on_open_game();
 
 create function mainpot_private.reopen_count_guarded(input_game_id uuid)
@@ -61,12 +62,12 @@ begin
   select coalesce(max(created_at), found_game.ended_at) into locked_at
   from public.game_events where game_id = input_game_id and event_type = 'game_finalized';
   if locked_at < now() - interval '48 hours' then raise exception 'This game has closed.'; end if;
-  if exists (select 1 from public.settlement_payments where game_id = input_game_id and settled) then
+  if exists (select 1 from public.settlement_payments where game_id = input_game_id and mode <> 'early_exit' and settled) then
     raise exception 'Unmark the paid payments first.';
   end if;
 
   -- Everything that locking wrote. Locking again writes it anew.
-  delete from public.settlement_payments where game_id = input_game_id;
+  delete from public.settlement_payments where game_id = input_game_id and mode <> 'early_exit';
   delete from public.game_participants where game_id = input_game_id;
   delete from public.push_dispatches where game_id = input_game_id and event_type = 'game_finalized';
   delete from public.game_events where game_id = input_game_id and event_type = 'game_finalized';

@@ -43,9 +43,13 @@ function localKey(gameId: string): string {
   return `ante_settlement_payments_${gameId}`;
 }
 
-export function clearLocalSettlementPayments(gameId: string): void {
-  window.localStorage.removeItem(localKey(gameId));
+/** Forgets the final plan's marks. Early cash-outs stay as paid as they were. */
+export async function clearLocalFinalPayments(gameId: string): Promise<void> {
+  const early = (await getSettlementPaymentStatuses(gameId)).filter(isEarlyPayment);
+  window.localStorage.setItem(localKey(gameId), JSON.stringify(early));
 }
+
+export const isEarlyPayment = ({ key }: { key: string }) => key.startsWith("early_exit:");
 
 export interface PaymentStatusRow {
   from_player_id: string;

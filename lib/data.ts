@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { clearLocalSettlementPayments, getSettlementPaymentStatuses } from "./payments";
+import { clearLocalFinalPayments, getSettlementPaymentStatuses, isEarlyPayment } from "./payments";
 import { isSupabaseConfigured } from "./supabase";
 import { getBrowserSupabase } from "./supabase-browser";
 import { subscribeWithPollingFallback } from "./realtime-subscription";
@@ -1317,10 +1317,10 @@ async function reopenCountLocal(gameId: string): Promise<void> {
   }
   if (game.status === "settling") return;
   requireLocalGameStatus(store, gameId, "ended");
-  if ((await getSettlementPaymentStatuses(gameId)).some((payment) => payment.settled)) {
+  if ((await getSettlementPaymentStatuses(gameId)).some((payment) => payment.settled && !isEarlyPayment(payment))) {
     throw new Error("Unmark the paid payments first.");
   }
-  clearLocalSettlementPayments(gameId);
+  await clearLocalFinalPayments(gameId);
   store.events = store.events.filter((event) => event.game_id !== gameId || event.event_type !== "game_finalized");
   game.status = "settling";
   persistStore(store);

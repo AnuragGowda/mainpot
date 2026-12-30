@@ -231,5 +231,24 @@ async function run() {
   assert(JSON.stringify(await nets()) === "[-10,10]", "locking again saves the new results once");
   assert(await events(fix.gameId, "game_finalized") === 1, "one lock in the log");
   console.log("✓ only the host can fix a locked count while nothing is paid, and locking again saves it once");
+
+  // A player paid out early stays paid through all of it.
+  const left = await table("Paid early");
+  await ok(resume(left.gameId));
+  const paidOut = await ok(host.rpc("add_host_player", { input_game_id: left.gameId, input_name: "Early", input_buy_in: 20, input_operation_key: randomUUID() })) as { id: string };
+  const exit = await ok(host.rpc("request_early_cash_out", { input_game_id: left.gameId, input_player_id: paidOut.id, input_cash_out_amount: 30, input_session_id: randomUUID() })) as { id: string };
+  await ok(host.rpc("approve_early_cash_out", { input_early_cash_out_id: exit.id }));
+  await ok(host.rpc("set_early_cash_out_payment_status", { input_early_cash_out_id: exit.id, input_settled: true, input_session_id: randomUUID() }));
+  const paidEarly = async () => (await ok(admin.from("settlement_payments").select("settled").eq("game_id", left.gameId).eq("mode", "early_exit"))).filter((row) => row.settled).length;
+  assert(await paidEarly() === 1, "an early cash-out is paid while the game runs");
+  await ok(end(left.gameId));
+  await ok(count(left.gameId, left.hostId, 15));
+  await ok(count(left.gameId, left.guestId, 15));
+  await ok(finalize(left.gameId));
+  await ok(host.rpc("reopen_count_guarded", { input_game_id: left.gameId }));
+  assert(await paidEarly() === 1, "reopening leaves the early payment marked");
+  await ok(finalize(left.gameId));
+  assert(await paidEarly() === 1, "and it stays marked after locking again");
+  console.log("✓ a paid early cash-out does not stand in the way and stays paid");
 }
 try { await run(); } finally { for (const id of games) await admin.from("games").delete().eq("id", id); for (const id of users) await admin.auth.admin.deleteUser(id); }

@@ -296,7 +296,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   // The host had this wait before the review.
   // The host may take the lock back until the game closes by time, but not under a marked payment.
   const fixCount = !isHost || !known || closedByTime(snapshot) ? null
-    : plan.payments.some(isMarked) ? <p className="mb-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p>
+    : plan.payments.some((payment) => payment.mode !== "early_exit" && isMarked(payment)) ? <p className="mb-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p>
       : (
         <div className="flex justify-end">
           <Button variant="secondary" loading={reopening} onClick={() => void fixACount()}>Fix a count</Button>
