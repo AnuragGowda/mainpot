@@ -535,7 +535,8 @@ test("releases a stalled host correction and keeps the amount ready to retry", a
     await expect(card).toContainText("Jordan wants to buy in for");
     const stalledCorrection = async (route: Route) => {
       await new Promise((resolve) => setTimeout(resolve, 20_000));
-      await route.abort();
+      // The test can be over by now, with the route already gone.
+      await route.abort().catch(() => undefined);
     };
     await host.route("**/rest/v1/rpc/correct_buy_in_as_host", stalledCorrection);
     await card.getByRole("button", { name: "Change Jordan’s $20 buy-in" }).click();
