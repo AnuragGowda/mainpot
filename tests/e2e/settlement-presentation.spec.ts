@@ -342,7 +342,7 @@ test.describe("exact discrepancy at 320px", () => {
     const enlarged = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     const reconciliation = page.locator("dl");
-    await expect(reconciliation.locator("dd")).toHaveText([total, "$0.00", total]);
+    await expect(reconciliation.locator("dd")).toHaveText([total, "$0.00"]);
     await expect(page.getByRole("button", { name: "Review settlement" })).toBeDisabled();
     await reconciliation.evaluate((panel) => panel.scrollIntoView({ block: "start", behavior: "instant" }));
     await expect.poll(() => reconciliation.locator("dd").last().evaluate((amount) => {
@@ -357,6 +357,11 @@ test.describe("exact discrepancy at 320px", () => {
       await field.fill("0");
       await field.blur();
     }
+    const gap = page.getByText(`${total} short in cash-outs`, { exact: true });
+    await expect(gap).toBeVisible();
+    const gapBox = (await gap.boundingBox())!;
+    expect(gapBox.x).toBeGreaterThanOrEqual(0);
+    expect(gapBox.x + gapBox.width).toBeLessThanOrEqual(320);
     await page.getByRole("button", { name: `Resolve ${total} difference` }).click();
     await page.getByRole("radio", { name: /Enter exact amounts/ }).check();
     const fields = page.getByRole("spinbutton", { name: /^Exact discrepancy adjustment/ });

@@ -1,4 +1,3 @@
-import PencilCircle from "@/components/PencilCircle";
 import Card from "@/components/ui/Card";
 import { formatCurrency } from "@/lib/format";
 import { Check } from "lucide-react";
@@ -35,11 +34,10 @@ export default function ReconciliationBar({
         {[
           { label: "Bought in", amount: totalBoughtIn },
           { label: "Cash-outs", amount: totalCashedOut },
-          { label: "Difference", amount: balanced ? 0 : difference, warning: complete && !balanced },
-        ].map(({ label, amount, warning }) => (
+        ].map(({ label, amount }) => (
           <div key={label} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-gray-100 px-[12px] py-3 sm:px-4">
             <dt className="text-sm font-medium text-gray-600">{label}</dt>
-            <dd className={`ml-auto max-w-full text-right font-semibold tabular-nums [overflow-wrap:anywhere] max-[359px]:text-sm ${warning ? "text-(--ante-accent)" : "text-gray-950"}`}>
+            <dd className="ml-auto max-w-full text-right font-semibold tabular-nums text-gray-950 [overflow-wrap:anywhere] max-[359px]:text-sm">
               {formatCurrency(amount)}
             </dd>
           </div>
@@ -62,11 +60,8 @@ export default function ReconciliationBar({
           </div>
         ) : (
           <div>
-            <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-medium text-gray-900">
-              <PencilCircle className="mx-1.5 my-0.5 text-(--ante-accent)">
-                {formatCurrency(Math.abs(difference))} {difference > 0 ? "short" : "over"}
-              </PencilCircle>{" "}
-              <span className="text-gray-600">in cash-outs</span>
+            <p className="text-sm font-bold text-(--ante-accent)">
+              {formatCurrency(Math.abs(difference))} {difference > 0 ? "short" : "over"} in cash-outs
             </p>
             <p className="mt-1.5 text-xs leading-5 text-gray-600">
               Recheck the entries, or agree how to split the difference.

@@ -42,7 +42,6 @@ import { evaluateHeroDemo, HERO_DEMO_INITIAL_CHIPS } from "./settlement-example"
 import PlayerSettlementSummary from "../components/Settlement/PlayerSettlementSummary";
 import ReconciliationBar from "../components/Settlement/ReconciliationBar";
 import SettlementScreen from "../components/Settlement/SettlementScreen";
-import { PENCIL_CIRCLE_PATH } from "../components/PencilCircle";
 
 function buildSnapshot(status: "active" | "settling" | "ended"): GameSnapshot {
   return {
@@ -287,24 +286,38 @@ describe("Polish pass UI contracts", () => {
     }
   });
 
-  it("marks short and over cash-out differences with the red pencil circle and renders a readable game card on ended screens", () => {
+  it("marks short and over cash-out differences in plain words and renders a readable game card on ended screens", () => {
     const shortHtml = renderToStaticMarkup(
       <ReconciliationBar totalBoughtIn={200} totalCashedOut={195} difference={5} balanced={false} cashOutCount={4} playerCount={4} />,
     );
     expect(shortHtml.replace(/<[^>]+>/g, "")).toContain("$5.00 short in cash-outs");
-    expect(shortHtml).toContain(PENCIL_CIRCLE_PATH);
+    expect(shortHtml).not.toContain("<svg");
 
     const overHtml = renderToStaticMarkup(
       <ReconciliationBar totalBoughtIn={200} totalCashedOut={205} difference={-5} balanced={false} cashOutCount={4} playerCount={4} />,
     );
     expect(overHtml.replace(/<[^>]+>/g, "")).toContain("$5.00 over in cash-outs");
-    expect(overHtml).toContain(PENCIL_CIRCLE_PATH);
+    expect(overHtml).not.toContain("<svg");
 
     const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
     expect(endedHtml).not.toContain("w-[30px]");
     expect(endedHtml).toContain("w-[min(100%,176px)]");
     expect(endedHtml).toContain("Names are never included; amounts stay off until you turn them on.");
     expect(endedHtml).not.toContain("Amounts and names stay hidden");
+  });
+
+  it("states the cash-out gap once, without a Difference row, and still says when totals match", () => {
+    const short = renderToStaticMarkup(
+      <ReconciliationBar totalBoughtIn={200} totalCashedOut={195} difference={5} balanced={false} cashOutCount={4} playerCount={4} />,
+    );
+    expect(short).not.toContain("Difference</dt>");
+    expect(short.replace(/<[^>]+>/g, "").match(/\$5\.00/g)).toHaveLength(1);
+
+    const even = renderToStaticMarkup(
+      <ReconciliationBar totalBoughtIn={200} totalCashedOut={200} difference={0} balanced cashOutCount={4} playerCount={4} />,
+    );
+    expect(even).toContain("Totals match");
+    expect(even).not.toContain("Difference</dt>");
   });
 
   it("uses short single-line activity wording with clear edits and cash-advance debt status", () => {
