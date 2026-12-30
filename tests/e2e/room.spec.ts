@@ -397,3 +397,21 @@ test("host cannot save a stale edit and can still return the request", async ({ 
     return { status: request.status, net: request.net_amount, leftAt: player.left_at };
   })).toEqual({ status: "cancelled", net: null, leftAt: null });
 });
+
+test("unreadable history takes down only the log, not the table", async ({ page }) => {
+  await page.goto("/create");
+  await page.getByLabel("Your name", { exact: true }).fill("Casey");
+  await page.getByLabel("Game name", { exact: true }).fill("Broken history");
+  await page.getByLabel("Buy-in amount", { exact: true }).fill("20");
+  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  await expect(page.getByRole("button", { name: /See log/ })).toBeVisible();
+  // The log is the only place in the room that formats a time.
+  await page.addInitScript(() => {
+    Date.prototype.toLocaleTimeString = () => { throw new Error("Injected history fault"); };
+  });
+  await page.reload();
+  await expect(page.getByRole("alert", { name: "Activity unavailable" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry activity" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add $20 for Casey" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
+});

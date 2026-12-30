@@ -12,7 +12,7 @@ import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import { useToast } from "@/components/ui/Toast";
 import PlayerList from "@/components/GameRoom/PlayerList";
 import RequestDeck from "@/components/GameRoom/RequestDeck";
-import GameLog from "@/components/GameRoom/GameLog";
+import GameLogPanel from "@/components/GameRoom/GameLog";
 import InviteSheet from "@/components/GameRoom/InviteSheet";
 import RebuySheet from "@/components/GameRoom/RebuySheet";
 import JoinPrompt from "@/components/GameRoom/JoinPrompt";
@@ -46,7 +46,6 @@ import {
   usingLocalStorage,
   verifyBuyIn,
 } from "@/lib/data";
-import { buildGameLog, formatLogTime } from "@/lib/game-log";
 import { formatMoney } from "@/lib/format";
 import { playerVerifiedInvested, verifiedPot } from "@/lib/game";
 import { randomUUID } from "@/lib/session";
@@ -782,8 +781,6 @@ function GameRoom({ code }: { code: string }) {
 
   const { game, players, buyIns } = snapshot;
   const localMode = usingLocalStorage();
-  const log = buildGameLog(snapshot, declinedEventIds);
-  const latest = log.find((entry) => !entry.removed);
   const myRequests = isHost ? [] : buyIns.filter((entry) => entry.player_id === currentPlayer.id && !entry.verified);
   const hasBuyIn = buyIns.some((entry) => entry.player_id === currentPlayer.id);
   const canPlay = !leftGame && !hasRequestedCashOut;
@@ -864,11 +861,10 @@ function GameRoom({ code }: { code: string }) {
         onSaved={handleHostPlayerSaved}
       />
 
-      <button type="button" aria-haspopup="dialog" onClick={() => setSheet("log")}
-        className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-(--ante-border) text-left text-[0.96875rem] text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
-        <span className="min-w-0 truncate">{latest ? `${formatLogTime(latest.at)} ${latest.text}` : "No buy-ins yet"}</span>
-        <u className="shrink-0 font-semibold text-(--ante-accent) underline-offset-3">See log</u>
-      </button>
+      <RoomSectionBoundary key={`log-${game.id}`} gameId={game.id} name="Activity" onRetry={refreshGameSnapshot}>
+        <GameLogPanel snapshot={snapshot} declinedEventIds={declinedEventIds} open={sheet === "log"} onOpen={() => setSheet("log")}
+          isHost={isHost} onEdit={handleEdit} onRemove={handleRemoveBuyIn} onRestored={quietRefresh} onClose={closeSheet} />
+      </RoomSectionBoundary>
 
       {myRequests.length ? (
         <p role="status" className="mt-2 rounded-xl bg-(--ante-soft) px-4 py-3 font-medium">
@@ -923,10 +919,6 @@ function GameRoom({ code }: { code: string }) {
         </div>
       </div>
 
-      {sheet === "log" ? (
-        <GameLog gameId={game.id} entries={log} isHost={isHost} onEdit={handleEdit} onRemove={handleRemoveBuyIn}
-          onRestored={quietRefresh} onClose={closeSheet} />
-      ) : null}
       {sheet === "invite" ? (
         <InviteSheet game={game} isHost={isHost} isLocalMode={localMode} onAddByName={addByName} onClose={closeSheet} />
       ) : null}

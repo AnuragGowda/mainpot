@@ -5,8 +5,9 @@ import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import { addBuyIn } from "@/lib/data";
 import { validateCurrencyAmount } from "@/lib/currency-input";
-import { formatLogTime, type LogEntry } from "@/lib/game-log";
+import { buildGameLog, formatLogTime, type LogEntry } from "@/lib/game-log";
 import { randomUUID } from "@/lib/session";
+import type { GameSnapshot } from "@/lib/types";
 import RoomAmountInput, { moveAmountCaret, revealInvalidAmount } from "./RoomAmountInput";
 
 interface GameLogProps {
@@ -19,8 +20,29 @@ interface GameLogProps {
   onClose: () => void;
 }
 
+/** The latest entry under the table and the full log. History is only read here, so bad data stays contained. */
+export default function GameLogPanel({ snapshot, declinedEventIds, open, onOpen, ...sheet }: Omit<GameLogProps, "gameId" | "entries"> & {
+  snapshot: GameSnapshot;
+  declinedEventIds: ReadonlySet<string>;
+  open: boolean;
+  onOpen: () => void;
+}) {
+  const entries = buildGameLog(snapshot, declinedEventIds);
+  const latest = entries.find((entry) => !entry.removed);
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={onOpen}
+        className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-(--ante-border) text-left text-[0.96875rem] text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
+        <span className="min-w-0 truncate">{latest ? `${formatLogTime(latest.at)} ${latest.text}` : "No buy-ins yet"}</span>
+        <u className="shrink-0 font-semibold text-(--ante-accent) underline-offset-3">See log</u>
+      </button>
+      {open ? <GameLog {...sheet} gameId={snapshot.game.id} entries={entries} /> : null}
+    </>
+  );
+}
+
 /** Every ledger entry, newest first. Only the host gets controls. */
-export default function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClose }: GameLogProps) {
+function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClose }: GameLogProps) {
   const [editing, setEditing] = useState<{ id: string; amount: string; key: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
