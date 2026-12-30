@@ -177,8 +177,78 @@ async function run() {
   assert((await status(forgot.gameId)).status === "settling", "the count goes on");
   assert(JSON.stringify(await counts(forgot.gameId)) === JSON.stringify(typed), "typed counts stay");
   assert(await events(forgot.gameId, "buy_in_added") >= 1, "it appears in the log");
+
+  // The log stays open to the host during the count.
+  const [rebought] = await ok(admin.from("buy_ins").select("id").eq("game_id", forgot.gameId).eq("operation_key", key));
+  const [opening] = await ok(admin.from("buy_ins").select("id").eq("game_id", forgot.gameId).eq("player_id", forgot.hostId));
+  const split = () => ok(host.rpc("save_discrepancy_allocation_guarded", { input_game_id: forgot.gameId, input_allocation: { method: "proportional", amount: 0, player_ids: [], player_allocations: [] } }));
+  const cleared = async () => (await status(forgot.gameId)).discrepancy_allocation === null;
+  const correct = (client: SupabaseClient, id: string) => client.rpc("correct_buy_in_as_host", { input_buy_in_id: id, input_amount: 15, input_operation_key: randomUUID() });
+  const act = (client: SupabaseClient, id: string, action: string) => client.rpc("apply_host_buy_in_action", { input_buy_in_id: id, input_action: action });
+  const putBack = (client: SupabaseClient) => client.rpc("create_buy_in_idempotent", { input_game_id: forgot.gameId, input_player_id: forgot.guestId, input_amount: 20, input_type: "rebuy", input_fronted_by_player_id: null, input_operation_key: randomUUID() });
+  for (const client of [guest, outsider, anonymous]) {
+    for (const call of [correct(client, rebought.id), act(client, rebought.id, "remove"), putBack(client)]) assert((await call).error, "only the host can change the log");
+  }
+  await split();
+  await ok(correct(host, rebought.id));
+  assert(await cleared(), "a correction clears the split");
+  assert((await act(host, opening.id, "remove")).error, "a counted player keeps their only buy-in");
+  await split();
+  await ok(act(host, rebought.id, "remove"));
+  assert(await entries() === before && await cleared(), "a removal clears the split");
+  await split();
+  await ok(putBack(host));
+  assert(await entries() === before + 1 && await cleared(), "a removed entry can be put back");
+  assert(JSON.stringify(await counts(forgot.gameId)) === JSON.stringify(typed), "typed counts stay through corrections");
+
   await ok(finalize(forgot.gameId));
   assert((await rebuy(host, forgot.guestId)).error && await entries() === before + 1, "a locked result refuses it");
-  console.log("✓ only the host can add a forgotten rebuy during the count, and a locked result refuses it");
+  for (const call of [correct(host, opening.id), act(host, opening.id, "remove"), putBack(host)]) assert((await call).error, "a finished game refuses changes");
+  console.log("✓ only the host can add, correct or remove entries during the count, and a locked result refuses it");
+
+  // A locked result can be taken back while nothing is paid. The host counted $15, the guest $25.
+  const fix = await table("Fix a count");
+  const reopen = (client: SupabaseClient = host) => client.rpc("reopen_count_guarded", { input_game_id: fix.gameId });
+  const mark = (settled: boolean, amount: number) => host.rpc("set_settlement_payment_status_guarded", { input_game_id: fix.gameId, input_from_player_id: fix.hostId, input_to_player_id: fix.guestId, input_amount: amount, input_mode: "min", input_settled: settled, input_session_id: randomUUID() });
+  const nets = async () => (await ok(admin.from("game_participants").select("net_result").eq("game_id", fix.gameId))).map((row) => Number(row.net_result)).sort((a, b) => a - b);
+  const paymentRows = async () => (await ok(admin.from("settlement_payments").select("id").eq("game_id", fix.gameId))).length;
+  await ok(finalize(fix.gameId));
+  assert(JSON.stringify(await nets()) === "[-5,5]", "locking saves both results");
+  for (const client of [guest, outsider, anonymous]) assert((await reopen(client)).error, "only the host can fix a count");
+  await ok(mark(true, 5));
+  assert((await reopen()).error && (await status(fix.gameId)).status === "ended", "a marked payment refuses it");
+  await ok(mark(false, 5));
+  await ok(reopen());
+  await ok(reopen());
+  assert((await status(fix.gameId)).status === "settling", "the count is open again");
+  assert((await nets()).length === 0 && await paymentRows() === 0, "the saved results and payments are gone");
+  assert(await events(fix.gameId, "game_finalized") === 0, "the lock is gone from the log");
+  assert(JSON.stringify(await counts(fix.gameId)) === JSON.stringify({ [fix.hostId]: 15, [fix.guestId]: 25 }), "counts stay");
+  assert((await mark(true, 5)).error, "nothing can be marked while counting");
+  await ok(count(fix.gameId, fix.hostId, 10));
+  await ok(count(fix.gameId, fix.guestId, 30));
+  await ok(finalize(fix.gameId));
+  assert(JSON.stringify(await nets()) === "[-10,10]", "locking again saves the new results once");
+  assert(await events(fix.gameId, "game_finalized") === 1, "one lock in the log");
+  console.log("✓ only the host can fix a locked count while nothing is paid, and locking again saves it once");
+
+  // A player paid out early stays paid through all of it.
+  const left = await table("Paid early");
+  await ok(resume(left.gameId));
+  const paidOut = await ok(host.rpc("add_host_player", { input_game_id: left.gameId, input_name: "Early", input_buy_in: 20, input_operation_key: randomUUID() })) as { id: string };
+  const exit = await ok(host.rpc("request_early_cash_out", { input_game_id: left.gameId, input_player_id: paidOut.id, input_cash_out_amount: 30, input_session_id: randomUUID() })) as { id: string };
+  await ok(host.rpc("approve_early_cash_out", { input_early_cash_out_id: exit.id }));
+  await ok(host.rpc("set_early_cash_out_payment_status", { input_early_cash_out_id: exit.id, input_settled: true, input_session_id: randomUUID() }));
+  const paidEarly = async () => (await ok(admin.from("settlement_payments").select("settled").eq("game_id", left.gameId).eq("mode", "early_exit"))).filter((row) => row.settled).length;
+  assert(await paidEarly() === 1, "an early cash-out is paid while the game runs");
+  await ok(end(left.gameId));
+  await ok(count(left.gameId, left.hostId, 15));
+  await ok(count(left.gameId, left.guestId, 15));
+  await ok(finalize(left.gameId));
+  await ok(host.rpc("reopen_count_guarded", { input_game_id: left.gameId }));
+  assert(await paidEarly() === 1, "reopening leaves the early payment marked");
+  await ok(finalize(left.gameId));
+  assert(await paidEarly() === 1, "and it stays marked after locking again");
+  console.log("✓ a paid early cash-out does not stand in the way and stays paid");
 }
 try { await run(); } finally { for (const id of games) await admin.from("games").delete().eq("id", id); for (const id of users) await admin.auth.admin.deleteUser(id); }

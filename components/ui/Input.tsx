@@ -1,13 +1,52 @@
 "use client";
 
 import { forwardRef, useId } from "react";
-import type { InputHTMLAttributes, ReactNode } from "react";
+import type { ChangeEvent, ClipboardEvent, InputHTMLAttributes, KeyboardEvent, ReactNode } from "react";
+import { cleanAmount } from "@/lib/currency-input";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   prefix?: string;
   hint?: ReactNode;
+}
+
+/** Keeps letters, signs and extra decimals out of an amount box. A refused key leaves the caret where it was. */
+function amountHandlers({ value, type, onChange, onKeyDown, onPaste }: InputHTMLAttributes<HTMLInputElement>) {
+  return {
+    onChange(event: ChangeEvent<HTMLInputElement>) {
+      const field = event.target;
+      const raw = field.value;
+      const clean = cleanAmount(raw);
+      // A number box reports "" for text it cannot read, so only real text is rewritten.
+      if (clean !== raw) {
+        const caret = field.selectionStart;
+        const typed = (event.nativeEvent as InputEvent).data?.length === 1;
+        const refused = typed && clean.length < raw.length;
+        field.value = refused ? String(value ?? "") : clean;
+        if (caret !== null) {
+          const next = refused ? caret - 1 : cleanAmount(raw.slice(0, caret)).length;
+          field.setSelectionRange(next, next);
+        }
+        if (refused) return;
+      }
+      onChange?.(event);
+    },
+    onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+      if (type === "number" && ["e", "E", "+", "-"].includes(event.key)) event.preventDefault();
+      onKeyDown?.(event);
+    },
+    onPaste(event: ClipboardEvent<HTMLInputElement>) {
+      onPaste?.(event);
+      if (type !== "number") return;
+      // A number box would drop "$1,000" whole, so the cleaned amount is put in instead.
+      event.preventDefault();
+      const field = event.currentTarget;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+        .call(field, cleanAmount(event.clipboardData.getData("text")));
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+  };
 }
 
 const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
@@ -53,6 +92,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             className ?? "",
           ].join(" ")}
           {...rest}
+          {...(rest.inputMode === "decimal" ? amountHandlers(rest) : {})}
         />
       </div>
       {error ? (

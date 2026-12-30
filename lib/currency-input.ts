@@ -23,3 +23,13 @@ export function validateCurrencyAmount(
   if (!allowZero && parsed < 0.01) return "Enter an amount of at least $0.01.";
   return null;
 }
+
+/** What may stand in an amount box: digits and one decimal point with up to two decimals. */
+export function cleanAmount(raw: string): string {
+  let text = raw.replace(/[^\d.,]/g, "");
+  if (/^\d{1,3}(?:\.\d{3})+,\d{0,2}$/.test(text)) text = text.replace(/\./g, "");
+  // A comma is the decimal mark ("12,50") unless it groups thousands ("1,000").
+  text = /^\d*,\d{0,2}$/.test(text) ? text.replace(",", ".") : text.replace(/,/g, "");
+  const [whole, ...fraction] = text.split(".");
+  return fraction.length ? `${whole}.${fraction.join("").slice(0, 2)}` : whole;
+}

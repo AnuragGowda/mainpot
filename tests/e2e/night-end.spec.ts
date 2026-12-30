@@ -11,7 +11,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function openNight(page: Page, {
   as = "Maya", status = "ended" as Game["status"], age = 0,
   chips = { Maya: 40, Sam: 30, Jordan: 0, Riley: 10 } as Record<string, number>,
-  asking = [] as string[],
+  asking = [] as string[], early = "",
 } = {}) {
   const at = new Date(Date.now() - age).toISOString();
   const names = Object.keys(chips);
@@ -35,20 +35,26 @@ async function openNight(page: Page, {
   const cashOuts: CashOut[] = status === "active" ? [] : players.map(({ id, name }) => (
     { id: `out-${id}`, game_id: gameId, player_id: id, amount: chips[name], created_at: at }
   ));
+  // A player who was paid out and left before the count.
+  const earlyCashOuts = early ? [{
+    id: "early-1", game_id: gameId, player_id: String(names.indexOf(early)), status: "locked",
+    bank_player_id: "0", cash_out_amount: chips[early], verified_buy_in_amount: 20, funding_adjustment: 0, net_amount: chips[early] - 20,
+    requested_at: at, locked_at: at, cancelled_at: null, updated_at: at,
+  }] : [];
   await page.addInitScript(({ store, session, key }) => {
     if (location.pathname === key && !localStorage.getItem("ante_store")) {
       localStorage.setItem("ante_store", JSON.stringify(store));
       localStorage.setItem("ante_session_id", session);
     }
   }, {
-    store: { games: [game], players, buyIns, earlyCashOuts: [], cashOuts, events: [], feedback: [] },
+    store: { games: [game], players, buyIns, earlyCashOuts, cashOuts, events: [], feedback: [] },
     session: `seat-${names.indexOf(as)}`,
     key: `/game/${code}`,
   });
   await page.goto(`/game/${code}`);
-  // The wait before the payments can be tapped away.
+  // A player's wait before the payments can be tapped away. The host had it before the review.
   const working = page.getByText("Working out who pays who");
-  if (status === "ended" && age < 2 * DAY) {
+  if (status === "ended" && age < 2 * DAY && as !== names[0]) {
     await working.click();
     await expect(working).toHaveCount(0);
   }
@@ -232,11 +238,55 @@ test("no rebuy is added while a typed count has not saved", async ({ page }) => 
     };
   });
   await page.getByRole("spinbutton", { name: "Cash-out amount for Riley" }).fill("10");
-  await page.getByRole("button", { name: "Add a rebuy" }).click();
+  await page.getByRole("region", { name: "The count does not add up" }).getByRole("button", { name: "Add a rebuy" }).click();
   const sheet = page.getByRole("dialog", { name: "Who forgot a rebuy?" });
   await sheet.getByRole("button", { name: /^Jordan/ }).click();
   await expect(sheet).toHaveCount(0);
   expect((await stored(page)).buyIns).toHaveLength(4);
+});
+
+test("the host corrects, removes and puts back entries from the count", async ({ page }) => {
+  await openNight(page, { status: "settling" });
+  const allocation = async () => (await stored(page)).games[0].discrepancy_allocation ?? null;
+  const amounts = async () => (await stored(page)).buyIns.filter((entry: BuyIn) => entry.player_id === "2").map((entry: BuyIn) => entry.amount);
+  const counts = async () => (await stored(page)).cashOuts.map((row: CashOut) => row.amount);
+  // Offered even when the count adds up.
+  await page.getByRole("button", { name: "Add a rebuy" }).click();
+  await page.getByRole("dialog", { name: "Who forgot a rebuy?" }).getByRole("button", { name: /^Jordan/ }).click();
+  await page.getByRole("button", { name: "Split the $20" }).click();
+  await page.getByRole("button", { name: "Split it" }).click();
+  await expect.poll(allocation).not.toBeNull();
+
+  await page.getByRole("button", { name: /See log/ }).click();
+  const log = page.getByRole("dialog", { name: "Game log" });
+  await log.getByRole("button", { name: "Edit: Jordan rebought $20" }).click();
+  await log.getByRole("spinbutton").fill("10");
+  await log.getByRole("button", { name: "Save" }).click();
+  await expect.poll(amounts).toEqual([20, 10]);
+  expect(await allocation()).toBeNull();
+
+  await log.getByRole("button", { name: "Edit: Jordan rebought $10" }).click();
+  await log.getByRole("button", { name: "Remove" }).click();
+  await expect.poll(amounts).toEqual([20]);
+  await log.getByRole("button", { name: "Put back: Jordan rebought $10" }).click();
+  await expect.poll(amounts).toEqual([20, 10]);
+
+  await log.getByRole("button", { name: "Edit: Jordan rebought $10" }).click();
+  await log.getByRole("button", { name: "Remove" }).click();
+  await log.getByRole("button", { name: "Edit: Jordan bought in for $20" }).click();
+  await log.getByRole("button", { name: "Remove" }).click();
+  await expect(log.getByRole("alert")).toContainText("Jordan has chips counted");
+  expect(await amounts()).toEqual([20]);
+  expect(await counts()).toEqual([40, 30, 0, 10]);
+});
+
+test("a player only reads the log during the count", async ({ page }) => {
+  await openNight(page, { status: "settling", as: "Sam" });
+  await expect(page.getByRole("button", { name: "Add a rebuy" })).toHaveCount(0);
+  await page.getByRole("button", { name: /See log/ }).click();
+  const log = page.getByRole("dialog", { name: "Game log" });
+  await expect(log.getByRole("listitem")).toHaveCount(4);
+  await expect(log.getByRole("button", { name: /^(Edit|Put back)/ })).toHaveCount(0);
 });
 
 test("when the rest add up, a tap fills in $0 for the last person", async ({ page }) => {
@@ -340,16 +390,83 @@ test("a rebuy whose reply was lost does not swallow the next one", async ({ page
 test("a forgotten rebuy whose reply was lost does not swallow the next one", async ({ page }) => {
   await openNight(page, { status: "settling", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 50 } });
   const addTo = async (name: RegExp) => {
-    await page.getByRole("button", { name: "Add a rebuy" }).click();
+    await page.getByRole("region", { name: "The count does not add up" }).getByRole("button", { name: "Add a rebuy" }).click();
     const sheet = page.getByRole("dialog", { name: "Who forgot a rebuy?" });
     await sheet.getByRole("button", { name }).click();
     await expect(sheet).toHaveCount(0);
   };
-  await page.getByRole("button", { name: "Add a rebuy" }).waitFor();
+  await page.getByRole("region", { name: "The count does not add up" }).getByRole("button", { name: "Add a rebuy" }).waitFor();
   await loseNextReply(page);
   await addTo(/^Jordan/);
   await addTo(/^Jordan/);
   expect(await entries(page, "2")).toBe(3);
+});
+
+test("the host's wait comes before the review and never after locking", async ({ page }) => {
+  await openNight(page, { status: "settling" });
+  const working = page.getByText("Working out who pays who");
+  const review = page.getByRole("heading", { name: "Who pays who" });
+  await page.getByRole("button", { name: "See who pays" }).click();
+  await expect(working).toBeVisible();
+  await expect(review).toHaveCount(0);
+  await page.getByRole("button", { name: "Skip the wait" }).click();
+  await expect(review).toBeFocused();
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await expect(title(page)).toHaveText("You’re getting $20");
+  await expect(working).toHaveCount(0);
+  await page.reload();
+  await expect(title(page)).toHaveText("You’re getting $20");
+  await expect(working).toHaveCount(0);
+});
+
+test("a player waits once when the result arrives", async ({ page }) => {
+  await openNight(page, { as: "Jordan" });
+  await expect(title(page)).toHaveText("You owe $20");
+  await page.reload();
+  await expect(title(page)).toHaveText("You owe $20");
+  await expect(page.getByText("Working out who pays who")).toHaveCount(0);
+});
+
+test("the host takes a locked result back to fix a count, while nothing is paid", async ({ page }) => {
+  await openNight(page, { status: "settling" });
+  await page.getByRole("button", { name: "See who pays" }).click();
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await expect(title(page)).toHaveText("You’re getting $20");
+
+  const fix = page.getByRole("button", { name: "Fix a count" });
+  await page.getByRole("button", { name: "I got $20 from Jordan" }).click();
+  await expect(page.getByText("To fix a count, unmark the paid payments first.")).toBeVisible();
+  await expect(fix).toHaveCount(0);
+  await mine(page).getByRole("checkbox", { name: /^From Jordan/ }).click();
+
+  await fix.click();
+  await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible();
+  await page.getByRole("spinbutton", { name: "Cash-out amount for Maya" }).fill("35");
+  await page.getByRole("spinbutton", { name: "Cash-out amount for Sam" }).fill("35");
+  await page.getByRole("spinbutton", { name: "Cash-out amount for Sam" }).blur();
+  await page.getByRole("button", { name: "See who pays" }).click();
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await expect(title(page)).toHaveText("You’re getting $15");
+  const events = (await stored(page)).events.map((event: { event_type: string }) => event.event_type);
+  expect(events.filter((type: string) => type === "game_finalized")).toHaveLength(1);
+});
+
+test("a paid early cash-out does not stand in the way of fixing a count", async ({ page }) => {
+  await openNight(page, { early: "Riley" });
+  await expect(title(page)).toBeVisible();
+  const paid = () => page.evaluate(() => JSON.parse(localStorage.getItem("ante_settlement_payments_night-end") ?? "[]")
+    .filter((row: { key: string; settled: boolean }) => row.key.startsWith("early_exit:") && row.settled).length);
+  await mine(page).getByRole("checkbox", { name: /^From Riley/ }).click();
+  await expect.poll(paid).toBe(1);
+  await page.getByRole("button", { name: "Fix a count" }).click();
+  await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible();
+  expect(await paid()).toBe(1);
+});
+
+test("a player cannot take a locked result back", async ({ page }) => {
+  await openNight(page, { as: "Jordan" });
+  await expect(title(page)).toHaveText("You owe $20");
+  await expect(page.getByRole("button", { name: "Fix a count" })).toHaveCount(0);
 });
 
 test("a finished game opens when the browser cannot write to storage", async ({ page }) => {

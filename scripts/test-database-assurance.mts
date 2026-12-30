@@ -152,6 +152,10 @@ async function verifyHostManagedPlayers() {
   assert(!(await answer(host, "verify")).error && await isVerified() === true, "it can be approved again");
   const own = await host.rpc("create_buy_in_idempotent", { input_game_id: game.game_id, input_player_id: game.player_id, input_amount: 3, input_type: "rebuy", input_fronted_by_player_id: null, input_operation_key: randomUUID() });
   await expectError(() => host.rpc("apply_host_buy_in_action", { input_buy_in_id: own.data![0].id, input_action: "unapprove" }), "undoing an entry that was never a request");
+  // The checks below count on the opening entries only.
+  for (const id of [asked.data[0].id, own.data![0].id]) {
+    assert(!(await host.rpc("apply_host_buy_in_action", { input_buy_in_id: id, input_action: "remove" })).error, "the extra entries are removed again");
+  }
 
   const input = { input_game_id: game.game_id, input_name: "Phone-free player", input_buy_in: 20, input_operation_key: randomUUID() };
   await expectError(() => participant.rpc("add_host_player", input), "non-host adding players");

@@ -88,7 +88,7 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
 
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
         <p role="status" className="py-2 text-sm text-gray-600">
-          {settled ? "Counts can’t change after this." : "A count changed. Fix a count to carry on."}
+          {settled ? "You can still fix a count until a payment is marked." : "A count changed. Fix a count to carry on."}
         </p>
         <Button fullWidth className="h-auto! min-h-[54px] py-2" loading={locking} disabled={!settled} onClick={onLooksRight}>Looks right</Button>
       </div>

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { clearLocalFinalPayments, getSettlementPaymentStatuses, isEarlyPayment } from "./payments";
 import { isSupabaseConfigured } from "./supabase";
 import { getBrowserSupabase } from "./supabase-browser";
 import { subscribeWithPollingFallback } from "./realtime-subscription";
@@ -615,6 +616,16 @@ function subscribeToGameLocal(
   };
 }
 
+/** The ledger is open while the game is active; during the count only its host may change it. */
+function requireEditableLedger(store: LocalStore, gameId: string): Game {
+  const game = store.games.find((item) => item.id === gameId);
+  if (game?.status !== "settling") return requireLocalGameStatus(store, gameId, "active");
+  const actorPlayerId = currentLocalPlayerId(store, gameId);
+  if (!store.players.some((player) => player.id === actorPlayerId && player.is_host)) {
+    throw new Error("Only the host can change entries during the count.");
+  }
+  return game;
+}
 async function addBuyInLocal(
   gameId: string,
   playerId: string,
@@ -624,7 +635,7 @@ async function addBuyInLocal(
   operationKey: string
 ): Promise<BuyIn> {
   const store = loadStore();
-  requireLocalGameStatus(store, gameId, "active");
+  const game = requireEditableLedger(store, gameId);
   const existing = store.buyIns.find(
     (buyIn) => buyIn.operation_key === operationKey
   );
@@ -672,6 +683,8 @@ async function addBuyInLocal(
     operation_key: operationKey,
   };
   store.buyIns.push(buyIn);
+  // A split agreed for the old difference no longer applies.
+  game.discrepancy_allocation = null;
   addLocalEvent(store, {
     gameId,
     eventType: "buy_in_added",
@@ -694,7 +707,7 @@ async function addBuyInLocal(
 async function removeBuyInLocal(buyInId: string, withdrawn = false): Promise<void> {
   const store = loadStore();
   const buyIn = store.buyIns.find((b) => b.id === buyInId);
-  if (buyIn) requireLocalGameStatus(store, buyIn.game_id, "active");
+  const game = buyIn ? requireEditableLedger(store, buyIn.game_id) : null;
   if (
     buyIn
     && (
@@ -704,8 +717,16 @@ async function removeBuyInLocal(buyInId: string, withdrawn = false): Promise<voi
   ) {
     throw new Error("Buy-ins involving a locked early cash-out cannot be changed.");
   }
-  if (buyIn) {
+  if (buyIn && game) {
     const player = store.players.find((item) => item.id === buyIn.player_id);
+    if (
+      game.status === "settling"
+      && !store.buyIns.some((other) => other.id !== buyIn.id && other.player_id === buyIn.player_id)
+      && store.cashOuts.some((item) => item.player_id === buyIn.player_id)
+    ) {
+      throw new Error(`${player?.name} has chips counted. Change the amount instead.`);
+    }
+    game.discrepancy_allocation = null;
     addLocalEvent(store, {
       gameId: buyIn.game_id,
       eventType: "buy_in_removed",
@@ -786,7 +807,7 @@ async function updateBuyInLocal(
 ): Promise<void> {
   const store = loadStore();
   const buyIn = store.buyIns.find((b) => b.id === buyInId);
-  if (buyIn) requireLocalGameStatus(store, buyIn.game_id, "active");
+  const game = buyIn ? requireEditableLedger(store, buyIn.game_id) : null;
   if (
     buyIn
     && (
@@ -796,7 +817,7 @@ async function updateBuyInLocal(
   ) {
     throw new Error("Buy-ins involving a locked early cash-out cannot be changed.");
   }
-  if (buyIn) {
+  if (buyIn && game) {
     const actorPlayerId = currentLocalPlayerId(store, buyIn.game_id);
     const actor = store.players.find((player) => player.id === actorPlayerId);
     if (!actor?.is_host) throw new Error("Only the host can correct a buy-in.");
@@ -805,6 +826,7 @@ async function updateBuyInLocal(
     buyIn.amount = round2(amount);
     buyIn.verified = true;
     buyIn.host_edit_operation_key = operationKey;
+    game.discrepancy_allocation = null;
     const player = store.players.find((item) => item.id === buyIn.player_id);
     addLocalEvent(store, {
       gameId: buyIn.game_id,
@@ -1283,6 +1305,34 @@ async function resumeGameLocal(gameId: string): Promise<void> {
   addLocalEvent(store, { gameId, eventType: "game_resumed", actorPlayerId: host.id });
   persistStore(store);
   emitSnapshot(gameId, store);
+}
+
+async function reopenCountLocal(gameId: string): Promise<void> {
+  const store = loadStore();
+  const game = store.games.find((item) => item.id === gameId);
+  if (!game) throw new Error("Game not found.");
+  const actorPlayerId = currentLocalPlayerId(store, gameId);
+  if (!store.players.some((player) => player.id === actorPlayerId && player.is_host && !player.left_at)) {
+    throw new Error("Only the host can fix a count.");
+  }
+  if (game.status === "settling") return;
+  requireLocalGameStatus(store, gameId, "ended");
+  if ((await getSettlementPaymentStatuses(gameId)).some((payment) => payment.settled && !isEarlyPayment(payment))) {
+    throw new Error("Unmark the paid payments first.");
+  }
+  await clearLocalFinalPayments(gameId);
+  store.events = store.events.filter((event) => event.game_id !== gameId || event.event_type !== "game_finalized");
+  game.status = "settling";
+  persistStore(store);
+  emitSnapshot(gameId, store);
+}
+
+async function reopenCountSupabase(gameId: string): Promise<void> {
+  const client = assertSupabase();
+  const { error } = await awaitAbortableMutation((signal) => client.rpc("reopen_count_guarded", {
+    input_game_id: gameId,
+  }).abortSignal(signal), "We couldn't confirm whether the count opened again. Reload before retrying.");
+  if (error) throw error;
 }
 
 async function addRebuyDuringCountLocal(gameId: string, playerId: string, operationKey: string): Promise<void> {
@@ -2458,6 +2508,11 @@ export async function addRebuyDuringCount(gameId: string, playerId: string, oper
 
 export async function resumeGame(gameId: string): Promise<void> {
   return usingLocalStorage() ? resumeGameLocal(gameId) : resumeGameSupabase(gameId);
+}
+
+/** Takes a locked result back to the chip count, while no payment is marked. */
+export async function reopenCount(gameId: string): Promise<void> {
+  return usingLocalStorage() ? reopenCountLocal(gameId) : reopenCountSupabase(gameId);
 }
 
 export async function markEnded(gameId: string, plan?: FinalSettlementPlan): Promise<void> {

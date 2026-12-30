@@ -127,7 +127,7 @@ test.describe("public local-mode experience", () => {
     await page.getByRole("button", { name: "Other", exact: true }).click();
     const buyIn = page.locator("#create-buy-in");
     await buyIn.fill("twenty dollars");
-    await expect(buyIn).toHaveValue("twenty dollars");
+    await expect(buyIn).toHaveValue("");
     await page.locator("#create-name").fill("Casey");
     const overlongName = "A".repeat(41);
     await gameName.fill(overlongName);
@@ -136,8 +136,8 @@ test.describe("public local-mode experience", () => {
     await expect(gameName).toHaveValue(overlongName);
     await gameName.fill("Validation test");
     await create.click();
-    await expect(page.getByText("Enter a valid amount.", { exact: true })).toBeVisible();
-    await buyIn.fill("0.001");
+    await expect(page.getByText("Enter the buy-in.", { exact: true })).toBeVisible();
+    await buyIn.fill("0");
     await page.getByRole("button", { name: "Start game" }).click();
     await expect(buyIn).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/create/);
@@ -292,7 +292,7 @@ test.describe("public local-mode experience", () => {
 
     const finalizeButton = page.getByRole("button", { name: "Looks right" });
     const editCashOutsButton = page.getByRole("button", { name: "Fix a count" });
-    await expect(page.getByText("Counts can’t change after this.")).toBeVisible();
+    await expect(page.getByText("You can still fix a count until a payment is marked.")).toBeVisible();
     await expect(page.getByText("Nobody owes anything.")).toBeVisible();
 
     await editCashOutsButton.click();
@@ -310,7 +310,8 @@ test.describe("public local-mode experience", () => {
     await feedback.getByRole("button", { name: "Skip" }).click();
     await expect(feedback.getByRole("status")).toContainText("Thanks, that helps.");
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!).feedback.map((entry: { score: number }) => entry.score))).toEqual([4]);
-    await expect(page.getByRole("button", { name: "Fix a count" })).toHaveCount(0);
+    // Nothing is marked, so the lock can still be taken back.
+    await expect(page.getByRole("button", { name: "Fix a count" })).toBeVisible();
     await expect(cashOut).toHaveCount(0);
     await page.getByRole("button", { name: "Play again", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Friday test game");
@@ -363,7 +364,7 @@ test.describe("public local-mode experience", () => {
     await expect(reviewButton).toBeDisabled();
     const adjustment = page.getByRole("spinbutton", { name: "Exact discrepancy adjustment for Casey" });
     await adjustment.fill("0.999");
-    await expect(page.getByText(/Use at most two decimal places/)).toBeVisible();
+    await expect(adjustment).toHaveValue("0.99");
     await expect(reviewButton).toBeDisabled();
     await adjustment.fill("1");
     await expect(allocationPreview).toContainText("Discrepancy: $1.00 · exact amounts");

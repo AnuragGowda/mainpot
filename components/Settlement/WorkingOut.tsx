@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Ace from "@/components/Ace";
 
+export const workedOutKey = (gameId: string) => `mainpot_worked_out_${gameId}`;
+
 /**
  * The short wait before payments. It ends on a tap, or after about 1.5 seconds
  * once the result is `ready`.
