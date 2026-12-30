@@ -18,7 +18,7 @@ import { formatMoney, formatSignedNet, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { closedByTime, closesAt, closingDay, gameOpenState } from "@/lib/game-open";
 import { navigateToFreshAppPage } from "@/lib/navigation";
-import { getPlayerPaymentHandles, type PlayerPaymentHandles } from "@/lib/payment-links";
+import { buildVenmoPaymentUrl, getPlayerPaymentHandles, type PlayerPaymentHandles } from "@/lib/payment-links";
 import { settlementPaymentKey } from "@/lib/payments";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { trackProductOpsEvent } from "@/lib/product-ops";
@@ -31,7 +31,6 @@ import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import GameRating from "./GameRating";
 import SignInForm from "@/components/SignInForm";
-import PaymentDetailsDialog from "./PaymentDetailsDialog";
 import PaymentStatusNotice, { missingEarlyPaymentDetails, paymentRecordStatus } from "./PaymentStatusNotice";
 import WorkingOut, { workedOutKey } from "./WorkingOut";
 
@@ -102,7 +101,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const [expanded, setExpanded] = useState(false);
   const [ended, setEnded] = useState<boolean | null>(null);
   const [handles, setHandles] = useState<ReadonlyMap<string, PlayerPaymentHandles>>(new Map());
-  const [details, setDetails] = useState<{ payment: SettlementPaymentTransfer; handles: PlayerPaymentHandles } | null>(null);
   const [guest, setGuest] = useState(false);
   const [saveStats, setSaveStats] = useState(false);
   const [reopening, setReopening] = useState(false);
@@ -355,14 +353,23 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
               {mine.map((payment) => {
                 const paying = payment.transfer.fromPlayerId === me?.id;
                 const contact = handles.get(payment.transfer.toPlayerId ?? "");
+                const venmo = contact?.venmo ? buildVenmoPaymentUrl(contact.venmo, payment.transfer.amount) : null;
+                const zelle = contact?.zelle;
                 return (
                   <CheckRow key={keyOf(payment)} payment={payment} label={paying ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
                     checked={isMarked(payment)} disabled={!known} saving={saving} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)}>
-                    {!inApp && paying && !isMarked(payment) && (contact?.venmo || contact?.zelle) ? (
-                      <button type="button" aria-haspopup="dialog" onClick={() => setDetails({ payment, handles: contact })}
-                        className="mb-1 ml-10 min-h-11 text-sm font-semibold text-gray-600 underline underline-offset-4">
-                        Payment details
-                      </button>
+                    {!inApp && paying && !isMarked(payment) && (venmo || zelle) ? (
+                      <p className="-mt-2 ml-10 flex flex-wrap gap-x-4 text-sm font-semibold text-gray-600">
+                        {venmo ? (
+                          <a href={venmo} target="_blank" rel="noreferrer" aria-label={`Pay on Venmo, ${payment.transfer.to}`} className="inline-flex min-h-11 items-center underline underline-offset-4">Pay on Venmo</a>
+                        ) : null}
+                        {zelle ? (
+                          <button type="button" aria-label={`Copy Zelle for ${payment.transfer.to}`} className="min-h-11 underline underline-offset-4"
+                            onClick={() => void copyText(zelle).then(() => toast("Zelle contact copied", "success")).catch(() => toast("Could not copy the Zelle contact", "error"))}>
+                            Copy Zelle
+                          </button>
+                        ) : null}
+                      </p>
                     ) : null}
                   </CheckRow>
                 );
@@ -419,9 +426,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         )}
       </div>
 
-      {details ? (
-        <PaymentDetailsDialog recipient={details.payment.transfer.to} amount={details.payment.transfer.amount} handles={details.handles} onClose={() => setDetails(null)} />
-      ) : null}
       {saveStats ? (
         <Sheet title="Save your stats" onClose={() => setSaveStats(false)}>
           <p className="mt-1 mb-4 text-gray-600">
