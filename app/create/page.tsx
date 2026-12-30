@@ -254,7 +254,7 @@ export default function CreateGamePage() {
         <h1 className="app-display-title text-[1.6875rem]">New game</h1>
         <Link href="/" className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-gray-600">Cancel</Link>
       </header>
-      <form aria-label="Game details" onSubmit={handleSubmit} noValidate className="flex min-w-0 flex-1 flex-col">
+      <form id="create-game" aria-label="Game details" onSubmit={handleSubmit} noValidate className="min-w-0">
         <div className="mt-3 space-y-4">
           <TemplateTextField
             disabled={!ready || loading}
@@ -385,17 +385,19 @@ export default function CreateGamePage() {
             </fieldset> : null}
           </div>
         </details>
-        {canSaveTemplate && templates.length > 0 && !loading ? (
-          <TemplateManager templates={templates} onChanged={setTemplates} open={templatesOpen} onOpenChange={setTemplatesOpen} />
-        ) : null}
-
-        {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-[54px] py-2">
-            {ready ? "Start game" : "Loading game setup…"}
-          </Button>
-        </div>
       </form>
+
+      {/* The template editor has its own form, so it sits outside this one. */}
+      {canSaveTemplate && templates.length > 0 && !loading ? (
+        <TemplateManager templates={templates} onChanged={setTemplates} open={templatesOpen} onOpenChange={setTemplatesOpen} />
+      ) : null}
+
+      {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
+      <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <Button type="submit" form="create-game" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-[54px] py-2">
+          {ready ? "Start game" : "Loading game setup…"}
+        </Button>
+      </div>
     </main>
   );
 }

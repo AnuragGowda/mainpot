@@ -8,7 +8,7 @@ export function focusEntryField(field: HTMLElement | null) {
     const viewport = window.visualViewport;
     const gutter = 8;
     const header = document.querySelector<HTMLElement>('header[data-focus-obstacle="top"]');
-    const footer = field.closest("form")?.querySelector<HTMLElement>('[data-focus-obstacle="bottom"]');
+    const footer = field.closest("form")?.parentElement?.querySelector<HTMLElement>('[data-focus-obstacle="bottom"]');
     const top = Math.max(viewport?.offsetTop ?? 0, header?.getBoundingClientRect().bottom ?? 0) + gutter;
     const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
     const footerBounds = footer?.getBoundingClientRect();
