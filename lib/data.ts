@@ -2240,6 +2240,21 @@ export async function submitGameFeedback(
   trackProductOpsEvent("feedback.submitted", { score, feedback_present: false }, gameId);
 }
 
+/** Adds the optional text to a saved rating. */
+export async function submitFeedbackComment(ratingId: string, text: string): Promise<void> {
+  if (usingLocalStorage()) {
+    const store = loadStore();
+    const rating = store.feedback.find((item) => item.id === ratingId);
+    if (!rating) throw new Error("That rating was not saved.");
+    rating.confusing = text;
+    persistStore(store);
+    return;
+  }
+  const { data, error } = await assertSupabase().from("game_feedback").update({ confusing: text }).eq("id", ratingId).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("That rating was not saved.");
+}
+
 export async function joinGame(
   code: string,
   playerName: string,

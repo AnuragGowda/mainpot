@@ -247,7 +247,7 @@ function CashOutRow({
         {saveLabel === "Saved" ? <Check aria-hidden size={22} strokeWidth={2.4} /> : null}
       </span>
       {/* The mock-up's width, growing only for very large amounts. */}
-      <div className="max-w-full min-w-0 text-lg font-semibold" style={{ width: `max(7rem, ${value.length + 4}ch)` }}>
+      <div className="max-w-full min-w-0 text-lg font-semibold" style={{ width: `max(6.5rem, ${value.length + 4}ch)` }}>
         <Input
           // A text field avoids native number-input steppers while preserving
           // a decimal keypad on mobile for a player's own entry.
@@ -297,7 +297,7 @@ function RowShell({ player, isCurrentUser, status, children }: {
   children: ReactNode;
 }) {
   return (
-    <li className="flex min-h-[66px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--ante-border) py-2">
+    <li data-player={player.id} className="flex min-h-[62px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--ante-border) py-2">
       <div className="min-w-0 flex-1 basis-[6em] wrap-anywhere">
         <h3 className="text-lg font-semibold"><bdi>{player.name}</bdi>{isCurrentUser ? " (you)" : ""}</h3>
         {status ? <p className="text-sm text-gray-600">{status}</p> : null}

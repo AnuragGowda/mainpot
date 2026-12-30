@@ -23,12 +23,14 @@ interface GameLogProps {
 }
 
 /** The latest entry under the table and the full log. History is only read here, so bad data stays contained. */
-export default function GameLogPanel({ snapshot, declinedEventIds, open = false, onOpen, inline = false, ...sheet }: Omit<GameLogProps, "gameId" | "entries"> & {
+export default function GameLogPanel({ snapshot, declinedEventIds, open = false, onOpen, inline = false, lineText, ...sheet }: Omit<GameLogProps, "gameId" | "entries"> & {
   snapshot: GameSnapshot;
   declinedEventIds: ReadonlySet<string>;
   open?: boolean;
   onOpen?: () => void;
   inline?: boolean;
+  /** Replaces the latest entry on the line that opens the log. */
+  lineText?: string;
 }) {
   const entries = buildGameLog(snapshot, declinedEventIds);
   if (inline) return <GameLog {...sheet} onClose={undefined} gameId={snapshot.game.id} entries={entries} />;
@@ -37,7 +39,7 @@ export default function GameLogPanel({ snapshot, declinedEventIds, open = false,
     <>
       <button type="button" aria-haspopup="dialog" onClick={onOpen}
         className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-(--ante-border) text-left text-[0.96875rem] text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
-        <span className="min-w-0 truncate">{latest ? `${formatLogTime(latest.at)} ${latest.text}` : "No buy-ins yet"}</span>
+        <span className="min-w-0 truncate">{lineText ?? (latest ? `${formatLogTime(latest.at)} ${latest.text}` : "No buy-ins yet")}</span>
         <u className="shrink-0 font-semibold text-(--ante-accent) underline-offset-3">See log</u>
       </button>
       {open ? <GameLog {...sheet} gameId={snapshot.game.id} entries={entries} /> : null}

@@ -25,6 +25,7 @@ import GameNotifications from "@/components/GameRoom/GameNotifications";
 import { useRoomRequestFeedback } from "@/components/GameRoom/use-room-request-feedback";
 import PwaInstallCard from "@/components/PwaInstallCard";
 import SettlementScreen from "@/components/Settlement/SettlementScreen";
+import FinishedScreen from "@/components/Settlement/FinishedScreen";
 import {
   addBuyIn,
   approveEarlyCashOut,
@@ -783,7 +784,9 @@ function GameRoom({ code }: { code: string }) {
     return (
       <>
         <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
-        <SettlementScreen snapshot={snapshot} onRefresh={refreshGameSnapshot} />
+        {snapshot.game.status === "ended"
+          ? <FinishedScreen key={snapshot.game.id} snapshot={snapshot} />
+          : <SettlementScreen snapshot={snapshot} onRefresh={refreshGameSnapshot} />}
       </>
     );
   }

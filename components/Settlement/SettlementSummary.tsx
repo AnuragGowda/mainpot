@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ChevronRight,
   Copy,
   Share2,
 } from "lucide-react";
@@ -17,32 +16,26 @@ export interface SettlementSummaryProps {
   game: Game;
   transfers: Transfer[];
   earlyCashOutTransfers?: Transfer[];
-  earlyPaymentStatuses?: string[];
-  finalPaymentStatuses?: string[];
   earlyPaymentDetailsNotice?: string;
   nets: PlayerNet[];
   mode: "min" | "bank";
   bankName?: string;
   totalBoughtIn: number;
-  finalized?: boolean;
   discrepancyAllocation?: DiscrepancyAllocation | null;
   discrepancyAmount?: number;
   beforeDiscrepancyNets?: PlayerNet[];
 }
 
-/** The auditable settlement record, in plain text to copy or share. */
+/** The proposed settlement in plain text, to copy or share before locking. */
 export default function SettlementSummary({
   game,
   transfers,
   earlyCashOutTransfers = [],
-  earlyPaymentStatuses,
-  finalPaymentStatuses,
   earlyPaymentDetailsNotice,
   nets,
   mode,
   bankName,
   totalBoughtIn,
-  finalized = false,
   discrepancyAllocation,
   discrepancyAmount,
   beforeDiscrepancyNets,
@@ -53,8 +46,6 @@ export default function SettlementSummary({
     game,
     transfers,
     earlyCashOutTransfers,
-    earlyPaymentStatuses,
-    finalPaymentStatuses,
     earlyPaymentDetailsNotice,
     nets,
     mode,
@@ -111,31 +102,6 @@ export default function SettlementSummary({
     } catch {
       toast("Couldn't share the settlement.", "error");
     }
-  }
-
-  if (finalized) {
-    return (
-      <section aria-labelledby="payment-record-heading">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-[8px]">
-          <h2 id="payment-record-heading" className="text-sm font-semibold text-gray-950">Payment record</h2>
-          <div className="flex flex-wrap gap-[4px]">
-            <Button variant="ghost" size="md" onClick={handleCopy} aria-label="Copy payment record" className="h-[44px] w-[44px] px-0!">
-              <Copy aria-hidden size={18} />
-            </Button>
-            <Button variant="ghost" size="md" onClick={handleShare} aria-label="Share payment record" className="h-[44px] w-[44px] px-0!">
-              <Share2 aria-hidden size={18} />
-            </Button>
-          </div>
-        </div>
-        <details className="group rounded-lg border border-gray-200 bg-gray-50/70">
-          <summary className="app-touch-row flex min-h-11 cursor-pointer list-none items-center gap-[8px] rounded-lg px-[12px] py-2 text-sm font-medium text-gray-900 wrap-break-word focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-950">
-            <ChevronRight aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
-            View payment record
-          </summary>
-          <pre className="mx-3 mb-3 whitespace-pre-wrap border-t border-gray-200 pt-3 font-mono text-sm leading-6 text-gray-700 [overflow-wrap:anywhere]">{summaryText}</pre>
-        </details>
-      </section>
-    );
   }
 
   return (
