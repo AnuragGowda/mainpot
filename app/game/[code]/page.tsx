@@ -200,7 +200,6 @@ function GameRoom({ code }: { code: string }) {
   const wide = useWideScreen();
 
   const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
-  // Approvals still inside their Undo time, shown as done but not yet sent.
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [shortcutMissing, setShortcutMissing] = useState(false);
@@ -688,7 +687,6 @@ function GameRoom({ code }: { code: string }) {
     }
   }
 
-  /** Like No, sent only once Undo has passed, so the request can come back. */
   /** Sent at once, so the player is not left waiting on this phone. Undo makes it a request again. */
   async function handleApprove(request: BuyIn) {
     const name = snapshot?.players.find((player) => player.id === request.player_id)?.name ?? "A player";
