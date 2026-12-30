@@ -286,6 +286,30 @@ test("the host corrects, removes and puts back entries from the count", async ({
   expect(await counts()).toEqual([40, 30, 0, 10]);
 });
 
+// The pot is $80.
+for (const { when, chips, card } of [
+  { when: "too much by a buy-in", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 30 }, card: "Add a rebuy" },
+  { when: "missing a buy-in", chips: { Maya: 40, Sam: 20, Jordan: 0, Riley: 0 }, card: "See log" },
+  { when: "off by less", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 15 }, card: null },
+  { when: "adding up", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 10 }, card: null },
+]) {
+  test(`with the count ${when}, the log and a rebuy are each offered once`, async ({ page }) => {
+    await openNight(page, { status: "settling", chips });
+    const offers = [
+      { name: "Add a rebuy", button: page.getByRole("button", { name: "Add a rebuy" }), opens: "Who forgot a rebuy?" },
+      { name: "See log", button: page.getByRole("button", { name: /See log/ }), opens: "Game log" },
+    ];
+    for (const { name, button, opens } of offers) {
+      await expect(button).toHaveCount(1);
+      await expect(page.getByRole("region", { name: "The count does not add up" }).getByRole("button", { name })).toHaveCount(name === card ? 1 : 0);
+      await button.click();
+      const sheet = page.getByRole("dialog", { name: opens });
+      await expect(sheet).toBeVisible();
+      await sheet.getByRole("button", { name: "Close" }).click();
+    }
+  });
+}
+
 test("a player only reads the log during the count", async ({ page }) => {
   await openNight(page, { status: "settling", as: "Sam" });
   await expect(page.getByRole("button", { name: "Add a rebuy" })).toHaveCount(0);
