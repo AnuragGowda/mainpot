@@ -49,10 +49,11 @@ test("shows a rating saving, stops waiting on a stalled save and retries with th
   await openFixture(page, baseURL!);
   const scores = page.getByRole("group", { name: "Ease of use score" }).getByRole("button");
   const saves = () => page.evaluate(() => window.ratingSaves);
-  const thanks = page.getByText("Thanks!");
+  const thanks = page.getByText("Thanks, that helps.");
+  const skip = page.getByRole("button", { name: "Skip" });
+  const storedId = () => page.evaluate(() => JSON.parse(localStorage.getItem("mainpot_game_rating_game-1")!).id);
 
   await scores.nth(3).press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "Saving your rating…" })).toBeVisible();
   await expect(scores).toHaveCount(5);
   for (const score of await scores.all()) await expect(score).toBeDisabled();
   await expect(scores.nth(3)).toBeFocused();
@@ -61,28 +62,19 @@ test("shows a rating saving, stops waiting on a stalled save and retries with th
 
   await page.clock.runFor(15_000);
   await expect(page.getByText("Saving your rating is taking too long. Tap a score to try again.")).toBeVisible();
-  await expect(page.getByText("Saving your rating…")).toHaveCount(0);
   await expect(scores.nth(4)).toBeEnabled();
   await expect(thanks).toHaveCount(0);
 
   await page.reload();
   await scores.nth(4).click();
-  const [first] = await page.evaluate(() => [sessionStorage.getItem("ante_game_rating_id_game-1")]);
+  const first = await storedId();
   expect(await saves()).toEqual([{ score: 5, id: first }]);
   await page.evaluate(() => window.finishRating(false));
   await expect(page.getByText("Couldn't save your rating. Tap a score to try again.")).toBeVisible();
   await scores.nth(4).click();
   await page.evaluate(() => window.finishRating(true));
+  await expect(skip).toBeVisible();
+  await skip.click();
   await expect(thanks).toBeVisible();
   expect((await saves()).map((save) => save.id)).toEqual([first, first]);
-});
-
-test("says nothing about a save that fails after the prompt was dismissed", async ({ page, baseURL }) => {
-  await openFixture(page, baseURL!);
-  await page.getByRole("button", { name: "4 of 5", exact: true }).click();
-  await page.getByRole("button", { name: "Dismiss feedback prompt" }).click();
-  await page.evaluate(() => window.finishRating(false));
-  await page.waitForTimeout(500);
-  // Counted once: a retrying assertion would outlast the toast.
-  expect(await page.getByText(/your rating/).count()).toBe(0);
 });

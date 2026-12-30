@@ -49,7 +49,7 @@ const warning = "These counts are from before you went back. Check each one.";
 
 test("waits for a count being saved, and stays if the save fails", async ({ page, baseURL }) => {
   await openAs(page, baseURL!, "host");
-  const back = page.getByRole("button", { name: "Back to game" });
+  const back = page.getByRole("button", { name: "Keep playing" });
   const calls = () => page.evaluate(() => window.calls);
 
   await page.getByLabel("Cash-out amount for Sam").fill("15");
@@ -77,7 +77,7 @@ test("asks the host to check a restored count", async ({ page, baseURL }) => {
 
 test("offers a player no way back", async ({ page, baseURL }) => {
   await openAs(page, baseURL!, "riley");
-  await expect(page.getByRole("heading", { name: "Your cash-out" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Back to game" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep playing" })).toHaveCount(0);
   await expect(page.getByText(warning)).toHaveCount(0);
 });

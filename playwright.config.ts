@@ -21,7 +21,7 @@ export default defineConfig({
         "**/design-regression.spec.ts",
         "**/room.spec.ts",
         "**/room-buy-in-feedback.spec.ts",
-        "**/settlement-presentation.spec.ts",
+        "**/night-end.spec.ts",
         "**/public-readability.spec.ts",
       ],
   fullyParallel: true,

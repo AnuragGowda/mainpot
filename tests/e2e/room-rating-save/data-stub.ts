@@ -14,3 +14,5 @@ export function submitGameFeedback(_gameId: string, score: number, id: string): 
     window.finishRating = (saved) => (saved ? resolve() : reject(new Error("Synthetic failed write")));
   });
 }
+
+export async function submitFeedbackComment(): Promise<void> {}

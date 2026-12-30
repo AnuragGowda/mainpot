@@ -1,3 +1,4 @@
+import { fillBuyIn } from "../room-helpers";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const host = "Aleksandra Wiśniewska-Kowalczyk";
@@ -31,8 +32,8 @@ async function openTable(page: Page, requestBuyIn: boolean) {
   await page.goto("/create");
   await page.locator("#create-name").fill(host);
   await page.locator("#create-game-name").fill("Room edit recovery");
-  await page.locator("#create-buy-in").fill("20");
-  await button(page, "Create game").click();
+  await fillBuyIn(page, "20");
+  await button(page, "Start game").click();
   await expect(button(page, "On this device")).toBeVisible();
   const url = page.url();
   const hostSession = await page.evaluate(() => localStorage.getItem("ante_session_id")!);
@@ -178,12 +179,14 @@ test.describe("room amount and seat recovery", () => {
     const field = dialog.getByRole("textbox", { name: "Amount" });
     const save = button(dialog, "Add");
     await manage.click();
+    await button(dialog, "Add a different amount").press("Enter");
     await expectAmountFits(field, maxAmount, true);
     await expectAmountFits(field, overLimit, true);
     await save.click();
     await expectAmountError(field);
-    await button(dialog, "Cash out early").click();
-    await button(dialog, "Buy-in").click();
+    await button(dialog, "Close").click();
+    await manage.click();
+    await button(dialog, "Add a different amount").press("Enter");
     await expect(field).toHaveValue("20");
     await expect(field).not.toHaveAttribute("aria-invalid");
     await field.fill(maxAmount);
@@ -274,7 +277,12 @@ test.describe("room amount and seat recovery", () => {
       const submit = button(dialog, role === "guest" ? `Ask ${host} to approve` : "Add");
       const stored = () => page.evaluate(() => localStorage.getItem("ante_store"));
       const before = await stored();
+      const openEditor = async () => {
+        await expect(dialog).toBeVisible();
+        if (role === "host") await button(dialog, "Add a different amount").press("Enter");
+      };
       await open.press("Enter");
+      await openEditor();
       await tabTo(page, field);
       await expect(dialog.getByRole("alert")).toHaveCount(0);
       await field.fill("");
@@ -297,6 +305,7 @@ test.describe("room amount and seat recovery", () => {
       await page.keyboard.press("Escape");
       await expect(open).toBeFocused();
       await page.keyboard.press("Enter");
+      await openEditor();
       await expect(field).toHaveValue("20");
       await expect(dialog.getByRole("alert")).toHaveCount(0);
       await field.fill("");
@@ -323,11 +332,10 @@ test.describe("room amount and seat recovery", () => {
   test("after a host handoff only the current host can remove the returned seat", async ({ page }) => {
     const seats = await openTable(page, false);
     const returned = `${host} returned to the table`;
-    await button(page, "More").click();
-    await button(page.getByRole("dialog", { name: "More" }), "Hand over and leave").press("Enter");
-    const handover = page.getByRole("dialog", { name: "Choose the next host" });
-    await button(handover, "Transfer & leave").press("Enter");
-    await expect(handover).toHaveCount(0);
+    await seat(page, guest).click();
+    await button(page.getByRole("dialog", { name: guest }), "Make host").press("Enter");
+    await button(page, "Leave").click();
+    await button(page.getByRole("dialog", { name: "Leave the game?" }), "Leave now, count me at the end").press("Enter");
     await expectLogged(page, `made ${guest} the host`, host);
     await seats.asGuest();
     await expect(button(page, "End game")).toBeVisible();
@@ -343,14 +351,12 @@ test.describe("room amount and seat recovery", () => {
     await page.reload();
     await seat(page, host).press("Enter");
     const sheet = page.getByRole("dialog", { name: host });
-    const remove = button(sheet, "Remove player");
-    await remove.press("Enter");
-    const cancel = button(sheet, "Keep");
-    await expect(cancel).toBeFocused();
+    await button(sheet, "Remove from game").press("Enter");
+    const confirm = page.getByRole("dialog", { name: `Remove ${host}?` });
+    await expect(button(confirm, "Cancel")).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(remove).toBeFocused();
-    await remove.click();
-    await button(sheet, `Remove ${host}`).click();
+    await button(sheet, "Remove from game").click();
+    await button(confirm, "Remove").click();
     await expect(seat(page, host)).toHaveCount(0);
     await expectLogged(page, `removed ${host} from the table`, guest);
   });
@@ -451,6 +457,7 @@ test.describe("room amount Home and End", () => {
     for (const editor of ["Pending", "Manage", "Log", "Rebuy"]) {
       test(`${editor} keeps the amount and its error in view at ${largeText ? "200% on 320px" : "default text"}`, async ({ page }) => {
         if (largeText) await useLargeRoomText(page);
+        else await page.setViewportSize({ width: 390, height: 844 });
         const seats = await openTable(page, editor !== "Manage");
         const queue = page.getByRole("region", { name: "Requests" });
         let field: Locator;
@@ -464,6 +471,7 @@ test.describe("room amount Home and End", () => {
         } else if (editor === "Manage") {
           await seat(page, guest).press("Enter");
           const sheet = page.getByRole("dialog", { name: guest });
+          await button(sheet, "Add a different amount").press("Enter");
           field = sheet.getByRole("textbox", { name: "Amount" });
           save = button(sheet, "Add");
           savedText = `${guest} bought in`;

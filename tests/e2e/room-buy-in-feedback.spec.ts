@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { fillBuyIn } from "./room-helpers";
 
 const maxAmount = "$99,999,999.99";
 const guestName = "Christopher Montgomery-Wallace";
@@ -6,10 +7,11 @@ const guestName = "Christopher Montgomery-Wallace";
 async function openGuestSeat(page: Page, buyIn: string) {
   await page.goto("/create");
   await page.getByLabel("Your name", { exact: true }).fill("Casey");
-  await page.getByLabel("Game name", { exact: true }).fill("Doubled text table");
-  await page.getByLabel("Buy-in amount", { exact: true }).fill(buyIn);
+  await page.getByLabel("Name", { exact: true }).fill("Doubled text table");
+  await fillBuyIn(page, buyIn);
+  await page.getByText("More options", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Add my opening buy-in" }).uncheck();
-  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page.getByRole("button", { name: "On this device" })).toBeVisible();
   const url = page.url();
   await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
@@ -47,7 +49,7 @@ test.beforeEach(async ({ page }) => {
 test("fits the maximum opening buy-in and keeps Leave keyboard reachable", async ({ page }) => {
   await openGuestSeat(page, "99999999.99");
   const buyIn = page.getByRole("button", { name: `Buy in for ${maxAmount}` });
-  const leave = page.getByRole("button", { name: "Leave early" });
+  const leave = page.getByRole("button", { name: "Leave", exact: true });
   await page.evaluate(() => document.fonts.ready);
   await expect.poll(() => textFitsButton(buyIn)).toBe(true);
   await buyIn.press("Enter");
@@ -73,7 +75,7 @@ test("fits the maximum opening buy-in and keeps Leave keyboard reachable", async
   }
   await expect(leave).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("alertdialog", { name: "Leave the table?" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Leave the game?" })).toBeVisible();
 });
 
 test("announces pending requests in flow while keeping the narrow guest dock compact", async ({ page }) => {
@@ -93,11 +95,11 @@ test("announces pending requests in flow while keeping the narrow guest dock com
   const waiting = page.getByText("Waiting for Casey to approve $40");
   await waiting.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
   await expect.poll(async () => {
-    const [line, dock] = await Promise.all([
+    const [line, list] = await Promise.all([
       waiting.boundingBox(),
-      page.locator('[data-focus-obstacle="bottom"]').boundingBox(),
+      page.locator("[data-room-scroll]").boundingBox(),
     ]);
-    return Boolean(line && dock && line.y >= -1 && line.y + line.height <= dock.y);
+    return Boolean(line && list && line.y >= list.y - 1 && line.y + line.height <= list.y + list.height + 1);
   }).toBe(true);
-  await expect(page.getByRole("button", { name: "Leave early" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave", exact: true })).toBeVisible();
 });
