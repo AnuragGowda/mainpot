@@ -1,4 +1,4 @@
-import { addForSeat, approveAll, expectEntries, openAddPlayer, ownTotal, players, requests, seat } from "./room-helpers";
+import { addForSeat, approveAll, expectEntries, openAddPlayer, ownTotal, players, requests, seat, fillBuyIn } from "./room-helpers";
 import { runSeatContinuityFlow } from "./seat-continuity-flow";
 import { runLobbyNameGuardFlow } from "./lobby-name-guard-flow";
 import { runPaymentReadRecoveryFlow } from "./payment-read-recovery-flow";
@@ -52,8 +52,8 @@ async function createGame(host: import("@playwright/test").Page, name: string, e
   }
   await host.locator("#create-name").fill("Casey");
   await host.locator("#create-game-name").fill(name);
-  await host.locator("#create-buy-in").fill("20");
-  await host.getByRole("button", { name: "Create game", exact: true }).click({ timeout: 15_000 });
+  await fillBuyIn(host, "20");
+  await host.getByRole("button", { name: "Start game", exact: true }).click({ timeout: 15_000 });
   await expect(host).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/, { timeout: 15_000 });
 }
 
@@ -61,7 +61,7 @@ async function joinGame(page: import("@playwright/test").Page, gameUrl: string, 
   await page.goto(gameUrl);
   await expect(page.getByRole("dialog", { name: "Realtime test game" })).toBeVisible({ timeout: 15_000 });
   await page.locator("#join-prompt-name").fill(name);
-  await page.getByRole("button", { name: /^Join and request / }).click();
+  await page.getByRole("button", { name: /^Join for / }).click();
   await expect(page.getByRole("dialog", { name: "Realtime test game" })).toHaveCount(0, { timeout: 15_000 });
   await expect(ownTotal(page)).toBeVisible({ timeout: 15_000 });
 }
@@ -101,17 +101,17 @@ test("requires visitors to join before viewing an active game", async ({ browser
     const roomCode = form.getByRole("textbox", { name: "Room code", exact: true });
     await expect(roomCode).toHaveAccessibleDescription("Six characters like ABC234. No 0, 1, I or O.");
     await roomCode.fill(new URL(host.url()).pathname.split("/").at(-1)!);
-    await form.getByRole("button", { name: "View table details", exact: true }).click();
+    await form.getByRole("button", { name: "Join", exact: true }).click();
     const preview = guest.getByRole("region", { name: "Confirm table details" });
     await expect(preview.getByRole("heading", { name: "Realtime test game", exact: true })).toBeVisible();
     await expect(preview.getByText("Both options join in this browser only. Other devices won’t sync.", { exact: true })).toHaveCount(0);
     await expect(preview.getByRole("button", { name: "Join without a buy-in", exact: true })).toBeEnabled();
-    await expect(preview.getByRole("button", { name: "Join and request $20.00 buy-in", exact: true })).toBeEnabled();
+    await expect(preview.getByRole("button", { name: "Join for $20", exact: true })).toBeEnabled();
     await guest.goto(host.url());
     await expect(dialog).toBeVisible();
 
     await guest.locator("#join-prompt-name").fill("Jordan");
-    await guest.getByRole("button", { name: /^Join and request / }).click();
+    await guest.getByRole("button", { name: /^Join for / }).click();
     await expect(
       guest.getByRole("heading", { name: "Realtime test game" }),
     ).toBeVisible({ timeout: 15_000 });
@@ -869,8 +869,8 @@ test("starts a second guest table and keeps both unfinished games recoverable", 
   await page.getByRole("button", { name: "Start a new table" }).click();
   await page.locator("#create-name").fill("Casey");
   await page.locator("#create-game-name").fill("Second unfinished table");
-  await page.locator("#create-buy-in").fill("20");
-  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  await fillBuyIn(page, "20");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/, { timeout: 15_000 });
   const secondUrl = page.url();
   expect(secondUrl).not.toBe(firstUrl);
@@ -882,10 +882,10 @@ test("starts a second guest table and keeps both unfinished games recoverable", 
   await page.getByRole("button", { name: "Start a new table" }).click();
   await page.locator("#create-name").fill("Casey");
   await page.locator("#create-game-name").fill("Third table");
-  await page.locator("#create-buy-in").fill("20");
-  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  await fillBuyIn(page, "20");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page.locator("main").getByRole("alert")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create game", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Start game", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Back to unfinished tables" }).click();
   await recovery.getByRole("button", { name: "Resume First unfinished table", exact: true }).click();
   await expect(page).toHaveURL(firstUrl);
@@ -911,13 +911,13 @@ test("recovers the same created table after its committed response is lost", asy
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Lost creation response");
-    await page.locator("#create-buy-in").fill("20");
-    await page.getByRole("button", { name: "Create game", exact: true }).click();
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(page.locator("main").getByRole("alert")).toContainText("couldn't confirm whether your game was created", { timeout: 18_000 });
     expect(committedCode).toBeTruthy();
-    await expect(page.getByRole("button", { name: "Create game", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Start game", exact: true })).toBeEnabled();
     await page.unroute("**/rest/v1/rpc/create_game_idempotent", loseResponse);
-    await page.getByRole("button", { name: "Create game", exact: true }).click();
+    await page.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/game/${committedCode}$`), { timeout: 15_000 });
     await expect(players(page).getByRole("listitem")).toHaveCount(1);
     await expect(page.getByText(/\$20 in play/)).toBeVisible();
@@ -987,7 +987,7 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   await expect(settlingCard.getByRole("button", { name: "Resume game" })).toHaveCount(0);
   await page.getByRole("button", { name: "Start a new table" }).click();
   await page.locator("#create-game-name").fill("Fresh restart table");
-  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Fresh restart table" })).toBeVisible();
   const secondUrl = page.url();
   expect(secondUrl).not.toBe(firstUrl);

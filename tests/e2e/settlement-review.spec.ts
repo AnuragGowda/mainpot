@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MAX_CURRENCY_AMOUNT } from "../../lib/currency-input";
 import type { GameSnapshot } from "../../lib/types";
+import { chooseWhoSplits } from "./room-helpers";
 
 const gameId = "settlement-fixture";
 const hostSession = "settlement-fixture-host";
@@ -54,11 +55,6 @@ async function seed(page: Page, fixture = stressGame(), sessionId = fixture.game
   await page.goto("/game/SET234");
   await expect(page.locator("#active-table-heading")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-}
-
-async function chooseWhoSplits(page: Page) {
-  await page.getByRole("button", { name: /^Split the \$/ }).press("Enter");
-  await page.getByRole("button", { name: "Choose who instead" }).press("Enter");
 }
 
 const yours = (page: Page) => page.getByRole("list", { name: "Your payments" });

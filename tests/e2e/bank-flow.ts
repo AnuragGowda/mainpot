@@ -1,4 +1,4 @@
-import { approveAll, openAddPlayer, requests } from "./room-helpers";
+import { approveAll, openAddPlayer, requests, fillBuyIn } from "./room-helpers";
 import { expect, test, type Browser, type Page, type Request, type Route } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { createDeviceContext } from "./device-context";
@@ -90,14 +90,14 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await host.goto("/create");
     await host.locator("#create-name").fill("Casey");
     await host.locator("#create-game-name").fill("Shared bank regression");
-    await host.locator("#create-buy-in").fill("20");
-    await host.getByRole("button", { name: "Create game", exact: true }).click();
+    await fillBuyIn(host, "20");
+    await host.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(host.getByRole("heading", { name: "Shared bank regression" })).toBeVisible();
     for (const [page, name, device] of [[winner, "Jordan", "winner"], [banker, "Taylor", "banker"]] as const) {
       phase = `${device} join`;
       await page.goto(host.url());
       await page.locator("#join-prompt-name").fill(name);
-      await page.getByRole("button", { name: /^Join and request / }).click();
+      await page.getByRole("button", { name: /^Join for / }).click();
       await expect(page.locator("#join-prompt-name")).toHaveCount(0, { timeout: 15_000 });
       await expect(page.getByRole("heading", { name: "Shared bank regression" })).toBeVisible();
     }

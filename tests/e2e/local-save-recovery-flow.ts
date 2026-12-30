@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openAddPlayer, players } from "./room-helpers";
+import { openAddPlayer, players, fillBuyIn } from "./room-helpers";
 
 export async function runLocalSaveRecoveryFlow(page: Page) {
   await page.goto("/create");
   await page.locator("#create-name").fill("Casey");
   await page.locator("#create-game-name").fill("Storage recovery");
-  await page.locator("#create-buy-in").fill("20");
-  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  await fillBuyIn(page, "20");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
   const table = players(page);
   const dialog = await openAddPlayer(page);
   await dialog.getByRole("textbox", { name: "Player name" }).fill("casey");

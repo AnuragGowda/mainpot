@@ -1,13 +1,13 @@
 import { expect, type Page } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
-import { openAddPlayer, players } from "./room-helpers";
+import { fillBuyIn, openAddPlayer, players } from "./room-helpers";
 
 /** Check the review decision and partial, complete, reopened payment states. */
 export async function runSettlementUxFlow(page: Page) {
   await page.goto("/create");
   await page.getByRole("textbox", { name: "Your name" }).fill("Casey");
-  await page.getByRole("textbox", { name: "Game name" }).fill("Settlement review test");
-  await page.getByRole("textbox", { name: "Buy-in amount" }).fill("20");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Settlement review test");
+  await fillBuyIn(page, "20");
   await page.getByRole("button", { name: "Start game" }).click();
   await expect(page.getByRole("heading", { name: "Settlement review test" })).toBeVisible();
   for (const name of ["Jordan", "Taylor"]) {
@@ -25,7 +25,7 @@ export async function runSettlementUxFlow(page: Page) {
     await input.fill(amount);
     await input.blur();
   }
-  await expect(page.getByText("All $60 counted", { exact: true })).toBeVisible();
+  await expect(page.getByText("All $60 counted.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "See who pays" }).click();
   const preview = page.getByRole("region", { name: "Review who pays whom" });
   await expect(preview).toContainText("Casey → Jordan");
@@ -40,38 +40,28 @@ export async function runSettlementUxFlow(page: Page) {
   await lock.click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
 
-  const personal = page.locator('section[aria-labelledby="your-settlement-heading"]');
-  const ledger = page.locator('[data-testid="payment-ledger"]');
-  const summary = ledger.locator(":scope > summary");
-  await summary.click();
-  await expect(personal.getByRole("heading")).toHaveText("You owe $20");
-  await expect(personal).toContainText("You bought in for $20 and finished with $0.");
-  await expect(personal).not.toContainText("Your net result");
-  const pay = (name: string) => personal.getByRole("button", { name: `I paid ${name}`, exact: true });
-  const undo = (name: string) => personal.getByRole("button", { name: `Undo: $10 from Casey to ${name}`, exact: true });
-  for (const recipient of ["Jordan", "Taylor"]) {
-    const payment = personal.getByRole("listitem").filter({ hasText: recipient });
-    await expect(payment.getByText("$10", { exact: true })).toBeVisible();
-    await expect(pay(recipient)).toBeVisible();
-  }
-  await pay("Jordan").click();
-  await expect(undo("Jordan")).toBeVisible();
-  await expect(personal.getByRole("heading")).toHaveText("You owe $10");
-  await expect(pay("Taylor")).toBeVisible();
-  await expect(summary).toContainText("1 of 2 payments marked sent");
-  await expect(ledger.getByRole("checkbox")).toHaveCount(0);
-  await expect(ledger.getByRole("listitem").filter({ hasText: "Marked sent" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "You owe $20" })).toBeVisible();
+  await expect(page.getByText("You put in $20 and finished with $0.")).toBeVisible();
+  const payments = page.getByRole("list", { name: "Your payments" });
+  const row = (name: string) => payments.getByRole("checkbox", { name: new RegExp(`^Pay ${name}`) });
+  for (const recipient of ["Jordan", "Taylor"]) await expect(row(recipient)).toContainText("$10");
+  await page.getByRole("button", { name: "I paid Jordan $10" }).click();
+  await expect(row("Jordan")).toBeChecked();
+  await expect(page.getByRole("heading", { name: "You owe $10" })).toBeVisible();
+  await expect(page.getByText("1 of 2 payments done")).toBeVisible();
   await expect(page.getByRole("region", { name: "Feedback" })).toHaveCount(0);
-  await pay("Taylor").click();
-  await expect(personal.getByRole("heading")).toHaveText("You’re all settled");
+  await page.getByRole("button", { name: "I paid Taylor $10" }).click();
+  await expect(page.getByRole("heading", { name: "Down $20" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Feedback" })).toBeVisible();
-  await expect(summary).toContainText("2 of 2 payments marked sent");
+  await expect(page.getByText("All 2 payments done")).toBeVisible();
   await page.reload();
-  await expect(undo("Jordan")).toBeVisible();
-  await expect(undo("Taylor")).toBeVisible();
-  await expect(personal.getByRole("heading")).toHaveText("You’re all settled");
-  await undo("Jordan").click();
-  await expect(pay("Jordan")).toBeVisible();
-  await expect(undo("Taylor")).toBeVisible();
-  await expect(summary).toContainText("1 of 2 payments marked sent");
+  await expect(page.getByRole("heading", { name: "Down $20" })).toBeVisible();
+  await page.getByRole("button", { name: /Edit$/ }).click();
+  const jordan = page.getByRole("list", { name: "Everyone’s payments" }).getByRole("checkbox", { name: /^Casey to Jordan/ });
+  await expect(jordan).toBeChecked();
+  await jordan.click();
+  // Reopening one of your own payments brings the payment list back.
+  await expect(row("Jordan")).not.toBeChecked();
+  await expect(row("Taylor")).toBeChecked();
+  await expect(page.getByText("1 of 2 payments done")).toBeVisible();
 }

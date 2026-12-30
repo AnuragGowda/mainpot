@@ -1,4 +1,4 @@
-import { addForSeat, requests } from "./room-helpers";
+import { addForSeat, requests, fillBuyIn } from "./room-helpers";
 import { expect, type Browser } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { signInByCode } from "./sign-in-by-code";
@@ -15,8 +15,8 @@ export async function runGuestAccountTransfer(browser: Browser, baseURL: string)
     await host.goto("/create");
     await host.locator("#create-name").fill("Guest Casey");
     await host.locator("#create-game-name").fill("Guest account recovery");
-    await host.locator("#create-buy-in").fill("20");
-    await host.getByRole("button", { name: "Create game", exact: true }).click();
+    await fillBuyIn(host, "20");
+    await host.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(host.getByRole("heading", { name: "Guest account recovery" })).toBeVisible();
     const gameUrl = host.url();
     await host.goto("/signin");

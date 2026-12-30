@@ -1,11 +1,12 @@
+import { fillBuyIn } from "./room-helpers";
 import { expect, type Page } from "@playwright/test";
 
 export async function checkPwaRecovery(page: Page, evidencePrefix: string) {
   await page.goto("/create");
   await page.locator("#create-name").fill("Casey");
   await page.locator("#create-game-name").fill("PWA recovery table");
-  await page.locator("#create-buy-in").fill("20");
-  await page.getByRole("button", { name: "Create game", exact: true }).click();
+  await fillBuyIn(page, "20");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page.getByRole("heading", { name: "PWA recovery table" })).toBeVisible();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
