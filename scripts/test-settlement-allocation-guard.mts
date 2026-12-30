@@ -47,7 +47,8 @@ async function expectRejected(operation: () => PromiseLike<{ data: unknown; erro
   assert(Boolean(result.error), label);
 }
 
-async function run() {
+/** A $20 game of three in settlement, with the given chips counted. */
+async function settlingGame(chips: number[]) {
   const host = await guest("allocation host");
   const guestA = await guest("allocation guest A");
   const guestB = await guest("allocation guest B");
@@ -84,28 +85,26 @@ async function run() {
   assert(!approval.error && approval.data?.length === 2, "host approves automatic opening entries");
   const settling = await host.from("games").update({ status: "settling" }).eq("id", gameId).select("id");
   assert(!settling.error && settling.data?.length === 1, "game enters settlement");
-  const cashOuts = await Promise.all([
-    [hostPlayerId, 10],
-    [playerA, 20],
-    [playerB, 20],
-  ].map(([playerId, amount]) => host.rpc("save_cash_out", {
+  const cashOuts = await Promise.all([hostPlayerId, playerA, playerB].map((playerId, index) => host.rpc("save_cash_out", {
     input_game_id: gameId,
     input_player_id: playerId,
-    input_amount: amount,
+    input_amount: chips[index],
     input_operation_key: randomUUID(),
   })));
-  assert(cashOuts.every((cashOut) => !cashOut.error && cashOut.data), "cash-outs establish a $10 shortage borne only by host");
+  assert(cashOuts.every((cashOut) => !cashOut.error && cashOut.data), "cash-outs are saved");
 
   async function setAllocation(allocation: Record<string, unknown>) {
     const saved = await host.from("games").update({ discrepancy_allocation: allocation }).eq("id", gameId).select("id");
     assert(!saved.error && saved.data?.length === 1, "host can save an allocation draft");
   }
-  async function tryFinalize(label: string) {
-    await expectRejected(
-      () => host.from("games").update({ status: "ended" }).eq("id", gameId).eq("status", "settling").select("id"),
-      label,
-    );
-  }
+  const finalize = () => host.from("games").update({ status: "ended" }).eq("id", gameId).eq("status", "settling").select("id");
+  const tryFinalize = (label: string) => expectRejected(finalize, label);
+  return { host, gameId, hostPlayerId, playerA, playerB, setAllocation, tryFinalize, finalize };
+}
+
+async function run() {
+  // A $10 shortage borne only by the host.
+  const { host, gameId, hostPlayerId, playerA, setAllocation, tryFinalize, finalize } = await settlingGame([10, 20, 20]);
 
   await setAllocation({ method: "selected", player_ids: [playerA], amount: 10 });
   await tryFinalize("selected allocation rejects an ineligible player");
@@ -115,12 +114,21 @@ async function run() {
   await tryFinalize("custom allocation requires matching participant ids");
 
   await setAllocation({ method: "custom", player_ids: [hostPlayerId], player_allocations: [{ player_id: hostPlayerId, amount: 10 }], amount: 10 });
-  const finalized = await host.from("games").update({ status: "ended" }).eq("id", gameId).eq("status", "settling").select("id");
+  const finalized = await finalize();
   assert(!finalized.error && finalized.data?.length === 1, "eligible custom allocation finalizes the balanced plan");
   await expectRejected(
     () => host.from("games").update({ status: "settling" }).eq("id", gameId).select("id"),
     "a finalized game cannot reopen",
   );
+
+  // $1 short between two losers, so only one of them has a share.
+  const small = await settlingGame([19, 19, 21]);
+  const share = [{ player_id: small.hostPlayerId, amount: 1 }];
+  await small.setAllocation({ method: "custom", basis: "proportional", player_ids: [small.hostPlayerId, small.playerA], player_allocations: share, amount: 1 });
+  await small.tryFinalize("a listed player without a share is rejected");
+  await small.setAllocation({ method: "custom", basis: "proportional", player_ids: [small.hostPlayerId], player_allocations: share, amount: 1 });
+  const locked = await small.finalize();
+  assert(!locked.error && locked.data?.length === 1, "a $1 difference locks with only the player who takes it");
   console.log("✓ settlement allocation guards reject malformed capacity/participants and finalized games cannot reopen");
 }
 

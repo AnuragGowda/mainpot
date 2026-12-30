@@ -57,6 +57,46 @@ describe("splitting a count difference", () => {
       expect(splitStands(snapshot)).toBe(false);
     });
 
+  it.each([["proportional"], ["selected"]] as const)("saves only the players who take a share of a small %s split", (method) => {
+    // $1 too much, between three winners.
+    const snapshot = counted([31, 30, 20, 0]);
+    snapshot.cashOuts[1].amount = 25;
+    snapshot.cashOuts[2].amount = 25;
+    const record = allocationRecord(buildSettlementPlan(snapshot,
+      { allocation: { method, roundingVersion: 2, playerIds: ["maya", "sam", "alex"] } }).allocation!, 1);
+    // The database refuses a listed player without an amount.
+    expect(record.player_ids).toEqual(record.player_allocations!.map((item) => item.player_id));
+    snapshot.game.discrepancy_allocation = record;
+    expect(splitStands(snapshot)).toBe(true);
+  });
+
+  it("keeps the same shares when worked out again from the saved players", () => {
+    const ids = ["maya", "sam", "alex", "jordan"];
+    for (let seed = 1; seed <= 400; seed++) {
+      // Uneven counts around $20, with a few dollars too many or too few.
+      const snapshot = counted(ids.map((_, i) => (seed * (7 + i * 6)) % 41));
+      const eligible = buildSettlementPlan(snapshot).nets
+        .filter((player) => (buildSettlementPlan(snapshot).difference > 0 ? player.net < 0 : player.net > 0))
+        .map((player) => player.playerId);
+      const plan = buildSettlementPlan(snapshot, { allocation: { method: "selected", roundingVersion: 2, playerIds: eligible } });
+      if (plan.allocation?.method !== "custom") continue;
+      snapshot.game.discrepancy_allocation = allocationRecord(plan.allocation, Math.abs(plan.difference));
+      expect(splitStands(snapshot), `seed ${seed}`).toBe(true);
+    }
+  });
+
+  it("asks again when another player joins the side sharing a split in cents", () => {
+    // $5.50 too much, shared by the two who won.
+    const snapshot = counted([35, 30.5, 20, 0]);
+    snapshot.game.discrepancy_allocation = allocationRecord(split(snapshot).plan.allocation!, 5.5);
+    snapshot.game.discrepancy_allocation.player_ids = ["maya", "sam"];
+    expect(splitStands(snapshot)).toBe(true);
+    // Alex is now up too, and the difference is unchanged.
+    snapshot.cashOuts[0].amount = 30;
+    snapshot.cashOuts[2].amount = 25;
+    expect(splitStands(snapshot)).toBe(false);
+  });
+
   it("asks again once a changed count no longer matches the saved shares", () => {
     const snapshot = counted([35, 25, 25, 0]);
     snapshot.game.discrepancy_allocation = allocationRecord(split(snapshot).plan.allocation!, 5);

@@ -63,6 +63,8 @@ export function splitStands(snapshot: GameSnapshot) {
   // A turned-around difference would be paid by players who never saw the split.
   const sharing = new Set(nets.filter((player) => (difference > 0 ? player.net < 0 : player.net > 0)).map((player) => player.playerId));
   if (!saved.player_ids.every((id) => sharing.has(id))) return false;
+  // A proportional split covers the whole side, so someone joining it asks again.
+  if (saved.method === "proportional" && saved.player_ids.length !== sharing.size) return false;
   if (!saved.basis) return true;
   const shares = (items: DiscrepancyAllocation["playerAllocations"] = []) =>
     items.map((item) => `${item.playerId}:${item.amount}`).sort().join();
