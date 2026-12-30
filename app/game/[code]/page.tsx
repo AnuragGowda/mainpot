@@ -773,6 +773,7 @@ function GameRoom({ code }: { code: string }) {
     return (
       <JoinPrompt
         game={snapshot.game}
+        playerCount={snapshot.players.length}
         onJoined={handleJoined}
       />
     );
