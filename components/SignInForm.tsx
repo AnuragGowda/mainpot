@@ -12,6 +12,7 @@ import {
   prepareAnonymousAccountTransfer,
 } from "@/lib/accounts";
 import { withTimeout } from "@/lib/request-timeout";
+import { getPlayerName } from "@/lib/session";
 import { onPageRestored } from "@/lib/restore";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 
@@ -173,9 +174,11 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
     setAuthStatus(null);
     try {
       await prepareAnonymousAccountTransfer(address);
+      // Otherwise a new account is named after the address, which others can search.
+      const name = getPlayerName();
       const { error } = await withTimeout(supabase.auth.signInWithOtp({
         email: address,
-        options: { emailRedirectTo: callbackUrl() },
+        options: { emailRedirectTo: callbackUrl(), data: name ? { display_name: name } : undefined },
       }), "We could not confirm the email was sent. Check your inbox before retrying.");
       if (error) throw error;
       const record = { email: address, sentAt: Date.now() };

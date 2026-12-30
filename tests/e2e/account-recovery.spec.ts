@@ -325,3 +325,23 @@ for (const next of ["/%5Cevil.invalid", "/%09/evil.invalid", "//evil.invalid"]) 
     expect(new URL(page.url()).origin).toBe(new URL(baseURL!).origin);
   });
 }
+
+test("a new email account takes the name the player already uses", async ({ page, context }) => {
+  let sent: { data?: unknown } | undefined;
+  await context.route(`${fixtureApi.origin}/**`, async (route) => {
+    if (route.request().method() === "POST" && new URL(route.request().url()).pathname === "/auth/v1/otp") {
+      sent = route.request().postDataJSON();
+    }
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: {},
+    });
+  });
+  await page.addInitScript(() => localStorage.setItem("ante_player_name", "Maya"));
+  await page.goto("/signin");
+  await page.getByLabel("Email", { exact: true }).fill("first.last@example.invalid");
+  await page.getByRole("button", { name: "Send code", exact: true }).click();
+  await expect(page.getByLabel("Code", { exact: true })).toBeVisible();
+  // Without it the account is named after the address, which others can search.
+  expect(sent?.data).toEqual({ display_name: "Maya" });
+});
