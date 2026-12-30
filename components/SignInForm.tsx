@@ -12,6 +12,7 @@ import {
   prepareAnonymousAccountTransfer,
 } from "@/lib/accounts";
 import { withTimeout } from "@/lib/request-timeout";
+import { onPageRestored } from "@/lib/restore";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 
 const CODE_LENGTH = 6;
@@ -102,6 +103,12 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
     void checkRecoverySession();
     return () => { active = false; };
   }, [nextPath]);
+
+  // Back from Google brings the page back still busy.
+  useEffect(() => onPageRestored(() => {
+    setLoading(false);
+    setAuthStatus(null);
+  }), []);
 
   const waiting = wait > 0;
   useEffect(() => {
