@@ -63,7 +63,8 @@ export default function DeleteAccountPage() {
       </LegalSection>
 
       <LegalSection title="Guest games">
-        <p>You do not need to ask. Guest games are removed 2 days after they end, or 7 days after they start if they are never ended.</p>
+        <p>A guest game is one hosted without an account. You do not need to ask: it is removed 2 days after it ends, or 7 days after it starts if it is never ended.</p>
+        <p>To keep your games, sign in on the same browser or app: tap “Save my stats” when a game ends, or choose “Sign in”. Games you hosted are then kept. A game hosted by someone without an account is still removed.</p>
         <p>Your browser keeps your name and recent games. Clear this site’s data in your browser to remove them.</p>
       </LegalSection>
 

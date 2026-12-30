@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <p>Games: the game name, player names, buy-ins, chip counts, cash-outs, who owes who, payments marked as sent, and a history of changes with times.</p>
         <p>Accounts: your email address. With Google sign-in, also the name and picture Google sends us. Mainpot has no passwords. We email you a code to sign in.</p>
         <p>What you choose to add: username, display name, bio, Venmo and Zelle details, saved games and player lists, friends and invitations.</p>
-        <p>Ratings: after a game you can give a score from 1 to 5. You can also write a comment. Both are saved with the game.</p>
+        <p>Ratings: after a game you can give a score from 1 to 5. You can also write a comment of up to 500 characters. Both are saved with the game.</p>
         <p>Game alerts: if you turn them on, we store what your browser gives us to send them, and basic details about the browser.</p>
       </LegalSection>
 
@@ -39,16 +39,17 @@ export default function PrivacyPage() {
 
       <LegalSection title="Who can see it">
         <p>Anyone with a game’s code or invite link can open it and see the names, amounts and history. Share it only with people you trust.</p>
-        <p>Venmo and Zelle details you add are shown to people in your games, so they can pay you. Your username, display name, picture and bio can be seen by other members who find you, and by your friends.</p>
+        <p>On the website, Venmo and Zelle details you add are shown to people in your games, so they can pay you. Your username, display name, picture and bio can be seen by other members who find you, and by your friends.</p>
       </LegalSection>
 
       <LegalSection title="Companies that help run Mainpot">
         <p>Supabase stores the database and handles sign-in and sign-in emails, which may go through an email service. Vercel hosts the website and receives your IP address and basic request details. Your browser’s push service delivers alerts. Google handles Google sign-in. GitHub handles anything you post in public issues.</p>
+        <p>The website has shortcuts to pay with Venmo or Zelle, and may show a link to support Mainpot. What you do there is covered by that company’s policy. The Android app shows neither.</p>
       </LegalSection>
 
       <LegalSection title="How long we keep it">
-        <p>Guest games are removed 2 days after they end, or 7 days after they start if they are never ended.</p>
-        <p>If you sign in after playing as a guest, in the same browser, those games move to your account and are kept.</p>
+        <p>A guest game is one hosted without an account. It is removed 2 days after it ends, or 7 days after it starts if it is never ended.</p>
+        <p>If you sign in after playing as a guest, in the same browser or app, your games and seats move to your account. Games you hosted are then kept. A game hosted by someone without an account is still removed, and your result in it goes too.</p>
         <p>Account information and games are kept until you ask us to delete them.</p>
         <p>Alerts are removed when you turn them off, or when your browser tells us they no longer work. Counters used to stop abuse are removed after about 2 days.</p>
       </LegalSection>
