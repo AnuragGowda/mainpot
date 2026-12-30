@@ -16,6 +16,7 @@ import GameLogPanel from "@/components/GameRoom/GameLog";
 import InviteSheet from "@/components/GameRoom/InviteSheet";
 import RebuySheet from "@/components/GameRoom/RebuySheet";
 import JoinPrompt from "@/components/GameRoom/JoinPrompt";
+import WaitingForHost from "@/components/GameRoom/WaitingForHost";
 import { AddPlayerSheet, CashOutSheet, PlayerSheet } from "@/components/GameRoom/HostPlayerControls";
 import LeaveSheet from "@/components/GameRoom/LeaveSheet";
 import { useUndo } from "@/components/GameRoom/use-undo";
@@ -35,6 +36,7 @@ import {
   getGameSnapshot,
   leaveGame,
   removeBuyIn,
+  withdrawBuyIn,
   removePlayer,
   requestEarlyCashOut,
   markBuyInAdvanceRepaid,
@@ -47,14 +49,13 @@ import {
 } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
 import { playerVerifiedInvested, verifiedPot } from "@/lib/game";
-import { randomUUID } from "@/lib/session";
 import { useWideScreen } from "@/lib/use-wide-screen";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { gameOpenState } from "@/lib/game-open";
 import { getSettlementPaymentStatuses } from "@/lib/payments";
-import { keepFinishedGame, setActiveGame } from "@/lib/session";
+import { isAskingToJoin, keepFinishedGame, randomUUID, setActiveGame, setAskingToJoin } from "@/lib/session";
 import { withTimeout } from "@/lib/request-timeout";
 import { getEarlyCashOutReview } from "@/lib/settlement";
 import type { BuyIn, EarlyCashOut, Game, GameSnapshot, GameStatus, Player } from "@/lib/types";
@@ -377,7 +378,16 @@ function GameRoom({ code }: { code: string }) {
   // A sheet belongs to the table as it was; a new phase or host starts without one.
   const phase = snapshot?.game.status;
   useEffect(() => setSheet(null), [phase, isHost]);
-  const declinedEventIds = useRoomRequestFeedback(snapshot, currentPlayer?.id, isHost);
+  const playerId = currentPlayer?.id;
+  const seated = snapshot?.buyIns.some((entry) => entry.player_id === playerId && entry.verified) ?? false;
+  const [stoppedAsking, setStoppedAsking] = useState(false);
+  const askKey = useRef<string | null>(null);
+  const waitingForHost = !!currentPlayer && !isHost && !currentPlayer.left_at && !seated
+    && !stoppedAsking && isAskingToJoin(currentPlayer.id);
+  useEffect(() => {
+    if (seated && playerId) setAskingToJoin(playerId, false);
+  }, [seated, playerId]);
+  const declinedEventIds = useRoomRequestFeedback(snapshot, currentPlayer?.id, isHost || waitingForHost);
   const leftGame = currentPlayer?.left_at != null;
   const currentEarlyCashOut = currentPlayer
     ? snapshot?.earlyCashOuts.find(
@@ -530,6 +540,36 @@ function GameRoom({ code }: { code: string }) {
     }
   }
 
+  /** Leaves the waiting screen for the table. */
+  function stopAsking() {
+    if (!playerId) return;
+    setAskingToJoin(playerId, false);
+    setStoppedAsking(true);
+    requestAnimationFrame(() => document.getElementById("active-table-heading")?.focus());
+  }
+
+  async function handleCancelRequest(requests: BuyIn[]) {
+    try {
+      for (const request of requests) await withdrawBuyIn(request.id);
+      stopAsking();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not cancel your request.", "error");
+    }
+    await quietRefresh();
+  }
+
+  async function handleAskAgain() {
+    if (!snapshot || !currentPlayer) return;
+    askKey.current ??= randomUUID();
+    try {
+      await addBuyIn(snapshot.game.id, currentPlayer.id, snapshot.game.buy_in_amount, "buy_in", null, askKey.current);
+      askKey.current = null;
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not send your request.", "error");
+    }
+    await quietRefresh();
+  }
+
   async function handleLeave() {
     if (!currentPlayer) {
       return;
@@ -573,7 +613,7 @@ function GameRoom({ code }: { code: string }) {
     const request = latest.earlyCashOuts.find((item) => item.player_id === player.id && item.status === "requested");
     // A failed lock leaves the request on the table to approve or correct.
     // Reviewed against what the host's sheet showed, not the fresh read.
-    if (request) await handleApproveEarlyCashOut(request, getEarlyCashOutReview(snapshot, request));
+    if (request) await lockEarlyCashOut(request, getEarlyCashOutReview(snapshot, request));
     await quietRefresh();
   }
 
@@ -601,23 +641,27 @@ function GameRoom({ code }: { code: string }) {
     return { latest, current };
   }
 
+  async function lockEarlyCashOut(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>): Promise<void> {
+    const { latest, current } = await readPendingEarlyCashOut(request);
+    const review = getEarlyCashOutReview(latest, current);
+    if (!reviewed.hostId || review.hostId !== reviewed.hostId || review.buyInAmount !== reviewed.buyInAmount
+      || review.fundingAdjustment !== reviewed.fundingAdjustment || review.priorCarry !== reviewed.priorCarry
+      || review.pendingCount > 0) {
+      throw new Error("The buy-ins or host changed. Review the updated payment before locking.");
+    }
+    await approveEarlyCashOut(request.id, {
+      updatedAt: request.updated_at,
+      cashOutAmount: request.cash_out_amount,
+      bankPlayerId: reviewed.hostId,
+      verifiedBuyInAmount: reviewed.buyInAmount,
+      net: reviewed.net,
+    });
+    toast("Early cash-out locked — payment is ready", "success");
+  }
+
   async function handleApproveEarlyCashOut(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>): Promise<void> {
     try {
-      const { latest, current } = await readPendingEarlyCashOut(request);
-      const review = getEarlyCashOutReview(latest, current);
-      if (!reviewed.hostId || review.hostId !== reviewed.hostId || review.buyInAmount !== reviewed.buyInAmount
-        || review.fundingAdjustment !== reviewed.fundingAdjustment || review.priorCarry !== reviewed.priorCarry
-        || review.pendingCount > 0) {
-        throw new Error("The buy-ins or host changed. Review the updated payment before locking.");
-      }
-      await approveEarlyCashOut(request.id, {
-        updatedAt: request.updated_at,
-        cashOutAmount: request.cash_out_amount,
-        bankPlayerId: reviewed.hostId,
-        verifiedBuyInAmount: reviewed.buyInAmount,
-        net: reviewed.net,
-      });
-      toast("Early cash-out locked — payment is ready", "success");
+      await lockEarlyCashOut(request, reviewed);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not approve the early cash-out.", "error");
     }
@@ -846,6 +890,16 @@ function GameRoom({ code }: { code: string }) {
   ) : null;
   const endGameClass = "h-[54px] w-full lg:max-w-56";
 
+  if (waitingForHost) {
+    return (
+      <>
+        <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
+        <WaitingForHost hostName={game.host_name} amount={game.buy_in_amount} pending={myRequests.length > 0}
+          onCancel={() => handleCancelRequest(myRequests)} onAskAgain={handleAskAgain} onNotNow={stopAsking} />
+      </>
+    );
+  }
+
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col focus:outline-none lg:max-w-4xl">
       {wide ? (
@@ -990,7 +1044,7 @@ function GameRoom({ code }: { code: string }) {
       {sheet === "add-player" && isHost ? <AddPlayerSheet snapshot={snapshot} onSaved={handleHostPlayerSaved} onClose={closeSheet} /> : null}
       {picked && isHost && typeof sheet === "object" && sheet ? (
         "cashOut" in sheet ? (
-          <CashOutSheet key={picked.id} snapshot={snapshot} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />
+          <CashOutSheet key={picked.id} snapshot={{ ...snapshot, buyIns: buyIns.filter((entry) => !declining.has(entry.id)) }} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />
         ) : (
           <PlayerSheet key={picked.id} snapshot={snapshot} player={picked} currentPlayerId={currentPlayer.id}
             onCashOut={() => setSheet({ cashOut: picked.id })} onMakeHost={handleMakeHost}

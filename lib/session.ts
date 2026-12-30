@@ -73,6 +73,17 @@ export function setPlayerName(name: string): void {
   optionalWrite("localStorage", PLAYER_NAME_KEY, name);
 }
 
+const ASKING_KEY = "mainpot:asking:";
+
+/** A seat this device took by asking for a buy-in, not yet given chips. */
+export function setAskingToJoin(playerId: string, asking: boolean): void {
+  optionalWrite("localStorage", ASKING_KEY + playerId, asking ? "1" : null);
+}
+
+export function isAskingToJoin(playerId: string): boolean {
+  return optionalRead("localStorage", ASKING_KEY + playerId) === "1";
+}
+
 export function getActiveGame(): string | null {
   return optionalRead("localStorage", ACTIVE_GAME_KEY);
 }

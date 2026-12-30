@@ -54,5 +54,8 @@ describe("game log", () => {
     const [declined] = buildGameLog(snapshot([], [opened, asked, event(2, "buy_in_removed", "sam", "jordan", 40, { buy_in_id: "a" })]));
     expect(declined.text).toBe("Sam said no to Jordan’s $40 rebuy");
     expect(declined.restore).toBeUndefined();
+    const [cancelled] = buildGameLog(snapshot([], [opened, asked, event(2, "buy_in_removed", "jordan", "jordan", 40, { buy_in_id: "a", withdrawn: true })]));
+    expect(cancelled.text).toBe("Jordan cancelled their $40 rebuy request");
+    expect(cancelled.restore).toBeUndefined();
   });
 });

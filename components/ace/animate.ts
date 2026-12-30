@@ -1,6 +1,6 @@
 import { COORDINATES_PER_COMMAND, DRAWINGS, SHAPES } from "./drawing";
 
-export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think";
+export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think" | "wait";
 
 type Frame = number[][];
 interface Move { x?: number; y?: number; r?: number; ease?: (t: number) => number }
@@ -21,6 +21,12 @@ const ALL: Record<string, Frame> = {
   land: squash("won", 0.88, 1.06),
   dip: squash("lost", 0.93, 1.04),
 };
+
+/** The same face with the two eyes moved. */
+const look = (frame: Frame, dx: number, dy: number): Frame =>
+  frame.map((shape, i) => (i === 3 || i === 4 ? shape.map((value, k) => value + (k % 2 ? dy : dx)) : shape));
+
+ALL.wait = look(DRAWINGS.neutral, 7, -5);
 
 /** The same face with the two eyes closed. */
 const blink = (frame: Frame) => frame.map((shape, i) => {
@@ -48,6 +54,7 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
   const paths = [...group.children];
   let current = ALL[pose].map((shape) => [...shape]);
   let x = 0, y = 0, r = 0, job = 0;
+  let resting: AcePose = pose;
 
   const draw = () => {
     paths.forEach((path, i) => path.setAttribute("d", pathData(SHAPES[i], current[i])));
@@ -81,6 +88,7 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
   });
   const set = (name: AcePose) => {
     job++;
+    resting = name;
     current = ALL[name].map((shape) => [...shape]);
     x = y = r = 0;
     draw();
@@ -93,7 +101,14 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
   const idle = async () => {
     for (;;) {
       await wait(2600 + Math.random() * 2600);
-      if (visible()) await wink();
+      if (!visible()) continue;
+      // While waiting he sometimes glances the other way.
+      if (resting !== "wait" || Math.random() < 0.5) await wink();
+      else {
+        await to(look(ALL.wait, -14, 0), 180);
+        await wait(900);
+        await to("wait", 180);
+      }
     }
   };
   const hop = async (name: string, height: number, up = 230) => {
@@ -105,7 +120,7 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
   const motions = {
     set,
     idle,
-    go: async (name: AcePose, ms = 260) => { job++; await to(name, ms, { x: 0, y: 0, r: 0 }); void idle(); },
+    go: async (name: AcePose, ms = 260) => { job++; resting = name; await to(name, ms, { x: 0, y: 0, r: 0 }); void idle(); },
     win: async () => {
       job++;
       await to("crouch", 190); await to("tall", 90); await hop("won", 74, 250); await to("land", 80);

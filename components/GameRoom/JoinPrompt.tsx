@@ -7,7 +7,7 @@ import Input from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { joinGame } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
-import { getPlayerName, setPlayerName } from "@/lib/session";
+import { getPlayerName, setAskingToJoin, setPlayerName } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { formatMoney } from "@/lib/format";
 import type { Game } from "@/lib/types";
@@ -53,9 +53,11 @@ export default function JoinPrompt({
       const userId = await getCurrentUserId();
       const result = await joinGame(game.code, trimmedName, userId, { requestOpeningBuyIn });
       markPostGameEntry(game.code);
+      setAskingToJoin(result.playerId, requestOpeningBuyIn);
       try {
         await onJoined(result.gameId);
-        toast("Joined!", "success");
+        // Someone who asked for chips is not in yet; the waiting screen says so.
+        if (!requestOpeningBuyIn) toast("Joined!", "success");
       } catch {
         // The database has already committed the seat. Surface recovery rather
         // than falsely telling the player that a retry would join again.

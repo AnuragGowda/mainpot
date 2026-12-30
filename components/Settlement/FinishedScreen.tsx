@@ -347,7 +347,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             {[...plan.fullNightNets].sort((a, b) => b.net - a.net).map((item) => (
               <li key={item.playerId} className="flex justify-between gap-3 border-t border-(--ante-border) py-3">
                 <span className="min-w-0"><bdi>{item.name}</bdi>{item.playerId === me?.id ? " (you)" : ""}</span>
-                <span className="font-semibold tabular-nums">{signed(item.net)}</span>
+                <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{signed(item.net)}</span>
               </li>
             ))}
           </ul>

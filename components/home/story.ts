@@ -507,6 +507,7 @@ export function startStory(root: HTMLElement): () => void {
     if (part !== "with") without();
     if (part !== "without") withIt(part ? 0 : 17600);
     queue.sort((a, b) => a[0] - b[0]);
+    run();
   }
 
   function still() {

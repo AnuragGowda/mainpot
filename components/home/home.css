@@ -89,6 +89,9 @@
   width: 76px;
   height: 54px;
   clip-path: inset(-90px -40px 0);
+  /* He leans away from the headline; skewing keeps both feet flat. */
+  transform: skewX(-9deg);
+  transform-origin: 50% 100%;
 }
 @container (min-width: 375px) {
   .hp-hero {

@@ -120,6 +120,11 @@ export function buildGameLog(snapshot: GameSnapshot, declinedEventIds: ReadonlyS
     const at = (approval ?? added).created_at;
     const order = events.indexOf(approval ?? added);
 
+    if (removal?.metadata.withdrawn) {
+      entries.push({ id, at: removal.created_at, order: events.indexOf(removal), text: `${name} cancelled their ${formatMoney(amount)} ${type === "rebuy" ? "rebuy" : "buy-in"} request` });
+      continue;
+    }
+
     if (removal && (declinedEventIds.has(removal.id) || (requests.has(id) && !approval))) {
       entries.push({ id, at: removal.created_at, order: events.indexOf(removal), text: `${actorName(removal)} said no to ${name}’s ${formatMoney(amount)} ${type === "rebuy" ? "rebuy" : "buy-in"}` });
       continue;

@@ -387,6 +387,34 @@ test("a player with a waiting request cannot be cashed out yet", async ({ page }
   await expect(sheet.getByRole("button", { name: "Cash out", exact: true })).toBeDisabled();
 });
 
+test("a refused request no longer blocks that player’s cash-out", async ({ page }) => {
+  await openNight(page, { status: "active", asking: ["Sam"] });
+  await page.getByRole("button", { name: /^No to / }).click();
+  await seatOf(page, "Sam").click();
+  await page.getByRole("button", { name: /^Cash out/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Cash out Sam" });
+  await expect(sheet.getByRole("button", { name: "Cash out", exact: true })).toBeEnabled();
+  await expect(sheet).not.toContainText("request first");
+});
+
+test("a cash-out that could not be locked keeps its sheet open", async ({ page }) => {
+  await openNight(page, { status: "active" });
+  await seatOf(page, "Sam").click();
+  await page.getByRole("button", { name: /^Cash out/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Cash out Sam" });
+  await sheet.getByRole("textbox", { name: "Chips" }).fill("30");
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (value.includes('"status":"locked"')) throw new Error("Could not save.");
+      save.call(this, key, value);
+    };
+  });
+  await sheet.getByRole("button", { name: "Cash out", exact: true }).click();
+  await expect(sheet.getByRole("alert")).toBeVisible();
+  await expect(sheet.getByRole("textbox", { name: "Chips" })).toHaveValue("30");
+});
+
 test("an error is shown inside the open sheet", async ({ page }) => {
   await openNight(page, { status: "settling", chips: { Maya: 31, Sam: 27, Jordan: 27, Riley: 0 } });
   await page.getByRole("button", { name: "Split the $5" }).click();

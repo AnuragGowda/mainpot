@@ -457,7 +457,38 @@ test.describe("entry safeguards", () => {
     await page.getByLabel("Your name").fill("Jordan");
     await page.getByRole("button", { name: "Join for $37" }).click();
     await expect(page).toHaveURL(new RegExp(`/game/${code}$`));
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
+    await expect(page.getByText("They got your request on their phone.")).toBeVisible();
+    await expect(page.locator('[data-ace="wait"]')).toBeVisible();
+
+    // The host's answer, written the way another phone would leave it.
+    const answer = async (verified: boolean | null) => {
+      await page.evaluate((approve) => {
+        const store = JSON.parse(localStorage.getItem("ante_store")!);
+        store.buyIns = approve === null ? [] : store.buyIns.map((entry: BuyIn) => ({ ...entry, verified: approve }));
+        localStorage.setItem("ante_store", JSON.stringify(store));
+      }, verified);
+      await page.reload();
+    };
+    await answer(null);
+    await expect(page.getByRole("heading", { name: "Casey said no" })).toBeVisible();
+    await page.getByRole("button", { name: "Ask again for $37" }).click();
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name: "Buy in for $37" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Preview required" })).toBeFocused();
+    const ledger = await readLocalLedger(page, code);
+    expect(ledger.buyIns).toEqual([]);
+    expect(ledger.events.at(-1)).toMatchObject({ event_type: "buy_in_removed", metadata: { withdrawn: true } });
+
+    // Once at the table, a later request is answered there.
+    await page.getByRole("button", { name: "Buy in for $37" }).click();
+    await page.getByRole("dialog", { name: "Buy in" }).getByRole("button", { name: "Ask Casey to approve" }).click();
     await expect(page.getByText("Waiting for Casey to approve $37")).toBeVisible();
+    await answer(true);
+    await expect(page.getByRole("button", { name: "Rebuy" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toHaveCount(0);
   });
 
 });

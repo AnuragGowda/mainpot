@@ -691,7 +691,7 @@ async function addBuyInLocal(
   return buyIn;
 }
 
-async function removeBuyInLocal(buyInId: string): Promise<void> {
+async function removeBuyInLocal(buyInId: string, withdrawn = false): Promise<void> {
   const store = loadStore();
   const buyIn = store.buyIns.find((b) => b.id === buyInId);
   if (buyIn) requireLocalGameStatus(store, buyIn.game_id, "active");
@@ -716,6 +716,7 @@ async function removeBuyInLocal(buyInId: string): Promise<void> {
         player_name: player?.name,
         buy_in_id: buyIn.id,
         buy_in_type: buyIn.type,
+        ...(withdrawn ? { withdrawn } : {}),
       },
     });
   }
@@ -1793,6 +1794,17 @@ async function removeBuyInSupabase(buyInId: string): Promise<void> {
   await applyHostBuyInActionSupabase(buyInId, "remove");
 }
 
+async function withdrawBuyInSupabase(buyInId: string): Promise<void> {
+  const { client } = await ensureSupabaseReady();
+  const { error } = await awaitAbortableMutation((signal) => client.rpc("withdraw_buy_in_request", {
+    input_buy_in_id: buyInId,
+  }).abortSignal(signal), "We couldn't confirm whether your request was cancelled. Try again.");
+  if (error?.code === "PGRST202") {
+    throw new Error("Update this game database to enable cancelling requests.");
+  }
+  if (error) throw error;
+}
+
 async function verifyBuyInSupabase(buyInId: string): Promise<void> {
   await applyHostBuyInActionSupabase(buyInId, "verify");
 }
@@ -2312,6 +2324,13 @@ export async function removeBuyIn(buyInId: string): Promise<void> {
   return usingLocalStorage()
     ? removeBuyInLocal(buyInId)
     : removeBuyInSupabase(buyInId);
+}
+
+/** Takes back the caller's own request before the host answers it. */
+export async function withdrawBuyIn(buyInId: string): Promise<void> {
+  if (!usingLocalStorage()) return withdrawBuyInSupabase(buyInId);
+  if (loadStore().buyIns.find((entry) => entry.id === buyInId)?.verified) throw new Error("The host already approved this.");
+  return removeBuyInLocal(buyInId, true);
 }
 
 export async function verifyBuyIn(buyInId: string): Promise<void> {

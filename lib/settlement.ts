@@ -346,18 +346,23 @@ export function wholeDollarAllocation(
   const { method } = allocation;
   const amount = Math.abs(discrepancy);
   if (method === "custom" || ![amount, ...players.map((player) => player.net)].every(Number.isInteger)) return null;
-  const sharing = players.filter((player) => (discrepancy > 0 ? player.net < 0 : player.net > 0)
+  let sharing = players.filter((player) => (discrepancy > 0 ? player.net < 0 : player.net > 0)
     && (method === "proportional" || allocation.playerIds.includes(player.playerId)));
-  const capacities = sharing.map((player) => Math.abs(player.net));
-  if (!amount || capacities.reduce((sum, capacity) => sum + capacity, 0) < amount) return null;
+  const split = () => apportion(amount, sharing.map((player) => Math.abs(player.net)));
+  if (!amount || sharing.reduce((sum, player) => sum + Math.abs(player.net), 0) < amount) return null;
+  // The database refuses a listed player without a share. Splitting again among
+  // the rest until everyone has one also gives the same shares when rechecked.
+  let shares = split();
+  while (shares.includes(0)) {
+    sharing = sharing.filter((_, index) => shares[index] > 0);
+    shares = split();
+  }
   return {
     method: "custom",
     basis: method,
     roundingVersion: 2,
-    playerIds: allocation.playerIds,
-    playerAllocations: apportion(amount, capacities)
-      .map((share, index) => ({ playerId: sharing[index].playerId, amount: share }))
-      .filter((item) => item.amount > 0),
+    playerIds: sharing.map((player) => player.playerId),
+    playerAllocations: shares.map((share, index) => ({ playerId: sharing[index].playerId, amount: share })),
   };
 }
 

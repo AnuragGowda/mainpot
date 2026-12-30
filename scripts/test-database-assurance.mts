@@ -91,6 +91,29 @@ async function expectError(
   return result.error;
 }
 
+async function verifyRetentionFollowsHost() {
+  const host = await guest("Retention guest host");
+  const email = `retention-${randomUUID()}@example.com`;
+  const password = randomUUID();
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  assert(created.data.user, "account is created");
+  users.push(created.data.user.id);
+  const account = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  assert(!(await account.auth.signInWithPassword({ email, password })).error, "account signs in");
+  clients.push(account);
+  const game = await createGame(host, "Retention game");
+  const seat = await join(account, game.code, "Account player");
+  const kept = () => admin.from("games").select("host_is_anonymous, expires_at").eq("id", game.game_id).single();
+
+  assert(!(await host.rpc("transfer_game_host", { target_game_id: game.game_id, target_player_id: seat.player_id })).error, "guest hands over to an account");
+  let row = (await kept()).data;
+  assert(row?.host_is_anonymous === false && row.expires_at === null, "an account's game does not expire");
+  assert(!(await account.rpc("transfer_game_host", { target_game_id: game.game_id, target_player_id: game.player_id })).error, "account hands back to a guest");
+  row = (await kept()).data;
+  assert(row?.host_is_anonymous === true && row.expires_at !== null, "a guest's game expires again");
+  console.log("✓ how long a game is kept follows its host");
+}
+
 async function verifyHostManagedPlayers() {
   const host = await guest("Host-managed assurance host");
   const participant = await guest("Host-managed assurance player");
@@ -109,6 +132,14 @@ async function verifyHostManagedPlayers() {
     joinedRetry?.player_id === joinedParticipant.player_id && joinedEntriesAfterRetry.data?.length === 1,
     "rejoining returns the seat without duplicating its opening buy-in",
   );
+  const request = await participant.rpc("create_buy_in_idempotent", { input_game_id: game.game_id, input_player_id: joinedParticipant.player_id, input_amount: 7, input_type: "rebuy", input_fronted_by_player_id: null, input_operation_key: randomUUID() });
+  assert(!request.error && request.data?.[0]?.verified === false, "a participant asks for a rebuy");
+  const withdraw = { input_buy_in_id: request.data[0].id };
+  await expectError(() => outsider.rpc("withdraw_buy_in_request", withdraw), "outsider withdrawing a request");
+  await expectError(() => host.rpc("withdraw_buy_in_request", withdraw), "host withdrawing a player's request");
+  assert(!(await participant.rpc("withdraw_buy_in_request", withdraw)).error, "player withdraws their own request");
+  assert((await host.from("buy_ins").select("id").eq("id", withdraw.input_buy_in_id)).data?.length === 0, "a withdrawn request is gone");
+
   const input = { input_game_id: game.game_id, input_name: "Phone-free player", input_buy_in: 20, input_operation_key: randomUUID() };
   await expectError(() => participant.rpc("add_host_player", input), "non-host adding players");
   await expectError(() => outsider.rpc("add_host_player", input), "outsider adding players");
@@ -1146,6 +1177,7 @@ async function run() {
 }
 
 try {
+  await verifyRetentionFollowsHost();
   await verifyHostManagedPlayers();
   await verifyOptionalHostOpeningBuyIn();
   await run();

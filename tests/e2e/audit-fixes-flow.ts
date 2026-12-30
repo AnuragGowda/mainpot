@@ -187,7 +187,7 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await expect(friend).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/);
     await friend.locator("#join-prompt-name").fill(names[1]);
     await friend.getByRole("button", { name: /^Join for / }).click();
-    await expect(friend.getByRole("heading", { name: "Invited game regression", exact: true })).toBeVisible();
+    await expect(friend.getByRole("heading", { name: `Waiting for ${names[0]}` })).toBeVisible();
     await expect(friend.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
     await host.keyboard.press("Escape");
     await expect(players(host)).toContainText(names[1]);
