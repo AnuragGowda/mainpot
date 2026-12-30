@@ -304,8 +304,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 </h1>
                 {played ? <p className="text-gray-600">{totals}, finished with {formatMoney(finishedWith)}.</p> : null}
               </div>
-              <Ace pose={myNet > 0 ? "won" : myNet < 0 ? "lost" : "neutral"} entrance="react" tappable className="h-[124px] w-[108px] shrink-0 max-[359px]:h-[101px] max-[359px]:w-[88px]"
-                label={myNet > 0 ? "Ace jumps for joy" : myNet < 0 ? "Ace slumps" : undefined} />
+              <Ace pose={myNet > 0 ? "won" : myNet < 0 ? "lost" : "even"} entrance="react" tappable className="h-[124px] w-[108px] shrink-0 max-[359px]:h-[101px] max-[359px]:w-[88px]"
+                label={myNet > 0 ? "Ace jumps for joy" : myNet < 0 ? "Ace slumps" : "Ace shrugs"} />
             </div>
             {Math.abs(adjustment) >= 0.005 ? <p className="text-sm text-gray-600">Includes {formatSignedNet(adjustment)} from splitting the count difference.</p> : null}
             {me ? (

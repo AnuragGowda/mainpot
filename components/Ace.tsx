@@ -1,15 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { AcePose, createAce } from "./ace/animate";
+import type { AcePose, Character } from "./ace/character";
 
 export type { AcePose };
 
-type Character = ReturnType<typeof createAce>;
-
 interface AceProps {
   pose?: AcePose;
-  /** How it arrives: walking in from the right, or acting out "won" and "lost". */
+  /** How it arrives: walking in from the right, or acting out a result. */
   entrance?: "walk" | "react";
   /** A tap plays a jump, or replays the reaction. */
   tappable?: boolean;
@@ -18,15 +16,18 @@ interface AceProps {
   className?: string;
 }
 
+function react(ace: Character, pose: AcePose) {
+  ace.set("neutral");
+  if (pose === "won") ace.win();
+  else if (pose === "lost") ace.lose();
+  else ace.even();
+}
+
 function arrive(ace: Character, pose: AcePose, entrance: AceProps["entrance"]) {
-  if (entrance === "walk") return void ace.walk();
-  if (entrance === "react" && (pose === "won" || pose === "lost")) {
-    ace.set("neutral");
-    window.setTimeout(() => void (pose === "won" ? ace.win() : ace.lose()), 350);
-    return;
-  }
-  if (pose === "think") void ace.think();
-  else void ace.idle();
+  if (entrance === "walk") ace.walk(620, 9);
+  else if (entrance === "react") react(ace, pose);
+  else if (pose === "think") ace.think();
+  else ace.idle();
 }
 
 /** The card character. Its drawing loads after the page has painted; the box keeps its place meanwhile. */
@@ -34,24 +35,17 @@ export default function Ace({ pose = "neutral", entrance, tappable = false, labe
   const svg = useRef<SVGSVGElement>(null);
   const character = useRef<Character | null>(null);
   const wanted = useRef(pose);
-  const offScreen = useRef(false);
 
   useEffect(() => {
     const element = svg.current!;
     let cancelled = false;
-    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
-      offScreen.current = !entry.isIntersecting;
-      element.toggleAttribute("data-still", offScreen.current);
-    });
-    observer?.observe(element);
-    void import("./ace/animate").then(({ createAce }) => {
+    void import("./ace/character").then(({ ACE }) => {
       if (cancelled) return;
-      character.current = createAce(element, wanted.current, () => !offScreen.current && !document.hidden);
+      character.current = ACE(element, wanted.current);
       arrive(character.current, wanted.current, entrance);
     });
     return () => {
       cancelled = true;
-      observer?.disconnect();
       character.current?.stop();
       character.current = null;
     };
@@ -62,17 +56,16 @@ export default function Ace({ pose = "neutral", entrance, tappable = false, labe
     wanted.current = pose;
     const ace = character.current;
     if (!ace) return;
-    if (pose === "glad") void ace.done();
-    else if (pose === "think") void ace.think();
-    else void ace.go(pose);
+    if (pose === "glad") ace.done();
+    else if (pose === "think") ace.think();
+    else ace.go(pose);
   }, [pose]);
 
   function tap() {
     const ace = character.current;
     if (!ace) return;
-    if (entrance === "react" && pose === "won") void ace.win();
-    else if (entrance === "react" && pose === "lost") void ace.lose();
-    else void ace.jump();
+    if (entrance === "react") react(ace, pose);
+    else ace.jump();
   }
 
   return (

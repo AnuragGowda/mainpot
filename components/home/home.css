@@ -11,7 +11,7 @@
 .hp-hero {
   position: relative;
   overflow: hidden;
-  padding: 0 max(20px, calc(50% - 175px)) 80px;
+  padding: 0 max(20px, calc(50% - 175px)) 92px;
   background: var(--ante-brand);
   color: #fff;
 }
@@ -84,20 +84,27 @@
 /* The card peeks from behind the chip band, clipped at its bottom edge only. */
 .hp-ace {
   position: absolute;
-  right: 12px;
+  right: 14px;
   bottom: 10px;
-  width: 76px;
-  height: 54px;
+  width: 82px;
+  height: 73px;
   clip-path: inset(-90px -40px 0);
 }
-@container (min-width: 375px) {
+@container (min-width: 355px) {
   .hp-hero {
     padding-bottom: 56px;
   }
   .hp-ace {
-    right: 16px;
-    width: 88px;
-    height: 64px;
+    right: 1px;
+    width: 69px;
+    height: 62px;
+  }
+}
+@container (min-width: 375px) {
+  .hp-ace {
+    right: 2px;
+    width: 82px;
+    height: 74px;
   }
 }
 .hp-ace .ace {
@@ -117,11 +124,11 @@
   position: absolute;
   overflow: hidden;
   box-sizing: border-box;
-  left: calc(50% - 118px);
-  top: 106px;
-  width: 78px;
-  height: 70px;
-  padding-top: 6px;
+  left: calc(50% - 121px);
+  top: 98px;
+  width: 98px;
+  height: 78px;
+  padding: 18px 15px 0;
   pointer-events: none;
 }
 .hp .st .pk .ace {
@@ -133,8 +140,8 @@
 }
 @container (max-width: 345px) {
   .hp .st .pk {
-    left: calc(50% - 92px);
-    width: 60px;
+    left: calc(50% - 103px);
+    width: 86px;
   }
 }
 .hp-why {
@@ -617,6 +624,11 @@
   .hp-ace .ace {
     transition: transform 0.3s ease-in-out;
   }
+  @media (max-width: 899px) {
+    .hp-ace .ace {
+      animation: hp-peek 0.55s cubic-bezier(0.2, 1.2, 0.4, 1) 1s backwards;
+    }
+  }
   .hp .st .pk.no {
     transition: visibility 0s 0.3s;
   }
@@ -632,6 +644,11 @@
   .hp .t,
   .hp .st::before {
     transition: none;
+  }
+}
+@keyframes hp-peek {
+  from {
+    transform: translateY(100%);
   }
 }
 @keyframes hp-up {
