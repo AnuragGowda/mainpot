@@ -207,14 +207,13 @@ test.describe("public local-mode experience", () => {
     await fillBuyIn(page, "20");
     await page.getByRole("button", { name: "Start game" }).click();
 
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toBeVisible();
+    await expect(page.getByText("Add Mainpot to your home screen")).toBeVisible();
     await page.getByRole("button", { name: "Show me how" }).click();
-    await expect(page.getByText("On iPhone or iPad", { exact: true })).toBeVisible();
     await expect(page.getByText(/choose Add to Home Screen/i)).toBeVisible();
     await page.getByRole("button", { name: "Got it" }).click();
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toHaveCount(0);
+    await expect(page.getByText("Add Mainpot to your home screen")).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toHaveCount(0);
+    await expect(page.getByText("Add Mainpot to your home screen")).toHaveCount(0);
   });
 
   test("opens the native install prompt after creating a game", async ({ page }) => {
@@ -237,12 +236,12 @@ test.describe("public local-mode experience", () => {
     await fillBuyIn(page, "20");
     await page.getByRole("button", { name: "Start game" }).click();
 
-    await page.getByRole("button", { name: "Install Mainpot" }).click();
+    await page.getByRole("button", { name: "Show me how" }).click();
     await expect(page.getByText("Mainpot installed — it’s ready for poker night.")).toBeVisible();
     await expect.poll(() => page.evaluate(
       () => window.sessionStorage.getItem("install_prompt_opened"),
     )).toBe("true");
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toHaveCount(0);
+    await expect(page.getByText("Add Mainpot to your home screen")).toHaveCount(0);
   });
 
   test("runs a host from game creation through a balanced finalized settlement", async ({ page }) => {

@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, SquareArrowUp } from "lucide-react";
-import Button from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import {
   consumePostGameEntry,
@@ -33,7 +31,10 @@ function snoozeInstallNudge(): void {
   }
 }
 
-export default function PwaInstallCard({ gameCode }: { gameCode: string }) {
+const action = "min-h-11 font-semibold focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-50";
+
+/** `blocked` hides the row while a request or an approval is waiting. */
+export default function PwaInstallCard({ gameCode, blocked }: { gameCode: string; blocked: boolean }) {
   const { toast } = useToast();
   const entryEligibilityRef = useRef<{ gameCode: string; eligible: boolean } | null>(null);
   const [ios, setIos] = useState(false);
@@ -77,7 +78,7 @@ export default function PwaInstallCard({ gameCode }: { gameCode: string }) {
     };
   }, [gameCode]);
 
-  if (!visible) return null;
+  if (!visible || blocked) return null;
 
   function dismiss() {
     snoozeInstallNudge();
@@ -112,47 +113,22 @@ export default function PwaInstallCard({ gameCode }: { gameCode: string }) {
   }
 
   return (
-    <section
-      aria-labelledby="install-mainpot-heading"
-      className="mt-4 rounded-xl border border-(--ante-border) bg-(--ante-surface) p-4 shadow-sm"
-    >
-      <div className="min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">
-          Add to your phone
+    <section aria-label="Add to home screen" className="mt-3 border-t border-(--ante-border) py-2 text-sm">
+      <p className="font-medium text-gray-950">Add Mainpot to your home screen</p>
+      {showSteps ? (
+        <p className="mt-1 text-gray-600">
+          Tap the browser’s <strong>Share</strong> button, choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.
         </p>
-        <h2 id="install-mainpot-heading" className="mt-1 text-base font-semibold text-gray-950">
-          Keep Mainpot one tap away.
-        </h2>
-        <p className="mt-1 text-sm leading-6 text-gray-600">
-          Add it to your Home Screen for faster access on poker night.
-        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-x-5">
         {showSteps ? (
-          <div className="mt-3 rounded-lg bg-gray-50 p-3 text-sm leading-6 text-gray-700 ring-1 ring-gray-200">
-            <p className="font-semibold text-gray-950">On iPhone or iPad</p>
-            <p className="mt-1">
-              Tap the browser’s <strong>Share</strong> button, choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.
-            </p>
-          </div>
-        ) : null}
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {showSteps ? (
-          <Button size="sm" onClick={dismiss}>Got it</Button>
+          <button type="button" className={action} onClick={dismiss}>Got it</button>
         ) : (
-          <Button
-            size="sm"
-            loading={busy}
-            leftIcon={ios ? <SquareArrowUp aria-hidden size={16} /> : <Download aria-hidden size={16} />}
-            onClick={() => void handleInstall()}
-          >
-            {ios ? "Show me how" : "Install Mainpot"}
-          </Button>
+          <>
+            <button type="button" className={`${action} text-(--ante-accent)`} disabled={busy} onClick={() => void handleInstall()}>Show me how</button>
+            <button type="button" className={`${action} text-gray-600`} disabled={busy} onClick={dismiss}>Not now</button>
+          </>
         )}
-        {!showSteps ? (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={dismiss}>
-            Not now
-          </Button>
-        ) : null}
       </div>
     </section>
   );

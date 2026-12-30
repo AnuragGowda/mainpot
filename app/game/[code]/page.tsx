@@ -897,7 +897,8 @@ function GameRoom({ code }: { code: string }) {
             ) : null}
 
             {leftGame ? null : <GameNotifications isHost={isHost} />}
-            <PwaInstallCard gameCode={game.code} />
+            <PwaInstallCard gameCode={game.code}
+              blocked={buyIns.some((entry) => !entry.verified) || snapshot.earlyCashOuts.some((item) => item.status === "requested")} />
           </div>
 
           <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-[20px] pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
