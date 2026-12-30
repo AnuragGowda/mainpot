@@ -286,6 +286,30 @@ test("the host corrects, removes and puts back entries from the count", async ({
   expect(await counts()).toEqual([40, 30, 0, 10]);
 });
 
+// The pot is $80.
+for (const { when, chips, card } of [
+  { when: "too much by a buy-in", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 30 }, card: "Add a rebuy" },
+  { when: "missing a buy-in", chips: { Maya: 40, Sam: 20, Jordan: 0, Riley: 0 }, card: "See log" },
+  { when: "off by less", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 15 }, card: null },
+  { when: "adding up", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 10 }, card: null },
+]) {
+  test(`with the count ${when}, the log and a rebuy are each offered once`, async ({ page }) => {
+    await openNight(page, { status: "settling", chips });
+    const offers = [
+      { name: "Add a rebuy", button: page.getByRole("button", { name: "Add a rebuy" }), opens: "Who forgot a rebuy?" },
+      { name: "See log", button: page.getByRole("button", { name: /See log/ }), opens: "Game log" },
+    ];
+    for (const { name, button, opens } of offers) {
+      await expect(button).toHaveCount(1);
+      await expect(page.getByRole("region", { name: "The count does not add up" }).getByRole("button", { name })).toHaveCount(name === card ? 1 : 0);
+      await button.click();
+      const sheet = page.getByRole("dialog", { name: opens });
+      await expect(sheet).toBeVisible();
+      await sheet.getByRole("button", { name: "Close" }).click();
+    }
+  });
+}
+
 test("a player only reads the log during the count", async ({ page }) => {
   await openNight(page, { status: "settling", as: "Sam" });
   await expect(page.getByRole("button", { name: "Add a rebuy" })).toHaveCount(0);
@@ -612,7 +636,16 @@ test("says so when the results cannot be copied", async ({ page }) => {
 });
 
 test("shares the results with a picture drawn before the tap, where the phone takes files", async ({ page }) => {
+  // Android and Linux have no Arial, which the app font's stand-in face asks for.
+  await page.route("**/*.css", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/local\(["']?Arial["']?\)/g, "local(NotInstalled)") });
+  });
   await page.addInitScript(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      toBlob.call(this, (blob) => { done(blob); document.documentElement.dataset.drawn = "yes"; }, ...rest);
+    };
     Object.defineProperty(navigator, "canShare", { value: () => true });
     Object.defineProperty(navigator, "share", { value: async ({ files }: ShareData) => {
       const file = files?.[0];
@@ -626,9 +659,8 @@ test("shares the results with a picture drawn before the tap, where the phone ta
   const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [index % 3 ? `Player ${index + 1}` : `Bartholomew Maximilian Featherstonehaugh ${index + 1}`, index ? 20 : 40]));
   chips["Player 2"] = 0;
   await openNight(page, { as: "Player 3", chips });
-  await expect(page.getByRole("button", { name: "Share results" })).toBeVisible();
   // The picture is being drawn from the moment the results show.
-  await page.waitForTimeout(500);
+  await expect(page.locator("html")).toHaveAttribute("data-drawn", "yes");
   await page.getByRole("button", { name: "Share results" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-shared", /^data:image\/png;base64,.{20000,}/);
 });

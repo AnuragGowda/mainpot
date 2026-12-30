@@ -55,6 +55,8 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   const tooMuch = difference < 0;
   const buyIns = Math.abs(difference) / game.buy_in_amount;
   const wholeBuyIns = Math.abs(buyIns - Math.round(buyIns)) < 1e-6 && Math.round(buyIns) >= 1;
+  // What the mismatch card offers is left off the line under the counts.
+  const cardOffers = mismatch && isHost && wholeBuyIns ? (tooMuch ? "rebuy" : "log") : null;
   const buyInWords = Math.round(buyIns) === 1 ? "one buy-in" : `${Math.round(buyIns)} buy-ins`;
 
   // Nothing is left to count, so the last person most likely has no chips.
@@ -142,18 +144,18 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
 
       <div ref={list} data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
         <CashOutEntry ref={entryRef} snapshot={snapshot} currentPlayerId={currentPlayerId} isHost={isHost} onSaveCashOut={onSaveCashOut} />
-        <div className="flex flex-wrap items-center gap-x-4">
+        <div className="flex flex-wrap items-center gap-x-4 border-t border-(--ante-border)">
           <div className="min-w-0 flex-1 basis-60">
             <RoomSectionBoundary key={game.id} gameId={game.id} name="Activity" onRetry={onRefresh}>
-              <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Someone forgot a rebuy?" open={sheet === "log"}
+              <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Someone forgot a rebuy?" linked={cardOffers !== "log"} open={sheet === "log"}
                 onOpen={() => setSheet("log")} onClose={() => setSheet(null)} isHost={isHost}
                 onEdit={(id, amount, key) => correct(() => updateBuyIn(id, amount, key))}
                 onRemove={(id) => correct(() => removeBuyIn(id))} onRestored={async () => { await onRefresh?.(); }} />
             </RoomSectionBoundary>
           </div>
-          {isHost ? (
+          {isHost && cardOffers !== "rebuy" ? (
             <button type="button" onClick={() => setSheet("rebuy")}
-              className="min-h-11 font-semibold text-(--ante-accent) underline underline-offset-3 focus-visible:outline-2">Add a rebuy</button>
+              className="min-h-12 text-[0.96875rem] font-semibold text-(--ante-accent) underline underline-offset-3 focus-visible:outline-2">Add a rebuy</button>
           ) : null}
         </div>
         <div className="mt-3 space-y-3 empty:hidden">

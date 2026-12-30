@@ -253,6 +253,10 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     navigateToFreshAppPage(`/create?name=${encodeURIComponent(game.name)}&buyin=${game.buy_in_amount}`);
   }
 
+  // The host may take the lock back until the game closes by time, but not under a marked payment.
+  const canFix = isHost && known && !closedByTime(snapshot);
+  const fixBlocked = plan.payments.some((payment) => payment.mode !== "early_exit" && isMarked(payment));
+
   const expiry = !usingLocalStorage() && game.host_is_anonymous && game.expires_at ? new Date(game.expires_at) : null;
   const paymentsLine = (
     <section id="payment-ledger" aria-label="All payments" className="mt-4">
@@ -269,6 +273,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       {known && open && left > 0 && closing ? (
         <p className="text-sm text-gray-600">The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
       ) : null}
+      {canFix && fixBlocked ? <p className="mt-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p> : null}
       {expanded ? isHost ? (
         <>
           <p className="mt-3 mb-1 text-sm text-gray-600">You’re the host, so you can tick anyone’s.</p>
@@ -310,14 +315,11 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
 
   // The host had this wait before the review.
-  // The host may take the lock back until the game closes by time, but not under a marked payment.
-  const fixCount = !isHost || !known || closedByTime(snapshot) ? null
-    : plan.payments.some((payment) => payment.mode !== "early_exit" && isMarked(payment)) ? <p className="mb-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p>
-      : (
-        <div className="flex justify-end">
-          <Button variant="secondary" loading={reopening} onClick={() => void fixACount()}>Fix a count</Button>
-        </div>
-      );
+  const fixCount = !canFix || fixBlocked ? null : (
+    <div className="flex justify-end">
+      <Button variant="secondary" loading={reopening} onClick={() => void fixACount()}>Fix a count</Button>
+    </div>
+  );
 
   if (workingOut && !isHost) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
 

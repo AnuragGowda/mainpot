@@ -41,7 +41,10 @@ function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
 export async function drawResults({ gameName, date, results }: PictureInput): Promise<File> {
   const family = getComputedStyle(document.body).fontFamily;
   const font = (weight: number, size: number) => `${weight} ${size}px ${family}`;
-  await Promise.all([500, 700, 800].map((weight) => document.fonts.load(font(weight, 40), gameName + results.map((row) => row.name).join(""))));
+  // Only the app's own face: loading the whole list fails where its Arial stand-in is not installed.
+  const [face] = family.split(",");
+  const text = gameName + results.map((row) => row.name).join("");
+  await Promise.all([500, 700, 800].map((weight) => document.fonts.load(`${weight} 40px ${face}`, text)));
 
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d")!;
