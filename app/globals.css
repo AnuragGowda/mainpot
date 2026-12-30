@@ -2,7 +2,6 @@
 
 @theme {
   --font-sans: var(--face-body), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--face-headline), Georgia, serif;
   --radius-lg: 0.625rem;
   --radius-xl: 0.625rem;
   --radius-2xl: 1.125rem;
@@ -63,8 +62,7 @@ body:has(.app-site-nav) .app-toast {
 }
 
 @utility app-display-title {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 750;
   letter-spacing: -0.012em;
   line-height: 1.2;
   color: var(--ante-ink);
@@ -116,7 +114,7 @@ body {
 .mp-logo {
   display: inline-flex;
   align-items: baseline;
-  font-family: var(--font-display);
+  font-family: var(--face-logo), Georgia, serif;
   font-weight: 400;
   line-height: 1;
 }

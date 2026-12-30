@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 const FOCUSABLE = "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary";
 const DRAG_TO_CLOSE = 90;
 
-/** A modal bottom sheet. Closes on Done, Escape, a tap outside or a downward drag, then returns focus. */
+/** A modal bottom sheet. Closes on Close, Escape, a tap outside or a downward drag, then returns focus. */
 export default function Sheet({ title, onClose, busy = false, children }: {
   title: string;
   onClose: () => void;
@@ -68,7 +68,7 @@ export default function Sheet({ title, onClose, busy = false, children }: {
           (event.shiftKey ? last : first)?.focus();
         }
       }}
-      className="fixed inset-x-0 top-auto bottom-0 mx-auto my-0 max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl bg-white px-[20px] pb-[calc(1.375rem+env(safe-area-inset-bottom))] text-gray-950 wrap-anywhere backdrop:bg-gray-950/40"
+      className="fixed inset-x-0 top-auto bottom-0 mx-auto my-0 max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[18px] bg-white px-[20px] pb-[calc(1.375rem+env(safe-area-inset-bottom))] text-gray-950 wrap-anywhere backdrop:bg-gray-950/40"
     >
       <div
         className="cursor-grab touch-none pt-2.5"
@@ -85,7 +85,7 @@ export default function Sheet({ title, onClose, busy = false, children }: {
         <div className="flex min-h-11 items-center justify-between gap-3">
           <h2 id={titleId} className="app-display-title min-w-0 text-[1.4375rem]">{title}</h2>
           <button type="button" onClick={close} disabled={busy} className="min-h-11 shrink-0 rounded-lg px-2 font-semibold text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
-            Done
+            Close
           </button>
         </div>
       </div>

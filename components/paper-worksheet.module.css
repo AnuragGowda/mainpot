@@ -16,9 +16,9 @@
 .heading h2,
 .result h3 {
   color: var(--ink);
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.25rem;
-  font-weight: 400;
+  font-weight: 750;
   line-height: 1.3;
 }
 

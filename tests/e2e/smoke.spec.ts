@@ -280,7 +280,7 @@ test.describe("public local-mode experience", () => {
     await page.getByRole("button", { name: "On this device" }).click();
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
     await expect(inviteDialog).toContainText("Use this device to play.");
-    await inviteDialog.getByRole("button", { name: "Done" }).click();
+    await inviteDialog.getByRole("button", { name: "Close" }).click();
     await expect(page.getByText("Saved on this device. Live sync is off.")).toBeVisible();
 
     await expect(page.getByText("$20 buy-in, $20 in play")).toBeVisible();
@@ -536,7 +536,7 @@ test.describe("public local-mode experience", () => {
     await invite.click();
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
     await expect(inviteDialog).toBeVisible();
-    await expect(inviteDialog.getByRole("button", { name: "Done" })).toBeFocused();
+    await expect(inviteDialog.getByRole("button", { name: "Close" })).toBeFocused();
     await expect(inviteDialog).toContainText("Player seats and the ledger are saved here. Use this device to play.");
     await expect(inviteDialog.getByRole("button", { name: "Copy code" })).toHaveCount(0);
     await expect(inviteDialog.getByRole("button", { name: "Share invite" })).toHaveCount(0);
@@ -548,7 +548,7 @@ test.describe("public local-mode experience", () => {
     await expect(inviteDialog).toHaveCount(0);
     const addPlayer = page.getByRole("dialog", { name: "Add a player" });
     await expect(addPlayer.getByRole("textbox", { name: "Player name" })).toBeFocused();
-    await addPlayer.getByRole("button", { name: "Done", exact: true }).press("Enter");
+    await addPlayer.getByRole("button", { name: "Close", exact: true }).press("Enter");
     await expect(invite).toBeFocused();
 
     await seat(page, "Casey With A Long Name").click();
@@ -558,7 +558,7 @@ test.describe("public local-mode experience", () => {
     expect(rebuyBox).not.toBeNull();
     expect(rebuyBox!.y).toBeGreaterThanOrEqual(0);
     expect(rebuyBox!.y + rebuyBox!.height).toBeLessThanOrEqual(569);
-    await rebuyDialog.getByRole("button", { name: "Done" }).click();
+    await rebuyDialog.getByRole("button", { name: "Close" }).click();
 
     await page.getByRole("button", { name: "End game" }).click();
     const endGameDialog = page.getByRole("alertdialog", { name: "End the game?" });

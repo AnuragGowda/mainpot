@@ -58,7 +58,7 @@ test("on-device details hand off to the host Add player sheet and restore focus"
   const table = page.getByRole("list", { name: "Players" });
 
   await inviteButton.press("Enter");
-  await expect(invite.getByRole("button", { name: "Done" })).toBeFocused();
+  await expect(invite.getByRole("button", { name: "Close" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(inviteButton).toBeFocused();
 
@@ -67,7 +67,7 @@ test("on-device details hand off to the host Add player sheet and restore focus"
   await expect(invite).toHaveCount(0);
   await expect(sheet.getByRole("textbox", { name: "Player name" })).toBeFocused();
   await sheet.getByRole("textbox", { name: "Player name" }).fill("Discarded seat");
-  await sheet.getByRole("button", { name: "Done" }).press("Enter");
+  await sheet.getByRole("button", { name: "Close" }).press("Enter");
   await expect(sheet).toHaveCount(0);
   await expect(inviteButton).toBeFocused();
   await expect(table.getByText("Discarded seat", { exact: true })).toHaveCount(0);
@@ -211,7 +211,7 @@ test("a host corrects an accidentally approved rebuy in the log and a player see
   await expect(inPlay).toContainText("$45 in play");
   await expect(log.getByRole("button", { name: /^Put back/ })).toHaveCount(0);
 
-  await log.getByRole("button", { name: "Done" }).click();
+  await log.getByRole("button", { name: "Close" }).click();
   await expect(log).toHaveCount(0);
   await expect(seeLog).toBeFocused();
   await seeLog.click();
@@ -225,7 +225,7 @@ test("a host corrects an accidentally approved rebuy in the log and a player see
   await seeLog.click();
   await expect(log).toContainText(`removed by ${host}`);
   await expect(log).toContainText(`${lender} rebought $5`);
-  await expect(log.getByRole("button")).toHaveText(["Done"]);
+  await expect(log.getByRole("button")).toHaveText(["Close"]);
 });
 
 test("host cannot leave without a successor", async ({ page }) => {

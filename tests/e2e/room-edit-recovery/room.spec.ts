@@ -24,7 +24,7 @@ async function openLog(page: Page) {
 async function expectLogged(page: Page, text: string, amount: string) {
   const log = await openLog(page);
   await expect(log.getByRole("listitem").filter({ hasText: text })).toContainText(amount);
-  await button(log, "Done").click();
+  await button(log, "Close").click();
 }
 
 async function openTable(page: Page, requestBuyIn: boolean) {
@@ -338,7 +338,7 @@ test.describe("room amount and seat recovery", () => {
     await expect(page.getByRole("list", { name: "Players" }).getByRole("button")).toHaveCount(0);
     const log = await openLog(page);
     await expect(log.getByText(returned, { exact: true })).toBeVisible();
-    await expect(log.getByRole("button")).toHaveText(["Done"]);
+    await expect(log.getByRole("button")).toHaveText(["Close"]);
     await seats.asGuest();
     await page.reload();
     await seat(page, host).press("Enter");

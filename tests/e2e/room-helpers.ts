@@ -32,7 +32,7 @@ export async function expectEntries(page: Page, name: string, count: number) {
   await page.getByRole("button", { name: /See log/ }).click();
   const log = page.getByRole("dialog", { name: "Game log" });
   await expect(log.getByRole("listitem").filter({ hasText: new RegExp(`^${name} (bought in|rebought)`) })).toHaveCount(count);
-  await log.getByRole("button", { name: "Done" }).click();
+  await log.getByRole("button", { name: "Close" }).click();
 }
 
 /** A player's own confirmed total. */

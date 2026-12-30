@@ -15,7 +15,7 @@ async function expectSuccessor(host: Page, available: boolean) {
   await host.getByRole("button", { name: "More", exact: true }).click();
   const more = host.getByRole("dialog", { name: "More" });
   await expect(more.getByRole("button", { name: "Hand over and leave" })).toBeEnabled({ enabled: available, timeout: 15_000 });
-  await more.getByRole("button", { name: "Done" }).click();
+  await more.getByRole("button", { name: "Close" }).click();
 }
 
 async function createGame(host: Page) {
@@ -65,7 +65,7 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
     expect(seatLinkFragment.length).toBeGreaterThan(1);
     await manageJordan.getByRole("button", { name: "Close seat link", exact: true }).click();
     await expect(seatLinkInput).toHaveCount(0);
-    await manageJordan.getByRole("button", { name: "Done", exact: true }).click();
+    await manageJordan.getByRole("button", { name: "Close", exact: true }).click();
     await expect(manageJordan).toHaveCount(0);
 
     await guest.goto(seatLink);

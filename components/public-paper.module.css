@@ -32,8 +32,8 @@
 .pitch h1,
 .title,
 .homeSection h2 {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-weight: 750;
   color: var(--ink);
   letter-spacing: -0.012em;
   line-height: 1.03;
@@ -150,9 +150,9 @@
 }
 
 .ticketHeading h2 {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.25rem;
-  font-weight: 400;
+  font-weight: 750;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -526,8 +526,9 @@
 
 .resumePrimary strong,
 .resumeOther strong {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.125rem;
+  font-weight: 750;
   line-height: 1.2;
 }
 

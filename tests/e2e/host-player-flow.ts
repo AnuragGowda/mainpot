@@ -37,7 +37,7 @@ export async function runHostPlayerFlow(page: Page) {
   await page.getByRole("button", { name: "More" }).click();
   const more = page.getByRole("dialog", { name: "More" });
   await expect(more.getByRole("button", { name: "Hand over and leave" })).toBeDisabled();
-  await more.getByRole("button", { name: "Done" }).click();
+  await more.getByRole("button", { name: "Close" }).click();
 
   await seat(page, "Jordan").click();
   const jordanForm = page.getByRole("dialog", { name: "Jordan" });
