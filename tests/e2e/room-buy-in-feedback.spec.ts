@@ -9,8 +9,6 @@ async function openGuestSeat(page: Page, buyIn: string) {
   await page.getByLabel("Your name", { exact: true }).fill("Casey");
   await page.getByLabel("Name", { exact: true }).fill("Doubled text table");
   await fillBuyIn(page, buyIn);
-  await page.getByText("More options", { exact: true }).click();
-  await page.getByRole("checkbox", { name: "Add my opening buy-in" }).uncheck();
   await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page.getByRole("button", { name: "On this device" })).toBeVisible();
   const url = page.url();

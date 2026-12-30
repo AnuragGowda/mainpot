@@ -134,10 +134,6 @@ for (const [profile, engine, options] of profiles) {
     await expect(page.locator("#create-buy-in")).toBeFocused();
     await page.keyboard.type("20");
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("checkbox", { name: "Add my opening buy-in" })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(page.getByText("Add regulars (optional)", { exact: true })).toBeFocused();
-    await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Create game", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Acceptance busy table", exact: true })).toBeVisible();

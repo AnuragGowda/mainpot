@@ -24,7 +24,7 @@ async function preserveNetworkDiagnostics(testInfo: import("@playwright/test").T
 // scenarios run one at a time while each scenario still uses separate users.
 test.describe.configure({ mode: "default" });
 
-test("keeps account templates, payment history, and deletion cancellation recoverable", async ({ browser, baseURL }) => {
+test("keeps payment history, and deletion cancellation recoverable", async ({ browser, baseURL }) => {
   test.slow();
   await runAccountPolishFlow(browser, baseURL!);
 });

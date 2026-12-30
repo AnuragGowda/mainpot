@@ -533,11 +533,11 @@ export default function DashboardPage() {
                           ) : null}
                         </div>
                         <Link
-                          href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}&rematch=${encodeURIComponent(game.gameCode)}`}
-                          aria-label={`Rematch ${game.gameName}`}
+                          href={`/create?name=${encodeURIComponent(game.gameName)}&buyin=${game.buyInAmount}`}
+                          aria-label={`Play ${game.gameName} again`}
                           className={`${historyAction} ml-auto justify-end text-gray-600 hover:text-gray-950`}
                         >
-                          Rematch
+                          Play again
                         </Link>
                       </div>
                     </li>

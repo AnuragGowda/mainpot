@@ -143,21 +143,6 @@ test.describe("public local-mode experience", () => {
     await expect(page).toHaveURL(/create/);
     await buyIn.fill("20.50");
     await expect(buyIn).toHaveValue("20.50");
-    await page.getByText("More options", { exact: true }).click();
-    const openingBuyIn = page.getByRole("checkbox", { name: "Add my opening buy-in" });
-    const checkboxColor = await openingBuyIn.evaluate((checkbox) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1;
-      canvas.height = 1;
-      const context = canvas.getContext("2d");
-      if (!context) return [];
-      context.fillStyle = getComputedStyle(checkbox).accentColor;
-      context.fillRect(0, 0, 1, 1);
-      return Array.from(context.getImageData(0, 0, 1, 1).data);
-    });
-    expect(checkboxColor).toEqual([29, 26, 25, 255]);
-    await openingBuyIn.uncheck();
-    await expect(openingBuyIn).not.toBeChecked();
   });
 
   test("lets a host return to an open game from home without clearing site data", async ({ page }) => {

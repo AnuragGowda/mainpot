@@ -13,8 +13,6 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
   const page = await context.newPage();
   const profileName = `casey-${crypto.randomUUID().slice(0, 8)}`;
   const email = `${profileName}@example.com`;
-  const originalTemplateName = "Friday regulars";
-  const updatedTemplateName = "Saturday Night Home Game for the East Village and Lower East Side Poker Regulars";
   let primaryError: unknown;
 
   try {
@@ -40,15 +38,6 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.locator("#create-name").fill("Account Casey");
     await page.locator("#create-game-name").fill("Account polish game");
     await fillBuyIn(page, "20");
-    const moreOptions = page.getByText("More options", { exact: true });
-    await moreOptions.click();
-    await page.getByRole("checkbox", { name: "Save as a game template" }).check();
-    await page.getByLabel("Template name", { exact: true }).fill(originalTemplateName);
-    await page.getByLabel("Roster player 1", { exact: true }).fill("Alex");
-    await page.getByLabel("Roster player 1", { exact: true }).press("End");
-    await page.getByLabel("Roster player 1", { exact: true }).press("Enter");
-    await expect(page.getByLabel("Roster player 2", { exact: true })).toBeFocused();
-    await page.getByLabel("Roster player 2", { exact: true }).fill("Jordan");
     await page.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Account polish game", exact: true })).toBeVisible({ timeout: 15_000 });
 
@@ -121,68 +110,6 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByText("Account data and deletion", { exact: true }).click();
     await expect(page.getByText(/Your deletion request is/)).toContainText("pending");
 
-    await page.goto("/create");
-    await moreOptions.click();
-    await expect(page.locator("#create-template")).toBeVisible();
-    await page.locator("#create-template").click();
-    await page.getByRole("option", { name: originalTemplateName, exact: true }).click();
-    await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Jordan", exact: true })).toBeVisible();
-
-    const manageTemplates = page.locator("summary").filter({ hasText: "Manage saved templates" });
-    const editTemplate = page.getByRole("button", { name: "Edit", exact: true });
-    const templateName = page.getByLabel("Template name", { exact: true });
-    await manageTemplates.press("Enter");
-    await editTemplate.press("Enter");
-    await expect(templateName).toBeFocused();
-    await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
-    await expect(editTemplate).toBeFocused();
-    await page.locator("summary").filter({ hasText: "Back to game setup" }).press("Enter");
-    await expect(page.getByRole("checkbox", { name: "Alex", exact: true })).toBeChecked();
-    await manageTemplates.press("Enter");
-    await editTemplate.press("Enter");
-    await page.getByLabel("Template name", { exact: true }).fill(updatedTemplateName);
-    await page.getByLabel("Saved game name", { exact: true }).fill("Saturday account game");
-    await page.getByLabel("Saved buy-in", { exact: true }).fill("25");
-    const secondPlayer = page.getByLabel("Roster player 2", { exact: true });
-    await secondPlayer.press("End");
-    await secondPlayer.press("Enter");
-    const thirdPlayer = page.getByLabel("Roster player 3", { exact: true });
-    await expect(thirdPlayer).toBeFocused();
-    await thirdPlayer.fill("Sam, Jr.");
-    await thirdPlayer.evaluate((element) => {
-      const field = element as HTMLTextAreaElement;
-      field.setSelectionRange(field.value.length, field.value.length);
-      const clipboardData = new DataTransfer();
-      clipboardData.setData("text/plain", "\n王秀英");
-      field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-    });
-    const fourthPlayer = page.getByLabel("Roster player 4", { exact: true });
-    await expect(fourthPlayer).toBeFocused();
-    await expect(fourthPlayer).toHaveValue("王秀英");
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: `docs/audits/2026-09-26/evidence/template-edit-${test.info().project.name}.png`, fullPage: true });
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Edit template" })).toHaveCount(0);
-    await expect(page.getByRole("listitem").filter({ hasText: updatedTemplateName })).toBeVisible();
-
-    await page.reload();
-    await moreOptions.click();
-    await expect(page.locator("#create-template")).toBeVisible();
-    await page.locator("#create-template").click();
-    await page.getByRole("option", { name: updatedTemplateName, exact: true }).click();
-    await expect(page.locator("#create-game-name")).toHaveValue("Saturday account game");
-    await expect(page.locator("#create-buy-in")).toHaveValue("25");
-    await expect(page.getByRole("checkbox", { name: "Sam, Jr.", exact: true })).toBeChecked();
-    await expect(page.getByRole("checkbox", { name: "王秀英", exact: true })).toBeChecked();
-
-    await page.getByText("Manage saved templates", { exact: true }).click();
-    await page.getByRole("button", { name: "Remove", exact: true }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Remove template", exact: true }).click();
-    await expect(page.locator("#create-template")).toHaveCount(0);
-    await page.reload();
-    await moreOptions.click();
-    await expect(page.locator("#create-template")).toHaveCount(0);
   } catch (error) {
     primaryError = error;
     throw error;

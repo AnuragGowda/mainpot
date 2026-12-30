@@ -32,11 +32,6 @@ for (const viewport of sizes) {
       for (const amount of ["$20", "$40", "$60", "Other"]) {
         expect((await page.getByRole("button", { name: amount, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
-      await page.getByText("More options", { exact: true }).click();
-      const openingBuyIn = page.locator("label").filter({ hasText: "Add my opening buy-in" });
-      expect((await openingBuyIn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await openingBuyIn.click();
-      await expect(openingBuyIn.getByRole("checkbox")).not.toBeChecked();
       await page.getByRole("button", { name: "Other", exact: true }).click();
 
       const contrast = await buyIn.evaluate((input) => {

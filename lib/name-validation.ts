@@ -1,5 +1,4 @@
 export const GAME_NAME_MAX_LENGTH = 40;
-export const TEMPLATE_NAME_MAX_LENGTH = 80;
 export const PLAYER_NAME_MAX_LENGTH = 32;
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 24;
