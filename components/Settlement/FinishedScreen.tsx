@@ -94,6 +94,12 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const inApp = useInAndroidApp();
   // What this screen just saved, shown before the next status read lands.
   const [written, setWritten] = useState<ReadonlyMap<string, boolean>>(new Map());
+  // Every write asks for a fresh read, so the next one knows better than `written`.
+  const [read, setRead] = useState(status.settledKeys);
+  if (read !== status.settledKeys) {
+    setRead(status.settledKeys);
+    setWritten(new Map());
+  }
   const { current: undoable, offer, undo } = useUndo();
   const busy = useRef(false);
   const [expanded, setExpanded] = useState(false);
