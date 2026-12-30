@@ -56,7 +56,8 @@ export default function JoinPrompt({
       setAskingToJoin(result.playerId, requestOpeningBuyIn);
       try {
         await onJoined(result.gameId);
-        toast("Joined!", "success");
+        // Someone who asked for chips is not in yet; the waiting screen says so.
+        if (!requestOpeningBuyIn) toast("Joined!", "success");
       } catch {
         // The database has already committed the seat. Surface recovery rather
         // than falsely telling the player that a retry would join again.
