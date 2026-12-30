@@ -15,7 +15,7 @@ import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status"
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import PaymentDetailsDialog from "./PaymentDetailsDialog";
 import { useInAndroidApp } from "@/lib/android-app";
-import { paymentRecordStatus } from "./SettlementReviewPayments";
+import { paymentRecordStatus } from "./PaymentStatusNotice";
 
 export interface TransferListProps {
   transfers: Transfer[];

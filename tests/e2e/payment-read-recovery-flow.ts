@@ -67,8 +67,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     }
     await expect(host.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
     await host.getByRole("button", { name: "See who pays", exact: true }).click();
-    await host.getByRole("button", { name: "Lock settlement", exact: true }).click();
-    await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
+    await host.getByRole("button", { name: "Looks right" }).click();
 
     const personal = payer.locator('section[aria-labelledby="your-settlement-heading"]');
     const ledger = payer.locator('[data-testid="payment-ledger"]');

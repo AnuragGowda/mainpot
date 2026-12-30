@@ -27,18 +27,17 @@ export async function runSettlementUxFlow(page: Page) {
   }
   await expect(page.getByText("All $60 counted.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "See who pays" }).click();
-  const preview = page.getByRole("region", { name: "Review who pays whom" });
-  await expect(preview).toContainText("Casey → Jordan");
-  await expect(preview).toContainText("Casey → Taylor");
-  await expect(preview.getByText("$10.00", { exact: true })).toHaveCount(2);
+  const preview = page.getByRole("list", { name: "Payments", exact: true });
+  await expect(preview).toContainText("Casey pays Jordan");
+  await expect(preview).toContainText("Casey pays Taylor");
+  await expect(preview.getByText("$10", { exact: true })).toHaveCount(2);
   await expect(preview.getByRole("checkbox")).toHaveCount(0);
   await captureCopyAudit(page, "settlement-review");
-  const lock = page.getByRole("button", { name: "Lock settlement", exact: true });
+  const lock = page.getByRole("button", { name: "Looks right", exact: true });
   expect(await preview.evaluate((element, button) => Boolean(
     element.compareDocumentPosition(button as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
   ), await lock.elementHandle())).toBe(true);
   await lock.click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
 
   await expect(page.getByRole("heading", { name: "You owe $20" })).toBeVisible();
   await expect(page.getByText("You put in $20 and finished with $0.")).toBeVisible();

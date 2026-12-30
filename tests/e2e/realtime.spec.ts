@@ -220,7 +220,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     await fullPlan.locator(":scope > summary").click();
     await expect(fullPlan.getByRole("region", { name: "Early cash-outs" })).toBeVisible();
     await expect(fullPlan).toContainText("Casey pays Jordan");
-    const proposed = host.getByRole("region", { name: "Review who pays whom" });
+    const proposed = host.getByRole("region", { name: "Who pays who" });
     const earlyPayment = proposed.getByRole("region", { name: "Locked early cash-outs" }).getByRole("listitem");
     await expect(earlyPayment).toHaveCount(1);
     await expect(earlyPayment.getByText("Casey pays Jordan", { exact: true })).toBeVisible();
@@ -231,8 +231,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     await expect(finalPayments.getByRole("listitem")).toHaveCount(0);
     await expect(host.getByText(/everyone is square/i)).toHaveCount(0);
 
-    await host.getByRole("button", { name: "Lock settlement", exact: true }).click();
-    await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
+    await host.getByRole("button", { name: "Looks right" }).click();
 
     const paymentLedger = host.locator('[data-testid="payment-ledger"]');
     await expect(paymentLedger.locator(":scope > summary")).toContainText("0 of 1 payment marked sent · includes early cash-outs");
@@ -322,8 +321,7 @@ for (const failRealtime of [false, true]) {
       await hostCashOut.blur();
       await expect(host.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
       await host.getByRole("button", { name: "See who pays" }).click();
-      await host.getByRole("button", { name: "Lock settlement", exact: true }).click();
-      await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
+      await host.getByRole("button", { name: "Looks right" }).click();
       await expect(host.locator('[data-testid="payment-ledger"] > summary')).toContainText("1 of 2 payments marked sent");
       await diagnostics.navigate(host, "host finalized settlement reload", () => host.reload());
       await expect(host.locator('[data-testid="payment-ledger"] > summary')).toContainText("1 of 2 payments marked sent");
@@ -717,8 +715,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(guest.getByText("Waiting for Casey to finalize the settlement. Payment instructions will appear once it’s locked.")).toBeVisible();
     await expect(guest.getByRole("button", { name: /^I paid |paid me$/ })).toHaveCount(0);
 
-    await host.getByRole("button", { name: "Lock settlement" }).click();
-    await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
+    await host.getByRole("button", { name: "Looks right" }).click();
     const hostSettlement = host.locator('section[aria-labelledby="your-settlement-heading"]');
     await expect(hostSettlement.getByRole("heading")).toHaveText("You’re owed $10");
     await expect(hostSettlement).not.toContainText("Your net result");
@@ -1000,8 +997,7 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   await cashOut.fill("20");
   await cashOut.blur();
   await page.getByRole("button", { name: "See who pays" }).click();
-  await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
+  await page.getByRole("button", { name: "Looks right" }).click();
   await setup.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(setup.getByRole("region", { name: "Finish game cash-outs" })).toHaveCount(0);
   await expect(setup.getByRole("region", { name: "Resume active game" })).toContainText("Fresh restart table");

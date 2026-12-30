@@ -120,12 +120,10 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     }
     await expect(host.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
     await host.getByRole("button", { name: "See who pays" }).click();
-    await host.getByText("Change payment method", { exact: true }).click();
-    await host.getByRole("radio", { name: /Payments through one player/ }).check();
+    await host.getByRole("button", { name: /^All through / }).click();
     await host.locator("#final-bank-player-select").click();
     await host.getByRole("option", { name: "Taylor", exact: true }).click();
-    await host.getByRole("button", { name: "Lock settlement", exact: true }).click();
-    await host.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
+    await host.getByRole("button", { name: "Looks right" }).click();
 
     phase = "verify bank plan";
     const personal = banker.locator('section[aria-labelledby="your-settlement-heading"]');

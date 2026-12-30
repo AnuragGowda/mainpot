@@ -174,14 +174,7 @@ for (const [profile, engine, options] of profiles) {
     await expect(page.getByText(/^All \$[\d,.]+ counted$/)).toBeVisible();
     await page.getByRole("button", { name: "See who pays", exact: true }).click();
     await scan("nine-seat-settlement-review", { screenshot: true });
-    const fullPlan = page.locator('[data-testid="full-settlement-plan"]');
-    await fullPlan.locator(":scope > summary").click();
-    await scan("expanded-settlement-plan", { screenshot: profile === "narrow-chrome" });
-    await scan("expanded-settlement-plan-200-percent-font", { fontScale: 2, screenshot: profile === "narrow-chrome" });
-    await page.evaluate(() => { document.documentElement.style.fontSize = "100%"; });
-    await fullPlan.locator(":scope > summary").click();
-    await page.getByRole("button", { name: "Lock settlement", exact: true }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement", exact: true }).click();
+    await page.getByRole("button", { name: "Looks right" }).click();
     await expect(page.getByText("Settlement locked", { exact: true })).toBeVisible();
     await scan("nine-seat-locked", { screenshot: true });
     await page.goto("/create");

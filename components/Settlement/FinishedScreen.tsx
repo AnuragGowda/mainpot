@@ -30,9 +30,8 @@ import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status"
 import GameRating from "./GameRating";
 import SignInForm from "@/components/SignInForm";
 import PaymentDetailsDialog from "./PaymentDetailsDialog";
-import PaymentStatusNotice from "./PaymentStatusNotice";
+import PaymentStatusNotice, { missingEarlyPaymentDetails, paymentRecordStatus } from "./PaymentStatusNotice";
 import WorkingOut from "./WorkingOut";
-import { missingEarlyPaymentDetails, paymentRecordStatus } from "./SettlementReviewPayments";
 
 /** The end screen waits a moment after the last tick, so the tick is seen. */
 const END_SCREEN_DELAY_MS = 750;
