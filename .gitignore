@@ -44,3 +44,15 @@ next-env.d.ts
 /test-results/
 .env*
 !.env.example
+
+# Android app: signing keys and build output never go in the repo
+*.keystore
+*.jks
+upload-password.txt
+*.apk
+*.aab
+*.idsig
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
