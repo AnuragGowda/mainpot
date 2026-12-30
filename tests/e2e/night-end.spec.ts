@@ -611,6 +611,28 @@ test("says so when the results cannot be copied", async ({ page }) => {
   await expect(page.getByText("Couldn't share the results.")).toBeVisible();
 });
 
+test("shares the results with a picture drawn before the tap, where the phone takes files", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "canShare", { value: () => true });
+    Object.defineProperty(navigator, "share", { value: async ({ files }: ShareData) => {
+      const file = files?.[0];
+      document.documentElement.dataset.shared = file ? await new Promise<string>((done) => {
+        const reader = new FileReader();
+        reader.onload = () => done(String(reader.result));
+        reader.readAsDataURL(file);
+      }) : "text only";
+    } });
+  });
+  const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [index % 3 ? `Player ${index + 1}` : `Bartholomew Maximilian Featherstonehaugh ${index + 1}`, index ? 20 : 40]));
+  chips["Player 2"] = 0;
+  await openNight(page, { as: "Player 3", chips });
+  await expect(page.getByRole("button", { name: "Share results" })).toBeVisible();
+  // The picture is being drawn from the moment the results show.
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: "Share results" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-shared", /^data:image\/png;base64,.{20000,}/);
+});
+
 for (const status of ["active", "settling"] as const) {
   test(`with 14 players only the list scrolls while the game is ${status}`, async ({ page }) => {
     const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`Player ${index + 1}`, 20]));

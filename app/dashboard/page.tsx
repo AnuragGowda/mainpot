@@ -490,10 +490,10 @@ export default function DashboardPage() {
           {showHistory ? <section aria-labelledby="history-title">
             <h2 id="history-title" className="app-display-title mb-4 text-xl @min-[18rem]:text-2xl">Game history</h2>
             <div className="border-y border-(--ante-border) bg-(--ante-surface)">
-              {sectionErrors["Recent games"] ? <p className="px-5 py-8 text-sm text-gray-600">Game history is unavailable. Use Retry dashboard to load your results.</p> : games.length ? (
+              {sectionErrors["Recent games"] ? <p className="py-8 text-sm text-gray-600">Game history is unavailable. Use Retry dashboard to load your results.</p> : games.length ? (
                 <ul className="divide-y divide-(--ante-border)">
                   {games.map((game) => (
-                    <li key={game.gameId} className="px-4 py-3 wrap-anywhere sm:px-5">
+                    <li key={game.gameId} className="py-3 wrap-anywhere">
                       <div className="grid items-baseline gap-x-3 @min-[18rem]:grid-cols-[minmax(0,1fr)_auto]">
                         <Link
                           href={`/game/${game.gameCode}`}
@@ -549,14 +549,14 @@ export default function DashboardPage() {
                   ))}
                 </ul>
               ) : (
-                <div className="px-4 py-6 sm:px-5">
+                <div className="py-6">
                   <p className="font-medium text-gray-950">No final results yet</p>
                   <p className="mt-1 text-sm text-gray-600">Finished tables will appear here with your result and payment status.</p>
                   <AcePeek spot="lie" pose="sleep" className="mx-auto mt-3" />
                 </div>
               )}
               {showStats ? (
-                <dl aria-label="Poker statistics" className="flex flex-wrap gap-x-6 gap-y-2 border-t border-(--ante-border) px-4 py-4 text-sm sm:px-5">
+                <dl aria-label="Poker statistics" className="flex flex-wrap gap-x-6 gap-y-2 border-t border-(--ante-border) py-4 text-sm">
                   {tableStats.map((item) => (
                     <div key={item.label} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                       <dt className="text-gray-600">{item.label}</dt>
@@ -576,7 +576,7 @@ export default function DashboardPage() {
               </div>
               <Link href="/friends" className="inline-flex min-h-[44px] items-center text-sm font-medium text-gray-900 underline underline-offset-4">{friendStats.length || sectionErrors.Friends ? "Manage friends" : "Find friends"}</Link>
             </div>
-            {sectionErrors.Friends ? <p className="px-5 py-8 text-sm text-gray-600">Friend records are unavailable. Use Retry dashboard to load them.</p> : friendStats.length ? (
+            {sectionErrors.Friends ? <p className="py-8 text-sm text-gray-600">Friend records are unavailable. Use Retry dashboard to load them.</p> : friendStats.length ? (
               <ol className="divide-y divide-gray-100">
                 {friendStats.slice(0, 5).map((friend, index) => (
                   <li key={friend.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[16px] py-3.5 @min-[24rem]:px-5">

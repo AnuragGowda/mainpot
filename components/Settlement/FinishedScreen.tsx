@@ -14,7 +14,7 @@ import { useInAndroidApp } from "@/lib/android-app";
 import { getCurrentUser } from "@/lib/auth-client";
 import { copyText } from "@/lib/clipboard";
 import { reopenCount, usingLocalStorage } from "@/lib/data";
-import { formatMoney, formatSignedNet, round2 } from "@/lib/format";
+import { formatMoney, formatSignedMoney as signed, formatSignedNet, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { closedByTime, closesAt, closingDay, gameOpenState } from "@/lib/game-open";
 import { navigateToFreshAppPage } from "@/lib/navigation";
@@ -24,6 +24,7 @@ import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { trackProductOpsEvent } from "@/lib/product-ops";
 import { isPlayerInTransfer, type SettlementPaymentTransfer } from "@/lib/settlement";
 import { buildSettlementPlan } from "@/lib/settlement-plan";
+import { drawResults } from "@/lib/share-picture";
 import { buildSummaryText } from "@/lib/summary";
 import type { GameSnapshot } from "@/lib/types";
 import { useMarkPayments } from "@/lib/use-mark-payments";
@@ -40,7 +41,6 @@ const END_SCREEN_DELAY_MS = 750;
 
 const keyOf = ({ mode, transfer }: SettlementPaymentTransfer) => settlementPaymentKey(mode, transfer);
 const sum = (payments: SettlementPaymentTransfer[]) => round2(payments.reduce((total, item) => total + item.transfer.amount, 0));
-const signed = (net: number) => `${net > 0 ? "+" : net < 0 ? "−" : ""}${formatMoney(Math.abs(net))}`;
 
 function CheckRow({ payment, label, checked, disabled, saving, note, onToggle, children }: {
   payment: SettlementPaymentTransfer;
@@ -204,11 +204,28 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     beforeDiscrepancyNets: plan.rawNets,
   });
 
+  // Drawn before the tap: iPhones refuse a share that starts too late after one.
+  const picture = useRef<File | null>(null);
+  const results = [...plan.fullNightNets].sort((a, b) => b.net - a.net);
+  const pictureOf = JSON.stringify([game.name, game.ended_at ?? game.created_at, results.map(({ name, net }) => ({ name, net }))]);
+  useEffect(() => {
+    if (!navigator.canShare) return;
+    let active = true;
+    const [gameName, date, rows] = JSON.parse(pictureOf);
+    picture.current = null;
+    void drawResults({ gameName, date: new Date(date), results: rows })
+      .then((file) => { if (active) picture.current = file; })
+      // Without it the results are shared as text.
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [pictureOf]);
+
   async function share() {
     const text = summaryText();
     if (navigator.share) {
       try {
-        await navigator.share({ title: `${game.name} · Mainpot`, text });
+        const files = picture.current ? [picture.current] : [];
+        await navigator.share({ title: `${game.name} · Mainpot`, text, ...(files.length && navigator.canShare({ files }) ? { files } : {}) });
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -372,7 +389,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         )}
         {showEnd || (!me && resolved) ? (
           <ul aria-label="Results" className="mt-4">
-            {[...plan.fullNightNets].sort((a, b) => b.net - a.net).map((item) => (
+            {results.map((item) => (
               <li key={item.playerId} className="flex justify-between gap-3 border-t border-(--ante-border) py-3">
                 <span className="min-w-0"><bdi>{item.name}</bdi>{item.playerId === me?.id ? " (you)" : ""}</span>
                 <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{signed(item.net)}</span>

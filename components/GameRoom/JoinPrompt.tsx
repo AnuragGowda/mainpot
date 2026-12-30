@@ -89,7 +89,7 @@ export default function JoinPrompt({
           <h1 id="active-table-heading" className="app-display-title text-[1.6875rem]">Join <bdi>{game.name}</bdi></h1>
           <p className="text-gray-600"><bdi>{game.host_name}</bdi> is hosting, {playerCount} {playerCount === 1 ? "player" : "players"}</p>
         </div>
-        <Link href="/" className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 font-semibold text-gray-600">Cancel</Link>
+        <Link href="/" className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
       </header>
       <form noValidate className="flex flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void handleJoin(true); }}>
         <div className="mt-5 space-y-4">

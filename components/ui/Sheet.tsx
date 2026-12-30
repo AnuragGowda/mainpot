@@ -84,7 +84,7 @@ export default function Sheet({ title, onClose, busy = false, children }: {
         <div aria-hidden="true" className="mx-auto mb-2.5 h-[5px] w-10 rounded-full bg-gray-300" />
         <div className="flex min-h-11 items-center justify-between gap-3">
           <h2 id={titleId} className="app-display-title min-w-0 text-[1.4375rem]">{title}</h2>
-          <button type="button" onClick={close} disabled={busy} className="min-h-11 shrink-0 rounded-lg px-2 font-semibold text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
+          <button type="button" onClick={close} disabled={busy} className="min-h-11 shrink-0 rounded-lg px-2 -mr-2 font-semibold text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
             Close
           </button>
         </div>

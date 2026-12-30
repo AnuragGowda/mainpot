@@ -12,12 +12,12 @@ function subscribe(change: () => void) {
   return () => media.removeEventListener("change", change);
 }
 
-/** On a computer the card walks in and stands; on a phone it peeks from behind the band. */
+/** Arrives last: on a computer it walks in and stands; on a phone it pops up behind the band. */
 export default function HeroAce() {
   const desktop = useSyncExternalStore(subscribe, () => window.matchMedia(DESKTOP).matches, () => false);
   return (
     <span className="hp-ace">
-      <Ace entrance={desktop ? "walk" : undefined} tappable label="Ace, the Mainpot card" />
+      <Ace entrance={desktop ? "walk" : "pop"} tappable label="Ace, the Mainpot card" />
     </span>
   );
 }

@@ -171,7 +171,7 @@ export default function CreateGamePage() {
     <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 wrap-anywhere focus:outline-none">
       <header className="flex min-h-[60px] items-center justify-between gap-3 pt-2">
         <h1 className="app-display-title text-[1.6875rem]">New game</h1>
-        <Link href="/" className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-gray-600">Cancel</Link>
+        <Link href="/" className="inline-flex min-h-11 items-center rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
       </header>
       <form id="create-game" aria-label="Game details" onSubmit={handleSubmit} noValidate className="min-w-0">
         <div className="mt-3 space-y-4">
