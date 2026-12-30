@@ -166,7 +166,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   });
 
   const focusHeading = () => document.getElementById("active-table-heading")?.focus();
-  // The button just used goes away, and later the whole view with it.
+  // Set once something is marked, after which the view may change under the focus.
   const marking = useRef(false);
 
   async function mark(payments: SettlementPaymentTransfer[]) {
@@ -174,7 +174,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     const saved = await save(payments, true);
     const [first] = saved;
     if (!first) return;
-    focusHeading();
     const { fromPlayerId, toPlayerId, from, to, amount } = first.transfer;
     offer({
       message: saved.length > 1 ? `Marked ${saved.length} payments`
@@ -282,7 +281,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const heading = unmarkedMine.length === 0 ? "All paid"
     : toPay.length ? `You owe ${formatMoney(sum(toPay))}` : `You’re getting ${formatMoney(sum(toGet))}`;
   const showEnd = ended ?? mineDone;
-  useEffect(() => { if (showEnd && marking.current) focusHeading(); }, [showEnd]);
+  useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
 
   if (workingOut) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
 
@@ -383,7 +382,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             <Button variant="secondary" className="h-[54px]! flex-1" onClick={playAgain}>Play again</Button>
           </div>
         ) : (
-          <Button fullWidth className="h-auto! min-h-[54px] py-2" loading={saving} disabled={!known || !next} onClick={() => { if (next) void mark([next]); }}>
+          <Button fullWidth className="h-auto! min-h-[54px] py-2" loading={saving} disabled={!known || !next} // The button is disabled while saving, which drops its focus.
+            onClick={() => { if (next) void mark([next]).then(focusHeading); }}>
             {!next ? "All paid" : next.transfer.fromPlayerId === me?.id
               ? `I paid ${next.transfer.to} ${formatMoney(next.transfer.amount)}`
               : `I got ${formatMoney(next.transfer.amount)} from ${next.transfer.from}`}

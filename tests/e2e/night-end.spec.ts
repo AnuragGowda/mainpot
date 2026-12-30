@@ -411,6 +411,55 @@ test("skipping the wait works before the payments have loaded", async ({ page })
   await expect(title(page)).toHaveText("Your payments");
 });
 
+for (const width of [320, 390]) {
+  test(`the host’s list stays put while the last payment is marked and undone at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    // The host is even, so their own result shows from the start.
+    await openNight(page, { chips: { Maya: 20, Sam: 30, Jordan: 10, Riley: 20 } });
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.getByRole("button", { name: /Edit$/ }).press("Enter");
+    const boxes = everyone(page).getByRole("checkbox");
+    await expect(boxes).toHaveCount(1);
+    const order = await boxes.allInnerTexts();
+    await boxes.last().press("Space");
+    await expect(page.getByText("All 1 payment done")).toBeVisible();
+    await expect(boxes.last()).toBeChecked();
+    await expect(boxes.last()).toBeFocused();
+    await boxes.last().press("Space");
+    await expect(boxes.last()).not.toBeChecked();
+    await expect(boxes.last()).toBeFocused();
+    expect(await boxes.allInnerTexts()).toEqual(order);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+test("every rating choice is within reach at 320px and 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openNight(page, { chips: { Maya: 20, Sam: 30, Jordan: 10, Riley: 20 } });
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const scores = page.getByRole("region", { name: "Feedback" }).getByRole("button");
+  await expect(scores).toHaveCount(5);
+  await scores.first().focus();
+  for (let index = 0; index < 5; index++) {
+    if (index) await page.keyboard.press("Tab");
+    await expect(scores.nth(index)).toBeFocused();
+    const box = (await scores.nth(index).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+});
+
+test("says so when the results cannot be copied", async ({ page }) => {
+  await openNight(page, { chips: { Maya: 20, Sam: 30, Jordan: 10, Riley: 20 } });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", { value: undefined });
+    navigator.clipboard.writeText = async () => { throw new DOMException("Refused", "NotAllowedError"); };
+    document.execCommand = () => false;
+  });
+  await page.getByRole("button", { name: "Share results" }).click();
+  await expect(page.getByText("Couldn't share the results.")).toBeVisible();
+});
+
 for (const status of ["active", "settling"] as const) {
   test(`with 14 players only the list scrolls while the game is ${status}`, async ({ page }) => {
     const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`Player ${index + 1}`, 20]));
