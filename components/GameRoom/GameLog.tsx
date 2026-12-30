@@ -65,15 +65,15 @@ export default function GameLog({ gameId, entries, isHost, onEdit, onRemove, onR
                 }}>
                   <p className="mb-2.5 font-semibold">{label}</p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="w-44 max-w-full">
+                    <div className="max-w-full" style={{ width: `max(6rem, ${editing.amount.length + 4}ch)` }}>
                       <RoomAmountInput ref={amountInput} error={amountError} type="number" min={0.01} step={0.01}
                         onStep={(amount) => setEditing({ id: entry.id, amount, key: randomUUID() })}
                         aria-label={`${label} amount`} inputMode="decimal" autoFocus onFocus={(event) => event.target.select()}
                         onKeyDown={moveAmountCaret} value={editing.amount} disabled={busy}
                         onChange={(event) => { setEditing({ id: entry.id, amount: event.target.value, key: randomUUID() }); setError(""); setAmountError(""); }} />
                     </div>
-                    <Button type="submit" className="flex-1" loading={busy}>Save</Button>
-                    <Button variant="secondary" className="flex-1" disabled={busy} onClick={() => void run(() => onRemove(buyIn.id))}>Remove</Button>
+                    <Button type="submit" className="flex-1 px-2! whitespace-nowrap" loading={busy}>Save</Button>
+                    <Button variant="secondary" className="flex-1 px-2! whitespace-nowrap" disabled={busy} onClick={() => void run(() => onRemove(buyIn.id))}>Remove</Button>
                   </div>
                   {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : null}
                 </form>
