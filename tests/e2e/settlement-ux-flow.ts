@@ -8,7 +8,7 @@ export async function runSettlementUxFlow(page: Page) {
   await page.getByRole("textbox", { name: "Your name" }).fill("Casey");
   await page.getByRole("textbox", { name: "Game name" }).fill("Settlement review test");
   await page.getByRole("textbox", { name: "Buy-in amount" }).fill("20");
-  await page.getByRole("button", { name: "Create game" }).click();
+  await page.getByRole("button", { name: "Start game" }).click();
   await expect(page.getByRole("heading", { name: "Settlement review test" })).toBeVisible();
   for (const name of ["Jordan", "Taylor"]) {
     const dialog = await openAddPlayer(page);

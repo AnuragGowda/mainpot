@@ -234,7 +234,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-(--ante-border) text-left text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
           <span>
             {!known ? "Payments" : marked === plan.payments.length ? `All ${marked} ${marked === 1 ? "payment" : "payments"} done`
-              : `${marked} of ${plan.payments.length} payments done`}
+              : `${marked} of ${plan.payments.length} ${plan.payments.length === 1 ? "payment" : "payments"} done`}
           </span>
           <u className="shrink-0 font-semibold text-(--ante-accent) underline-offset-3">{expanded ? "Hide" : isHost ? "Edit" : "See all"}</u>
         </button>

@@ -22,6 +22,7 @@ export default defineConfig({
         "**/room.spec.ts",
         "**/room-buy-in-feedback.spec.ts",
         "**/night-end.spec.ts",
+        "**/settlement-review.spec.ts",
         "**/public-readability.spec.ts",
       ],
   fullyParallel: true,

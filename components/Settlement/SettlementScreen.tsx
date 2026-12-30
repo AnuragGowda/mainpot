@@ -27,7 +27,7 @@ import DiscrepancyImpact from "./DiscrepancyImpact";
 import FundingNotes from "./FundingNotes";
 import NetList from "./NetList";
 import SettlementSummary from "./SettlementSummary";
-import SettlementReviewPayments from "./SettlementReviewPayments";
+import SettlementReviewPayments, { paymentRecordStatus } from "./SettlementReviewPayments";
 import TransferList from "./TransferList";
 import styles from "./Settlement.module.css";
 
@@ -339,6 +339,8 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         game={snapshot.game}
         transfers={activeTabTransfers}
         earlyCashOutTransfers={earlyCashOutTransfers}
+        earlyPaymentStatuses={earlyCashOutTransfers.map((transfer) => paymentRecordStatus(paymentStatus, settlementPaymentKey("early_exit", transfer)))}
+        finalPaymentStatuses={activeTabTransfers.map(() => "Proposed")}
         nets={fullNightNets}
         mode={displayedTab}
         bankName={bankPlayer?.name}
