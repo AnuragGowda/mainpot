@@ -113,10 +113,14 @@ async function run() {
     game_id: gameA.game_id, player_id: gameA.player_id, score: 4, confusing: "synthetic feedback",
   }).select("id").single();
   assert(!feedbackOwn.error && feedbackOwn.data?.id, "participant can submit feedback for their own seat");
+  // Nobody's seat, so nobody can read it back.
   const feedbackUnattributed = await hostA.client.from("game_feedback").insert({
     game_id: gameA.game_id, player_id: null, score: 3,
-  }).select("id").single();
-  assert(!feedbackUnattributed.error && feedbackUnattributed.data?.id, "participant can submit unattributed feedback");
+  });
+  assert(!feedbackUnattributed.error, "participant can submit unattributed feedback");
+  const readComment = (client: SupabaseClient) => client.from("game_feedback").select("confusing").eq("id", feedbackOwn.data.id);
+  assert((await readComment(hostA.client)).data?.length === 1, "the author can read their own rating comment");
+  await expectDenied(() => readComment(hostB.client), "another player reading a rating comment");
   await expectDenied(() => hostA.client.from("game_feedback").insert({
     game_id: gameA.game_id, player_id: hostBInGameA.player_id, score: 4,
   }).select("id"), "another participant's feedback attribution");
