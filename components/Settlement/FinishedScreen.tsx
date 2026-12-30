@@ -95,6 +95,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const inApp = useInAndroidApp();
   // What this screen just saved, shown before the next status read lands.
   const [written, setWritten] = useState<ReadonlyMap<string, boolean>>(new Map());
+  // That read replaces it, so a change made on another screen is not hidden.
+  useEffect(() => setWritten(new Map()), [status.settledKeys]);
   const { current: undoable, offer, undo } = useUndo();
   const busy = useRef(false);
   const [expanded, setExpanded] = useState(false);

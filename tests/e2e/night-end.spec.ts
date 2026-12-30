@@ -188,3 +188,18 @@ for (const status of ["active", "settling"] as const) {
     expect(await page.evaluate(() => [window.scrollY, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
   });
 }
+
+test("a screen that ticked a payment sees it unticked elsewhere", async ({ page, context }) => {
+  await openNight(page);
+  await page.getByRole("button", { name: /Edit$/ }).click();
+  const box = (screen: Page) => everyone(screen).getByRole("checkbox", { name: /^Riley to Sam/ });
+  await box(page).click();
+  await expect(box(page)).toBeChecked();
+
+  const other = await context.newPage();
+  await other.goto(`/game/${code}`);
+  await other.getByRole("button", { name: /Edit$/ }).click();
+  await box(other).click();
+  await expect(box(other)).not.toBeChecked();
+  await expect(box(page)).not.toBeChecked();
+});
