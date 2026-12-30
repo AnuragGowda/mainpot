@@ -46,9 +46,9 @@ async function openNight(page: Page, {
     key: `/game/${code}`,
   });
   await page.goto(`/game/${code}`);
-  // The wait before the payments can be tapped away.
+  // A player's wait before the payments can be tapped away. The host had it before the review.
   const working = page.getByText("Working out who pays who");
-  if (status === "ended" && age < 2 * DAY) {
+  if (status === "ended" && age < 2 * DAY && as !== names[0]) {
     await working.click();
     await expect(working).toHaveCount(0);
   }
@@ -394,6 +394,31 @@ test("a forgotten rebuy whose reply was lost does not swallow the next one", asy
   await addTo(/^Jordan/);
   await addTo(/^Jordan/);
   expect(await entries(page, "2")).toBe(3);
+});
+
+test("the host's wait comes before the review and never after locking", async ({ page }) => {
+  await openNight(page, { status: "settling" });
+  const working = page.getByText("Working out who pays who");
+  const review = page.getByRole("heading", { name: "Who pays who" });
+  await page.getByRole("button", { name: "See who pays" }).click();
+  await expect(working).toBeVisible();
+  await expect(review).toHaveCount(0);
+  await page.getByRole("button", { name: "Skip the wait" }).click();
+  await expect(review).toBeFocused();
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await expect(title(page)).toHaveText("You’re getting $20");
+  await expect(working).toHaveCount(0);
+  await page.reload();
+  await expect(title(page)).toHaveText("You’re getting $20");
+  await expect(working).toHaveCount(0);
+});
+
+test("a player waits once when the result arrives", async ({ page }) => {
+  await openNight(page, { as: "Jordan" });
+  await expect(title(page)).toHaveText("You owe $20");
+  await page.reload();
+  await expect(title(page)).toHaveText("You owe $20");
+  await expect(page.getByText("Working out who pays who")).toHaveCount(0);
 });
 
 test("a finished game opens when the browser cannot write to storage", async ({ page }) => {

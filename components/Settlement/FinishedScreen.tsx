@@ -32,7 +32,7 @@ import GameRating from "./GameRating";
 import SignInForm from "@/components/SignInForm";
 import PaymentDetailsDialog from "./PaymentDetailsDialog";
 import PaymentStatusNotice, { missingEarlyPaymentDetails, paymentRecordStatus } from "./PaymentStatusNotice";
-import WorkingOut from "./WorkingOut";
+import WorkingOut, { workedOutKey } from "./WorkingOut";
 
 /** The end screen waits a moment after the last tick, so the tick is seen. */
 const END_SCREEN_DELAY_MS = 750;
@@ -71,8 +71,6 @@ function CheckRow({ payment, label, checked, disabled, saving, note, onToggle, c
     </li>
   );
 }
-
-const workedOutKey = (gameId: string) => `mainpot_worked_out_${gameId}`;
 
 /** True the first time this person sees a game whose payments are still open. */
 function needsWorkingOut(snapshot: GameSnapshot) {
@@ -283,7 +281,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const showEnd = ended ?? mineDone;
   useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
 
-  if (workingOut) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
+  // The host had this wait before the review.
+  if (workingOut && !isHost) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
@@ -16,6 +16,7 @@ import type { GameSnapshot } from "@/lib/types";
 import CashOutEntry, { type CashOutEntryHandle } from "./CashOutEntry";
 import CountScreen from "./CountScreen";
 import DiscrepancyImpact from "./DiscrepancyImpact";
+import WorkingOut, { workedOutKey } from "./WorkingOut";
 import ReviewScreen from "./ReviewScreen";
 import styles from "./Settlement.module.css";
 
@@ -123,20 +124,24 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     )
   );
   const [allocationSaving, setAllocationSaving] = useState(false);
+  // The host's wait between the count and the review.
+  const [workingOut, setWorkingOut] = useState(false);
+  const stopWorkingOut = useCallback(() => setWorkingOut(false), []);
+  const stage = workingOut ? "working" : mode;
   const stageHeadingRef = useRef<HTMLElement | null>(null);
   const setStageHeadingRef = (element: HTMLElement | null) => {
     stageHeadingRef.current = element;
   };
-  const previousModeRef = useRef<SettlementMode>(mode);
+  const previousStageRef = useRef<string>(stage);
 
   useLayoutEffect(() => {
     // The last phase's success message must not sit over this one, on arrival too.
     clearSuccess();
-    if (previousModeRef.current === mode) return;
-    previousModeRef.current = mode;
+    if (previousStageRef.current === stage) return;
+    previousStageRef.current = stage;
     stageHeadingRef.current?.focus({ preventScroll: true });
     stageHeadingRef.current?.scrollIntoView({ block: "start" });
-  }, [mode, clearSuccess]);
+  }, [stage, clearSuccess]);
 
   useEffect(() => {
     const saved = snapshot.game.discrepancy_allocation;
@@ -290,13 +295,24 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         keepingPlaying={resuming}
         onRefresh={onRefresh}
         // A typed count that did not save keeps the table on this screen.
-        onSeePays={() => void cashOutEntryRef.current?.flush().then((saved) => { if (saved) setMode("results"); })}
+        onSeePays={() => void cashOutEntryRef.current?.flush().then((saved) => {
+          if (!saved) return;
+          try {
+            // The result screen does not repeat it after locking.
+            window.localStorage.setItem(workedOutKey(snapshot.game.id), "1");
+          } catch {
+            // Only the host's own result screen reads it, and that skips the wait anyway.
+          }
+          setWorkingOut(true);
+          setMode("results");
+        })}
         onChooseWho={() => setMode("allocation")}
       />
     );
   }
 
   if (mode === "results") {
+    if (workingOut) return <WorkingOut ready onDone={stopWorkingOut} />;
     return (
       <ReviewScreen
         plan={plan}
