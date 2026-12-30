@@ -301,8 +301,8 @@ describe("Polish pass UI contracts", () => {
 
     const endedHtml = renderToStaticMarkup(<SettlementScreen snapshot={buildSnapshot("ended")} />);
     expect(endedHtml).not.toContain("w-[30px]");
-    expect(endedHtml).toContain("w-[min(100%,176px)]");
-    expect(endedHtml).toContain("Names are never included; amounts stay off until you turn them on.");
+    expect(endedHtml).toContain("w-[min(100%,88px)]");
+    expect(endedHtml).toContain("No names. Amounts off until you turn them on.");
     expect(endedHtml).not.toContain("Amounts and names stay hidden");
   });
 

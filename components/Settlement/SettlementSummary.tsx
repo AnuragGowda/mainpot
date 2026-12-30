@@ -146,7 +146,7 @@ function SettlementSummaryContents({
           >
             <span
               aria-hidden
-              className="block w-[min(100%,176px)] shrink-0 overflow-hidden rounded-[12px] border border-(--ante-border) shadow-sm sm:w-[164px]"
+              className="block w-[min(100%,88px)] shrink-0 overflow-hidden rounded-[12px] border border-(--ante-border) shadow-sm sm:w-[164px]"
             >
               <RecapStoryCard
                 data={recapData}
@@ -162,7 +162,7 @@ function SettlementSummaryContents({
                 Game card
               </span>
               <span className="max-w-sm text-sm leading-5 text-gray-600">
-                A privacy-safe summary of tonight&apos;s table. Names are never included; amounts stay off until you turn them on.
+                No names. Amounts off until you turn them on.
               </span>
               <span className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-gray-950 underline decoration-(--ante-border) underline-offset-4 group-hover:decoration-gray-950">
                 Customize &amp; share
