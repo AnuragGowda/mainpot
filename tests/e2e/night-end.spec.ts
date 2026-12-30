@@ -129,6 +129,24 @@ test("a payment that could not be saved is not announced as paid", async ({ page
   await expect(page.getByRole("status").filter({ hasText: "Undo" })).toContainText(/Got|paid/);
 });
 
+for (const { name, age, saved, kept } of [
+  { name: "a closed game is not saved", age: 3 * DAY, saved: ["LIVE1"], kept: ["LIVE1"] },
+  { name: "an open finished game pushes no other table out", age: 0, saved: ["LIVE1", "LIVE2", "LIVE3"], kept: ["LIVE1", "LIVE2", "LIVE3"] },
+  { name: "an open finished game is saved while there is room", age: 0, saved: ["LIVE1"], kept: ["LIVE1", code] },
+]) {
+  test(`looking at a finished game: ${name}`, async ({ page }) => {
+    await page.addInitScript((games) => {
+      if (localStorage.getItem("ante_active_games")) return;
+      localStorage.setItem("ante_active_game", games[0]);
+      localStorage.setItem("ante_active_games", JSON.stringify(games));
+    }, saved);
+    await openNight(page, { age });
+    await expect(page.getByText(/payments done/)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ante_active_games")!))).toEqual(kept);
+    expect(await page.evaluate(() => localStorage.getItem("ante_active_game"))).toBe("LIVE1");
+  });
+}
+
 for (const { score, question, text } of [
   { score: "2 of 5", question: "What was hard?", text: "Finding the code" },
   { score: "5 of 5: easy", question: "Anything you’d change?", text: "" },

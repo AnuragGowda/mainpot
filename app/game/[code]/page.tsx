@@ -52,7 +52,9 @@ import { useWideScreen } from "@/lib/use-wide-screen";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { navigateToFreshAppPage } from "@/lib/navigation";
-import { setActiveGame } from "@/lib/session";
+import { gameOpenState } from "@/lib/game-open";
+import { getSettlementPaymentStatuses } from "@/lib/payments";
+import { keepFinishedGame, setActiveGame } from "@/lib/session";
 import { withTimeout } from "@/lib/request-timeout";
 import { getEarlyCashOutReview } from "@/lib/settlement";
 import type { BuyIn, EarlyCashOut, Game, GameSnapshot, GameStatus, Player } from "@/lib/types";
@@ -262,8 +264,7 @@ function GameRoom({ code }: { code: string }) {
           return;
         }
 
-        // A finished game stays saved while open; the home screen drops it once closed.
-        setShortcutMissing(!setActiveGame(code));
+        if (game.status !== "ended") setShortcutMissing(!setActiveGame(code));
         journeyId = game.id;
 
         // A closed room can still show an existing seat. Only active rooms
@@ -287,6 +288,13 @@ function GameRoom({ code }: { code: string }) {
           status: gameSnapshot.game.status,
         };
         setLoading(false);
+        // Home can find a finished game again only while it is still open.
+        if (game.status === "ended") {
+          void getSettlementPaymentStatuses(game.id).catch(() => []).then((statuses) => {
+            const marked = new Set(statuses.filter((item) => item.settled).map((item) => item.key));
+            if (gameOpenState(gameSnapshot, marked).open) keepFinishedGame(code);
+          });
+        }
 
         unsubscribe = subscribeToGame(
           game.id,
