@@ -23,8 +23,8 @@ test("signs up and back in by emailed code, keeping the guest game", async ({ pa
   await page.goto("/signin");
   await signInByCode(page, email, messages);
   await expect(page).toHaveURL(dashboardUrl, { timeout: 20_000 });
-  await expect(page.getByRole("region", { name: "Your unfinished games" })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: /^Return to table / }).click();
+  await page.goto(homepageUrl);
+  await page.getByRole("button", { name: "Open Confirmed email recovery", exact: true }).click({ timeout: 20_000 });
   await expect(page).toHaveURL(gameUrl);
   await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
   await page.goto("/dashboard");
@@ -34,8 +34,8 @@ test("signs up and back in by emailed code, keeping the guest game", async ({ pa
   await page.goto("/signin");
   await signInByCode(page, email, messages);
   await expect(page).toHaveURL(dashboardUrl, { timeout: 20_000 });
-  await expect(page.getByRole("region", { name: "Your unfinished games" })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: /^Return to table / }).click();
+  await page.goto(homepageUrl);
+  await page.getByRole("button", { name: "Open Confirmed email recovery", exact: true }).click({ timeout: 20_000 });
   await expect(page).toHaveURL(gameUrl);
   await expect(page.getByRole("list", { name: "Players" }).getByRole("listitem")).toHaveCount(1);
   await expect(page.getByText(/\$20 in play/)).toBeVisible();

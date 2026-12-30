@@ -22,11 +22,13 @@ export async function runGuestAccountTransfer(browser: Browser, baseURL: string)
     await host.goto("/signin");
     await signInByCode(host, email, messages);
     await expect(host).toHaveURL(/dashboard/);
-    await expect(host.getByRole("region", { name: "Your unfinished games" })).toContainText("Guest account recovery");
+    await host.goto("/");
+    await expect(host.getByRole("region", { name: "Open games" })).toContainText("Guest account recovery");
     await resumed.goto("/signin");
     await signInByCode(resumed, email, messages);
     await expect(resumed).toHaveURL(/dashboard/);
-    await resumed.getByRole("region", { name: "Your unfinished games" }).getByRole("button", { name: /^Return to table / }).click();
+    await resumed.goto("/");
+    await resumed.getByRole("button", { name: "Open Guest account recovery", exact: true }).click();
     await expect(resumed).toHaveURL(gameUrl);
     await expect(resumed.locator("#join-prompt-name")).toHaveCount(0);
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
