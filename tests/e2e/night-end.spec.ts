@@ -636,7 +636,16 @@ test("says so when the results cannot be copied", async ({ page }) => {
 });
 
 test("shares the results with a picture drawn before the tap, where the phone takes files", async ({ page }) => {
+  // Android and Linux have no Arial, which the app font's stand-in face asks for.
+  await page.route("**/*.css", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/local\(["']?Arial["']?\)/g, "local(NotInstalled)") });
+  });
   await page.addInitScript(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      toBlob.call(this, (blob) => { done(blob); document.documentElement.dataset.drawn = "yes"; }, ...rest);
+    };
     Object.defineProperty(navigator, "canShare", { value: () => true });
     Object.defineProperty(navigator, "share", { value: async ({ files }: ShareData) => {
       const file = files?.[0];
@@ -650,9 +659,8 @@ test("shares the results with a picture drawn before the tap, where the phone ta
   const chips = Object.fromEntries(Array.from({ length: 14 }, (_, index) => [index % 3 ? `Player ${index + 1}` : `Bartholomew Maximilian Featherstonehaugh ${index + 1}`, index ? 20 : 40]));
   chips["Player 2"] = 0;
   await openNight(page, { as: "Player 3", chips });
-  await expect(page.getByRole("button", { name: "Share results" })).toBeVisible();
   // The picture is being drawn from the moment the results show.
-  await page.waitForTimeout(500);
+  await expect(page.locator("html")).toHaveAttribute("data-drawn", "yes");
   await page.getByRole("button", { name: "Share results" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-shared", /^data:image\/png;base64,.{20000,}/);
 });
