@@ -7,8 +7,8 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
-import Sheet from "@/components/ui/Sheet";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
+import BrandHomeLink from "@/components/BrandHomeLink";
 import { useToast } from "@/components/ui/Toast";
 import PlayerList from "@/components/GameRoom/PlayerList";
 import RequestDeck from "@/components/GameRoom/RequestDeck";
@@ -16,9 +16,8 @@ import GameLogPanel from "@/components/GameRoom/GameLog";
 import InviteSheet from "@/components/GameRoom/InviteSheet";
 import RebuySheet from "@/components/GameRoom/RebuySheet";
 import JoinPrompt from "@/components/GameRoom/JoinPrompt";
-import HostLeaveSheet, { hostCandidates } from "@/components/GameRoom/HostLeaveSheet";
-import { AddPlayerSheet, ManagePlayerSheet } from "@/components/GameRoom/HostPlayerControls";
-import EarlyCashOutButton from "@/components/GameRoom/EarlyCashOutButton";
+import { AddPlayerSheet, CashOutSheet, PlayerSheet } from "@/components/GameRoom/HostPlayerControls";
+import LeaveSheet from "@/components/GameRoom/LeaveSheet";
 import { useUndo } from "@/components/GameRoom/use-undo";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import EarlyCashOuts from "@/components/GameRoom/EarlyCashOuts";
@@ -41,7 +40,7 @@ import {
   markBuyInAdvanceRepaid,
   subscribeToGame,
   updateBuyIn,
-  transferHostAndLeave,
+  transferHost,
   type GameSyncStatus,
   usingLocalStorage,
   verifyBuyIn,
@@ -49,6 +48,7 @@ import {
 import { formatMoney } from "@/lib/format";
 import { playerVerifiedInvested, verifiedPot } from "@/lib/game";
 import { randomUUID } from "@/lib/session";
+import { useWideScreen } from "@/lib/use-wide-screen";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { navigateToFreshAppPage } from "@/lib/navigation";
@@ -57,6 +57,8 @@ import { withTimeout } from "@/lib/request-timeout";
 import { getEarlyCashOutReview } from "@/lib/settlement";
 import type { BuyIn, EarlyCashOut, Game, GameSnapshot, GameStatus, Player } from "@/lib/types";
 import { classifyProductOpsFailure, trackProductOpsEvent } from "@/lib/product-ops";
+
+const answerFirst = (count: number) => `Answer ${count === 1 ? "1 request" : `${count} requests`} first`;
 
 function LoadingScreen() {
   return (
@@ -139,7 +141,7 @@ function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: (
   );
 }
 
-type RoomSheet = "invite" | "log" | "more" | "host-leave" | "add-player" | "buy-in" | "rebuy" | { manage: string };
+type RoomSheet = "invite" | "log" | "leave" | "add-player" | "buy-in" | "rebuy" | { manage: string } | { cashOut: string };
 
 function SyncStatusNotice({
   status,
@@ -191,6 +193,7 @@ export default function GameRoomPage() {
 
 function GameRoom({ code }: { code: string }) {
   const { toast } = useToast();
+  const wide = useWideScreen();
 
   const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -501,19 +504,15 @@ function GameRoom({ code }: { code: string }) {
     }
   }
 
-  async function handleLeave(nextHostId?: string) {
+  async function handleLeave() {
     if (!currentPlayer) {
       return;
     }
     setLeaving(true);
     try {
-      if (nextHostId && snapshot) {
-        await transferHostAndLeave(snapshot.game.id, currentPlayer.id, nextHostId);
-        toast("Host transferred — you left the game", "success");
-      } else {
-        await leaveGame(currentPlayer.id);
-        toast("You left the game");
-      }
+      await leaveGame(currentPlayer.id);
+      toast("You left the game");
+      await quietRefresh();
     } catch (err) {
       toast(
         err instanceof Error ? err.message : "Failed to leave the game.",
@@ -534,6 +533,29 @@ function GameRoom({ code }: { code: string }) {
       focusRequestedCashOut.current = false;
       toast(err instanceof Error ? err.message : "Could not request the early cash-out.", "error");
       return false;
+    }
+  }
+
+  /** The host counts the chips and locks the payment in one step. */
+  async function handleCashOut(player: Player, chips: number) {
+    if (!snapshot) return;
+    await requestEarlyCashOut(snapshot.game.id, player.id, chips);
+    const latest = await getGameSnapshot(snapshot.game.id);
+    setSnapshot(latest);
+    const request = latest.earlyCashOuts.find((item) => item.player_id === player.id && item.status === "requested");
+    // A failed lock leaves the request on the table to approve or correct.
+    if (request) await handleApproveEarlyCashOut(request, getEarlyCashOutReview(latest, request));
+    await quietRefresh();
+  }
+
+  async function handleMakeHost(player: Player) {
+    if (!snapshot) return;
+    try {
+      await transferHost(snapshot.game.id, player.id);
+      toast(`${player.name} is the host now`, "success");
+      await quietRefresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not hand over the table.", "error");
     }
   }
 
@@ -626,21 +648,6 @@ function GameRoom({ code }: { code: string }) {
     });
   }
 
-  async function handleApproveAll() {
-    closeSheet();
-    let approved = 0;
-    try {
-      for (const request of requests) {
-        await verifyBuyIn(request.id);
-        approved += 1;
-      }
-      toast(`${approved} requests approved`, "success");
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Some requests are still waiting.", "error");
-    }
-    await quietRefresh();
-  }
-
   async function handleEdit(buyInId: string, amount: number, operationKey: string) {
     try {
       await updateBuyIn(buyInId, amount, operationKey);
@@ -727,9 +734,10 @@ function GameRoom({ code }: { code: string }) {
     try {
       // A held "No" still sits in the ledger until it is sent.
       await flushUndo();
-      if ((await getGameSnapshot(snapshot.game.id)).buyIns.some((entry) => !entry.verified)) {
+      const waiting = (await getGameSnapshot(snapshot.game.id)).buyIns.filter((entry) => !entry.verified).length;
+      if (waiting) {
         await quietRefresh();
-        toast("Answer the requests before ending the game.", "error");
+        toast(answerFirst(waiting), "error");
         return;
       }
       await endGame(snapshot.game.id);
@@ -786,176 +794,181 @@ function GameRoom({ code }: { code: string }) {
   const myRequests = isHost ? [] : buyIns.filter((entry) => entry.player_id === currentPlayer.id && !entry.verified);
   const hasBuyIn = buyIns.some((entry) => entry.player_id === currentPlayer.id);
   const canPlay = !leftGame && !hasRequestedCashOut;
-  const managed = typeof sheet === "object" && sheet ? players.find((player) => player.id === sheet.manage) : undefined;
+  const picked = typeof sheet === "object" && sheet
+    ? players.find((player) => player.id === ("manage" in sheet ? sheet.manage : sheet.cashOut))
+    : undefined;
   const addByName = isHost && !leftGame ? () => setSheet("add-player") : undefined;
+  const log = (inline: boolean) => (
+    <RoomSectionBoundary key={`log-${game.id}`} gameId={game.id} name="Activity" onRetry={refreshGameSnapshot}>
+      <GameLogPanel inline={inline} snapshot={snapshot} declinedEventIds={declinedEventIds} open={sheet === "log"} onOpen={() => setSheet("log")}
+        isHost={isHost} onEdit={handleEdit} onRemove={handleRemoveBuyIn} onRestored={quietRefresh} onClose={closeSheet} />
+    </RoomSectionBoundary>
+  );
+  const deck = requests.length ? (
+    <RequestDeck snapshot={snapshot} requests={requests} onApprove={handleApprove} onDecline={handleDecline} onEdit={handleEdit} />
+  ) : null;
+  const endGameClass = "h-[54px] w-full lg:max-w-56";
 
   return (
-    <main id="main-content" tabIndex={-1} className={`mx-auto w-full max-w-md px-5 focus:outline-none ${requests.length ? "pb-64" : "pb-40"}`}>
+    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col focus:outline-none lg:max-w-4xl">
+      {wide ? (
+        <div className="flex shrink-0 items-center justify-between px-5 py-3">
+          <BrandHomeLink />
+          <Link href={userId ? "/dashboard" : "/signin"} className="inline-flex min-h-11 items-center rounded-lg px-3 font-semibold text-gray-600">
+            {userId ? "You" : "Sign in"}
+          </Link>
+        </div>
+      ) : null}
       <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
-      {shortcutMissing && (
-        <p role="status" className="mt-3 text-sm text-gray-700">
-          This browser couldn’t save a shortcut. Bookmark this page to reopen the table here.
-        </p>
-      )}
-      <header className="pt-3">
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h1 id="active-table-heading" tabIndex={-1} className="app-display-title min-w-0 wrap-anywhere text-[1.625rem]">{game.name}</h1>
-          {isHost ? (
-            <Button variant="secondary" aria-haspopup="dialog" onClick={() => setSheet("invite")}>
-              {localMode ? "On this device" : "Invite"}
-            </Button>
-          ) : !canPlay ? null : hasBuyIn ? (
-            <EarlyCashOutButton
+      <div className="flex min-h-0 flex-1 gap-10">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="shrink-0 px-5 pt-4 pb-2">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <h1 id="active-table-heading" tabIndex={-1} className="app-display-title min-w-0 wrap-anywhere text-[1.75rem]">{game.name}</h1>
+              {isHost ? (
+                <Button variant="secondary" aria-haspopup="dialog" onClick={() => setSheet("invite")}>
+                  {localMode ? "On this device" : "Invite"}
+                </Button>
+              ) : canPlay ? (
+                <Button variant="secondary" className="text-red-700!" aria-haspopup="dialog" onClick={() => setSheet("leave")}>Leave</Button>
+              ) : null}
+            </div>
+            <p className="wrap-anywhere text-gray-600">
+              {isHost ? `${formatMoney(game.buy_in_amount)} buy-in` : `${game.host_name} is hosting`}, {formatMoney(verifiedPot(snapshot))} in play
+            </p>
+            {localMode ? <p className="text-sm text-gray-600">Saved on this device. Live sync is off.</p> : null}
+          </header>
+
+          <div data-room-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+            {shortcutMissing && (
+              <p role="status" className="mb-3 text-sm text-gray-700">
+                This browser couldn’t save a shortcut. Bookmark this page to reopen the table here.
+              </p>
+            )}
+            <div ref={pendingRequestStatus} role="status" />
+
+            <RoomSectionBoundary key={`early-${game.id}`} gameId={game.id} name="Early cash-outs" onRetry={refreshGameSnapshot}>
+              <div className="mb-3 empty:hidden">
+                <EarlyCashOuts
+                  snapshot={snapshot}
+                  currentPlayerId={currentPlayer.id}
+                  isHost={isHost}
+                  onApprove={handleApproveEarlyCashOut}
+                  onCancel={handleCancelEarlyCashOut}
+                  onCorrect={handleCorrectEarlyCashOut}
+                  sectionHeadingId="early-review-heading"
+                  paymentReviewSecondary={requests.length > 0}
+                />
+              </div>
+            </RoomSectionBoundary>
+
+            {isHost ? (
+              wide ? null : log(false)
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5">
+                  <span>You’re in for</span>
+                  <strong className="text-[2.125rem] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>
+                </div>
+                <h2 className="mt-5 mb-2 font-semibold">At the table</h2>
+              </>
+            )}
+
+            <PlayerList
               snapshot={snapshot}
               currentPlayerId={currentPlayer.id}
-              leaving={leaving}
-              onRequest={handleRequestEarlyCashOut}
-              onLeaveWithoutCashOut={handleLeave}
+              isHost={isHost}
+              wide={wide}
+              adding={adding}
+              onAdd={handleQuickAdd}
+              onManage={(player) => setSheet({ manage: player.id })}
+              onCashOut={(player) => setSheet({ cashOut: player.id })}
+              onSaved={handleHostPlayerSaved}
             />
-          ) : (
-            <ConfirmButton variant="secondary" confirmationTitle="Leave the table?"
-              confirmationDescription="You won’t be able to add buy-ins after leaving."
-              confirmLabel="Leave table" onConfirm={() => void handleLeave()} loading={leaving}>
-              Leave early
-            </ConfirmButton>
-          )}
-        </div>
-        <p className="mt-0.5 wrap-anywhere text-gray-600">
-          {isHost ? `${formatMoney(game.buy_in_amount)} buy-in` : `${game.host_name} is hosting`}, {formatMoney(verifiedPot(snapshot))} in play
-        </p>
-        {localMode ? <p className="mt-1 text-sm text-gray-600">Saved on this device. Live sync is off.</p> : null}
-      </header>
 
-      <div ref={pendingRequestStatus} role="status" />
+            {isHost || wide ? null : log(false)}
 
-      <RoomSectionBoundary key={`early-${game.id}`} gameId={game.id} name="Early cash-outs" onRetry={refreshGameSnapshot}>
-        <div className="mt-3.5 empty:hidden">
-          <EarlyCashOuts
-            snapshot={snapshot}
-            currentPlayerId={currentPlayer.id}
-            isHost={isHost}
-            onApprove={handleApproveEarlyCashOut}
-            onCancel={handleCancelEarlyCashOut}
-            onCorrect={handleCorrectEarlyCashOut}
-            sectionHeadingId="early-review-heading"
-            paymentReviewSecondary={requests.length > 0}
-          />
-        </div>
-      </RoomSectionBoundary>
+            {myRequests.length ? (
+              <p role="status" className="mt-2 rounded-xl bg-(--ante-soft) px-4 py-3 font-medium">
+                Waiting for {game.host_name} to approve {formatMoney(myRequests.reduce((sum, entry) => sum + entry.amount, 0))}
+              </p>
+            ) : null}
 
-      {!isHost ? (
-        <>
-          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5">
-            <span>You’re in for</span>
-            <strong className="text-[2.125rem] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>
+            {leftGame ? null : <GameNotifications isHost={isHost} />}
+            <PwaInstallCard gameCode={game.code} />
+            {isHost ? <AcquisitionPrompt game={game} /> : null}
           </div>
-          <h2 className="mt-5 mb-2 font-semibold">At the table</h2>
-        </>
-      ) : <div className="mt-3.5" />}
 
-      <PlayerList
-        snapshot={snapshot}
-        currentPlayerId={currentPlayer.id}
-        isHost={isHost}
-        adding={adding}
-        onAdd={handleQuickAdd}
-        onManage={(player) => setSheet({ manage: player.id })}
-        onSaved={handleHostPlayerSaved}
-      />
-
-      <RoomSectionBoundary key={`log-${game.id}`} gameId={game.id} name="Activity" onRetry={refreshGameSnapshot}>
-        <GameLogPanel snapshot={snapshot} declinedEventIds={declinedEventIds} open={sheet === "log"} onOpen={() => setSheet("log")}
-          isHost={isHost} onEdit={handleEdit} onRemove={handleRemoveBuyIn} onRestored={quietRefresh} onClose={closeSheet} />
-      </RoomSectionBoundary>
-
-      {myRequests.length ? (
-        <p role="status" className="mt-2 rounded-xl bg-(--ante-soft) px-4 py-3 font-medium">
-          Waiting for {game.host_name} to approve {formatMoney(myRequests.reduce((sum, entry) => sum + entry.amount, 0))}
-        </p>
-      ) : null}
-
-      <button type="button" aria-haspopup="dialog" onClick={() => setSheet("more")}
-        className="mt-1 min-h-11 rounded-lg pr-3 font-semibold text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
-        More
-      </button>
-
-      <PwaInstallCard gameCode={game.code} />
-      {isHost ? <AcquisitionPrompt game={game} /> : null}
-
-      <div data-focus-obstacle="bottom" className="fixed inset-x-0 bottom-0 z-10 bg-linear-to-b from-transparent to-white to-22% pt-2">
-        <div className="mx-auto max-h-[75dvh] w-full max-w-md overflow-y-auto overscroll-contain px-[14px] pt-0.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
-          <div role="status">
-            {undoable ? (
-              <div className="mb-2 flex min-h-[50px] items-center justify-between gap-3 rounded-xl bg-gray-950 pr-1.5 pl-4 text-white">
-                <span className="min-w-0 wrap-anywhere">{undoable.message}</span>
-                <button type="button" onClick={() => void undo()} className="min-h-11 shrink-0 rounded-lg px-3 font-bold focus-visible:outline-2 focus-visible:outline-white">Undo</button>
-              </div>
+          <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+            <div role="status">
+              {undoable ? (
+                <div className="mb-2 flex min-h-[50px] items-center justify-between gap-3 rounded-xl bg-gray-950 pr-1.5 pl-4 text-white">
+                  <span className="min-w-0 wrap-anywhere">{undoable.message}</span>
+                  <button type="button" onClick={() => void undo()} className="min-h-11 shrink-0 rounded-lg px-3 font-bold focus-visible:outline-2 focus-visible:outline-white">Undo</button>
+                </div>
+              ) : null}
+            </div>
+            {wide ? null : deck}
+            {leftGame ? (
+              <p className="rounded-xl bg-(--ante-soft) p-3 text-center text-sm text-gray-700 wrap-anywhere">
+                {currentEarlyCashOut?.status === "locked"
+                  ? "You cashed out early. Your payment record is above."
+                  : `You left this game. Ask ${game.host_name} to return your existing seat to the table.`}
+              </p>
+            ) : isHost ? (
+              requests.length ? (
+                <Button variant="secondary" className={`mt-2 ${endGameClass}`} onClick={() => toast(answerFirst(requests.length), "error")}>End game</Button>
+              ) : (
+                <ConfirmButton
+                  variant="secondary"
+                  className={endGameClass}
+                  confirmVariant="primary"
+                  confirmationTitle="End the game?"
+                  confirmationDescription="This stops new buy-ins and moves everyone to cash-out entry."
+                  confirmLabel="Start cash-outs"
+                  onConfirm={handleEndGame}
+                  loading={ending}
+                >
+                  End game
+                </ConfirmButton>
+              )
+            ) : canPlay ? (
+              <Button fullWidth className="h-auto! min-h-[54px] py-2 wrap-anywhere" aria-haspopup="dialog" onClick={() => setSheet(hasBuyIn ? "rebuy" : "buy-in")}>
+                {hasBuyIn ? "Rebuy" : `Buy in for ${formatMoney(game.buy_in_amount)}`}
+              </Button>
             ) : null}
           </div>
-          {requests.length ? (
-            <RequestDeck snapshot={snapshot} requests={requests} onApprove={handleApprove} onDecline={handleDecline} onEdit={handleEdit} />
-          ) : leftGame ? (
-            <p className="rounded-xl bg-(--ante-soft) p-3 text-center text-sm text-gray-700 wrap-anywhere">
-              {currentEarlyCashOut?.status === "locked"
-                ? "You cashed out early. Your payment record is above."
-                : `You left this game. Ask ${game.host_name} to return your existing seat to the table.`}
-            </p>
-          ) : isHost ? (
-            <ConfirmButton
-              variant="secondary"
-              className="h-[54px] w-full"
-              confirmVariant="primary"
-              confirmationTitle="End the game?"
-              confirmationDescription="This stops new buy-ins and moves everyone to cash-out entry."
-              confirmLabel="Start cash-outs"
-              onConfirm={handleEndGame}
-              loading={ending}
-            >
-              End game
-            </ConfirmButton>
-          ) : canPlay ? (
-            <Button fullWidth className="h-auto! min-h-[54px] py-2 wrap-anywhere" aria-haspopup="dialog" onClick={() => setSheet(hasBuyIn ? "rebuy" : "buy-in")}>
-              {hasBuyIn ? "Rebuy" : `Buy in for ${formatMoney(game.buy_in_amount)}`}
-            </Button>
-          ) : null}
         </div>
+        {wide ? (
+          <aside className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 pt-1 pb-6">
+            {deck ? <div className="mb-6">{deck}</div> : null}
+            {log(true)}
+          </aside>
+        ) : null}
       </div>
 
       {sheet === "invite" ? (
         <InviteSheet game={game} isHost={isHost} isLocalMode={localMode} onAddByName={addByName} onClose={closeSheet} />
       ) : null}
       {sheet === "add-player" && isHost ? <AddPlayerSheet snapshot={snapshot} onSaved={handleHostPlayerSaved} onClose={closeSheet} /> : null}
-      {managed && isHost ? (
-        <ManagePlayerSheet key={managed.id} snapshot={snapshot} player={managed} currentPlayerId={currentPlayer.id}
-          onSaved={handleHostPlayerSaved} onRemovePlayer={handleRemovePlayer} onMarkRepaid={handleMarkAdvanceRepaid} onClose={closeSheet} />
+      {picked && isHost && typeof sheet === "object" && sheet ? (
+        "cashOut" in sheet ? (
+          <CashOutSheet key={picked.id} snapshot={snapshot} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />
+        ) : (
+          <PlayerSheet key={picked.id} snapshot={snapshot} player={picked} currentPlayerId={currentPlayer.id}
+            onCashOut={() => setSheet({ cashOut: picked.id })} onMakeHost={handleMakeHost}
+            onSaved={handleHostPlayerSaved} onRemovePlayer={handleRemovePlayer} onMarkRepaid={handleMarkAdvanceRepaid} onClose={closeSheet} />
+        )
+      ) : null}
+      {sheet === "leave" && !isHost ? (
+        <LeaveSheet snapshot={snapshot} playerId={currentPlayer.id} leaving={leaving}
+          onRequest={handleRequestEarlyCashOut} onLeave={handleLeave} onClose={closeSheet} />
       ) : null}
       {sheet === "buy-in" || sheet === "rebuy" ? (
         <RebuySheet kind={sheet} tableAmount={game.buy_in_amount} hostName={game.host_name}
           lenders={players.filter((player) => player.id !== currentPlayer.id && !player.left_at)}
           onSubmit={(amount, frontedBy, key) => handleRequest(sheet === "rebuy" ? "rebuy" : "buy_in", amount, frontedBy, key)}
           onClose={closeSheet} />
-      ) : null}
-      {sheet === "host-leave" && isHost ? (
-        <HostLeaveSheet players={players} currentPlayerId={currentPlayer.id} leaving={leaving} onConfirm={handleLeave} onClose={closeSheet} />
-      ) : null}
-      {sheet === "more" ? (
-        <Sheet title="More" onClose={closeSheet}>
-          <div className="mt-2 grid gap-2">
-            {requests.length > 1 ? <Button variant="secondary" onClick={() => void handleApproveAll()}>Approve all {requests.length} requests</Button> : null}
-            {!isHost ? <Button variant="secondary" onClick={() => setSheet("invite")}>{localMode ? "On this device" : "Invite"}</Button> : null}
-            {!leftGame ? <GameNotifications isHost={isHost} /> : null}
-            {isHost && !leftGame ? (
-              <>
-                <Button variant="secondary" disabled={!hostCandidates(players, currentPlayer.id).length} onClick={() => setSheet("host-leave")}>
-                  Hand over and leave
-                </Button>
-                {!hostCandidates(players, currentPlayer.id).length ? (
-                  <p className="text-sm text-gray-600">Another active player must be able to take over as host.</p>
-                ) : null}
-              </>
-            ) : null}
-          </div>
-        </Sheet>
       ) : null}
     </main>
   );

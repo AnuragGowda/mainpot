@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
+import SwipeRow from "@/components/ui/SwipeRow";
 import { addBuyIn } from "@/lib/data";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { buildGameLog, formatLogTime, type LogEntry } from "@/lib/game-log";
@@ -17,17 +18,20 @@ interface GameLogProps {
   onEdit: (buyInId: string, amount: number, operationKey: string) => Promise<void>;
   onRemove: (buyInId: string) => Promise<void>;
   onRestored: () => Promise<void>;
-  onClose: () => void;
+  /** Absent where the log sits on the page instead of in a sheet. */
+  onClose?: () => void;
 }
 
 /** The latest entry under the table and the full log. History is only read here, so bad data stays contained. */
-export default function GameLogPanel({ snapshot, declinedEventIds, open, onOpen, ...sheet }: Omit<GameLogProps, "gameId" | "entries"> & {
+export default function GameLogPanel({ snapshot, declinedEventIds, open = false, onOpen, inline = false, ...sheet }: Omit<GameLogProps, "gameId" | "entries"> & {
   snapshot: GameSnapshot;
   declinedEventIds: ReadonlySet<string>;
-  open: boolean;
-  onOpen: () => void;
+  open?: boolean;
+  onOpen?: () => void;
+  inline?: boolean;
 }) {
   const entries = buildGameLog(snapshot, declinedEventIds);
+  if (inline) return <GameLog {...sheet} onClose={undefined} gameId={snapshot.game.id} entries={entries} />;
   const latest = entries.find((entry) => !entry.removed);
   return (
     <>
@@ -67,7 +71,7 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
   }
 
   return (
-    <Sheet title="Game log" onClose={onClose} busy={busy}>
+    <LogFrame busy={busy} onClose={onClose}>
       {error && !editing ? <p role="alert" className="py-2 text-sm text-red-700">{error}</p> : null}
       <ol className="mt-1.5">
         {entries.map((entry) => {
@@ -95,7 +99,7 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
                         onChange={(event) => { setEditing({ id: entry.id, amount: event.target.value, key: randomUUID() }); setError(""); setAmountError(""); }} />
                     </div>
                     <Button type="submit" className="flex-1 px-2! whitespace-nowrap" loading={busy}>Save</Button>
-                    <Button variant="secondary" className="flex-1 px-2! whitespace-nowrap" disabled={busy} onClick={() => void run(() => onRemove(buyIn.id))}>Remove</Button>
+                    <Button variant="secondary" className="flex-1 px-2! whitespace-nowrap text-red-700!" disabled={busy} onClick={() => void run(() => onRemove(buyIn.id))}>Remove</Button>
                   </div>
                   {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : null}
                 </form>
@@ -103,7 +107,9 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
             );
           }
           return (
-            <li key={entry.id} className="flex min-h-[62px] items-center gap-2.5 border-t border-(--ante-border) py-2.5">
+            <li key={entry.id} className="border-t border-(--ante-border)">
+            <SwipeRow direction="left" label="Remove" disabled={!isHost || !buyIn || busy} onSwipe={() => { if (buyIn) void run(() => onRemove(buyIn.id)); }}>
+            <div className="flex min-h-[62px] items-center gap-2.5 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className={entry.removed ? "font-medium text-gray-600 line-through" : "font-medium"}>{entry.text}</p>
                 <p className="text-sm text-gray-600">
@@ -122,11 +128,18 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
                     await onRestored();
                   })}>Put back</Button>
               ) : null}
+            </div>
+            </SwipeRow>
             </li>
           );
         })}
       </ol>
       {!entries.length ? <p className="py-6 text-center text-gray-600">No buy-ins yet.</p> : null}
-    </Sheet>
+    </LogFrame>
   );
+}
+
+function LogFrame({ busy, onClose, children }: { busy: boolean; onClose?: () => void; children: ReactNode }) {
+  if (onClose) return <Sheet title="Game log" onClose={onClose} busy={busy}>{children}</Sheet>;
+  return <section aria-label="Game log"><h2 className="app-display-title text-xl">Game log</h2>{children}</section>;
 }
