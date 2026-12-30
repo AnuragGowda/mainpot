@@ -15,7 +15,7 @@ Mainpot should feel like a plain, quick table ledger. Lead with the task for the
 
 ## Screens
 
-- **Home, first visit:** plum top with the headline "Enjoy poker night. We'll keep track.", one line, Host a game and Join a game over the chip-edge band. Then the Without / With Mainpot table animation and three short facts on white.
+- **Home, first visit:** plum top with the headline "Enjoy poker night. We'll keep track.", one line, Host a game and Join a game over the chip-edge band. Then the Without / With Mainpot table animation and three short facts on white. The table sits in one bordered card with its tabs, Pause and caption; on a computer the facts share its edges. The footer lines up with the edges of the page above it, with the © at the right end.
 - **Home, returning:** games still open first, each with the payments left and Open. Then Last games. Join with a code and Host a game stay at the bottom within thumb reach. It never says what you owe from an old game.
 - **Open or closed:** a game is open until every payment is marked or until 48 hours after the chip count was locked. `lib/game-open.ts` works this out from existing data. Afterwards unmarked payments read "Not marked" in that game and can still be marked there.
 - **Game room:** the log line and See log sit above one row per player, with the total and a one-tap rebuy. A name opens the player's sheet (Cash out, Add a different amount, Make host, Remove from game); swiping left is a shortcut to Cash out. Requests stack above End game. Players have one Rebuy button and Leave. The header and bottom bar stay put and only the list scrolls. Wide screens show the log in a second column.
