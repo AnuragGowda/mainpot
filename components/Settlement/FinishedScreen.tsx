@@ -2,7 +2,7 @@
 
 import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Share2 } from "lucide-react";
 import Ace from "@/components/Ace";
 import AcePeek from "@/components/AcePeek";
 import PageHeader from "@/components/PageHeader";
@@ -53,7 +53,7 @@ function CheckRow({ payment, label, checked, disabled, saving, onToggle }: {
   onToggle: () => void;
 }) {
   return (
-    <li className="border-t border-(--ante-border)">
+    <li>
       <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
         <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
           className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
@@ -114,11 +114,13 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const known = status.phase === "known";
   const isMarked = (payment: SettlementPaymentTransfer) => written.get(keyOf(payment)) ?? status.settledKeys.has(keyOf(payment));
   const markedKeys = new Set(plan.payments.filter(isMarked).map(keyOf));
-  const mine = plan.payments.filter(({ transfer }) => isPlayerInTransfer(transfer, me?.id ?? null));
+  // What you get comes before what you pay, and the button takes the first row not ticked.
+  const mine = plan.payments.filter(({ transfer }) => isPlayerInTransfer(transfer, me?.id ?? null))
+    .sort((a, b) => Number(a.transfer.fromPlayerId === me?.id) - Number(b.transfer.fromPlayerId === me?.id));
   const unmarkedMine = mine.filter((payment) => !isMarked(payment));
   const toPay = unmarkedMine.filter(({ transfer }) => transfer.fromPlayerId === me?.id);
   const toGet = unmarkedMine.filter(({ transfer }) => transfer.toPlayerId === me?.id);
-  const next = toPay[0] ?? toGet[0];
+  const next = unmarkedMine[0];
   const missingDetails = plan.lockedEarlyCashOuts.length > plan.earlyPayments.length
     && plan.lockedEarlyCashOuts.some((item) => item.net_amount !== 0 && !plan.earlyPayments.some(({ earlyCashOut }) => earlyCashOut.id === item.id));
   const mineDone = Boolean(me) && known && !missingDetails && unmarkedMine.length === 0;
@@ -248,11 +250,16 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const gets = sum(toGet);
   // Owed and owing at once: the bigger of the two leads.
   const both = toPay.length && toGet.length ? (gets > owes ? "gets" : "owes") : null;
-  const heading = both === "gets" ? `You get ${formatMoney(gets)}`
+  // Everything goes through you, in and out: collect first, then pay out.
+  const collector = plan.mode === "bank" && game.settlement_bank_player_id === me?.id && mine.length === plan.payments.length
+    && mine.some(({ transfer }) => transfer.toPlayerId === me?.id) && mine.some(({ transfer }) => transfer.fromPlayerId === me?.id);
+  const heading = collector && next ? (toGet.length ? `Collect ${formatMoney(gets)}` : `Pay out ${formatMoney(owes)}`)
+    : both === "gets" ? `You get ${formatMoney(gets)}`
     : toPay.length ? `You owe ${formatMoney(owes)}`
     : toGet.length ? `You’re getting ${formatMoney(gets)}`
     : marked === plan.payments.length ? "All paid" : "You’re square";
-  const also = both === "gets" ? `You also owe ${toPay.length === 1 ? `${toPay[0].transfer.to} ` : ""}${formatMoney(owes)}`
+  const also = collector ? (toGet.length && toPay.length ? `Then pay out ${formatMoney(owes)}` : null)
+    : both === "gets" ? `You also owe ${toPay.length === 1 ? `${toPay[0].transfer.to} ` : ""}${formatMoney(owes)}`
     : both === "owes" ? `${toGet.length === 1 ? `${toGet[0].transfer.from} also owes you` : "You also get"} ${formatMoney(gets)}`
     : null;
   // A closed game has nothing left to do, whatever was ticked or can be read.
@@ -272,7 +279,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const listed = !result && (mine.length > 1 || next) ? plan.payments.filter((payment) => !mine.includes(payment)) : plan.payments;
   const count = !known ? "Payments" : marked === plan.payments.length ? "Paid up"
     : `${marked} of ${plan.payments.length} ${plan.payments.length === 1 ? "payment" : "payments"} done`;
-  const countRow = `flex min-h-12 w-full items-center justify-between gap-3 text-left text-gray-600 ${underAce ? "" : "border-t border-(--ante-border)"}`;
+  const countRow = "flex min-h-12 w-full items-center justify-between gap-3 text-left text-gray-600";
   // It marks every payment, your own too, so with nothing to open it needs no See all.
   const markAll = isHost && known && left > 0 && (listed.length ? expanded : unmarkedMine.length > 1);
   const paymentsSection = (
@@ -291,7 +298,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       {expanded && listed.length ? isHost ? (
         <>
           <p className="mt-3 mb-1 text-sm text-gray-600">You’re the host, so you can mark anyone’s.</p>
-          <ul aria-label="Everyone’s payments">
+          <ul aria-label="Everyone’s payments" className="ante-table">
             {listed.map((payment) => (
               <CheckRow key={keyOf(payment)} payment={payment} label={<><bdi>{payment.transfer.from}</bdi> to <bdi>{payment.transfer.to}</bdi></>}
                 checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
@@ -299,13 +306,13 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           </ul>
         </>
       ) : (
-        <ul aria-label="Everyone’s payments">
+        <ul aria-label="Everyone’s payments" className="ante-table">
           {listed.map((payment) => mine.includes(payment) ? (
             // Your own stays yours to take back, also after a reload.
             <CheckRow key={keyOf(payment)} payment={payment} label={<><bdi>{payment.transfer.from}</bdi> pays <bdi>{payment.transfer.to}</bdi></>}
               checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
           ) : (
-            <li key={keyOf(payment)} className="flex min-h-(--ante-row) flex-wrap content-center items-baseline justify-between gap-x-3 border-t border-(--ante-border) py-2">
+            <li key={keyOf(payment)} className="flex min-h-(--ante-row) flex-wrap content-center items-baseline justify-between gap-x-3 py-2">
               <span className="min-w-0 wrap-anywhere"><bdi>{payment.transfer.from}</bdi> pays <bdi>{payment.transfer.to}</bdi> {formatMoney(payment.transfer.amount)}</span>
               <span className={`text-sm font-semibold ${isMarked(payment) ? "text-(--ante-accent)" : "text-gray-600"}`}>
                 {!known ? paymentRecordStatus(status, keyOf(payment)) : isMarked(payment) ? "✓ Paid" : "Not yet"}
@@ -326,16 +333,23 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const playedOn = new Date(game.ended_at ?? game.created_at);
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
-      <div className="min-h-0 shrink overflow-y-auto px-5 lg:shrink-0">
+      <div className="shrink-0 px-5">
         <PageHeader title={game.name} back="/" backLabel="Back" onBack={backToOrigin}
-          detail={playedOn.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(playedOn.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })} />
+          detail={playedOn.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(playedOn.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}
+          action={known || result ? (
+            <button type="button" aria-label="Share results" onClick={() => void share()} className="-mr-2.5 grid size-11 shrink-0 place-items-center rounded-lg text-gray-600">
+              <Share2 aria-hidden className="size-5" />
+            </button>
+          ) : null} />
+      </div>
+      <div className="min-h-0 shrink overflow-y-auto px-5 lg:shrink-0">
         {!status.canMutate && !closed ? <div className="my-3"><PaymentStatusNotice status={status} /></div> : null}
         {!me && resolved ? (
           <h1 id="active-table-heading" tabIndex={-1} className="mt-2 text-gray-600">You weren’t seated at this table.</h1>
         ) : showEnd ? (
           <>
             {/* He stands on the line under the result. */}
-            <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-(--ante-border) pt-[calc(var(--ante-room)/2)]">
+            <div className="ante-floor flex flex-wrap items-end justify-between gap-x-3 pt-[calc(var(--ante-room)/2)]">
               <div className="min-w-min flex-1 pb-(--ante-room)">
                 <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.75rem,11.25vw)] leading-tight whitespace-nowrap tabular-nums lg:text-6xl">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
@@ -350,11 +364,12 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           <>
             {/* He peeks up from behind the line under what is owed. */}
             <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,9.4vw)] leading-tight tabular-nums lg:text-5xl">{known ? heading : "Your payments"}</h1>
-            <div className="flex items-end gap-3 border-b border-(--ante-border)">
+            <div className="ante-floor flex items-end gap-3">
               <div className="min-w-0 flex-1 pb-(--ante-room)">
                 {also ? <p className="font-semibold">{also}</p> : null}
+                {collector && next ? <p>Everyone pays through you.</p> : null}
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
-                {next && mine.length > 1 ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
+                {!collector && next && mine.length > 1 ? <p className="text-gray-600">{next.transfer.fromPlayerId === me?.id ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
               </div>
               <AcePeek pose={mineDone ? "glad" : "neutral"} />
             </div>
@@ -366,7 +381,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       <ScrollList data-room-scroll className="relative min-h-[min(10rem,25dvh)] flex-1 px-5 pb-4 lg:flex-[0_1_auto]">
         {/* One payment needs only the button below. */}
         {!result && mine.length > 1 ? (
-          <ul aria-label="Your payments" className="[&>li:first-child]:border-t-0">
+          <ul aria-label="Your payments" className="ante-rows">
             {mine.map((payment) => (
               <CheckRow key={keyOf(payment)} payment={payment} label={payment.transfer.fromPlayerId === me?.id ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
                 checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
@@ -383,9 +398,9 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : null}
         {result ? (
           // The line under the result is already the first row's.
-          <ul aria-label="Results" className={me ? "[&>li:first-child]:border-t-0" : "mt-4"}>
+          <ul aria-label="Results" className={me ? "ante-rows" : "ante-table mt-4"}>
             {results.map((item) => (
-              <li key={item.playerId} className="flex min-h-(--ante-row) items-center justify-between gap-3 border-t border-(--ante-border) py-2 lg:text-xl">
+              <li key={item.playerId} className="flex min-h-(--ante-row) items-center justify-between gap-3 py-2 lg:text-xl">
                 <span className="min-w-0"><bdi>{item.name}</bdi>{item.playerId === me?.id ? " (you)" : ""}</span>
                 <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{signed(item.net)}</span>
               </li>
@@ -393,8 +408,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           </ul>
         ) : null}
         {showPayments ? paymentsSection : null}
-        <div className={`flex flex-wrap items-center justify-between gap-x-4 ${result && !showPayments ? "border-t border-(--ante-border) pt-1" : ""}`}>
-          {result ? <button type="button" onClick={() => void share()} className={link}>Share results</button> : null}
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
           {paymentsLink ? <button type="button" onClick={() => setExpanded(true)} className={link}>Payments</button> : null}
           {canFix && !fixBlocked ? <button type="button" disabled={reopening} onClick={() => void fixACount()} className={`${link} disabled:opacity-60`}>Fix a count</button> : null}
         </div>

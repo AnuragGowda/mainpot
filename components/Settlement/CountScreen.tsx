@@ -141,15 +141,17 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
       <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-(--ante-room) pb-[calc(var(--ante-room)/2)]">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
-          <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none lg:text-[2rem]">Count chips</h1>
+          <div className="min-w-0 flex-1 basis-48">
+            <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none lg:text-[2rem]">Count chips</h1>
+            <p className="text-gray-600">{isHost ? "What does everyone have left?" : "How much do you have left?"}</p>
+          </div>
           {isHost ? <Button variant="secondary" className="h-auto! min-h-11 py-1" loading={keepingPlaying} onClick={onKeepPlaying}>Keep playing</Button> : null}
         </div>
-        <p className="text-gray-600">{isHost ? "What does everyone have left?" : "How much do you have left?"}</p>
       </header>
 
       <ScrollList ref={list} data-room-scroll className="relative min-h-0 flex-1 px-5 pb-4 lg:flex-[0_1_auto]">
         <CashOutEntry ref={entryRef} snapshot={snapshot} currentPlayerId={currentPlayerId} isHost={isHost} onSaveCashOut={onSaveCashOut} />
-        <div className="flex flex-wrap items-center gap-x-4 border-t border-(--ante-border)">
+        <div className="flex flex-wrap items-center gap-x-4">
           <div className="min-w-0 flex-1 basis-44">
             <RoomSectionBoundary key={game.id} gameId={game.id} name="Activity" onRetry={onRefresh}>
               <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Buy-ins wrong?" linked={cardOffers !== "log"} open={sheet === "log"}

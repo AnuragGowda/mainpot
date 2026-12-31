@@ -95,6 +95,10 @@ test("opens a pasted game link, and a seat link with its claim", async ({ page, 
   const seat = `${baseURL}/game/ABC234#seat=${"A".repeat(43)}`;
   await paste(seat);
   await expect(page).toHaveURL(seat);
+  await paste(`Join Friday on Mainpot. Room code: ABC234 ${baseURL}/game/ABC234`);
+  await expect(page).toHaveURL(`${baseURL}/game/ABC234`);
+  await paste(`Your seat at Friday: ${seat}`);
+  await expect(page).toHaveURL(seat);
   await paste("https://example.invalid/nothing");
   await expect(home(page).getByRole("alert")).toContainText("That link has no room code.");
 });

@@ -295,7 +295,7 @@ function RowShell({ player, isCurrentUser, status, children }: {
   children: ReactNode;
 }) {
   return (
-    <li data-player={player.id} className="flex min-h-(--ante-row) flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--ante-border) py-2">
+    <li data-player={player.id} className="flex min-h-(--ante-row) flex-wrap items-center gap-x-3 gap-y-1 py-2">
       <div className="min-w-0 flex-1 basis-[6em] wrap-anywhere">
         <h3 className="text-lg font-semibold"><bdi>{player.name}</bdi>{isCurrentUser ? " (you)" : ""}</h3>
         {status ? <p className="text-sm text-gray-600">{status}</p> : null}
@@ -330,7 +330,7 @@ export default function CashOutEntry({
     {isHost && uncheckedCashOutPlayerIds(snapshot).size > 0 ? (
       <p className="font-semibold">These counts are from before you went back. Check each one.</p>
     ) : null}
-    <ul aria-label="Cash-outs">
+    <ul aria-label="Cash-outs" className="ante-table">
       {orderedPlayers.map((player) => {
         const locked = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "locked");
         const self = player.id === currentPlayerId;

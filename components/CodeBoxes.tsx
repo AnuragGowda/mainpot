@@ -16,7 +16,9 @@ export interface CodeEntry {
 export const NO_CODE: CodeEntry = { code: "", claim: null, error: null, dropped: false };
 
 /** Reads what was typed or pasted: a code, a game link or a private seat link. */
-export function readCodeEntry(raw: string): CodeEntry {
+export function readCodeEntry(pasted: string): CodeEntry {
+  // A whole invite message is read by the link it ends in.
+  const raw = /https?:\/\/\S+$/i.exec(pasted.trim())?.[0] ?? pasted;
   try {
     const claim = pastedSeatClaimPath(raw, window.location.origin);
     if (claim) return { ...NO_CODE, code: normalizeRoomCode(claim), claim };
