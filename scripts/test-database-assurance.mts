@@ -921,13 +921,13 @@ async function run() {
     !removableBuyIn.error && removableBuyIn.data?.[0]?.verified === false,
     "player-created removable fixture stays pending",
   );
-  const hostRemoval = await host
-    .from("buy_ins")
-    .delete()
-    .eq("id", removableBuyIn.data[0].id)
-    .select("id");
+  const hostRemoval = await host.rpc("apply_host_buy_in_action", {
+    input_buy_in_id: removableBuyIn.data[0].id,
+    input_action: "remove",
+  });
+  const removed = await admin.from("buy_ins").select("id").eq("id", removableBuyIn.data[0].id);
   assert(
-    !hostRemoval.error && hostRemoval.data?.[0]?.id === removableBuyIn.data[0].id,
+    !hostRemoval.error && !removed.error && removed.data.length === 0,
     "host can remove a player buy-in",
   );
   const transfer = await guestB.rpc("transfer_game_host", { target_game_id: gameA.game_id, target_player_id: playerB.player_id });

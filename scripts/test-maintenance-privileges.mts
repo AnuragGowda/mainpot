@@ -55,6 +55,8 @@ begin
     where n.nspname='public' and p.prosecdef and p.prokind='f'
     and not exists(select 1 from pg_depend d where d.classid='pg_proc'::regclass
       and d.objid=p.oid and d.refclassid='pg_extension'::regclass and d.deptype='e')
+    -- The release script reads the applied migration names, which are public in this repository.
+    and p.oid <> 'public.applied_migrations()'::regprocedure
     and has_function_privilege('anon',p.oid,'EXECUTE')) then
     raise exception 'Unauthenticated definer grant remains';
   end if;
