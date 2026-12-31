@@ -75,6 +75,22 @@ fail.
 3. Run `npx supabase migration list` again and confirm every local migration
    is recorded remotely before continuing.
 
+Production releases go in this order:
+
+1. Apply the migrations: `npx supabase db push`. The running app keeps working
+   on the new database.
+2. Deploy with `npm run release:production`. It stops if production is missing
+   a migration in the commit. It reads the production URL and anon key from
+   Vercel and asks that database, so it needs no Supabase login.
+3. If the release changes email templates, change them at the same time as the
+   deploy (see step 5 below).
+
+To roll back, redeploy the previous app and leave the database alone.
+
+`db push` refuses a new migration dated before one already applied. Date a
+hotfix after the latest file in `supabase/migrations/`, even when that date is
+in the future.
+
 For any future database change, create and commit a migration locally, verify
 it with `npm run db:reset`, then deploy it with `npx supabase db push`. Do not
 use a schema snapshot or hand-run SQL as a second deployment path. If an
