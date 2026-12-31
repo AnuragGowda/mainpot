@@ -51,7 +51,7 @@ begin
       host_session_id = next_host.session_id,
       host_name = next_host.name,
       host_is_anonymous = next_is_guest,
-      expires_at = case when next_is_guest then created_at + make_interval(days => (
+      expires_at = case when next_is_guest then now() + make_interval(days => (
         select guest_max_age_days from public.app_config where id = true
       )) end
   where id = target_game_id;

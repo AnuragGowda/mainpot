@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addBuyIn, addRebuyDuringCount, addCashOut, approveEarlyCashOut, createGame, endGame, getGameSnapshot, joinGame,
+  addBuyIn, addCashOut, approveEarlyCashOut, createGame, endGame, getGameSnapshot, joinGame,
   markEnded, removePlayer, requestEarlyCashOut, resumeGame, verifyBuyIn, removeBuyIn } from "./data";
 import { uncheckedCashOutPlayerIds } from "./game";
 import { buildGameLog } from "./game-log";
@@ -128,8 +128,8 @@ describe("a forgotten rebuy found at the count, on this device", () => {
     const { gameId, guestId } = await countedTable();
     const before = await amounts(gameId);
     const key = randomUUID();
-    await addRebuyDuringCount(gameId, guestId, key);
-    await addRebuyDuringCount(gameId, guestId, key);
+    await addBuyIn(gameId, guestId, 20, "rebuy", null, key);
+    await addBuyIn(gameId, guestId, 20, "rebuy", null, key);
     const snapshot = await getGameSnapshot(gameId);
     expect(snapshot.game.status).toBe("settling");
     expect(await amounts(gameId)).toEqual(before);
@@ -142,10 +142,10 @@ describe("a forgotten rebuy found at the count, on this device", () => {
 
   it("refuses anyone but the host, and a locked result", async () => {
     const { gameId, guestId } = await countedTable();
-    await asGuest(() => expect(addRebuyDuringCount(gameId, guestId, randomUUID())).rejects.toThrow("Only the host"));
+    await asGuest(() => expect(addBuyIn(gameId, guestId, 20, "rebuy", null, randomUUID())).rejects.toThrow("Only the host"));
     await addCashOut(gameId, guestId, 5);
     await markEnded(gameId);
-    await expect(addRebuyDuringCount(gameId, guestId, randomUUID())).rejects.toThrow();
+    await expect(addBuyIn(gameId, guestId, 20, "rebuy", null, randomUUID())).rejects.toThrow();
     expect((await getGameSnapshot(gameId)).buyIns).toHaveLength(2);
   });
 });

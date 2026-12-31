@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertReleaseReady, REQUIRED_RELEASE_JOBS } from "./release-gate";
+import { assertMigrationsApplied, assertReleaseReady, REQUIRED_RELEASE_JOBS } from "./release-gate";
 
 function ready() {
   return { branch: "main", dirty: false, head: "same-commit", remoteHead: "same-commit", run: {
@@ -33,5 +33,14 @@ describe("production release gate", () => {
     const state = ready();
     state.run.jobs.pop();
     expect(() => assertReleaseReady(state)).toThrow();
+  });
+});
+
+describe("production migrations", () => {
+  const files = ["supabase/migrations/1_first.sql", "supabase/migrations/2_second.sql"];
+  it("passes only when every migration in the commit is applied", () => {
+    expect(() => assertMigrationsApplied(files, ["1", "2", "3"])).not.toThrow();
+    expect(() => assertMigrationsApplied(files, ["2"])).toThrow("1_first.sql");
+    expect(() => assertMigrationsApplied(files, [])).toThrow("2_second.sql");
   });
 });

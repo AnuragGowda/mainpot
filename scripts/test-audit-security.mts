@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { lockSettlement, startSettlement } from "./guarded-writes.mts";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -291,8 +293,8 @@ async function run() {
     input_invitee_id: invitee.id,
   });
   assert(!endedInvitation.error && endedInvitation.data?.id, "host creates ended-game invitation fixture");
-  await expectDenied(() => hostA.client.from("games").update({ status: "ended" }).eq("id", endedInviteGame.game_id).select("id"), "skipping the cash-out phase");
-  const inviteSettling = await hostA.client.from("games").update({ status: "settling" }).eq("id", endedInviteGame.game_id);
+  await expectDenied(() => lockSettlement(hostA.client, endedInviteGame.game_id), "skipping the cash-out phase");
+  const inviteSettling = await startSettlement(hostA.client, endedInviteGame.game_id);
   assert(!inviteSettling.error, "invitation fixture enters settlement");
   const inviteCashOut = await hostA.client.rpc("save_cash_out", {
     input_game_id: endedInviteGame.game_id,
@@ -301,7 +303,7 @@ async function run() {
     input_operation_key: randomUUID(),
   });
   assert(!inviteCashOut.error && inviteCashOut.data, "invitation fixture has a balanced cash-out");
-  const ended = await hostA.client.from("games").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", endedInviteGame.game_id);
+  const ended = await lockSettlement(hostA.client, endedInviteGame.game_id);
   assert(!ended.error, "host ends invitation fixture");
   const inboxAfterEnd = await invitee.client.rpc("get_my_incoming_game_invites");
   assert(inboxAfterEnd.data?.length === 0, "ended games are absent from the invitation inbox");
@@ -326,14 +328,14 @@ async function run() {
 
   const bankGame = await createGame(hostA.client, "Audit bank plan");
   const bankSeat = await joinGame(invitee.client, bankGame.code, "Selected banker");
-  await expectDenied(() => hostA.client.from("games").update({ settlement_mode: "bank", settlement_bank_player_id: bankSeat.player_id }).eq("id", bankGame.game_id).select("id"), "bank plan changes during active play");
-  const approve = await hostA.client.from("buy_ins").update({ verified: true }).eq("game_id", bankGame.game_id);
+  await expectDenied(() => lockSettlement(hostA.client, bankGame.game_id, "bank", bankSeat.player_id), "bank plan changes during active play");
+  const approve = await admin.from("buy_ins").update({ verified: true }).eq("game_id", bankGame.game_id);
   assert(!approve.error, "host approves opening entries for bank fixture");
-  const settling = await hostA.client.from("games").update({ status: "settling" }).eq("id", bankGame.game_id);
+  const settling = await startSettlement(hostA.client, bankGame.game_id);
   assert(!settling.error, "bank fixture enters settlement");
-  await expectDenied(() => invitee.client.from("games").update({ settlement_mode: "bank", settlement_bank_player_id: bankSeat.player_id }).eq("id", bankGame.game_id).select("id"), "participant cannot choose the shared settlement plan");
-  await expectDenied(() => hostA.client.from("games").update({ status: "ended", settlement_mode: "bank", settlement_bank_player_id: gameB.player_id }).eq("id", bankGame.game_id).select("id"), "bank from another game");
-  await expectDenied(() => hostA.client.from("games").update({ status: "ended" }).eq("id", bankGame.game_id).select("id"), "missing cash-outs prevent locking");
+  await expectDenied(() => lockSettlement(invitee.client, bankGame.game_id, "bank", bankSeat.player_id), "participant cannot choose the shared settlement plan");
+  await expectDenied(() => lockSettlement(hostA.client, bankGame.game_id, "bank", gameB.player_id), "bank from another game");
+  await expectDenied(() => lockSettlement(hostA.client, bankGame.game_id), "missing cash-outs prevent locking");
   const bankCashOuts = await Promise.all([
     [bankGame.player_id, 20],
     [bankSeat.player_id, 20],
@@ -344,11 +346,12 @@ async function run() {
     input_operation_key: randomUUID(),
   })));
   assert(bankCashOuts.every((cashOut) => !cashOut.error && cashOut.data), "bank fixture has complete balanced cash-outs");
-  const locked = await hostA.client.from("games").update({ status: "ended", settlement_mode: "bank", settlement_bank_player_id: bankSeat.player_id }).eq("id", bankGame.game_id).select("settlement_mode,settlement_bank_player_id").single();
-  assert(!locked.error && locked.data?.settlement_mode === "bank" && locked.data?.settlement_bank_player_id === bankSeat.player_id, "host locks selected player as shared bank");
+  const locked = await lockSettlement(hostA.client, bankGame.game_id, "bank", bankSeat.player_id);
+  const plan = await hostA.client.from("games").select("settlement_mode,settlement_bank_player_id").eq("id", bankGame.game_id).single();
+  assert(!locked.error && plan.data?.settlement_mode === "bank" && plan.data?.settlement_bank_player_id === bankSeat.player_id, "host locks selected player as shared bank");
   const shared = await invitee.client.from("games").select("settlement_mode,settlement_bank_player_id").eq("id", bankGame.game_id).single();
   assert(!shared.error && shared.data?.settlement_bank_player_id === bankSeat.player_id, "participant reads the same persisted banker");
-  await expectDenied(() => hostA.client.from("games").update({ settlement_mode: "min", settlement_bank_player_id: null }).eq("id", bankGame.game_id).select("id"), "ended bank plan is immutable");
+  await expectDenied(() => lockSettlement(hostA.client, bankGame.game_id, "min"), "ended bank plan is immutable");
   console.log("✓ settlement bank selection is host-only, game-scoped, shared, and immutable after lock");
 
   const requested = await hostA.client.rpc("request_account_deletion");

@@ -39,7 +39,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Who can see it">
         <p>Anyone with a game’s code or invite link can open it and see the names, amounts and history. Share it only with people you trust.</p>
-        <p>On the website, Venmo and Zelle details you add are shown to people in your games, so they can pay you. Your username, display name, picture and bio can be seen by other members who find you, and by your friends.</p>
+        <p>On the website, Venmo and Zelle details you add are shown to people in your games, so they can pay you. Members who search for you see only your username and display name. Friends, people you have a friend request with and people in your games can also see your picture and bio.</p>
       </LegalSection>
 
       <LegalSection title="Companies that help run Mainpot">

@@ -205,10 +205,10 @@ body {
 :root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace {
   visibility: hidden;
 }
-/* A window it peeks out of: only its top shows. */
+/* A window it peeks out of: only its top shows. Only the bottom cuts him, so the bounce never does. */
 .ace-peek {
   position: absolute;
-  overflow: hidden;
+  clip-path: inset(-12px -12px 0);
   pointer-events: none;
 }
 .ace-peek .ace {
@@ -229,35 +229,32 @@ body {
   width: 64px;
   height: auto;
 }
+/* Each window keeps 8px of room past his head for the bounce, taken back with a margin. */
 .ace-spot[data-spot="bottom"] {
   width: 72px;
   height: 56px;
+  margin-top: -8px;
+  padding-top: 8px;
 }
 .ace-spot[data-spot="top"] {
   width: 72px;
-  height: 54px;
+  height: 58px;
+  margin-bottom: -8px;
 }
 .ace-spot[data-spot="top"] .ace {
-  margin-top: -19px;
+  margin-top: -23px;
   rotate: 180deg;
 }
 .ace-spot[data-spot="right"] {
-  width: 46px;
+  width: 58px;
+  margin-left: -12px;
   height: 80px;
   align-items: center;
   justify-content: flex-start;
 }
 .ace-spot[data-spot="right"] .ace {
-  margin-left: 2px;
+  margin-left: 14px;
   rotate: -90deg;
-}
-.ace-spot[data-spot="tilt"] {
-  width: 96px;
-  height: 92px;
-  align-items: center;
-}
-.ace-spot[data-spot="tilt"] .ace {
-  rotate: -14deg;
 }
 .ace-spot[data-spot="lie"] {
   width: 96px;
@@ -269,6 +266,12 @@ body {
 }
 .ace-spot.ace-lean .ace {
   rotate: 11deg;
+}
+/* His edge at the side is the screen's, so only where the column (448px) reaches it. */
+@media (max-width: 359px), (min-width: 449px) {
+  .ace-spot[data-spot="right"] {
+    display: none;
+  }
 }
 /* Too short a screen has no room to spare for him. */
 @media (max-height: 599px) {
@@ -286,20 +289,60 @@ body {
   .ace-spot[data-spot="right"] .ace {
     animation: ace-slide 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
   }
-  .ace-breathe {
+  /* The idle bounce, from his feet: settle, spring up, land, rest. Set only while nothing else moves him. */
+  .ace[data-idle] .ace-bounce {
+    --ace-lift: -24px;
     transform-origin: 195px 378px;
-    animation: ace-breathe 4.6s ease-in-out infinite;
+    animation: ace-bounce 2.4s ease-in-out var(--ace-delay, 0s) infinite;
   }
-  .ace[data-still] .ace-breathe {
+  .ace:is([data-idle="won"], [data-idle="glad"]) .ace-bounce {
+    --ace-lift: -34px;
+    animation-duration: 1.8s;
+  }
+  .ace:is([data-idle="lost"], [data-idle="worry"]) .ace-bounce {
+    --ace-lift: -12px;
+    animation-duration: 3.4s;
+  }
+  /* A higher hop would pull his waist out of a peek window. */
+  .ace-spot .ace:is([data-idle="won"], [data-idle="glad"]) .ace-bounce {
+    --ace-lift: -24px;
+  }
+  .ace[data-idle="sleep"] .ace-bounce {
+    animation-name: ace-breathe;
+    animation-duration: 5s;
+  }
+  .ace[data-still] .ace-bounce {
     animation-play-state: paused;
   }
   .ace-peek .ace {
     animation: ace-rise 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.7s both;
   }
 }
+@keyframes ace-bounce {
+  0%,
+  48%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  9% {
+    transform: translateY(0) scale(1.05, 0.93);
+    animation-timing-function: ease-out;
+  }
+  21% {
+    transform: translateY(var(--ace-lift)) scale(0.96, 1.04);
+    animation-timing-function: ease-in;
+  }
+  31% {
+    transform: translateY(0) scale(1.06, 0.93);
+    animation-timing-function: ease-out;
+  }
+  40% {
+    transform: translateY(0) scale(0.99, 1.01);
+  }
+}
 @keyframes ace-breathe {
   50% {
-    transform: scaleY(1.014) rotate(0.45deg);
+    transform: scale(1, 1.025);
   }
 }
 @keyframes ace-rise {

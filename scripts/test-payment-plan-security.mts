@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { lockSettlement, saveAllocation, startSettlement } from "./guarded-writes.mts";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -103,7 +105,7 @@ async function createFixture(
     assert(!joined.error && row?.player_id, `${participant.label} joins ${label}`);
     players[participant.label] = { client: participant.client, playerId: row.player_id, sessionId };
   }
-  const approved = await host.from("buy_ins").update({ verified: true }).eq("game_id", game.game_id).eq("verified", false).select("id");
+  const approved = await admin.from("buy_ins").update({ verified: true }).eq("game_id", game.game_id).eq("verified", false).select("id");
   assert(!approved.error && approved.data?.length === participants.length, `${label} opening entries are approved`);
   if (openingAmount > 1_000_000) {
     // Creation caps the default buy-in; guarded corrections support the full
@@ -125,7 +127,7 @@ async function lockFixture(
   cashOuts: Array<{ playerId: string; amount: number }>,
   options: { mode?: "min" | "bank"; bankPlayerId?: string | null; discrepancyAllocation?: Record<string, unknown>; decimalVersion?: boolean } = {},
 ) {
-  const settling = await fixture.host.from("games").update({ status: "settling" }).eq("id", fixture.gameId).select("id");
+  const settling = await startSettlement(fixture.host, fixture.gameId);
   assert(!settling.error && settling.data?.length === 1, "game enters settlement");
   const savedCashOuts = await Promise.all(cashOuts.map((cashOut) => fixture.host.rpc("save_cash_out", {
     input_game_id: fixture.gameId,
@@ -137,9 +139,9 @@ async function lockFixture(
   if (options.discrepancyAllocation) {
     for (const invalidVersion of [0, 3, null, "2"]) {
       await expectRejected(
-        () => fixture.host.from("games").update({ discrepancy_allocation: {
+        () => saveAllocation(fixture.host, fixture.gameId, {
           ...options.discrepancyAllocation, rounding_version: invalidVersion,
-        } }).eq("id", fixture.gameId),
+        }),
         "unknown or malformed rounding versions are rejected before lock",
       );
     }
@@ -154,15 +156,11 @@ async function lockFixture(
       });
       assert(saved.ok, "numeric 2.0 discrepancy version is saved through the guarded RPC");
     } else {
-      const saved = await fixture.host.from("games").update({ discrepancy_allocation: options.discrepancyAllocation }).eq("id", fixture.gameId).select("id");
+      const saved = await saveAllocation(fixture.host, fixture.gameId, options.discrepancyAllocation);
       assert(!saved.error && saved.data?.length === 1, "discrepancy allocation is saved");
     }
   }
-  const finalized = await fixture.host.from("games").update({
-    status: "ended",
-    settlement_mode: options.mode ?? "min",
-    settlement_bank_player_id: options.mode === "bank" ? options.bankPlayerId ?? null : null,
-  }).eq("id", fixture.gameId).eq("status", "settling").select("id");
+  const finalized = await lockSettlement(fixture.host, fixture.gameId, options.mode ?? "min", options.mode === "bank" ? options.bankPlayerId ?? null : null);
   assert(!finalized.error && finalized.data?.length === 1, "game locks its settlement plan");
 }
 
@@ -227,7 +225,7 @@ async function run() {
         const reread = await host.from("settlement_payments").select("amount").eq("game_id", rounded.gameId);
         assert(!reread.error && reread.data?.length === 4, "all exact cents payments survive a database read");
         await expectRejected(
-          () => host.from("games").update({ discrepancy_allocation: { method, player_ids: ids.slice(0, 4), amount: 0.02, rounding_version: roundingVersion === 2 ? 1 : 2 } }).eq("id", rounded.gameId),
+          () => saveAllocation(host, rounded.gameId, { method, player_ids: ids.slice(0, 4), amount: 0.02, rounding_version: roundingVersion === 2 ? 1 : 2 }),
           "a finalized rounding version cannot be changed",
         );
       }

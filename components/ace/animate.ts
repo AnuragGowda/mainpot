@@ -54,9 +54,11 @@ export const acePaths = (pose: AcePose) => ALL[pose].map((shape, i) => pathData(
 /** Draws into an empty `<svg>` and moves it. `visible` pauses the blinking when off screen. */
 export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => boolean) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  svg.innerHTML = `<g class="ace-breathe"><g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 || i === 5 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g></g>`;
+  svg.innerHTML = `<g class="ace-bounce"><g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 || i === 5 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g></g>`;
   const group = svg.firstElementChild!.firstElementChild!;
   const paths = [...group.children];
+  // Copies start their idle bounce at different moments, so they never move in step.
+  svg.style.setProperty("--ace-delay", `${(Math.random() * 1.5).toFixed(2)}s`);
   let current = ALL[pose].map((shape) => [...shape]);
   let x = 0, y = 0, r = 0, job = 0;
   let resting: AcePose = pose;
@@ -65,7 +67,11 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
     paths.forEach((path, i) => path.setAttribute("d", pathData(SHAPES[i], current[i])));
     group.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(2)} 195 378)`);
   };
-  // Every motion belongs to a job; starting another one abandons it.
+  // Every motion belongs to a job; starting another one abandons it and the idle bounce (globals.css).
+  const begin = () => {
+    svg.removeAttribute("data-idle");
+    return ++job;
+  };
   const alive = (mine: number) => mine === job && svg.isConnected;
   const to = (target: string | Frame, ms: number, move: Move = {}) => new Promise<void>((done) => {
     const mine = job;
@@ -92,7 +98,7 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
     window.setTimeout(() => { if (alive(mine)) done(); }, ms);
   });
   const set = (name: AcePose) => {
-    job++;
+    begin();
     resting = name;
     current = ALL[name].map((shape) => [...shape]);
     x = y = r = 0;
@@ -104,6 +110,7 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
     await to(open, 110);
   };
   const idle = async () => {
+    svg.setAttribute("data-idle", resting);
     for (;;) {
       await wait(2600 + Math.random() * 2600);
       if (!visible() || resting === "sleep") continue;
@@ -125,17 +132,17 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
   const motions = {
     set,
     idle,
-    go: async (name: AcePose, ms = 260) => { job++; resting = name; await to(name, ms, { x: 0, y: 0, r: 0 }); void idle(); },
+    go: async (name: AcePose, ms = 260) => { begin(); resting = name; await to(name, ms, { x: 0, y: 0, r: 0 }); void idle(); },
     win: async () => {
-      job++;
+      begin();
       await to("crouch", 190); await to("tall", 90); await hop("won", 74, 250); await to("land", 80);
       await hop("won", 34, 170); await to("land", 70); await to("won", 160);
       void idle();
     },
-    lose: async () => { job++; await wait(420); await wink(); await wait(160); await to("dip", 620); await to("lost", 260); void idle(); },
+    lose: async () => { begin(); await wait(420); await wink(); await wait(160); await to("dip", 620); await to("lost", 260); void idle(); },
     // Out of sight until `ready`, then in, a look up at the headline and two blinks.
     arrive: async (walking: boolean, ready: Promise<unknown>) => {
-      const mine = ++job;
+      const mine = begin();
       y = 400;
       draw();
       await ready;
@@ -165,22 +172,22 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
       void idle();
     },
     think: async () => {
-      job++;
+      begin();
       await to("think", 160);
       for (;;) {
         await wait(120); await to("tap", 90); await to("think", 90); await to("tap", 90); await to("think", 90);
         await wait(100); await to("ponder", 80); await wait(170); await to("think", 90);
       }
     },
-    done: async () => { job++; await to("crouch", 90, { r: 0 }); await hop("glad", 26, 120); await to("glad", 60); void idle(); },
+    done: async () => { begin(); await to("crouch", 90, { r: 0 }); await hop("glad", 26, 120); await to("glad", 60); void idle(); },
     jump: async () => {
-      job++;
+      begin();
       x = r = 0;
       await to("crouch", 130, { y: 0 }); await hop("won", 60, 220); await to("land", 80); await to("won", 120);
       await wait(500); await to("neutral", 220);
       void idle();
     },
-    stop: () => { job++; },
+    stop: () => { begin(); },
   };
   if (!reduced) return motions;
   // Completely still: every motion becomes its final drawing.

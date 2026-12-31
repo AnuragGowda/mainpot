@@ -97,6 +97,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     }
     if (path === "profiles_public") return reply([]);
     if (openGame && path === "games") return reply([openGame]);
+    if (path === "rpc/search_profiles") return reply([]);
     if (openGame && path === "rpc/get_game_by_code") return reply([openGame]);
     return reply([]);
   });

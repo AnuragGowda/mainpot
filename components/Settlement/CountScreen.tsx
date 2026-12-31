@@ -7,7 +7,7 @@ import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
-import { addRebuyDuringCount, getGameSnapshot, removeBuyIn, saveDiscrepancyAllocation, updateBuyIn } from "@/lib/data";
+import { addBuyIn, getGameSnapshot, removeBuyIn, saveDiscrepancyAllocation, updateBuyIn } from "@/lib/data";
 import { formatMoney, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { randomUUID } from "@/lib/session";
@@ -109,7 +109,8 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
     let key = rebuyKeys.current.get(player.id);
     if (!key || saved(key, snapshot.buyIns)) rebuyKeys.current.set(player.id, key = randomUUID());
     try {
-      await addRebuyDuringCount(game.id, player.id, key);
+      const type = snapshot.buyIns.some((entry) => entry.player_id === player.id) ? "rebuy" : "buy_in";
+      await addBuyIn(game.id, player.id, game.buy_in_amount, type, null, key);
     } catch (error) {
       const latest = await getGameSnapshot(game.id).catch(() => null);
       if (!latest || !saved(key, latest.buyIns)) throw error;
@@ -203,7 +204,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         <Sheet title="Who forgot a rebuy?" busy={busy} onClose={() => setSheet(null)}>
           <p className="mt-1 mb-3 text-gray-600">It’s added to the log, and the counts stay.</p>
           <ul>
-            {players.filter((player) => !snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "locked")).map((player) => (
+            {players.filter((player) => !player.left_at && !snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "locked")).map((player) => (
               <li key={player.id} className="border-t border-(--ante-border)">
                 <button type="button" disabled={busy} onClick={() => void addRebuy(player)}
                   className="flex min-h-[62px] w-full flex-col justify-center py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent)">

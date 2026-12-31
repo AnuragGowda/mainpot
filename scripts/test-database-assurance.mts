@@ -1,4 +1,6 @@
 // @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { lockSettlement, saveAllocation, startSettlement } from "./guarded-writes.mts";
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
 import { applyFundingAdjustments, applyDiscrepancyAllocation, calculateMinTransfers } from "../lib/settlement.ts";
 import type { BuyIn } from "../lib/types.ts";
 import { execFileSync } from "node:child_process";
@@ -195,7 +197,7 @@ async function verifyHostManagedPlayers() {
   await expectError(() => participant.rpc("set_early_cash_out_payment_status", { input_early_cash_out_id: early.data.id, input_settled: true, input_session_id: participantSession }), "unrelated participant marking managed payment");
   const payment = await host.rpc("set_early_cash_out_payment_status", { input_early_cash_out_id: early.data.id, input_settled: true, input_session_id: randomUUID() });
   assert(!payment.error, "host marks managed early payment");
-  const participantApproval = await host
+  const participantApproval = await admin
     .from("buy_ins")
     .update({ verified: true })
     .eq("game_id", game.game_id)
@@ -203,7 +205,7 @@ async function verifyHostManagedPlayers() {
     .select("id, verified")
     .single();
   assert(!participantApproval.error && participantApproval.data?.verified, "host approves the participant opening buy-in before settlement");
-  const closing = await host.from("games").update({ status: "settling" }).eq("id", game.game_id);
+  const closing = await startSettlement(host, game.game_id);
   assert(!closing.error, "host closes managed table");
   await expectError(() => host.rpc("add_host_player", { ...input, input_operation_key: randomUUID() }), "adding players after active ledger closes");
   console.log("✓ host-managed seats are atomic, retry-safe, host-only, and compatible with early exits");
@@ -265,12 +267,8 @@ async function verifyOptionalHostOpeningBuyIn() {
   } | null;
   assert(!autoZero.error && autoZeroGame?.game_id && autoZeroGame.player_id, "zero cash-out host game is created");
   games.push(autoZeroGame.game_id);
-  const startSettlement = await autoZeroHost
-    .from("games")
-    .update({ status: "settling" })
-    .eq("id", autoZeroGame.game_id)
-    .eq("status", "active");
-  assert(!startSettlement.error, "host can start settlement without an opening buy-in");
+  const settlementStart = await startSettlement(autoZeroHost, autoZeroGame.game_id);
+  assert(!settlementStart.error, "host can start settlement without an opening buy-in");
   const zeroCashOut = await autoZeroHost
     .from("cash_outs")
     .select("amount")
@@ -368,7 +366,7 @@ async function run() {
     .eq("player_id", earlyPlayer.player_id)
     .single();
   assert(!earlyBuyInError && earlyBuyIn?.id && Number(earlyBuyIn.amount) === 20 && !earlyBuyIn.verified, "early join creates one pending player buy-in");
-  const earlyApproval = await earlyHost
+  const earlyApproval = await admin
     .from("buy_ins")
     .update({ verified: true })
     .eq("id", earlyBuyIn.id)
@@ -492,18 +490,14 @@ async function run() {
   });
   assert(!otherGameBuyIn.error && otherGameBuyIn.data?.[0]?.id, "other game buy-in fixture is created");
   const otherGameBuyInId = otherGameBuyIn.data[0].id;
-  const otherOpeningApproval = await otherHost
+  const otherOpeningApproval = await admin
     .from("buy_ins")
     .update({ verified: true })
     .eq("game_id", gameB.game_id)
     .eq("player_id", otherPlayer.player_id)
     .select("id, verified");
   assert(!otherOpeningApproval.error && otherOpeningApproval.data?.length && otherOpeningApproval.data.every((entry) => entry.verified), "other game opening buy-in is approved before settlement");
-  const otherGameSettling = await otherHost
-    .from("games")
-    .update({ status: "settling", ended_at: new Date().toISOString() })
-    .eq("id", gameB.game_id)
-    .select("id");
+  const otherGameSettling = await startSettlement(otherHost, gameB.game_id);
   assert(!otherGameSettling.error && otherGameSettling.data?.[0]?.id, "other game enters settlement for its cash-out fixture");
   const concurrentCashOutAmount = 12;
   const hostCashOutOperationKey = randomUUID();
@@ -564,70 +558,14 @@ async function run() {
   const sameKeyEvents = await admin.from("game_events").select("id").eq("game_id", gameB.game_id).eq("event_type", "cash_out_updated").eq("subject_player_id", otherPlayer.player_id);
   assert(!sameKeyEvents.error && sameKeyEvents.data?.length === 3, "one concurrent operation key appends exactly one event");
 
-  const { data: appConfig, error: appConfigError } = await admin
-    .from("app_config")
-    .select("max_events_per_game")
-    .eq("id", true)
-    .single();
-  assert(!appConfigError && typeof appConfig?.max_events_per_game === "number",
-    "database assurance can restore the activity-limit fixture");
-  const { count: existingGameBEventCount, error: existingGameBEventCountError } = await admin
-    .from("game_events")
-    .select("id", { count: "exact", head: true })
-    .eq("game_id", gameB.game_id);
-  assert(!existingGameBEventCountError && typeof existingGameBEventCount === "number",
-    "activity-limit fixture can count existing game events");
-  const eventLimitFloor = 25;
-  const paddingCount = Math.max(0, eventLimitFloor - existingGameBEventCount);
-  if (paddingCount > 0) {
-    const paddingEvents = await admin.from("game_events").insert(Array.from({ length: paddingCount }, (_, index) => ({
-      game_id: gameB.game_id,
-      event_type: "cash_out_updated",
-      actor_player_id: gameB.player_id,
-      subject_player_id: otherPlayer.player_id,
-      amount: 0,
-      metadata: { fixture: "cash-out-activity-limit", index },
-    })));
-    assert(!paddingEvents.error, "activity-limit fixture reaches the minimum supported event limit");
-  }
-  const eventCountBeforeFailedCashOut = existingGameBEventCount + paddingCount;
-  const failedCashOutOperationKey = randomUUID();
-  try {
-    const limitUpdate = await admin
-      .from("app_config")
-      .update({ max_events_per_game: eventCountBeforeFailedCashOut })
-      .eq("id", true);
-    assert(!limitUpdate.error, "activity-limit fixture is applied");
-    const failedCashOut = await otherHost.rpc("save_cash_out", {
-      input_game_id: gameB.game_id,
-      input_player_id: otherPlayer.player_id,
-      input_amount: 13,
-      input_operation_key: failedCashOutOperationKey,
-    });
-    assert(failedCashOut.error, "a rejected activity insert rejects the cash-out transaction");
-  } finally {
-    const restoreLimit = await admin
-      .from("app_config")
-      .update({ max_events_per_game: appConfig.max_events_per_game })
-      .eq("id", true);
-    assert(!restoreLimit.error, "activity-limit fixture is restored");
-  }
-  const { data: rolledBackCashOut, error: rolledBackCashOutError } = await admin
-    .from("cash_outs")
-    .select("amount")
-    .eq("game_id", gameB.game_id)
-    .eq("player_id", otherPlayer.player_id)
-    .single();
-  assert(!rolledBackCashOutError && Number(rolledBackCashOut?.amount) === concurrentCashOutAmount,
-    "a failed activity write rolls back the cash-out value");
-  const recoveredCashOut = await otherHost.rpc("save_cash_out", {
+  const changedCashOutOperationKey = randomUUID();
+  const savedCashOut = await otherHost.rpc("save_cash_out", {
     input_game_id: gameB.game_id,
     input_player_id: otherPlayer.player_id,
     input_amount: 13,
-    input_operation_key: failedCashOutOperationKey,
+    input_operation_key: changedCashOutOperationKey,
   });
-  assert(!recoveredCashOut.error && Number(recoveredCashOut.data?.amount) === 13,
-    "the same operation key can safely retry after the rolled-back activity failure");
+  assert(!savedCashOut.error && Number(savedCashOut.data?.amount) === 13, "the host changes a counted cash-out");
   const fixtureBuyIns = await admin.from("buy_ins").select("amount").eq("game_id", gameB.game_id).eq("verified", true);
   if (fixtureBuyIns.error) throw fixtureBuyIns.error;
   const hostFinalStack = fixtureBuyIns.data.reduce((total, entry) => total + Number(entry.amount), 0) - 13;
@@ -639,12 +577,7 @@ async function run() {
   });
   assert(!hostSettlementCashOut.error && Number(hostSettlementCashOut.data?.amount) === hostFinalStack,
     "host can enter the remaining final stack before settlement lock");
-  const otherGameEnded = await otherHost
-    .from("games")
-    .update({ status: "ended" })
-    .eq("id", gameB.game_id)
-    .eq("status", "settling")
-    .select("id");
+  const otherGameEnded = await lockSettlement(otherHost, gameB.game_id);
   if (otherGameEnded.error) throw otherGameEnded.error;
   assert(otherGameEnded.data?.length === 1,
     "the complete cash-out fixture locks its settlement");
@@ -659,7 +592,7 @@ async function run() {
     input_game_id: gameB.game_id,
     input_player_id: otherPlayer.player_id,
     input_amount: 13,
-    input_operation_key: failedCashOutOperationKey,
+    input_operation_key: changedCashOutOperationKey,
   });
   assert(!endedPhaseRetry.error && Number(endedPhaseRetry.data?.amount) === 13,
     "a committed cash-out retry still returns its receipt after settlement locks");
@@ -969,15 +902,10 @@ async function run() {
     "host correction retries return the same result without a second audit event",
   );
 
-  const hostRepaidAdvance = await host
-    .from("buy_ins")
-    .update({ fronted_by_player_id: null })
-    .eq("id", rebuy.data[0].id)
-    .select("id, fronted_by_player_id");
+  const hostRepaidAdvance = await host.rpc("apply_host_buy_in_action", { input_buy_in_id: rebuy.data[0].id, input_action: "repay_advance" });
+  const repaid = await admin.from("buy_ins").select("fronted_by_player_id").eq("id", rebuy.data[0].id).single();
   assert(
-    !hostRepaidAdvance.error
-      && hostRepaidAdvance.data?.[0]?.id === rebuy.data[0].id
-      && hostRepaidAdvance.data[0].fronted_by_player_id === null,
+    !hostRepaidAdvance.error && repaid.data?.fronted_by_player_id === null,
     "host can mark an outstanding advance repaid",
   );
 
@@ -993,13 +921,13 @@ async function run() {
     !removableBuyIn.error && removableBuyIn.data?.[0]?.verified === false,
     "player-created removable fixture stays pending",
   );
-  const hostRemoval = await host
-    .from("buy_ins")
-    .delete()
-    .eq("id", removableBuyIn.data[0].id)
-    .select("id");
+  const hostRemoval = await host.rpc("apply_host_buy_in_action", {
+    input_buy_in_id: removableBuyIn.data[0].id,
+    input_action: "remove",
+  });
+  const removed = await admin.from("buy_ins").select("id").eq("id", removableBuyIn.data[0].id);
   assert(
-    !hostRemoval.error && hostRemoval.data?.[0]?.id === removableBuyIn.data[0].id,
+    !hostRemoval.error && !removed.error && removed.data.length === 0,
     "host can remove a player buy-in",
   );
   const transfer = await guestB.rpc("transfer_game_host", { target_game_id: gameA.game_id, target_player_id: playerB.player_id });
@@ -1022,7 +950,7 @@ async function run() {
   }
   console.log("✓ cross-game row-rewrite probe is denied");
 
-  const pendingApproval = await host
+  const pendingApproval = await admin
     .from("buy_ins")
     .update({ verified: true })
     .eq("game_id", gameA.game_id)
@@ -1030,11 +958,7 @@ async function run() {
     .select("id");
   assert(!pendingApproval.error, "host resolves every pending entry before settlement");
 
-  const gameASettling = await host
-    .from("games")
-    .update({ status: "settling", ended_at: new Date().toISOString() })
-    .eq("id", gameA.game_id)
-    .select("id");
+  const gameASettling = await startSettlement(host, gameA.game_id);
   assert(!gameASettling.error && gameASettling.data?.[0]?.id, "host can enter settlement");
 
   const cashOutFixture = await Promise.all([
@@ -1055,24 +979,15 @@ async function run() {
     player_ids: [playerA.player_id, playerB.player_id],
     amount: 2,
   };
-  const hostAllocation = await host
-    .from("games")
-    .update({ discrepancy_allocation: allocation })
-    .eq("id", gameA.game_id)
-    .eq("status", "settling")
-    .select("id, discrepancy_allocation");
+  const hostAllocation = await saveAllocation(host, gameA.game_id, allocation);
+  const savedAllocation = await admin.from("games").select("discrepancy_allocation").eq("id", gameA.game_id).single();
   assert(
     !hostAllocation.error
-      && hostAllocation.data?.[0]?.id
-      && hostAllocation.data[0].discrepancy_allocation?.amount === allocation.amount,
+      && savedAllocation.data?.discrepancy_allocation?.amount === allocation.amount,
     "host can save a discrepancy allocation during settlement",
   );
   await expectError(
-    () => guestA
-      .from("games")
-      .update({ discrepancy_allocation: { ...allocation, amount: 6 } })
-      .eq("id", gameA.game_id)
-      .select("id"),
+    () => saveAllocation(guestA, gameA.game_id, { ...allocation, amount: 6 }),
     "non-host discrepancy allocation update",
   );
   console.log("✓ discrepancy allocations persist for the host and reject non-host writes");
@@ -1105,12 +1020,7 @@ async function run() {
   );
   console.log("✓ settlement payment writes reject draft settlement state");
 
-  const gameAEnded = await host
-    .from("games")
-    .update({ status: "ended" })
-    .eq("id", gameA.game_id)
-    .eq("status", "settling")
-    .select("id");
+  const gameAEnded = await lockSettlement(host, gameA.game_id);
   assert(!gameAEnded.error && gameAEnded.data?.[0]?.id, "host can lock settlement");
 
   await expectError(

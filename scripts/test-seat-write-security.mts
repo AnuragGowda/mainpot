@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { startSettlement } from "./guarded-writes.mts";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -106,7 +108,7 @@ async function run() {
   const joined = await join(guest.client, game.code, "Jordan");
   assert(!joined.error && joined.row?.player_id, "guarded join remains available");
   const guestPlayerId = joined.row.player_id;
-  const approval = await host.client.from("buy_ins")
+  const approval = await admin.from("buy_ins")
     .update({ verified: true }).eq("player_id", guestPlayerId).select("id,verified").single();
   assert(!approval.error && approval.data?.verified, "host can verify the guarded opening buy-in");
 
@@ -170,8 +172,8 @@ async function run() {
 
   const closedHost = await account("closed-host");
   const closedGame = await createGame(closedHost.client, "Closed seat write security");
-  const close = await closedHost.client.from("games").update({ status: "settling" }).eq("id", closedGame.game_id).select("id").single();
-  assert(!close.error && close.data?.id === closedGame.game_id, "fixture game enters settlement");
+  const close = await startSettlement(closedHost.client, closedGame.game_id);
+  assert(!close.error, "fixture game enters settlement");
   const rawClosed = await outsider.client.from("players").insert({
     game_id: closedGame.game_id,
     session_id: randomUUID(),
