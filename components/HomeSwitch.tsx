@@ -103,7 +103,7 @@ function Hello({ name }: { name: string | null | undefined }) {
       <h1 className="app-display-title relative min-w-0 flex-1 self-center text-[clamp(1.5rem,7.4vw,2rem)] wrap-anywhere lg:text-[2.5rem]">
         {name === undefined ? "\u00a0" : name ? <>Hi, <bdi>{name}</bdi></> : "Hi there"}
       </h1>
-      <Ace tappable className="ace-host relative aspect-[330/378] h-[calc(100%-2rem)] w-auto shrink-0" />
+      <Ace entrance="pop" tappable className="ace-host relative aspect-[330/378] h-[calc(100%-2rem)] w-auto shrink-0" />
     </div>
   );
 }
