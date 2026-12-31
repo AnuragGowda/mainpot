@@ -12,14 +12,15 @@ test.use({ viewport: { width: 390, height: 844 } });
 async function openNight(page: Page, {
   as = "Maya", status = "ended" as Game["status"], age = 0,
   chips = { Maya: 40, Sam: 30, Jordan: 0, Riley: 10 } as Record<string, number>,
-  asking = [] as string[], early = "",
+  asking = [] as string[], early = "", bank = false, name = "Friday Night",
 } = {}) {
   const at = new Date(Date.now() - age).toISOString();
   const names = Object.keys(chips);
   const game: Game = {
-    id: gameId, code, name: "Friday Night", host_name: names[0], host_session_id: "seat-0", host_user_id: null,
+    id: gameId, code, name, host_name: names[0], host_session_id: "seat-0", host_user_id: null,
     host_is_anonymous: false, buy_in_amount: 20, status, created_at: at, expires_at: null,
-    ended_at: status === "ended" ? at : null, settlement_mode: status === "ended" ? "min" : null,
+    ended_at: status === "ended" ? at : null, settlement_mode: status === "ended" ? (bank ? "bank" : "min") : null,
+    settlement_bank_player_id: bank ? "0" : null,
   };
   const players: Player[] = names.map((name, index) => ({
     id: String(index), game_id: gameId, name, joined_at: at, is_host: index === 0, left_at: name === early ? at : null,
@@ -65,6 +66,45 @@ const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const mine = (page: Page) => page.getByRole("list", { name: "Your payments" });
 const everyone = (page: Page) => page.getByRole("list", { name: "Everyone’s payments" });
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!));
+
+test("a finished game is named in one thin bar, with Share results at its end", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openNight(page, { name: "The Very Long Thursday Night Poker Club At Sam's Place" });
+  const bar = page.locator("main header");
+  expect((await bar.boundingBox())!.height).toBe(52);
+  const name = bar.getByText(/Very Long Thursday/).locator("..");
+  expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  const date = bar.getByText(/^[A-Z][a-z]{2} \d+$/);
+  await expect(date).toBeInViewport({ ratio: 1 });
+  const share = bar.getByRole("button", { name: "Share results" });
+  expect(await share.boundingBox()).toMatchObject({ width: 44, height: 44 });
+  await expect(page.getByRole("button", { name: "Share results" })).toHaveCount(1);
+  await page.getByRole("button", { name: /See all$/ }).click();
+  await page.getByRole("button", { name: "Mark all" }).click();
+  await expect(title(page)).toHaveText("Up $20");
+  await expect(page.getByRole("button", { name: "Share results" })).toHaveCount(1);
+  await expect(share).toBeVisible();
+});
+
+test("what you get is listed before what you pay, and the button is the first row not ticked", async ({ page }) => {
+  await openNight(page, { bank: true, chips: { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 } });
+  await expect(mine(page).getByRole("checkbox")).toHaveText([/^From Jordan/, /^Pay Sam/, /^Pay Riley/]);
+  const button = page.getByRole("button", { name: /^I (paid|got) / });
+  await expect(button).toHaveText("I got $20 from Jordan");
+  await button.click();
+  await expect(button).toHaveText("I paid Sam $30");
+});
+
+test("the one everything goes through collects, then pays out", async ({ page }) => {
+  await openNight(page, { bank: true, chips: { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 } });
+  await expect(title(page)).toHaveText("Collect $20");
+  await expect(page.getByText("Then pay out $40")).toBeVisible();
+  await expect(page.getByText("Everyone pays through you.")).toBeVisible();
+  await page.getByRole("button", { name: "I got $20 from Jordan" }).click();
+  await expect(title(page)).toHaveText("Pay out $40");
+  await expect(page.getByText(/^Then pay out/)).toHaveCount(0);
+  await expect(page.getByText("Everyone pays through you.")).toBeVisible();
+});
 
 for (const { as, owes, next, row, result } of [
   { as: "Jordan", owes: "You owe $20", next: "I paid Maya $20", row: /^Jordan pays Maya/, result: "Down $20" },

@@ -12,6 +12,11 @@ interface FriendshipWithOtherProfiles extends Friendship {
   addressee_profile: Profile;
 }
 
+/** A friendship and the other person in it. */
+export type FriendItem = { friendship: Friendship; profile: Profile };
+
+export const nameOf = (profile: Profile) => profile.display_name || profile.username || "Player";
+
 const publicProfileSelection =
   "id, username, display_name, avatar_url, bio, plan, created_at, updated_at";
 

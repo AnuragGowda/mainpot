@@ -1,0 +1,127 @@
+/**
+ * Draws every app icon from Ace's drawing: `node scripts/icons.mts [folder]`.
+ * Writes into the repo; with a folder, also writes the files that are uploaded by hand.
+ */
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium } from "@playwright/test";
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { COORDINATES_PER_COMMAND, DRAWINGS, SHAPES } from "../components/ace/drawing.ts";
+
+const PLUM = "#5a2a6b";
+const LILAC = "#d9b8e8";
+const WHITE = "#fff";
+
+/** His happy face: the eyes, and the spade nose with the mouth under it. */
+const [, , nose, leftEye, rightEye] = DRAWINGS.glad.map((values, shape) => {
+  let i = 0;
+  return [...SHAPES[shape]].map((command) => command + values.slice(i, (i += COORDINATES_PER_COMMAND[command])).join(" ")).join("");
+});
+
+/** A shape drawn larger about its own middle, moved, and thickened by an outline. */
+const bold = (path: string, [x, y]: [number, number], by: number, dx: number, dy: number, line: number) =>
+  `<path transform="translate(${x + dx} ${y + dy}) scale(${by}) translate(${-x} ${-y})" stroke-width="${line}" stroke-linejoin="round" d="${path}"/>`;
+
+/** A small icon gets the same shapes, heavier and further apart. */
+const face = (small: boolean, color: string) => `<g fill="${color}"${small ? ` stroke="${color}"` : ""}>` + (small
+  ? bold(leftEye, [145, 118], 1.12, -9, -8, 3) + bold(rightEye, [239, 112], 1.12, 9, -8, 3) + bold(nose, [194, 177], 1.05, 0, 4, 5)
+  : [leftEye, rightEye, nose].map((path) => `<path d="${path}"/>`).join("")) + "</g>";
+
+/** The point of the drawing put in the middle of a 512 square. */
+const place = ([x, y]: [number, number], scale: number, turn = 0) =>
+  `translate(256 256) rotate(${turn}) scale(${scale}) translate(${-x} ${-y})`;
+
+const svg = (body: string, size = 512) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">${body}</svg>`;
+
+/** The square icon; `round` gives it the corners a launcher does not add itself. */
+export function icon(kind: "large" | "small" | "maskable" = "large", { round = false, size = 512 } = {}) {
+  const small = kind === "small";
+  const at = small ? place([192, 161], 2.55) : place([191.5, 160], kind === "large" ? 2.6 : 1.9, -4);
+  return svg(`<rect width="512" height="512"${round ? ` rx="112"` : ""} fill="${LILAC}"/><g transform="${at}">${face(small, PLUM)}</g>`, size);
+}
+
+/** The face alone in one color, for Android's themed icon and notifications. */
+export const silhouette = (scale: number, small = false) =>
+  svg(`<g transform="${place([192, 161], scale)}">${face(small, WHITE)}</g>`);
+
+/** An .ico holding one PNG per size. */
+function ico(images: [number, Buffer][]) {
+  const head = Buffer.alloc(6 + 16 * images.length);
+  head.writeUInt16LE(1, 2);
+  head.writeUInt16LE(images.length, 4);
+  let offset = head.length;
+  images.forEach(([size, png], i) => {
+    const at = 6 + 16 * i;
+    head.writeUInt8(size % 256, at);
+    head.writeUInt8(size % 256, at + 1);
+    head.writeUInt16LE(1, at + 4);
+    head.writeUInt16LE(32, at + 6);
+    head.writeUInt32LE(png.length, at + 8);
+    head.writeUInt32LE(offset, at + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([head, ...images.map(([, png]) => png)]);
+}
+
+export async function renderer() {
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  return {
+    // Through a canvas, which keeps the alpha channel Google Play asks for even where nothing is clear.
+    async png(markup: string, size: number) {
+      const data = await page.evaluate(async ([markup, size]) => {
+        const image = new Image();
+        image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+        await image.decode();
+        const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
+        canvas.getContext("2d")!.drawImage(image, 0, 0, size, size);
+        return canvas.toDataURL().split(",")[1];
+      }, [markup, size] as const);
+      return Buffer.from(data, "base64");
+    },
+    close: () => browser.close(),
+  };
+}
+
+async function write(path: string, data: string | Buffer) {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, data);
+}
+
+async function main(outside?: string) {
+  const { png, close } = await renderer();
+  const rounded = (size: number) => png(icon("large", { round: true }), size);
+  const square = (size: number) => png(icon(), size);
+  const tab = (size: number) => png(icon("small", { round: true }), size);
+  const maskable = (size: number) => png(icon("maskable"), size);
+
+  await write("public/mainpot-ace.svg", `${icon("small", { round: true, size: 32 })}\n`);
+  await write("public/mainpot-ace-32.png", await tab(32));
+  await write("public/favicon.ico", ico([[16, await tab(16)], [32, await tab(32)], [48, await tab(48)]]));
+  await write("public/mainpot-ace-touch.png", await square(180));
+  await write("public/mainpot-ace-192.png", await rounded(192));
+  await write("public/mainpot-ace-512.png", await rounded(512));
+  await write("public/mainpot-ace-maskable-512.png", await maskable(512));
+  // Android draws a badge from its transparency alone.
+  await write("public/mainpot-ace-badge.png", await png(silhouette(2.72, true), 96));
+
+  const res = "android/app/src/main/res";
+  for (const [density, times] of Object.entries({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 })) {
+    await write(`${res}/mipmap-${density}/ic_launcher.png`, await rounded(48 * times));
+    await write(`${res}/mipmap-${density}/ic_maskable.png`, await maskable(Math.round(82 * times)));
+    await write(`${res}/mipmap-${density}/ic_monochrome.png`, await png(silhouette(1.6), 108 * times));
+    await write(`${res}/drawable-${density}/splash.png`, await rounded(300 * times));
+    await write(`${res}/drawable-${density}/ic_notification_icon.png`, await png(silhouette(2.56, true), 24 * times));
+  }
+
+  if (outside) {
+    await write(join(outside, "google-consent-120.png"), await square(120));
+    await write(join(outside, "play-store-512.png"), await square(512));
+    await write(join(outside, "avatar-1024.png"), await square(1024));
+  }
+  await close();
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv[2]);

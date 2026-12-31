@@ -39,6 +39,21 @@ const blink = (frame: Frame) => frame.map((shape, i) => {
 
 ALL.around = DRAWINGS.neutral;
 
+/** A happy eye has all four of its corners low down; an oval one has them all round. */
+const arched = (eye: number[]) => {
+  const all = eye.filter((_, k) => k % 2), corners = all.filter((_, k) => k % 3 === 0);
+  return Math.max(...corners) - Math.min(...corners) < (Math.max(...all) - Math.min(...all)) / 2;
+};
+
+/** `v` of the way from one drawing to another. Oval and happy eyes cannot blend, so he shuts one and opens the other. */
+export const between = (from: Frame, frame: Frame, v: number): Frame => from.map((shape, i) => {
+  let a = shape, b = frame[i], u = v;
+  if ((i === 3 || i === 4) && arched(a) !== arched(b)) {
+    [a, b, u] = v < 0.5 ? [a, blink(from)[i], 2 * v] : [blink(frame)[i], b, 2 * v - 1];
+  }
+  return a.map((value, k) => value + (b[k] - value) * u);
+});
+
 const pathData = (commands: string, values: number[]) => {
   let i = 0, path = "";
   for (const command of commands) {
@@ -80,7 +95,7 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
       if (!alive(mine)) return;
       began ||= now;
       const t = Math.min(1, (now - began) / ms), v = ease(t);
-      current = from.map((shape, i) => shape.map((value, k) => value + (frame[i][k] - value) * v));
+      current = between(from, frame, v);
       [x, y, r] = start.map((value, i) => value + (end[i] - value) * v);
       draw();
       if (t < 1) requestAnimationFrame(step);
@@ -142,6 +157,14 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
   });
   /** Still, then one small thing every 4 to 8 seconds, never the same twice in a row. */
   const idle = async () => {
+    // Asleep, he only breathes.
+    while (resting === "sleep") {
+      if (!visible()) await wait(1000);
+      else {
+        await to(POSES.sleep.moves[0][0], 1900);
+        await to("sleep", 2300);
+      }
+    }
     let last = "";
     for (;;) {
       await wait(resting === "around" ? 250 : 4000 + Math.random() * 4000);

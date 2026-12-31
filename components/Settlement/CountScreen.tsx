@@ -3,6 +3,7 @@
 import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { useRef, useState, type Ref } from "react";
 import AcePeek from "@/components/AcePeek";
+import ScrollList from "@/components/ScrollList";
 import GameLogPanel from "@/components/GameRoom/GameLog";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
@@ -42,7 +43,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const rebuyKeys = useRef(new Map<string, string>());
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
 
   const difference = countDifference(snapshot);
   const balanced = Math.abs(difference) < 0.005;
@@ -138,17 +139,19 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
-      <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
+      <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-(--ante-room) pb-[calc(var(--ante-room)/2)]">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
-          <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none lg:text-[2rem]">Count chips</h1>
+          <div className="min-w-0 flex-1 basis-48">
+            <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none lg:text-[2rem]">Count chips</h1>
+            <p className="text-gray-600">{isHost ? "What does everyone have left?" : "How much do you have left?"}</p>
+          </div>
           {isHost ? <Button variant="secondary" className="h-auto! min-h-11 py-1" loading={keepingPlaying} onClick={onKeepPlaying}>Keep playing</Button> : null}
         </div>
-        <p className="text-gray-600">{isHost ? "What does everyone have left?" : "How much do you have left?"}</p>
       </header>
 
-      <div ref={list} data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 lg:flex-[0_1_auto]">
+      <ScrollList ref={list} data-room-scroll className="relative min-h-0 flex-1 px-5 pb-4 lg:flex-[0_1_auto]">
         <CashOutEntry ref={entryRef} snapshot={snapshot} currentPlayerId={currentPlayerId} isHost={isHost} onSaveCashOut={onSaveCashOut} />
-        <div className="flex flex-wrap items-center gap-x-4 border-t border-(--ante-border)">
+        <div className="flex flex-wrap items-center gap-x-4">
           <div className="min-w-0 flex-1 basis-44">
             <RoomSectionBoundary key={game.id} gameId={game.id} name="Activity" onRetry={onRefresh}>
               <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Buy-ins wrong?" linked={cardOffers !== "log"} open={sheet === "log"}
@@ -166,7 +169,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
           <FundingNotes snapshot={snapshot} />
           {expiryNotice}
         </div>
-      </div>
+      </ScrollList>
 
       {mismatch ? null : (
         <div className="flex shrink-0 justify-end border-b border-(--ante-border) px-5">
@@ -208,17 +211,19 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
       {sheet === "rebuy" ? (
         <Sheet title="Who forgot a rebuy?" busy={busy} onClose={() => setSheet(null)}>
           <p className="mt-1 mb-3 text-gray-600">It’s added to the log, and the counts stay.</p>
+          <ScrollList className="[@media(min-height:30em)]:max-h-[52dvh]">
           <ul>
             {players.filter((player) => !player.left_at && !snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "locked")).map((player) => (
               <li key={player.id} className="border-t border-(--ante-border)">
                 <button type="button" disabled={busy} onClick={() => void addRebuy(player)}
-                  className="flex min-h-[62px] w-full flex-col justify-center py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
+                  className="flex min-h-(--ante-row) w-full flex-col justify-center py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
                   <span className="text-lg font-semibold"><bdi>{player.name}</bdi></span>
                   <span className="text-sm text-gray-600">in for {formatMoney(playerInvested(snapshot, player.id))}, has {formatMoney(getPlayerCashOut(snapshot, player.id)?.amount ?? 0)}</span>
                 </button>
               </li>
             ))}
           </ul>
+          </ScrollList>
         </Sheet>
       ) : null}
       {sheet === "split" ? (
@@ -226,14 +231,16 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
           <p className="mt-1 mb-3 text-gray-600">
             {tooMuch ? "It comes off the winners. Whoever won more gives up more." : "It goes back to the players who lost. Whoever lost more gets more."}
           </p>
+          <ScrollList className="[@media(min-height:30em)]:max-h-[40dvh]">
           <ul aria-label="Who gives up or gets how much">
             {shares.map((player) => (
-              <li key={player.playerId} className="flex justify-between gap-3 border-t border-(--ante-border) py-3">
+              <li key={player.playerId} className="flex min-h-(--ante-row) items-center justify-between gap-3 border-t border-(--ante-border) py-2">
                 <span className="min-w-0"><bdi>{player.name}</bdi></span>
                 <span className="font-semibold whitespace-nowrap tabular-nums">{player.change > 0 ? "+" : "−"}{formatMoney(Math.abs(player.change))}</span>
               </li>
             ))}
           </ul>
+          </ScrollList>
           <Button fullWidth className="mt-3 h-[54px]!" loading={busy} disabled={!shares.length} onClick={() => void splitIt()}>Split it</Button>
           <Button variant="ghost" fullWidth className="mt-1" disabled={busy} onClick={() => { setSheet(null); onChooseWho(); }}>Choose who instead</Button>
         </Sheet>

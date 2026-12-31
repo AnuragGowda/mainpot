@@ -142,10 +142,11 @@ for (const [profile, engine, options] of profiles) {
     for (const name of names) {
       await page.getByRole("button", { name: "On this device", exact: true }).click();
       await page.getByRole("button", { name: "Add player", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Add a player" });
-      await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("searchbox", { name: "Player name" }).fill(name);
       await dialog.getByRole("textbox", { name: "Opening buy-in" }).fill("20");
-      await dialog.getByRole("button", { name: "Add player", exact: true }).click();
+      await dialog.getByRole("button", { name: `Add “${name}”`, exact: true }).click();
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
       await expect(dialog).toHaveCount(0);
     }
     await expect(table.getByRole("listitem")).toHaveCount(9);

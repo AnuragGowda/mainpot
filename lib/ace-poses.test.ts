@@ -6,12 +6,13 @@ const shape = (frame: number[][]) => frame.map((values) => values.length);
 
 describe("Ace's poses", () => {
   // He moves from one drawing to another number by number, so all must be built alike.
-  it.each(Object.entries(POSES))("%s can be reached from the standing drawing", (_, pose) => {
+  it.each(Object.entries(POSES))("%s can be reached from the standing drawing", (name, pose) => {
     for (const frame of [pose.rest, ...pose.moves.flat()]) {
       expect(shape(frame)).toEqual(shape(DRAWINGS.neutral));
       expect(frame.flat().every(Number.isFinite)).toBe(true);
     }
-    expect(pose.moves.length).toBeGreaterThanOrEqual(2);
+    // Asleep, breathing is all he does.
+    expect(pose.moves.length).toBeGreaterThanOrEqual(name === "sleep" ? 1 : 2);
   });
 
   // The outline, the first shape, holds the feet: none of it may pass the line he stands on.

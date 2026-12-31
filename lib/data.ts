@@ -47,6 +47,8 @@ interface GameSubscriptionOptions {
 }
 
 /** True when Supabase env vars are missing and the app runs on localStorage. */
+const EARLIER_GAMES = 20;
+
 export function usingLocalStorage(): boolean {
   return !isSupabaseConfigured;
 }
@@ -2339,6 +2341,39 @@ export async function getGame(code: string): Promise<Game | null> {
 export async function openGame(code: string): Promise<Game | null> {
   if (!usingLocalStorage()) await startSession();
   return getGame(code);
+}
+
+/** Names from the earlier games this caller hosted, newest first, to seat them again. */
+export async function getEarlierNames(gameId: string): Promise<string[]> {
+  let names: string[];
+  if (usingLocalStorage()) {
+    const store = loadStore();
+    const me = getSessionId();
+    const hosted = new Set(store.players.filter((player) => player.is_host && player.session_id === me).map((player) => player.game_id));
+    names = store.games
+      .filter((game) => game.id !== gameId && hosted.has(game.id))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, EARLIER_GAMES)
+      .flatMap((game) => store.players.filter((player) => player.game_id === game.id && player.session_id !== me))
+      .map((player) => player.name);
+  } else {
+    const { client, userId } = await ensureSupabaseReady();
+    const { data, error } = await client
+      .from("games")
+      .select("players!players_game_id_fkey(name, user_id)")
+      .eq("host_user_id", userId)
+      .neq("id", gameId)
+      .order("created_at", { ascending: false })
+      .limit(EARLIER_GAMES);
+    if (error) throw readable(error);
+    names = (data as Array<{ players: Array<{ name: string; user_id: string | null }> }>)
+      .flatMap((game) => game.players.filter((player) => player.user_id !== userId))
+      .map((player) => player.name);
+  }
+  // One of each, as the lobby tells names apart.
+  const seen = new Map<string, string>();
+  for (const name of names) if (!seen.has(lobbyNameKey(name))) seen.set(lobbyNameKey(name), name.trim());
+  return [...seen.values()];
 }
 
 /** Adds a seat and its optional opening buy-in atomically, without signing in as that player. */

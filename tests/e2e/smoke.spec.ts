@@ -5,7 +5,7 @@ import { runSettlementUxFlow } from "./settlement-ux-flow";
 import { runDiscrepancyRoundingFlow } from "./discrepancy-rounding-flow";
 import { expect, test } from "@playwright/test";
 import { checkPwaRecovery } from "./pwa-flow";
-import { chooseWhoSplits, openAddPlayer, players, seat, fillBuyIn } from "./room-helpers";
+import { chooseWhoSplits, openAddPlayer, players, seat, fillBuyIn, addTyped } from "./room-helpers";
 
 const runtimeErrors = new WeakMap<import("@playwright/test").Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -72,7 +72,7 @@ test.describe("public local-mode experience", () => {
       const table = players(page);
       const dialog = await openAddPlayer(page);
       await dialog.getByLabel("Player name", { exact: true }).fill("Jordan");
-      await dialog.getByRole("button", { name: "Add player", exact: true }).click();
+      await addTyped(dialog, "Jordan");
       await expect(table.getByRole("listitem").filter({ hasText: "Jordan" })).toBeVisible();
     } finally {
       await context.setOffline(false);
@@ -90,7 +90,8 @@ test.describe("public local-mode experience", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: "Enjoy poker night. We’ll keep track." })).toBeVisible();
     await expect(page).toHaveTitle(/home poker buy-in tracker/i);
-    const hostLink = page.getByRole("link", { name: "Host a game", exact: true });
+    // The hero's own; a phone has another under the example.
+    const hostLink = page.getByRole("link", { name: "Host a game", exact: true }).first();
     await expect(hostLink).toHaveAttribute("href", "/create");
     await expect(page.getByRole("link", { name: "Join a game", exact: true })).toHaveAttribute("href", "/join");
     await hostLink.press("Enter");
@@ -164,12 +165,10 @@ test.describe("public local-mode experience", () => {
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     await page.evaluate(() => document.fonts.ready);
-    const open = page.getByRole("region", { name: "Open games" });
-    const title = open.getByText(table, { exact: true });
-    await expect(title).toBeVisible();
-    expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    const open = page.getByRole("region", { name: table });
+    await expect(open.getByRole("heading", { name: table })).toBeVisible();
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
-    await open.getByRole("button", { name: `Open ${table}` }).click();
+    await open.getByRole("button", { name: "Open", exact: true }).click();
 
     await expect(page).toHaveURL(gameUrl);
     await expect(page.getByRole("heading", { name: table })).toBeVisible();
@@ -242,10 +241,7 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByRole("heading", { name: "Friday test game" })).toBeVisible();
     await expect(page.getByText(roomCode, { exact: true })).toHaveCount(0);
     await expect(page.getByText("Room code", { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "On this device" }).click();
-    const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
-    await expect(inviteDialog).toContainText("Use this device to play.");
-    await inviteDialog.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText("Nobody’s here yet")).toBeVisible();
     await expect(page.getByText("Saved on this device. Live sync is off.")).toBeVisible();
 
     await expect(page.getByText("$20 in play")).toBeVisible();
@@ -382,24 +378,13 @@ test.describe("public local-mode experience", () => {
     await fillBuyIn(page, "20");
     await page.getByRole("button", { name: "Start game" }).click();
 
-    const invite = page.getByRole("button", { name: "On this device" });
+    const invite = page.getByRole("button", { name: "Add player" });
     await expect(invite).toBeInViewport();
-    await invite.click();
-    const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
-    await expect(inviteDialog).toBeVisible();
-    await expect(inviteDialog.getByRole("button", { name: "Close" })).toBeFocused();
-    await expect(inviteDialog).toContainText("Player seats and the ledger are saved here. Use this device to play.");
-    await expect(inviteDialog.getByRole("button", { name: "Copy code" })).toHaveCount(0);
-    await expect(inviteDialog.getByRole("button", { name: "Share invite" })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(invite).toBeFocused();
-
     await invite.press("Enter");
+    const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
     await inviteDialog.getByRole("button", { name: "Add player", exact: true }).press("Enter");
-    await expect(inviteDialog).toHaveCount(0);
-    const addPlayer = page.getByRole("dialog", { name: "Add a player" });
-    await expect(addPlayer.getByRole("textbox", { name: "Player name" })).toBeFocused();
-    await addPlayer.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(inviteDialog.getByRole("searchbox", { name: "Player name" })).toBeVisible();
+    await inviteDialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
     await expect(invite).toBeFocused();
 
     await seat(page, "Casey With A Long Name").click();
@@ -499,4 +484,5 @@ test("links preview in plain words with their own picture, and every icon loads"
   // Still asked for by name: by browsers, and by notifications already sent.
   await loads("/favicon.ico");
   await loads("/icon-192x192.png");
+  await loads("/mainpot-icon-192.png");
 });

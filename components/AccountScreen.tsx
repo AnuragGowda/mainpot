@@ -18,7 +18,7 @@ export default function AccountScreen({ title, back, backLabel, action, wide = f
   children: ReactNode;
 }) {
   return (
-    <main id="main-content" tabIndex={-1} className={`mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] wrap-anywhere focus:outline-none ${wide ? "lg:max-w-[1120px]" : "lg:max-w-[32rem]"}`}>
+    <main id="main-content" tabIndex={-1} className={`mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] wrap-anywhere focus:outline-none ${wide ? "lg:max-w-[1120px]" : "lg:max-w-[32rem]"}`}>
       <PageHeader title={title ?? "\u00a0"} back={back} backLabel={backLabel} action={action} />
       {/* As far below the header as on the home page. */}
       <div className="flex flex-1 flex-col lg:pt-[calc(7vh-0.5rem)]">

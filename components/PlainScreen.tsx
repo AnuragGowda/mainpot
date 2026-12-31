@@ -1,24 +1,29 @@
-import type { ReactNode } from "react";
-import AceScene from "./AceScene";
+import type { ComponentProps, ReactNode } from "react";
+import Ace from "./Ace";
 import PublicHeading from "./PublicHeading";
 import SiteNav from "./SiteNav";
 import styles from "./public-paper.module.css";
 
 /** A page with one thing to say and what to do about it: not found, closed, failed to load. */
-export default function PlainScreen({ title, actions, children }: {
+export default function PlainScreen({ title, pose, actions, children }: {
   title: string;
+  /** Ace's mood. */
+  pose: ComponentProps<typeof Ace>["pose"];
   /** Buttons or links wearing `styles.primary` or `styles.secondary`. */
   actions: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${styles.quiet}`}>
       <SiteNav />
-      <main id="main-content" tabIndex={-1} className={styles.article}>
+      {/* In the middle, as while waiting for the host. */}
+      <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-col items-center justify-center px-5 pt-6 pb-24 text-center">
+        <div className="mb-5 flex w-full justify-center border-b border-(--ante-border)">
+          <Ace pose={pose} className="h-[150px] w-[131px] shrink-0" />
+        </div>
         <PublicHeading title={title}>{children}</PublicHeading>
-        <div className={styles.actions}>{actions}</div>
+        <div className={`${styles.actions} justify-center`}>{actions}</div>
       </main>
-      <AceScene pose="neutral" />
     </div>
   );
 }

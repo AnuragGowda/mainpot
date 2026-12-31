@@ -1,4 +1,4 @@
-import { allPayments, fillBuyIn, openAddPlayer, players, title } from "./room-helpers";
+import { allPayments, fillBuyIn, openAddPlayer, players, title, addTyped } from "./room-helpers";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
 import { createDeviceContext } from "./device-context";
@@ -68,21 +68,21 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await host.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(host.getByRole("button", { name: "End game", exact: true })).toBeVisible();
     const gameUrl = host.url();
-    // A game of one is not kept in Last games or Past games.
+    // A game of one is not kept in Past games.
     const add = await openAddPlayer(host);
-    await add.getByRole("textbox", { name: "Player name" }).fill("Jordan");
-    await add.getByRole("button", { name: "Add player", exact: true }).click();
+    await add.getByRole("searchbox", { name: "Player name" }).fill("Jordan");
+    await addTyped(add, "Jordan");
     await expect(players(host).getByRole("listitem").filter({ hasText: "Jordan" })).toHaveCount(1);
     diagnostics.setPhase("second browser sign-in");
     await resumed.goto("/signin");
     await signInByCode(resumed, email, messages);
     await expect(resumed).toHaveURL(/dashboard/);
     await resumed.goto("/");
-    const unfinished = resumed.getByRole("region", { name: "Open games" });
+    const unfinished = resumed.getByRole("region", { name: "Recovery regression" });
     await expect(unfinished).toContainText("Recovery regression");
     expect(await resumed.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(resumed.viewportSize()!.width);
     await resumed.screenshot({ path: `docs/audits/2026-09-26/evidence/dashboard-resume-${resumed.viewportSize()!.width}.png`, fullPage: true });
-    await unfinished.getByRole("button", { name: "Open Recovery regression", exact: true }).click();
+    await unfinished.getByRole("button", { name: "Open", exact: true }).click();
     await expect(resumed).toHaveURL(gameUrl);
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toBeVisible();
     await expect(resumed.locator("#join-prompt-name")).toHaveCount(0);
@@ -101,7 +101,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await expect(title(resumed)).toHaveText("Even");
     await expect(allPayments(resumed)).toHaveCount(0);
     await resumed.goto("/");
-    await expect(resumed.getByRole("heading", { name: "Last games" })).toBeVisible();
+    await expect(resumed.getByRole("region", { name: "Host a game" })).toBeVisible();
     await expect(resumed.getByRole("region", { name: "Open games" })).toHaveCount(0);
     await resumed.goto("/dashboard");
     // An optional endpoint failure must not hide history or the user's profile.
@@ -184,7 +184,7 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await expect(friend.getByRole("button", { name: "Accept", exact: true })).toBeVisible();
     await captureCopyAudit(friend, "friends-incoming-request");
     await friend.getByRole("button", { name: "Accept", exact: true }).click();
-    await expect(friend.getByRole("list", { name: "Leaderboard" })).toContainText(names[0]);
+    await expect(friend.getByRole("region", { name: "Friends" }).getByRole("link", { name: /of 2$/ })).toBeVisible();
     await host.goto("/create");
     await host.locator("#create-name").fill(names[0]);
     await host.locator("#create-game-name").fill("Invited game regression");
@@ -196,16 +196,17 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
       await friendsGate;
       await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ message: "Injected friend-list failure" }) });
     });
-    await host.getByRole("button", { name: "Invite", exact: true }).click();
+    await host.getByRole("button", { name: "Invite friends" }).click();
     const inviteDialog = host.getByRole("dialog");
     try {
-      await expect(inviteDialog.getByRole("status").filter({ hasText: "Loading saved friends" })).toBeVisible();
+      await inviteDialog.getByRole("button", { name: "Invite friends" }).click();
+      await expect(inviteDialog.getByRole("status").filter({ hasText: "Loading friends" })).toBeVisible();
       await expect(inviteDialog.getByText("Add friends", { exact: true })).toHaveCount(0);
     } finally { releaseFriends(); }
-    await expect(inviteDialog.getByRole("alert")).toContainText("Saved friends could not load.");
+    await expect(inviteDialog.getByRole("alert")).toContainText("Friends could not load.");
     await host.unroute("**/rest/v1/friendships**");
     await inviteDialog.getByRole("button", { name: "Retry friends", exact: true }).click();
-    await inviteDialog.getByRole("button", { name: /^Invite / }).click();
+    await inviteDialog.getByRole("button", { name: /^Invite (?!friends)/ }).click();
     await expect(inviteDialog.getByRole("button", { name: /^Invited / })).toBeVisible();
     await friend.goto("/dashboard");
     const invitation = friend.getByRole("region", { name: "Game invitations" });

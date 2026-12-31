@@ -5,14 +5,13 @@ import type { FormEvent, ReactNode } from "react";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import Input from "@/components/ui/Input";
-import { addBuyIn, addHostPlayer, undoEarlyCashOut } from "@/lib/data";
+import { addBuyIn, undoEarlyCashOut } from "@/lib/data";
 import { settlementPaymentKey } from "@/lib/payments";
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import { copyText } from "@/lib/clipboard";
 import { mintHostManagedSeatClaim, seatClaimUrl } from "@/lib/seat-claim";
 import { formatMoney, hostOwes, round2 } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
-import { PLAYER_NAME_MAX_LENGTH } from "@/lib/name-validation";
 import { randomUUID } from "@/lib/session";
 import { calculateEarlyCashOutNet, getEarlyCashOutCarry, getEarlyCashOutTransfer, laterLeaver } from "@/lib/settlement";
 import RoomAmountInput, { moveAmountCaret } from "./RoomAmountInput";
@@ -44,41 +43,6 @@ function FormSheet({ title, description, busy, error, submitLabel, blocked, onSu
       {footer}
     </Sheet>
   );
-}
-
-export function AddPlayerSheet({ snapshot, onSaved, onClose }: { snapshot: GameSnapshot; onSaved: () => Promise<void>; onClose: () => void }) {
-  const [name, setName] = useState("");
-  const [amount, setAmount] = useState(String(snapshot.game.buy_in_amount));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const request = useRef<{ signature: string; key: string } | null>(null);
-  const inFlight = useRef(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (inFlight.current) return;
-    if (!amount.trim()) { setError("Enter an opening buy-in, or 0 to add it later."); return; }
-    const amountError = validateCurrencyAmount(amount);
-    if (amountError) { setError(amountError); return; }
-    inFlight.current = true;
-    setBusy(true);
-    setError("");
-    const signature = JSON.stringify([name.trim(), round2(Number(amount))]);
-    if (request.current?.signature !== signature) request.current = { signature, key: randomUUID() };
-    try {
-      await addHostPlayer(snapshot.game.id, name, Number(amount), request.current.key);
-      // A refresh failure must not offer to submit an already-committed player again.
-      onClose();
-      await onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add the player. Try again.");
-    } finally { inFlight.current = false; setBusy(false); }
-  }
-  return <FormSheet title="Add a player" description="You’ll keep track for them. No phone needed."
-    busy={busy} error={error} submitLabel="Add player" onSubmit={submit} onClose={onClose}>
-    <Input label="Player name" data-autofocus value={name} onChange={(event) => setName(event.target.value)} maxLength={PLAYER_NAME_MAX_LENGTH} autoComplete="off" disabled={busy} />
-    <RoomAmountInput label="Opening buy-in" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} disabled={busy} />
-    <p className="text-sm text-gray-600">Not bought in yet? Put 0.</p>
-  </FormSheet>;
 }
 
 export function ReturnToTableButton({ snapshot, player, onSaved }: { snapshot: GameSnapshot; player: Player; onSaved: () => Promise<void> }) {

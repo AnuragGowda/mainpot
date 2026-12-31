@@ -33,8 +33,8 @@ function payloadFor(delivery: PushDelivery) {
       : { title: "Settlement is ready", body: `${delivery.game_name}’s final payments are ready to review.` };
   return {
     ...content,
-    icon: "/mainpot-icon-192.png",
-    badge: "/mainpot-icon-192.png",
+    icon: "/mainpot-ace-192.png",
+    badge: "/mainpot-ace-badge.png",
     tag: `mainpot-${delivery.game_id}-${delivery.event_type}`,
     url: `/game/${delivery.game_code}`,
   };

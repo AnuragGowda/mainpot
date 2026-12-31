@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
-import { fillBuyIn, openAddPlayer, players } from "./room-helpers";
+import { fillBuyIn, openAddPlayer, players, addTyped } from "./room-helpers";
 
 /** Check the review decision and partial, complete, reopened payment states. */
 export async function runSettlementUxFlow(page: Page) {
@@ -12,10 +12,9 @@ export async function runSettlementUxFlow(page: Page) {
   await expect(page.getByRole("heading", { name: "Settlement review test" })).toBeVisible();
   for (const name of ["Jordan", "Taylor"]) {
     const dialog = await openAddPlayer(page);
-    await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
-    await dialog.getByRole("button", { name: "Add player", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    // The sheet closes before the refreshed roster arrives.
+    await dialog.getByRole("searchbox", { name: "Player name" }).fill(name);
+    await addTyped(dialog, name);
+    // The row says Added before the refreshed roster arrives.
     await expect(players(page).getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
   }
   await page.getByRole("button", { name: "End game", exact: true }).click();

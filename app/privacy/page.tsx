@@ -39,7 +39,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Who can see it">
         <p>Anyone with a game’s code or invite link can open it and see the names, amounts and history. Share it only with people you trust.</p>
-        <p>Members who search for you see only your name and username. Friends, people you have a friend request with and people in your games can also see your picture and bio.</p>
+        <p>Members who search for you see only your name and username. Friends, people you have a friend request with and people in your games can also see your picture and bio. Friends you have accepted also see your results: the date and what you won or lost, not the game or who you played with.</p>
       </LegalSection>
 
       <LegalSection title="Companies that help run Mainpot">

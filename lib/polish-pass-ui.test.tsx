@@ -179,8 +179,8 @@ describe("Polish pass UI contracts", () => {
 
     expect(html).toContain("You get $50");
     expect(html).toContain("You also owe Jordan $15");
-    // The button stays the payment to make.
-    expect(html).toContain("I paid Jordan $15");
+    // The button is the first row of the list: what comes in.
+    expect(html).toContain("I got $50 from Alex");
   });
 
   const finished = () => renderToStaticMarkup(<FinishedScreen snapshot={buildSnapshot("ended")} />);

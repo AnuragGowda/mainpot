@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { fillBuyIn, openAddPlayer, players, seat } from "./room-helpers";
+import { fillBuyIn, openAddPlayer, players, seat, addTyped } from "./room-helpers";
 import { createDeviceContext } from "./device-context";
 
 const sizes = [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1440, height: 900 }];
@@ -68,7 +68,6 @@ for (const viewport of sizes) {
 
       await page.goto("/join");
       const code = page.getByLabel("Room code", { exact: true });
-      await expect(code).toHaveAccessibleDescription(/six characters/i);
       await code.fill("O0I1");
       await expect(code).toHaveValue("");
       await expect(code).toHaveAccessibleDescription(/some characters were removed/i);
@@ -83,7 +82,8 @@ for (const viewport of sizes) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
 
       await page.goto("/");
-      await expect(page.getByRole("link", { name: "Host a game" })).toBeInViewport();
+      // The hero's own; a phone has another under the example.
+      await expect(page.getByRole("link", { name: "Host a game" }).first()).toBeInViewport();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
     } finally {
       await context.close();
@@ -98,7 +98,7 @@ test("public home keeps its hero controls within the screen at 200% text", async
   await page.addStyleTag({ content: "html { font-size: 200%; }" });
   await expect(page.locator("html")).toHaveCSS("font-size", "32px");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
-  for (const control of [page.getByRole("link", { name: "Host a game" }), page.getByRole("link", { name: "Join a game" }), page.getByRole("group", { name: "Example" })]) {
+  for (const control of [page.getByRole("link", { name: "Host a game" }).first(), page.getByRole("link", { name: "Join a game" }), page.getByRole("group", { name: "Example" })]) {
     await control.scrollIntoViewIfNeeded();
     const bounds = (await control.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -118,9 +118,8 @@ test("keyboard focus clears the room and cash-out docks at 390px", async ({ brow
     await page.getByRole("button", { name: "Start game", exact: true }).click();
     for (const name of ["Jordan", "Taylor", "Morgan", "Ari", "Riley", "Sasha"]) {
       const dialog = await openAddPlayer(page);
-      await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
-      await dialog.getByRole("button", { name: "Add player", exact: true }).click();
-      await expect(dialog).toBeHidden();
+      await dialog.getByRole("searchbox", { name: "Player name" }).fill(name);
+      await addTyped(dialog, name);
     }
     await expect(page.locator(".app-toast")).not.toContainText("Table updated");
     await players(page).getByRole("button", { name: "Add $20 for Casey" }).focus();

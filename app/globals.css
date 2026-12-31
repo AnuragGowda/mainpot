@@ -25,6 +25,7 @@
   --ante-ink: var(--color-gray-950);
   --ante-muted: var(--color-gray-600);
   --ante-border: #ebe6e9;
+  --ante-rule: #a79fae;
   --ante-brand: #5a2a6b;
   --ante-brand-hover: #47215a;
   --ante-brand-tint: #f6f3f7;
@@ -204,6 +205,18 @@ body {
   }
 }
 
+/* Rows and the room round titles grow with the screen's height, never with how many rows there are. */
+:root {
+  --ante-row: 62px;
+  --ante-room: 1rem;
+}
+@media (min-height: 750px) {
+  :root {
+    --ante-row: 70px;
+    --ante-room: 1.5rem;
+  }
+}
+
 /* The card character (components/Ace.tsx). */
 .ace {
   --ace-body: #d9b8e8;
@@ -214,6 +227,17 @@ body {
 /* It hides while someone types, except as the host of the signed-in home. */
 :root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace:not(.ace-host) {
   visibility: hidden;
+}
+/* A table of people or payments: a darker line starts it and thin ones part its rows, with none after the last.
+   `ante-rows` is one that starts right under an `ante-floor`. */
+.ante-table {
+  border-top: 1px solid var(--ante-rule);
+}
+.ante-floor {
+  border-bottom: 1px solid var(--ante-rule);
+}
+:is(.ante-table, .ante-rows) > * + :not([aria-hidden]) {
+  border-top: 1px solid var(--ante-border);
 }
 /* The places he turns up in (components/AcePeek.tsx). Each has its own room, so he covers nothing. */
 .ace-spot {
@@ -265,6 +289,12 @@ body {
   bottom: 14px;
   width: 96px;
 }
+/* A third bigger on a tall phone. */
+@media (min-height: 750px) {
+  .ace-scene .ace {
+    width: min(8rem, (100cqh - 22px) * 0.87);
+  }
+}
 /* A wide screen has room for more of him, by the right edge of the form column. Never taller than the room there is. */
 @media (min-width: 1280px) {
   .ace-scene .ace {
@@ -278,48 +308,20 @@ body {
     visibility: hidden;
   }
 }
-/* The circles behind Ace on the signed-in home, each going round its own slow path. */
-.home-circles i {
-  position: absolute;
-  border-radius: 50%;
-  background: var(--color-gray-200);
-  width: 11rem;
-  height: 11rem;
-  top: -4.5rem;
-  right: -2.5rem;
-  transform-origin: 38% 62%;
-}
-.home-circles i:nth-child(2) {
-  width: 7rem;
-  height: 7rem;
-  top: auto;
-  right: 5.5rem;
-  bottom: -3rem;
-  transform-origin: 66% 34%;
-}
-.home-circles i:nth-child(3) {
-  width: 3.5rem;
-  height: 3.5rem;
-  top: auto;
-  right: 0.75rem;
-  bottom: 1.25rem;
-  background: var(--ante-canvas);
-  transform-origin: -30% 50%;
-}
+/* An open game found after Home is drawn opens its own room, so the panels below move smoothly. */
 @media (prefers-reduced-motion: no-preference) {
-  .home-circles i {
-    animation: home-circle 34s linear infinite;
+  .home-open-late {
+    display: grid;
+    animation: home-open 0.3s ease both;
   }
-  .home-circles i:nth-child(2) {
-    animation-duration: 26s;
-    animation-direction: reverse;
-  }
-  .home-circles i:nth-child(3) {
-    animation-duration: 18s;
+  .home-open-late > * {
+    min-height: 0;
+    overflow: hidden;
   }
 }
-@keyframes home-circle {
-  to { rotate: 1turn; }
+@keyframes home-open {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; }
 }
 
 /* A loading screen stays empty for half a second, so a quick load never flashes him. */
@@ -336,7 +338,7 @@ body {
   :has(> [data-room-scroll]) {
     overflow-y: auto;
     & > * { flex-shrink: 0; max-height: none; }
-    & > [data-room-scroll] { flex-basis: auto; overflow: visible; }
+    & > [data-room-scroll] { flex-basis: auto; overflow: visible; container-type: normal; }
   }
 }
 
