@@ -413,6 +413,6 @@ test("unreadable history takes down only the log, not the table", async ({ page 
   await page.reload();
   await expect(page.getByRole("alert", { name: "Activity unavailable" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry activity" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add $40 for Casey" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Add $20 for Casey" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
 });
