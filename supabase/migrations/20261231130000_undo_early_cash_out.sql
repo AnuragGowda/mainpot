@@ -1,6 +1,127 @@
 begin;
 
--- The host can take back a confirmed early leave. Nothing the running app calls changes.
+-- The host can take back a confirmed early leave.
+
+-- Approval, as before but for one line: it takes the game before any seat, the
+-- order Start settlement, buy-ins, removals and the undo below already use.
+-- approve_reviewed_early_cash_out calls it and needs no change.
+create or replace function public.approve_early_cash_out(
+  input_early_cash_out_id uuid
+) returns public.early_cash_outs
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  requested public.early_cash_outs%rowtype;
+  departing public.players%rowtype;
+  bank public.players%rowtype;
+  invested numeric(10,2);
+  funding numeric(10,2);
+  prior_carry numeric(10,2);
+  final_net numeric(10,2);
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+
+  select * into requested from public.early_cash_outs
+  where id = input_early_cash_out_id for update;
+  if not found then raise exception 'Early cash-out request not found'; end if;
+  if requested.status <> 'requested' then raise exception 'This early cash-out is no longer pending'; end if;
+  if not public.game_has_status(requested.game_id, 'active') then
+    raise exception 'Early cash-out is only available while the table is active';
+  end if;
+  if not public.is_game_host(requested.game_id) then
+    raise exception 'Only the host can approve an early cash-out';
+  end if;
+
+  perform 1 from public.games where id = requested.game_id for update;
+
+  select * into departing from public.players
+  where id = requested.player_id and game_id = requested.game_id
+  for update;
+  if not found or departing.left_at is not null then
+    raise exception 'This player has already left the table';
+  end if;
+  if departing.is_host then raise exception 'Transfer the host role before cashing out early'; end if;
+
+  select * into bank from public.players
+  where game_id = requested.game_id and is_host and left_at is null
+  for update;
+  if not found then raise exception 'The table needs an active host'; end if;
+
+  if exists (
+    select 1 from public.buy_ins
+    where game_id = requested.game_id
+      and not verified
+      and (player_id = departing.id or fronted_by_player_id = departing.id)
+  ) then
+    raise exception 'Resolve every pending buy-in involving this player first';
+  end if;
+
+  if exists (
+    select 1 from public.cash_outs
+    where game_id = requested.game_id and player_id = departing.id
+  ) then
+    raise exception 'This player already has a cash-out';
+  end if;
+
+  select coalesce(sum(amount), 0) into invested
+  from public.buy_ins
+  where game_id = requested.game_id and player_id = departing.id and verified;
+
+  select coalesce(sum(
+    case
+      when fronted_by_player_id = departing.id then amount
+      when player_id = departing.id and fronted_by_player_id is not null then -amount
+      else 0
+    end
+  ), 0) into funding
+  from public.buy_ins
+  where game_id = requested.game_id and verified
+    and (player_id = departing.id or fronted_by_player_id = departing.id);
+
+  select coalesce(sum(net_amount), 0) into prior_carry
+  from public.early_cash_outs
+  where game_id = requested.game_id and bank_player_id = departing.id and status = 'locked';
+
+  final_net := round(requested.cash_out_amount - invested + funding + prior_carry, 2);
+
+  insert into public.cash_outs(game_id, player_id, amount)
+  values (requested.game_id, departing.id, requested.cash_out_amount);
+
+  update public.early_cash_outs set
+    bank_player_id = bank.id,
+    verified_buy_in_amount = invested,
+    funding_adjustment = funding + prior_carry,
+    net_amount = final_net,
+    status = 'locked',
+    locked_at = now(),
+    cancelled_at = null,
+    updated_at = now()
+  where id = requested.id returning * into requested;
+
+  update public.players set left_at = requested.locked_at where id = departing.id;
+
+  insert into public.game_events (
+    game_id, event_type, actor_player_id, subject_player_id, amount, metadata
+  ) values (
+    requested.game_id, 'early_cash_out_locked', bank.id, departing.id,
+    requested.cash_out_amount,
+    jsonb_build_object(
+      'player_name', departing.name,
+      'bank_player_name', bank.name,
+      'net_amount', final_net
+    )
+  );
+  insert into public.game_events (
+    game_id, event_type, actor_player_id, subject_player_id, metadata
+  ) values (
+    requested.game_id, 'player_left', departing.id, departing.id,
+    jsonb_build_object('player_name', departing.name, 'cash_out_locked', true)
+  );
+  return requested;
+end;
+$$;
 
 -- The one change to an existing trigger function. It refuses every cash-out
 -- delete while the game is active, so it needs to let through the one the
@@ -71,7 +192,7 @@ begin
 end;
 $$;
 
-create function mainpot_private.undo_early_cash_out(input_early_cash_out_id uuid)
+create function mainpot_private.undo_early_cash_out(input_early_cash_out_id uuid, input_expected_updated_at timestamptz)
 returns void
 language plpgsql
 security definer
@@ -88,15 +209,18 @@ begin
     raise exception 'Only the host can bring this player back.';
   end if;
 
-  -- An approval holds the host's seat before it takes the game, so wait for it
-  -- here, not while holding the game that it needs.
-  perform 1 from public.players
-  where game_id = undone.game_id and is_host and left_at is null
-  for key share;
   select * into found_game from public.games where id = undone.game_id for update;
-  select * into undone from public.early_cash_outs where id = input_early_cash_out_id for update;
+  -- Read again, and not locked: an exit's status only changes under the game
+  -- lock, and an approval locks its row before it asks for the game.
+  select * into undone from public.early_cash_outs where id = input_early_cash_out_id;
 
+  -- Already taken back, so a retry after a lost reply is safe.
+  if undone.status = 'cancelled' then return; end if;
   if undone.status <> 'locked' then raise exception 'This player has not left early.'; end if;
+  -- The row is used again if they leave again.
+  if undone.updated_at is distinct from input_expected_updated_at then
+    raise exception 'This cash-out changed. Check it and try again.';
+  end if;
   if found_game.status <> 'active' or found_game.expires_at <= now() then
     raise exception 'Players can only return while the table is active.';
   end if;
@@ -128,24 +252,29 @@ begin
   perform set_config('mainpot.undo_leave', undone.player_id::text, true);
   delete from public.cash_outs where game_id = undone.game_id and player_id = undone.player_id;
   perform set_config('mainpot.undo_leave', '', true);
+  insert into public.game_events (game_id, event_type, actor_player_id, subject_player_id, amount, metadata)
+  select undone.game_id, 'early_cash_out_cancelled', host.id, undone.player_id, undone.cash_out_amount,
+    jsonb_build_object('player_name', departed.name)
+  from public.players as host, public.players as departed
+  where host.game_id = undone.game_id and host.is_host and host.left_at is null and departed.id = undone.player_id;
   -- Checks the host again and that there is room, and logs the return. A
   -- refusal there rolls back everything above.
   perform mainpot_private.restore_player_to_table(undone.game_id, undone.player_id);
 end;
 $$;
-revoke all on function mainpot_private.undo_early_cash_out(uuid) from public;
-grant execute on function mainpot_private.undo_early_cash_out(uuid) to authenticated;
+revoke all on function mainpot_private.undo_early_cash_out(uuid, timestamptz) from public;
+grant execute on function mainpot_private.undo_early_cash_out(uuid, timestamptz) to authenticated;
 
-create function public.undo_early_cash_out(input_early_cash_out_id uuid)
+create function public.undo_early_cash_out(input_early_cash_out_id uuid, input_expected_updated_at timestamptz)
 returns void
 language sql
 security invoker
 set search_path = ''
 as $$
-  select mainpot_private.undo_early_cash_out(input_early_cash_out_id);
+  select mainpot_private.undo_early_cash_out(input_early_cash_out_id, input_expected_updated_at);
 $$;
-revoke all on function public.undo_early_cash_out(uuid) from public, anon;
-grant execute on function public.undo_early_cash_out(uuid) to authenticated;
+revoke all on function public.undo_early_cash_out(uuid, timestamptz) from public, anon;
+grant execute on function public.undo_early_cash_out(uuid, timestamptz) to authenticated;
 
 -- A tick already on its way reads the exit before the undo commits, and would
 -- land on a payment that no longer exists. Game first, as above.

@@ -62,31 +62,38 @@ describe("taking back an early leave on this device", () => {
     const { gameId, alexId } = await table();
     const before = (await getGameSnapshot(gameId)).buyIns;
     const exit = await leave(gameId, alexId, 35);
-    await undoEarlyCashOut(exit.id);
+    await undoEarlyCashOut(exit.id, exit.updated_at);
 
     expect(await seat(gameId, alexId)).toEqual({ left: false, status: "cancelled", cashOuts: 0 });
     const snapshot = await getGameSnapshot(gameId);
     expect(snapshot.buyIns).toEqual(before);
     expect(buildGameLog(snapshot).map((entry) => entry.text)).toContain("Alex returned to the table");
-    await expect(undoEarlyCashOut(exit.id)).rejects.toThrow("has not left early");
+    const log = buildGameLog(await getGameSnapshot(gameId)).map((entry) => entry.text);
+    expect(log).toContain("Sam cancelled Alex’s early cash-out");
+    // A retry after a lost reply.
+    await undoEarlyCashOut(exit.id, exit.updated_at);
+    expect((await getGameSnapshot(gameId)).events).toEqual(snapshot.events);
 
+    vi.setSystemTime(Date.now() + 1000);
     await leave(gameId, alexId, 10);
+    await expect(undoEarlyCashOut(exit.id, exit.updated_at)).rejects.toThrow("This cash-out changed");
     expect(await seat(gameId, alexId)).toEqual({ left: true, status: "locked", cashOuts: 1 });
+    vi.useRealTimers();
   });
 
   it("is for the host, and waits for the payment to be unticked", async () => {
     const { gameId, alexId, hostSession } = await table();
     const exit = await leave(gameId, alexId, 35);
     as("alex-phone");
-    await expect(undoEarlyCashOut(exit.id)).rejects.toThrow("Only the host");
+    await expect(undoEarlyCashOut(exit.id, exit.updated_at)).rejects.toThrow("Only the host");
     as(hostSession);
 
     const transfer = getEarlyCashOutTransfer(exit, (await getGameSnapshot(gameId)).players)!;
     await setEarlyCashOutPaymentStatus(exit, transfer, true);
-    await expect(undoEarlyCashOut(exit.id)).rejects.toThrow("Untick the payment first.");
+    await expect(undoEarlyCashOut(exit.id, exit.updated_at)).rejects.toThrow("Untick the payment first.");
     expect(await seat(gameId, alexId)).toEqual({ left: true, status: "locked", cashOuts: 1 });
     await setEarlyCashOutPaymentStatus(exit, transfer, false);
-    await undoEarlyCashOut(exit.id);
+    await undoEarlyCashOut(exit.id, exit.updated_at);
   });
 
   it("takes back a later leaver's exit before the one it carried", async () => {
@@ -100,9 +107,9 @@ describe("taking back an early leave on this device", () => {
     as("jo-phone");
     const second = await leave(gameId, hostId, 5);
 
-    await expect(undoEarlyCashOut(first.id)).rejects.toThrow("Bring Sam back first.");
-    await undoEarlyCashOut(second.id);
-    await undoEarlyCashOut(first.id);
+    await expect(undoEarlyCashOut(first.id, first.updated_at)).rejects.toThrow("Bring Sam back first.");
+    await undoEarlyCashOut(second.id, second.updated_at);
+    await undoEarlyCashOut(first.id, first.updated_at);
     expect(await seat(gameId, alexId)).toMatchObject({ left: false, cashOuts: 0 });
   });
 
@@ -115,11 +122,11 @@ describe("taking back an early leave on this device", () => {
       await joinGame(code, `Guest ${index}`);
     }
     as(hostSession);
-    await expect(undoEarlyCashOut(exit.id)).rejects.toThrow("maximum number of players");
+    await expect(undoEarlyCashOut(exit.id, exit.updated_at)).rejects.toThrow("maximum number of players");
     expect(await seat(gameId, alexId)).toEqual({ left: true, status: "locked", cashOuts: 1 });
 
     for (const entry of (await getGameSnapshot(gameId)).buyIns.filter((row) => !row.verified)) await verifyBuyIn(entry.id);
     await endGame(gameId);
-    await expect(undoEarlyCashOut(exit.id)).rejects.toThrow();
+    await expect(undoEarlyCashOut(exit.id, exit.updated_at)).rejects.toThrow();
   });
 });

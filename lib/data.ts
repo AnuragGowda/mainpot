@@ -943,14 +943,16 @@ function seatAgainLocal(store: LocalStore, hostId: string, player: Player): void
 }
 
 /** Takes back a confirmed early leave: the cash-out goes and the seat returns. */
-async function undoEarlyCashOutLocal(earlyCashOutId: string): Promise<void> {
+async function undoEarlyCashOutLocal(earlyCashOutId: string, expectedUpdatedAt: string): Promise<void> {
   const paid = await getSettlementPaymentStatuses(loadStore().earlyCashOuts.find((item) => item.id === earlyCashOutId)?.game_id ?? "");
   const store = loadStore();
   const request = store.earlyCashOuts.find((item) => item.id === earlyCashOutId);
   const host = store.players.find((item) => item.game_id === request?.game_id
     && item.is_host && !item.left_at && item.session_id === getSessionId());
   if (!request || !host) throw new Error("Only the host can bring this player back.");
+  if (request.status === "cancelled") return;
   if (request.status !== "locked") throw new Error("This player has not left early.");
+  if (request.updated_at !== expectedUpdatedAt) throw new Error("This cash-out changed. Check it and try again.");
   requireLocalGameStatus(store, request.game_id, "active");
   const transfer = getEarlyCashOutTransfer(request, store.players);
   if (transfer && paid.some((item) => item.settled && item.key === settlementPaymentKey("early_exit", transfer))) {
@@ -967,6 +969,8 @@ async function undoEarlyCashOutLocal(earlyCashOutId: string): Promise<void> {
     bank_player_id: null, verified_buy_in_amount: null, funding_adjustment: null, net_amount: null,
   });
   store.cashOuts = store.cashOuts.filter((item) => item.game_id !== request.game_id || item.player_id !== player.id);
+  addLocalEvent(store, { gameId: request.game_id, eventType: "early_cash_out_cancelled", actorPlayerId: host.id,
+    subjectPlayerId: player.id, amount: request.cash_out_amount, metadata: { player_name: player.name } });
   seatAgainLocal(store, host.id, player);
   persistStore(store);
   emitSnapshot(request.game_id, store);
@@ -1991,9 +1995,11 @@ async function approveEarlyCashOutSupabase(earlyCashOutId: string, review?: Earl
   return toEarlyCashOut(data as EarlyCashOut);
 }
 
-async function undoEarlyCashOutSupabase(earlyCashOutId: string): Promise<void> {
+async function undoEarlyCashOutSupabase(earlyCashOutId: string, expectedUpdatedAt: string): Promise<void> {
   const { client } = await ensureSupabaseReady();
-  const { error } = await withTimeout(client.rpc("undo_early_cash_out", { input_early_cash_out_id: earlyCashOutId }),
+  const { error } = await withTimeout(client.rpc("undo_early_cash_out", {
+    input_early_cash_out_id: earlyCashOutId, input_expected_updated_at: expectedUpdatedAt,
+  }),
     "Could not confirm the return. Reload the table before retrying.");
   if (error) throw earlyCashOutMigrationError(error);
 }
@@ -2449,8 +2455,8 @@ export async function cancelEarlyCashOut(earlyCashOutId: string): Promise<EarlyC
   return ledgerWrite(() => usingLocalStorage() ? cancelEarlyCashOutLocal(earlyCashOutId) : cancelEarlyCashOutSupabase(earlyCashOutId));
 }
 
-export async function undoEarlyCashOut(earlyCashOutId: string): Promise<void> {
-  return ledgerWrite(() => usingLocalStorage() ? undoEarlyCashOutLocal(earlyCashOutId) : undoEarlyCashOutSupabase(earlyCashOutId));
+export async function undoEarlyCashOut(earlyCashOutId: string, expectedUpdatedAt: string): Promise<void> {
+  return ledgerWrite(() => usingLocalStorage() ? undoEarlyCashOutLocal(earlyCashOutId, expectedUpdatedAt) : undoEarlyCashOutSupabase(earlyCashOutId, expectedUpdatedAt));
 }
 
 export async function approveEarlyCashOut(earlyCashOutId: string, review?: EarlyCashOutApprovalReview): Promise<EarlyCashOut> {

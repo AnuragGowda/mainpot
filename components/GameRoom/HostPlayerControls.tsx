@@ -250,7 +250,7 @@ function BringBackSheet({ snapshot, player, exit, paymentStatus, onSaved, onClos
     setBusy(true);
     setError("");
     try {
-      await undoEarlyCashOut(exit.id);
+      await undoEarlyCashOut(exit.id, exit.updated_at);
       onClose();
       await onSaved();
     } catch (err) { setError(err instanceof Error ? err.message : "Could not bring them back. Try again."); }
