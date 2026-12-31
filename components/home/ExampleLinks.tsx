@@ -1,9 +1,7 @@
 "use client";
 
-import { ArrowUp, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, type MouseEvent } from "react";
-
-const behavior = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
 /** Phone only. Brings the whole example into view and starts it over; without script the link still jumps there. */
 export function SeeExample() {
@@ -25,27 +23,13 @@ export function SeeExample() {
     const heading = document.getElementById("example-heading")!;
     heading.focus({ preventScroll: true });
     heading.dispatchEvent(new Event("restart", { bubbles: true }));
-    document.getElementById("example")!.scrollIntoView({ behavior: behavior() });
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("example")!.scrollIntoView({ behavior: still ? "auto" : "smooth" });
   }
 
   return (
     <a ref={link} href="#example" className="hp-see" onClick={see}>
       See an example <ChevronDown aria-hidden="true" size={20} />
-    </a>
-  );
-}
-
-/** The way back up to the buttons, from under the example. */
-export function BackToTop() {
-  function up(event: MouseEvent) {
-    event.preventDefault();
-    document.querySelector<HTMLElement>(".hp-actions a")?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: behavior() });
-  }
-
-  return (
-    <a href="#top" onClick={up}>
-      <ArrowUp aria-hidden="true" size={20} /> Top
     </a>
   );
 }

@@ -6,14 +6,11 @@ const hidden = (page: Page) => page.locator(".hp-ace").evaluate((window) => {
   return drawing ? drawing.getBoundingClientRect().top - window.getBoundingClientRect().bottom : 1;
 });
 
-test("the card waits for the rest of the hero, and the buttons work from the start", async ({ page }) => {
+test("the card comes up from behind the edge, and the buttons work from the start", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".hp-ace svg path").first()).toBeAttached();
+  await expect(page.locator(".hp-ace svg > g path").first()).toBeAttached();
   expect(await hidden(page)).toBeGreaterThanOrEqual(0);
   await expect.poll(() => hidden(page)).toBeLessThan(0);
-  const settled = await page.locator(".hp-hero").evaluate((hero) => hero.getAnimations({ subtree: true })
-    .filter((animation) => animation.playState === "running" && animation.effect!.getComputedTiming().endTime !== Infinity).length);
-  expect(settled).toBe(0);
 
   await page.goto("/");
   await page.locator(".hp-host").click();
@@ -28,8 +25,8 @@ const watch = (page: Page) => page.addInitScript(() => {
   Object.assign(window, { aceMoves: moves });
   new MutationObserver((records) => {
     const svg = document.querySelector(".hp-ace svg");
-    if (!svg || !records.some((record) => svg.contains(record.target))) return;
-    const group = svg.querySelector("g")!;
+    const group = svg?.querySelector("g");
+    if (!svg || !group || !records.some((record) => svg.contains(record.target))) return;
     const eye = group.children[3]?.getAttribute("d") ? (group.children[3] as SVGPathElement).getBBox() : undefined;
     if (!eye) return;
     const [, x, y, r] = (group.getAttribute("transform") ?? "").match(/translate\((\S+) (\S+)\) rotate\((\S+)/)!.map(Number);
@@ -51,10 +48,10 @@ test("while idle he is mostly still, with one small move now and then", async ({
   await page.clock.install();
   await watch(page);
   await page.goto("/");
-  await expect(page.locator(".hp-ace svg path").first()).toHaveAttribute("d", /M/);
-  // Past his arrival, which waits for the hero's own animations in real time.
+  // Past his arrival, and the pulse that follows it in real time.
+  await expect(page.locator(".hp-ace .ace[data-landed]")).toBeAttached();
   await expect.poll(() => page.locator(".hp-hero").evaluate((hero) => hero.getAnimations({ subtree: true })
-    .filter((animation) => animation.playState !== "finished").length)).toBe(0);
+    .filter((animation) => animation.playState !== "finished").length), { timeout: 10_000 }).toBe(0);
   await page.clock.runFor(8_000);
   const before = (await moves(page)).length;
   await page.clock.runFor(120_000);
@@ -85,7 +82,7 @@ test("while idle he is mostly still, with one small move now and then", async ({
 test("with reduced motion everything shows at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.locator(".hp-ace svg path").first()).toBeAttached();
+  await expect(page.locator(".hp-ace svg > g path").first()).toBeAttached();
   expect(await hidden(page)).toBeLessThan(0);
   expect(await page.locator(".hp-hero").evaluate((hero) => hero.getAnimations({ subtree: true }).length)).toBe(0);
   const still = await page.locator(".hp-ace svg").innerHTML();
