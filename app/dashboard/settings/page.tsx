@@ -187,7 +187,7 @@ export default function SettingsPage() {
               onSaved={(next) => { setData((before) => before && { ...before, profile: next }); toast("Profile saved", "success"); }} />
           )}
 
-          <ul aria-label="Account" className="mt-10 text-gray-600">
+          <ul aria-label="Account" className="mt-6 grid grid-cols-2 gap-x-4 text-gray-600">
             {/* Phones have no footer on the signed-in home, so its links are here. The app stores also require the privacy one. */}
             <li><Link href="/feedback" className={row}>Feedback</Link></li>
             {SUPPORT_URL ? <li><SupportLink href={SUPPORT_URL} className={row}>Support Mainpot</SupportLink></li> : null}

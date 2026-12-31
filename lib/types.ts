@@ -201,8 +201,8 @@ export interface UserStats {
   /** Null when no night was won, and for `worstNight` when none was lost. */
   bestNight: { net: number; at: string } | null;
   worstNight: { net: number; at: string } | null;
-  /** Null when too few games have believable start and end times. */
-  timed: { hours: number; perHour: number } | null;
+  /** Time played, null when too few games have believable start and end times. */
+  hours: number | null;
 }
 
 export type GameInviteStatus = "pending" | "accepted" | "declined";

@@ -12,7 +12,7 @@ const game = (net: number, moneyIn = 20, hours: number | null = 4): PlayedGame =
 
 describe("computeUserStats", () => {
   it("has nothing to say with no games", () => {
-    expect(computeUserStats([])).toEqual({ running: [], gamesPlayed: 0, totalPL: 0, moneyIn: 0, winningNights: 0, bestNight: null, worstNight: null, timed: null });
+    expect(computeUserStats([])).toEqual({ running: [], gamesPlayed: 0, totalPL: 0, moneyIn: 0, winningNights: 0, bestNight: null, worstNight: null, hours: null });
   });
 
   it("totals wins, losses and a break-even night", () => {
@@ -49,12 +49,12 @@ describe("computeUserStats", () => {
 
   it("times only games that ended within 16 hours", () => {
     const stats = computeUserStats([game(10, 20, 4), game(10, 20, 5), game(10, 20, 16), game(500, 20, 17), game(500, 20, null)]);
-    expect(stats.timed).toEqual({ hours: 25, perHour: 1.2 });
+    expect(stats.hours).toBe(25);
   });
 
   it("says nothing about time with fewer than three timed games", () => {
-    expect(computeUserStats([game(10), game(10), game(10, 20, 30), game(10, 20, null)]).timed).toBeNull();
-    expect(computeUserStats([game(10, 20, 0.01), game(10, 20, 0.01), game(10, 20, 0.01)]).timed).toBeNull();
+    expect(computeUserStats([game(10), game(10), game(10, 20, 30), game(10, 20, null)]).hours).toBeNull();
+    expect(computeUserStats([game(10, 20, 0.01), game(10, 20, 0.01), game(10, 20, 0.01)]).hours).toBeNull();
   });
 });
 

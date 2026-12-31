@@ -43,8 +43,8 @@ test("shows one card, four friends and the finished games for a long history", a
   await expect(last).toHaveCount(0);
   const box = (await past.getByRole("list").boundingBox())!.height;
   const row = (await past.getByRole("listitem").first().boundingBox())!.height;
-  // About three rows on a short phone, long name or not, and part of the next.
-  expect(box / row).toBeGreaterThan(3);
+  // What the screen has left on a short phone: two rows and part of the next, even under a two-line name.
+  expect(box / row).toBeGreaterThan(2.5);
   expect(box / row).toBeLessThan(3.7);
   // The long name is as tall as the next.
   const height = async (i: number) => (await past.getByRole("listitem").nth(i).boundingBox())!.height;
@@ -60,7 +60,7 @@ test("shows one card, four friends and the finished games for a long history", a
   await fitsWidth(page);
 
   const section = page.getByRole("region", { name: "Friends" });
-  await expect(section.getByRole("link", { name: "You’re 5th of 6" })).toHaveAttribute("href", "/dashboard/stats#friends");
+  await expect(section.getByRole("link", { name: "You’re 5th of 6" })).toHaveAttribute("href", "/dashboard/stats");
   await expect(section.getByRole("list", { name: "Leaderboard" })).toHaveCount(0);
   // Ace stands on the line under the heading.
   const ace = (await section.locator(".ace").boundingBox())!;
@@ -71,7 +71,7 @@ test("shows one card, four friends and the finished games for a long history", a
   await card.click();
   await expect(page).toHaveURL(/\/dashboard\/stats$/);
   await expect(page.getByRole("slider", { name: /^Total profit over 40 games .* now \+\$145/ })).toBeVisible();
-  await expect(page.locator("dl > div")).toHaveText(["Games40", "Winning nights27 of 40", "Best nightMar 6, 2026+$145", /^Worst night\w{3} \d+, \d{4}−\$20$/, "Average night+$3.63", "Put in$1,600", "Time played160 hours", "Per hour+$0.91"]);
+  await expect(page.locator("dl > div")).toHaveText(["Games40", "Winning nights27 of 40", /^Best night, Mar 6(, 2026)?\+\$145$/, /^Worst night, \w{3} \d+(, \d{4})?−\$20$/, "Average night+$3.63", "Time played160 hours"]);
   await expect(page.getByRole("list", { name: "Leaderboard" }).getByRole("listitem")).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^4Kim/, /^5Maximiliana.*\(you\)\+\$145$/, /^6Riley/]);
 });
 
@@ -672,7 +672,7 @@ test("opens a friend's stats from the leaderboard, with only what a friend may s
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aleksandra Wiśniewska-Kowalczyk");
   await expect(page.getByTestId("total")).toContainText("Total+$900");
   await expect(page.getByRole("slider", { name: /^Total profit over 12 games/ })).toBeVisible();
-  await expect(page.locator("dl > div")).toHaveText(["Games12", "Winning nights1 of 12", "Best nightMar 6, 2026+$900", "Average night+$75"]);
+  await expect(page.locator("dl > div")).toHaveText(["Games12", "Winning nights1 of 12", /^Best night, Mar 6(, 2026)?\+\$900$/, "Average night+$75"]);
   await expect(page.getByRole("button", { name: "Remove friend" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Leaderboard" })).toHaveCount(0);
   await fitsWidth(page);
@@ -715,3 +715,39 @@ test("has no footer on a signed-in phone, and keeps Feedback in Settings", async
   await page.goto("/");
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Privacy" })).toBeVisible();
 });
+
+for (const height of [664, 844]) {
+  test(`fits You, Stats, a friend's page and Settings on one ${height}px screen`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 390, height });
+    const many = [...friends, ...["Sam", "Jo", "Kim", "Lee"].map((name, i) => ({ name, net: 500 - i, games: 4 }))];
+    await signInWithFixture(context, baseURL!, { games: 40, friends: many, incoming: ["Anurag", "Devi"], outgoing: ["Ravi", "Noor"] });
+    const fits = async () => {
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+      await fitsWidth(page);
+    };
+    const rowsShown = async (list: ReturnType<Page["getByRole"]>) =>
+      (await list.boundingBox())!.height / (await list.getByRole("listitem").first().boundingBox())!.height;
+
+    await page.goto("/dashboard");
+    await expect(page.getByRole("list", { name: "Waiting requests" })).toBeAttached();
+    await expect(page.getByRole("region", { name: "Past games" }).getByRole("link").first()).toBeVisible();
+    await fits();
+    expect(await rowsShown(page.getByRole("region", { name: "Past games" }).getByRole("list"))).toBeGreaterThanOrEqual(2.4);
+    await expect(page.getByRole("button", { name: "Add friends" })).toBeInViewport({ ratio: 1 });
+
+    await page.goto("/dashboard/stats");
+    const board = page.getByRole("list", { name: "Leaderboard" });
+    await expect(board).toBeVisible();
+    await fits();
+    expect(await rowsShown(board)).toBeGreaterThanOrEqual(2.5);
+    expect(await board.evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true);
+
+    await board.getByRole("link", { name: /Riley/ }).click();
+    await expect(page.getByRole("button", { name: "Remove friend" })).toBeInViewport({ ratio: 1 });
+    await fits();
+
+    await page.goto("/dashboard/settings");
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await fits();
+  });
+}

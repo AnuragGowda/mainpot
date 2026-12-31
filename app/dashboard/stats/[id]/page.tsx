@@ -51,7 +51,7 @@ export default function FriendStatsPage() {
             : stats === null ? <p className="mt-3 text-gray-600">Their results could not load.</p>
               : stats.gamesPlayed ? <StatsView stats={stats} label="Total" />
                 : <p className="mt-3 text-gray-600">No games yet.</p>}
-          <Button variant="danger" fullWidth className="mt-10 h-auto! min-h-[54px] py-2" onClick={() => {
+          <Button variant="danger" fullWidth className="mt-4 h-auto! py-2" onClick={() => {
             keep(REMOVING, friend);
             router.replace("/dashboard/stats");
           }}>Remove friend</Button>

@@ -28,7 +28,7 @@ export async function getUnfinishedGames(userId: string): Promise<Game[]> {
 
 /** Longer than this and the host most likely ended the game the next day. */
 const LONGEST_GAME_MS = 16 * 60 * 60 * 1000;
-/** Time and hourly figures wait for this many games with believable times. */
+/** Time played waits for this many games with believable times. */
 const TIMED_GAMES_NEEDED = 3;
 
 export interface PlayedGame {
@@ -43,9 +43,9 @@ export interface PlayedGame {
 export function computeUserStats(games: PlayedGame[]): UserStats {
   const total = (values: number[]) => round2(values.reduce((sum, value) => sum + value, 0));
   const timed = games
-    .map(({ net, startedAt, endedAt }) => ({ net, ms: endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : 0 }))
-    .filter(({ ms }) => ms > 0 && ms <= LONGEST_GAME_MS);
-  const hours = total(timed.map(({ ms }) => ms)) / 3_600_000;
+    .map(({ startedAt, endedAt }) => endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : 0)
+    .filter((ms) => ms > 0 && ms <= LONGEST_GAME_MS);
+  const hours = Math.round(total(timed) / 3_600_000);
   let sum = 0;
   const running = [...games].sort((a, b) => a.startedAt.localeCompare(b.startedAt))
     .map(({ net, startedAt }) => ({ at: startedAt, net, total: (sum = round2(sum + net)) }));
@@ -59,9 +59,7 @@ export function computeUserStats(games: PlayedGame[]): UserStats {
     winningNights: games.filter(({ net }) => net > 0).length,
     bestNight: night((net, best) => net > best),
     worstNight: night((net, worst) => net < worst),
-    timed: timed.length >= TIMED_GAMES_NEEDED && Math.round(hours) > 0
-      ? { hours: Math.round(hours), perHour: round2(total(timed.map(({ net }) => net)) / hours) }
-      : null,
+    hours: timed.length >= TIMED_GAMES_NEEDED && hours > 0 ? hours : null,
   };
 }
 

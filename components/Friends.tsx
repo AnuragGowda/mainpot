@@ -299,6 +299,8 @@ export default function Friends({ userId, profile, total, onProfile }: {
             <h2 className="min-w-0 pb-1 font-semibold">Friends</h2>
             {ace}
           </div>
+          {/* Requests scroll in a box of their own, so they never push the page past one phone screen. */}
+          <div className="max-lg:[@media(min-height:40em)]:max-h-[6.5rem] max-lg:[@media(min-height:40em)]:overflow-y-auto">
           {incoming.length ? (
             <ul aria-label="Friend requests">
               {incoming.map(({ friendship, profile: other }) => (
@@ -313,7 +315,7 @@ export default function Friends({ userId, profile, total, onProfile }: {
             </ul>
           ) : null}
           {mine.length ? (
-            <Link href="/dashboard/stats#friends" className="flex min-h-[52px] items-center justify-between gap-3 border-b border-(--ante-border) py-1 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)">
+            <Link href="/dashboard/stats" className="flex min-h-[52px] items-center justify-between gap-3 border-b border-(--ante-border) py-1 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)">
               {totals && total !== null ? standing(total, mine.map((item) => totals[item.profile.id] ?? 0)) : "Leaderboard"}
               <ChevronRight aria-hidden className="size-5 shrink-0 text-gray-600" />
             </Link>
@@ -329,6 +331,7 @@ export default function Friends({ userId, profile, total, onProfile }: {
               ))}
             </ul>
           ) : null}
+          </div>
           <div>{addButton}</div>
         </>
       )}

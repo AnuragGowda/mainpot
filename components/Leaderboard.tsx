@@ -16,7 +16,7 @@ import { getFriendsStats } from "@/lib/stats";
 export const REMOVING = "removing";
 
 type Board = { friends: FriendItem[]; totals: Record<string, number> | null };
-const line = "flex min-h-[52px] w-full flex-wrap items-center gap-3 py-1";
+const line = "flex min-h-11 w-full flex-wrap items-center gap-3 py-1";
 
 /** You and your friends by total, on the stats page. A friend's row leads to their stats. */
 export default function Leaderboard({ userId, you }: { userId: string; you: { name: string; totalPL: number } | null }) {
@@ -64,25 +64,21 @@ export default function Leaderboard({ userId, you }: { userId: string; you: { na
     return () => window.clearTimeout(timer);
   }, [offer, load, toast]);
 
-  const arrived = Boolean(board?.friends.length);
-  useEffect(() => {
-    // The row on the You page leads here, and the list arrives after the page.
-    if (arrived && window.location.hash === "#friends") document.getElementById("friends")?.scrollIntoView();
-  }, [arrived]);
-
   const friends = board?.friends.filter((friend) => friend.friendship.id !== gone) ?? [];
   const totals = board?.totals;
   const rows = friends.map(({ profile }) => ({ id: profile.id, name: nameOf(profile), total: totals?.[profile.id] }));
-  if (totals && you) rows.push({ id: userId, name: you.name, total: you.totalPL });
+  // First among equals, so a tie does not scroll you out of sight.
+  if (totals && you) rows.unshift({ id: userId, name: you.name, total: you.totalPL });
   rows.sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
 
   return (
     <>
       {friends.length ? (
-        <section id="friends" aria-labelledby="friends-heading" className="mt-8">
+        // The list takes what the screen has left and scrolls; large text or a short window scrolls the page instead.
+        <section aria-labelledby="friends-heading" className="mt-3 [@media(min-height:40em)]:flex [@media(min-height:40em)]:flex-1 [@media(min-height:40em)]:basis-0 [@media(min-height:40em)]:flex-col [@media(min-height:40em)]:min-h-[8.5rem]">
           <h2 id="friends-heading" className="border-b border-(--ante-border) pb-1 font-semibold">Friends</h2>
           {totals ? null : <p className="mt-2 text-sm text-gray-600">Friends’ totals could not load.</p>}
-          <ol aria-label="Leaderboard">
+          <ol aria-label="Leaderboard" className="[@media(min-height:40em)]:min-h-[6.875rem] [@media(min-height:40em)]:flex-1 [@media(min-height:40em)]:basis-0 [@media(min-height:40em)]:overflow-y-auto">
             {rows.map((row) => {
               const cells = (
                 <>
@@ -103,7 +99,7 @@ export default function Leaderboard({ userId, you }: { userId: string; you: { na
           </ol>
         </section>
       ) : !board && loadFailed ? (
-        <div className="mt-8">
+        <div className="mt-4">
           <p className="text-gray-600">Friends could not load.</p>
           <Button variant="secondary" className="mt-2" onClick={() => void load()}>Retry</Button>
         </div>
