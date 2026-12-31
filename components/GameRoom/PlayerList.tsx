@@ -44,8 +44,7 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
             </li>
           );
         }
-        const owed
- = snapshot.buyIns.filter((entry) => entry.player_id === player.id && entry.fronted_by_player_id);
+        const owed = snapshot.buyIns.filter((entry) => entry.player_id === player.id && entry.fronted_by_player_id);
         const status = player.left_at ? "Left" : "";
         const name = (
           <>
