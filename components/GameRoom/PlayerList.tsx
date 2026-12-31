@@ -36,18 +36,18 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
               <bdi>{player.name}</bdi>{isHost && player.id === currentPlayerId ? " (you)" : ""}
               {isHost ? <span aria-hidden="true" className="ms-1.5 text-[#978d94]">›</span> : null}
             </span>
-            {status ? <span className="block text-sm text-gray-600">{status}</span> : null}
+            {status ? <span className="block text-sm text-gray-600 lg:text-base">{status}</span> : null}
             {owed.map((entry) => (
-              <span key={entry.id} className="block text-sm text-gray-600">
+              <span key={entry.id} className="block text-sm text-gray-600 lg:text-base">
                 Owes <bdi>{players.find((item) => item.id === entry.fronted_by_player_id)?.name ?? "another player"}</bdi> {formatMoney(entry.amount)}
               </span>
             ))}
           </>
         );
-        const amount = <span className="ms-auto text-lg font-semibold tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, player.id))}</span>;
+        const amount = <span className="ms-auto text-lg font-semibold tabular-nums lg:text-xl">{formatMoney(playerVerifiedInvested(snapshot, player.id))}</span>;
         if (!isHost) {
           return (
-            <li key={player.id} className="flex min-h-[50px] flex-wrap items-center gap-3 border-t border-(--ante-border) py-1.5 wrap-anywhere">
+            <li key={player.id} className="flex min-h-[50px] flex-wrap lg:min-h-[68px] items-center gap-3 border-t border-(--ante-border) py-1.5 wrap-anywhere">
               <div className="min-w-0 flex-[1_1_5rem]">{name}</div>
               {amount}
             </li>
@@ -56,7 +56,7 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
         return (
           <li key={player.id} className="border-t border-(--ante-border)">
             <SwipeRow direction="left" label="Cash out" disabled={!canCashOut(snapshot, player)} onSwipe={() => onCashOut(player)}>
-              <div className="flex min-h-[62px] flex-wrap items-center gap-3 py-1.5 wrap-anywhere">
+              <div className="flex min-h-[62px] flex-wrap items-center gap-3 py-1.5 lg:min-h-[68px] wrap-anywhere">
                 <button type="button" aria-haspopup="dialog" onClick={() => onManage(player)}
                   className="flex min-h-11 min-w-0 flex-[1_1_8rem] flex-wrap items-center gap-x-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
                   <span className="min-w-0 flex-[1_1_5rem]">{name}</span>

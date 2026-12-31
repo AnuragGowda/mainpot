@@ -21,7 +21,7 @@ export default function WorkingOut({ ready, onDone }: { ready: boolean; onDone: 
   useEffect(() => { if (finished) onDone(); }, [finished, onDone]);
 
   return (
-    <main id="main-content" className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md">
+    <main id="main-content" className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md lg:max-w-[32rem]">
       <button type="button" autoFocus onClick={() => setSkipped(true)} aria-label="Skip the wait" data-untinted
         className="flex w-full flex-col items-center justify-center gap-[18px] px-5 pb-[60px]">
         <span className="flex w-full justify-center border-b border-(--ante-border)">

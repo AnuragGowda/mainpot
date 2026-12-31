@@ -873,7 +873,22 @@ function GameRoom({ code }: { code: string }) {
   const endGameClass = "h-[54px] w-full border border-(--ante-field-border) bg-white!";
   // Nobody else yet, so inviting is the one thing to do.
   const alone = players.length === 1;
-  const bigMoney = "text-[min(2.75rem,14vw)] leading-tight font-semibold tracking-tight text-gray-950 tabular-nums";
+  const bigMoney = "text-[min(2.75rem,14vw)] leading-tight font-semibold tracking-tight text-gray-950 tabular-nums lg:text-6xl";
+
+  // On a wide window these go under the button, so what arrives late does not move it.
+  const extras = (
+    <>
+      {myRequests.length ? (
+        <p role="status" className="mt-2 rounded-xl bg-(--ante-soft) px-4 py-3 font-medium">
+          Waiting for {game.host_name} to approve {formatMoney(myRequests.reduce((sum, entry) => sum + entry.amount, 0))}
+        </p>
+      ) : null}
+
+      {leftGame || alone ? null : <GameNotifications isHost={isHost} />}
+      <PwaInstallCard gameCode={game.code}
+        blocked={buyIns.some((entry) => !entry.verified) || snapshot.earlyCashOuts.some((item) => item.status === "requested")} />
+    </>
+  );
 
   if (waitingForHost) {
     return (
@@ -887,16 +902,16 @@ function GameRoom({ code }: { code: string }) {
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col focus:outline-none lg:max-w-4xl">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col focus:outline-none lg:max-w-[1120px]">
       {wide ? (
-        <div className="flex shrink-0 items-center justify-between px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between px-5 py-2">
           <BrandHomeLink />
           <Link href={userId ? "/dashboard" : "/signin"} className="inline-flex min-h-11 items-center rounded-lg px-3 -mr-3 font-semibold text-gray-600">
             {userId ? "You" : "Sign in"}
           </Link>
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1 gap-10">
+      <div className="flex min-h-0 flex-1 gap-10 lg:gap-16 lg:pt-4">
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
           <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-2 pb-2">
@@ -918,10 +933,10 @@ function GameRoom({ code }: { code: string }) {
                 <p className="wrap-anywhere text-gray-600">{game.host_name} is hosting, {formatMoney(verifiedPot(snapshot))} in play</p>
               </>
             )}
-            {localMode && isHost ? <p className="text-sm text-gray-600">Saved on this device. Live sync is off.</p> : null}
+            {localMode && isHost ? <p className="text-sm text-gray-600 lg:text-base">Saved on this device. Live sync is off.</p> : null}
           </header>
 
-          <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-[20px] pb-4">
+          <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-[20px] pb-4 lg:flex-[0_1_auto]">
             {shortcutMissing && (
               <p role="status" className="mb-3 text-sm text-gray-700">
                 This browser couldn’t save a shortcut. Bookmark this page to reopen the table here.
@@ -957,22 +972,15 @@ function GameRoom({ code }: { code: string }) {
 
             {wide ? null : <div className="mt-3">{log(false)}</div>}
 
-            {myRequests.length ? (
-              <p role="status" className="mt-2 rounded-xl bg-(--ante-soft) px-4 py-3 font-medium">
-                Waiting for {game.host_name} to approve {formatMoney(myRequests.reduce((sum, entry) => sum + entry.amount, 0))}
-              </p>
-            ) : null}
-
-            {leftGame || alone ? null : <GameNotifications isHost={isHost} />}
-            <PwaInstallCard gameCode={game.code}
-              blocked={buyIns.some((entry) => !entry.verified) || snapshot.earlyCashOuts.some((item) => item.status === "requested")} />
+            {wide ? null : extras}
           </div>
 
-          {notice}
-          <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-[20px] pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+          {/* On a wide window the button follows the list, so the notice goes under it and does not move it. */}
+          <div className="lg:order-last">{notice}</div>
+          <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-[20px] pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] lg:flex lg:flex-col-reverse">
             <div role="status">
               {undoable ? (
-                <div className="mb-2 flex min-h-[50px] items-center justify-between gap-3 rounded-xl bg-gray-950 pr-1.5 pl-4 text-white">
+                <div className="mb-2 flex min-h-[50px] lg:mt-2 items-center justify-between gap-3 rounded-xl bg-gray-950 pr-1.5 pl-4 text-white">
                   <span className="min-w-0 wrap-anywhere">{undoable.message}</span>
                   <button type="button" onClick={() => void undo()} className="min-h-11 shrink-0 rounded-lg px-3 font-bold focus-visible:outline-2 focus-visible:outline-white">Undo</button>
                 </div>
@@ -1008,6 +1016,7 @@ function GameRoom({ code }: { code: string }) {
               </Button>
             ) : null}
           </div>
+          {wide ? <div className="shrink-0 px-[20px]">{extras}</div> : null}
         </div>
         {wide ? (
           <aside className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 pt-1 pb-6">
