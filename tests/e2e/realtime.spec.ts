@@ -84,7 +84,7 @@ test("requires visitors to join before viewing an active game", async ({ browser
     await expect(players(guest)).toHaveCount(0);
 
     await guest.getByRole("link", { name: "Cancel", exact: true }).click();
-    await expect(guest.getByRole("link", { name: "Host a game", exact: true })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Host a game", exact: true }).first()).toBeVisible();
     // Wait for WebKit to finish the client-side navigation before starting another.
     await guest.waitForLoadState("networkidle");
     await guest.goto("/join");
@@ -935,7 +935,7 @@ test("starts a fresh table after the count and never resumes a finalized game", 
   await setup.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(first).toHaveCount(0);
   await setup.close();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("ante_active_games"))).not.toContain(firstCode);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("ante_active_games") ?? "")).not.toContain(firstCode);
   await page.screenshot({ path: testInfo.outputPath("restart-finished.png"), fullPage: true });
 
   // Simulate an older app's saved ended code; neither screen may offer it again.
