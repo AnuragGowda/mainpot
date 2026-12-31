@@ -21,9 +21,6 @@ export default function SiteNav() {
 
   useEffect(() => {
     let active = true;
-    if (new URLSearchParams(window.location.search).get("signout") === "unconfirmed") {
-      setSignOutError("Sign-out on other devices could not be confirmed. Sign out on those devices too.");
-    }
     const readyFallback = isSupabaseConfigured
       ? window.setTimeout(() => {
           if (active) setReady(true);
@@ -64,10 +61,10 @@ export default function SiteNav() {
     setSigningOut(true);
     setSignOutError(null);
     try {
-      const outcome = await signOutUser();
+      await signOutUser();
       // Replace the document so a protected page's pending auth check cannot
       // overwrite the intended destination with a competing client redirect.
-      window.location.replace(outcome === "local-only" ? "/signin?signout=unconfirmed" : "/");
+      window.location.replace("/");
     } catch {
       setSignOutError("Could not sign out. Check your connection and try again.");
       setSigningOut(false);

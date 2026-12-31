@@ -5,7 +5,7 @@ import { getBrowserSupabase } from "./supabase-browser";
 import { subscribeWithPollingFallback } from "./realtime-subscription";
 import { resolveCurrentPlayer } from "./player-identity";
 import { validateCurrencyAmount } from "./currency-input";
-import { ensureCurrentUser } from "./auth-client";
+import { ensureCurrentUser, requireSessionUser, SessionEndedError } from "./auth-client";
 import type {
   BuyIn,
   BuyInType,
@@ -38,7 +38,8 @@ export type GameSyncStatus =
   | "connected"
   | "reconnecting"
   | "offline"
-  | "stale";
+  | "stale"
+  | "signed-out";
 
 interface GameSubscriptionOptions {
   onStatusChange?: (status: GameSyncStatus) => void;
@@ -91,13 +92,18 @@ async function ensureSupabaseReady(): Promise<{
 }> {
   const client = assertSupabase();
   const user = await withTimeout(
+    requireSessionUser(),
+    "Could not confirm your secure session. Check your connection and try again.",
+  );
+  return { client, userId: user.id };
+}
+
+/** Opening, creating and joining a game are the only times a guest is created. */
+async function startSession(): Promise<void> {
+  await withTimeout(
     ensureCurrentUser(),
     "Could not confirm your secure session. Check your connection and try again.",
   );
-  if (!user) {
-    throw new Error("Could not start a secure guest session.");
-  }
-  return { client, userId: user.id };
 }
 
 // Supabase `numeric` columns sometimes come back as strings — coerce every
@@ -1390,7 +1396,7 @@ async function currentSupabasePlayerId(
   gameId: string
 ): Promise<string | null> {
   const user = await withTimeout(
-    ensureCurrentUser(),
+    requireSessionUser(),
     "Could not confirm your secure session. Check your connection and try again.",
   );
   const { data, error } = await client
@@ -1398,7 +1404,7 @@ async function currentSupabasePlayerId(
     .select("id,user_id,session_id")
     .eq("game_id", gameId);
   if (error) throw error;
-  return resolveCurrentPlayer(data ?? [], getSessionId(), user?.id ?? null)?.id ?? null;
+  return resolveCurrentPlayer(data ?? [], getSessionId(), user.id)?.id ?? null;
 }
 
 async function requireSupabaseGameStatus(
@@ -1507,6 +1513,7 @@ async function createGameSupabase(
   _userId?: string | null,
   acquisitionSource?: AcquisitionSource | null,
 ): Promise<{ code: string; gameId: string }> {
+  await startSession();
   const { client, userId } = await ensureSupabaseReady();
   const sessionId = getSessionId();
   const signature = gameCreationSignature({
@@ -1567,6 +1574,7 @@ async function joinGameSupabase(
   playerName: string,
   requestOpeningBuyIn: boolean,
 ): Promise<{ gameId: string; playerId: string }> {
+  await startSession();
   const { client } = await ensureSupabaseReady();
   const sessionId = getSessionId();
   const normalized = normalizeRoomCode(code);
@@ -1616,7 +1624,8 @@ function subscribeToGameSupabase(
   let browserOffline = !navigator.onLine;
 
   function reportStatus(status: GameSyncStatus): boolean {
-    if (disposed || syncStatus === status) return false;
+    // Nothing later in this subscription can bring an ended session back.
+    if (disposed || syncStatus === status || syncStatus === "signed-out") return false;
     syncStatus = status;
     options?.onStatusChange?.(status);
     return true;
@@ -1627,7 +1636,7 @@ function subscribeToGameSupabase(
   // Several table changes can arrive at once. Serialize refreshes so an older
   // request can never finish last and overwrite a newer room snapshot.
   async function requestRefresh(): Promise<void> {
-    if (disposed) return;
+    if (disposed || syncStatus === "signed-out") return;
     if (refreshInFlight) {
       refreshQueued = true;
       return;
@@ -1645,6 +1654,11 @@ function subscribeToGameSupabase(
             if (!browserOffline) reportStatus("connected");
           }
         } catch (err) {
+          if (err instanceof SessionEndedError) {
+            window.clearInterval(reconciliation);
+            reportStatus("signed-out");
+            return;
+          }
           const changed = reportStatus(browserOffline ? "offline" : "stale");
           if (changed) console.error("Failed to refresh game snapshot:", err);
         }
@@ -2235,6 +2249,12 @@ export async function joinGame(
 
 export async function getGame(code: string): Promise<Game | null> {
   return usingLocalStorage() ? getGameLocal(code) : getGameSupabase(code);
+}
+
+/** Looks up a game the visitor is opening, starting a guest session if needed. */
+export async function openGame(code: string): Promise<Game | null> {
+  if (!usingLocalStorage()) await startSession();
+  return getGame(code);
 }
 
 /** Adds a seat and its optional opening buy-in atomically, without signing in as that player. */

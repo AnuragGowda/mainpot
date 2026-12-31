@@ -255,7 +255,7 @@ test("keeps guest games when asking for a new code fails", async ({ page, contex
   expect(claimed).toEqual([tokens[1]]);
 });
 
-for (const [kind, logoutStatus] of [["normal", 200], ["local-only", 500]] as const) {
+for (const [kind, logoutStatus] of [["normal", 200], ["server-error", 500]] as const) {
   test(`a late keep-session reply cannot undo a ${kind} sign-out`, async ({ page, context, baseURL }) => {
     const user = { ...guestUser, is_anonymous: false, email: "fixture@example.invalid" };
     const name = `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`;
@@ -300,7 +300,6 @@ for (const [kind, logoutStatus] of [["normal", 200], ["local-only", 500]] as con
     await expect.poll(() => pinged).toBe(true);
     leaving = true;
     await page.getByRole("button", { name: "Sign out" }).click();
-    // Home, or the sign-in page when the sign-out could not be confirmed.
     await expect(page).toHaveURL((url) => url.pathname !== "/terms", { timeout: 30_000 });
     expect((await context.cookies()).filter((cookie) => cookie.name.startsWith(name) && cookie.value)).toEqual([]);
   });

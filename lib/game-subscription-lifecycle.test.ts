@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("./supabase", () => ({ isSupabaseConfigured: true }));
 vi.mock("./supabase-browser", () => ({ getBrowserSupabase: () => mocks.client }));
-vi.mock("./auth-client", () => ({ ensureCurrentUser: mocks.authenticate }));
+vi.mock("./auth-client", () => ({ requireSessionUser: mocks.authenticate, SessionEndedError: class extends Error {} }));
 vi.mock("./realtime-subscription", () => ({
   subscribeWithPollingFallback: (_client: unknown, _topic: string, configure: (channel: unknown) => void) => {
     const channel = {

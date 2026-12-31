@@ -3,7 +3,7 @@ import { getGameSnapshot, verifyBuyIn } from "./data";
 
 const db = vi.hoisted(() => ({ verified: false, hold: Promise.resolve() }));
 vi.mock("./supabase", () => ({ isSupabaseConfigured: true }));
-vi.mock("./auth-client", () => ({ ensureCurrentUser: async () => ({ id: "host" }) }));
+vi.mock("./auth-client", () => ({ requireSessionUser: async () => ({ id: "host" }) }));
 vi.mock("./supabase-browser", () => {
   // Rows are read when the query is sent; the answer can arrive later.
   const from = (table: string) => {

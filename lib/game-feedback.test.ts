@@ -6,7 +6,7 @@ import { getBrowserSupabase } from "./supabase-browser";
 
 vi.mock("./supabase", () => ({ isSupabaseConfigured: true }));
 vi.mock("./supabase-browser", () => ({ getBrowserSupabase: vi.fn() }));
-vi.mock("./auth-client", () => ({ ensureCurrentUser: async () => ({ id: "user-1" }) }));
+vi.mock("./auth-client", () => ({ requireSessionUser: async () => ({ id: "user-1" }) }));
 vi.mock("./product-ops", () => ({ productOpsEnabled: () => false, trackProductOpsEvent: vi.fn() }));
 
 const inserts: unknown[] = [];
