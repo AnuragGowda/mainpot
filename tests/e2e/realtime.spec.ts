@@ -676,8 +676,9 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(title(guest)).toHaveText("You owe $10");
     const guestLedger = allPayments(guest);
     await expect(guestLedger).toContainText("0 of 1 payment done");
-    await guestLedger.getByRole("button", { name: /See all$/ }).click();
-    await expect(guestLedger.getByRole("listitem")).toContainText(/Jordan pays Casey\s*\$10/);
+    // Their one payment is the button, so there is nothing else to list.
+    await expect(guestLedger.getByRole("button", { name: /(See all|Hide)$/ })).toHaveCount(0);
+    await expect(guestLedger.getByRole("listitem")).toHaveCount(0);
     const [paymentWrite] = await Promise.all([
       guest.waitForResponse((response) =>
         response.url().includes("/rest/v1/rpc/set_settlement_payment_status_guarded"),
@@ -687,7 +688,9 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     ]);
     expect(paymentWrite.ok()).toBe(true);
     await expect(title(guest)).toHaveText("Down $10");
-    await expect(guestLedger.getByRole("checkbox", { name: /^Jordan pays Casey/ })).toBeChecked();
+    // Once paid, the result leads back to it, where it can be taken back.
+    await guest.getByRole("button", { name: "Payments", exact: true }).click({ timeout: 15_000 });
+    await expect(guestLedger.getByRole("checkbox", { name: /^Jordan pays Casey.*\$10/ })).toBeChecked();
     await expect(guestLedger).toContainText("Paid up", { timeout: 15_000 });
     // The recipient learns of the payment without doing anything.
     await expect(title(host)).toHaveText("Up $10", { timeout: 15_000 });

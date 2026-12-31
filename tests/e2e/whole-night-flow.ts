@@ -153,15 +153,18 @@ export async function runWholeNightFlow(host: Page, jordan: Page, taylor: Page, 
   await enter(host, "Casey", "25");
   await everyPhone(phones, /All \$130 counted\./);
   await lock(host);
-  for (const phone of phones) {
+  // Each phone has its own payment on the button and lists only the other one.
+  for (const [phone, own, other] of [
+    [host, "I got $5 from Taylor", /Sam to Jordan\s*\$20/],
+    [jordan, "I got $20 from Sam", /Taylor pays Casey\s*\$5/],
+    [sam, "I paid Jordan $20", /Taylor pays Casey\s*\$5/],
+    [taylor, "I paid Casey $5", /Sam pays Jordan\s*\$20/],
+  ] as const) {
     await seePayments(phone);
     await openPayments(phone);
     await expect(allPayments(phone)).toContainText("0 of 2 payments done", slow);
-    await expect(allPayments(phone).getByRole("listitem")).toHaveCount(2);
-  }
-  for (const guest of guests) {
-    await expect(allPayments(guest)).toContainText(/Sam pays Jordan\s*\$20/);
-    await expect(allPayments(guest)).toContainText(/Taylor pays Casey\s*\$5/);
+    await expect(allPayments(phone).getByRole("listitem")).toHaveText([other]);
+    await expect(phone.getByRole("button", { name: own, exact: true })).toBeVisible();
   }
   await expect(title(jordan)).toHaveText("You’re getting $20");
   await expect(title(sam)).toHaveText("You owe $20");

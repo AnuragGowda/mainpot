@@ -293,6 +293,42 @@ test.describe("entry safeguards", () => {
     }
   });
 
+  for (const remembered of [null, "Robin"]) {
+    test(`keeps a name typed the instant the box appears, ${remembered ? "over a remembered name" : "on a new phone"}`, async ({ page }) => {
+      await page.goto("/create");
+      await page.locator("#create-name").fill("Casey");
+      await page.locator("#create-game-name").fill("Quick fingers");
+      await fillBuyIn(page, "20");
+      await page.getByRole("button", { name: "Start game" }).click();
+      await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+      const url = page.url();
+      await page.evaluate((used) => {
+        localStorage.setItem("ante_session_id", crypto.randomUUID());
+        if (used) localStorage.setItem("ante_player_name", used);
+        else localStorage.removeItem("ante_player_name");
+      }, remembered);
+
+      // Types as the box is added to the page, before the screen has done anything else with it.
+      await page.addInitScript(() => {
+        const observer = new MutationObserver(() => {
+          const input = document.querySelector<HTMLInputElement>("#join-prompt-name");
+          if (!input) return;
+          observer.disconnect();
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Jordan");
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        observer.observe(document, { childList: true, subtree: true });
+      });
+      await page.goto(url);
+
+      // By the time Join answers, the screen has finished setting itself up.
+      await expect(page.getByLabel("Your name")).toHaveValue("Jordan");
+      await page.getByRole("button", { name: "Join for $20" }).click();
+      await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
+      expect((await readLocalLedger(page, url.split("/").at(-1)!)).players.map((player) => player.name)).toEqual(["Casey", "Jordan"]);
+    });
+  }
+
   test("requires a table preview before recording a pending opening buy-in", async ({ page }, testInfo) => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
