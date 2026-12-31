@@ -20,6 +20,7 @@ import {
   getFriends,
   getIncomingRequests,
   getOutgoingRequests,
+  getProfileById,
   isUsernameTaken,
   removeFriend,
   searchUsers,
@@ -28,11 +29,11 @@ import {
 import { USERNAME_MAX_LENGTH, validateUsername } from "@/lib/name-validation";
 import { withTimeout } from "@/lib/request-timeout";
 import { getFriendsStats } from "@/lib/stats";
-import type { Friendship, FriendStats, Profile } from "@/lib/types";
+import type { Friendship, Profile } from "@/lib/types";
 
 type FriendItem = { friendship: Friendship; profile: Profile };
-type Lists = { friends: FriendItem[]; incoming: FriendItem[]; outgoing: FriendItem[]; stats: FriendStats[] };
-type Standing = { name: string; totalPL: number; gamesPlayed: number };
+type Lists = { friends: FriendItem[]; incoming: FriendItem[]; outgoing: FriendItem[]; totals: Record<string, number> };
+type Standing = { name: string; totalPL: number };
 
 /** Rows of the leaderboard before "Show all". */
 const FIRST = 4;
@@ -43,7 +44,6 @@ const quiet = "min-h-11 rounded-lg px-2 font-semibold text-gray-600 focus-visibl
 const row = "flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-(--ante-border) py-1";
 
 const nameOf = (profile: Profile) => profile.display_name || profile.username || "Player";
-const games = (count: number) => `${count} ${count === 1 ? "game" : "games"}`;
 
 function Who({ profile, detail }: { profile: Profile; detail?: string }) {
   const line = detail ?? (profile.username ? `@${profile.username}` : null);
@@ -71,7 +71,6 @@ function Leaderboard({ you, friends, onFriend }: { you: Standing | null; friends
               <span className="w-6 shrink-0 text-gray-600 tabular-nums">{1 + rows.filter((other) => other.totalPL > player.totalPL).length}</span>
               <span className="min-w-0 flex-1 basis-[6em]">
                 <strong data-testid="friend-name" className="block leading-tight font-semibold"><bdi>{player.name}</bdi>{player === own ? " (you)" : ""}</strong>
-                <span className="block text-sm text-gray-600">{games(player.gamesPlayed)}</span>
               </span>
               <span className="ms-auto shrink-0 font-semibold tabular-nums">{formatSignedMoney(player.totalPL)}</span>
             </>
@@ -241,10 +240,11 @@ export default function Friends({ userId, profile, you, onProfile }: {
 
   const load = useCallback(async () => {
     try {
-      const [friends, incoming, outgoing, stats] = await withTimeout(Promise.all([
-        getFriends(userId), getIncomingRequests(userId), getOutgoingRequests(userId), getFriendsStats(userId),
+      const mine = getFriends(userId);
+      const [friends, incoming, outgoing, totals] = await withTimeout(Promise.all([
+        mine, getIncomingRequests(userId), getOutgoingRequests(userId), mine.then((items) => getFriendsStats(items.map((item) => item.profile.id))),
       ]), "Friends took too long.");
-      setLists({ friends, incoming, outgoing, stats });
+      setLists({ friends, incoming, outgoing, totals });
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -304,13 +304,14 @@ export default function Friends({ userId, profile, you, onProfile }: {
   const incoming = shown(lists.incoming);
   const outgoing = shown(lists.outgoing);
   const empty = !mine.length && !incoming.length && !outgoing.length;
-  const board = mine.map(({ profile: friend }) => {
-    const stats = lists.stats.find((item) => item.userId === friend.id);
-    return { id: friend.id, name: nameOf(friend), totalPL: stats?.totalPL ?? 0, gamesPlayed: stats?.gamesPlayed ?? 0 };
-  });
+  const board = mine.map(({ profile: friend }) => ({ id: friend.id, name: nameOf(friend), totalPL: lists.totals[friend.id] ?? 0 }));
   const open = mine.find((item) => item.profile.id === openId);
   const addButton = (
-    <button type="button" aria-haspopup="dialog" onClick={() => setAdding(true)}
+    <button type="button" aria-haspopup="dialog" onClick={() => {
+      setAdding(true);
+      // The link needs the username, so a profile that did not load is asked for again.
+      if (!profile) void getProfileById(userId).then(onProfile, () => {});
+    }}
       className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-(--ante-soft) px-4 font-semibold hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">Add friends</button>
   );
   // He stands on the line under him.

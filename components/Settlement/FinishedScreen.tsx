@@ -351,7 +351,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
                 {next && mine.length > 1 ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
               </div>
-              <AcePeek spot="bottom" pose={mineDone ? "glad" : "neutral"} />
+              <AcePeek pose={mineDone ? "glad" : "neutral"} />
             </div>
             {/* One payment needs only the button below. */}
             {mine.length > 1 ? (

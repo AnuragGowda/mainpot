@@ -107,7 +107,7 @@ export default function DashboardPage() {
       {history.length ? <GameBox title="Past games" games={history} height="[@media(min-height:30em)]:max-h-[22.25rem] lg:[@media(min-height:30em)]:max-h-[30rem]" className="mt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-2" /> : null}
 
         <div className="min-w-0">
-          <Friends userId={user.id} profile={profile} you={stats ? { name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed } : null}
+          <Friends userId={user.id} profile={profile} you={stats ? { name, totalPL: stats.totalPL } : null}
             onProfile={(next) => setData((before) => before && { ...before, profile: next })} />
         </div>
       </div>

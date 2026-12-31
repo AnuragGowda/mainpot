@@ -203,15 +203,6 @@ export interface UserStats {
   timed: { hours: number; perHour: number } | null;
 }
 
-export interface FriendStats {
-  userId: string;
-  username: string | null;
-  displayName: string | null;
-  avatarUrl: string | null;
-  totalPL: number;
-  gamesPlayed: number;
-}
-
 export type GameInviteStatus = "pending" | "accepted" | "declined";
 
 export interface GameInvite {

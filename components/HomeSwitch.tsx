@@ -45,15 +45,16 @@ function useAccount(account: boolean) {
           return;
         }
         keepFor(user.id);
-        // Either may fail by itself. The You page reports it; home just leaves it out.
+        // Either may fail by itself. The You page reports it; home keeps what it had.
+        const held = recall<Remembered>("home");
         const [games, name] = await Promise.all([
-          getUserGames(user.id, 20).catch(() => []),
-          getProfileById(user.id).then((profile) => profile?.display_name?.trim().split(/\s+/)[0] || null, () => null),
+          getUserGames(user.id, 20).catch(() => held?.games ?? []),
+          getProfileById(user.id).then((profile) => profile?.display_name?.trim().split(/\s+/)[0] || null, () => held?.name ?? null),
         ]);
         keep("home", { games, name });
         if (active) setState({ signedIn: true, loading: false, name, games, recent: recentCodes(games) });
       })
-      .catch(() => { if (active) setState((before) => ({ ...before, loading: false, name: null })); });
+      .catch(() => { if (active) setState((before) => ({ ...before, loading: false, name: before.name ?? null })); });
     return () => { active = false; };
   }, [account]);
   return state;

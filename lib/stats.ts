@@ -1,6 +1,6 @@
 import { getBrowserSupabase } from "./supabase-browser";
 import { round2 } from "./format";
-import type { FriendStats, GameHistory, Game, UserStats } from "./types";
+import type { GameHistory, Game, UserStats } from "./types";
 
 /** Account-wide recovery works even when this browser has no saved room code. */
 export async function getUnfinishedGames(userId: string): Promise<Game[]> {
@@ -167,95 +167,24 @@ export async function getUserGames(
   }));
 }
 
-/**
- * Fetches aggregate stats for the user's accepted friends, sorted by totalPL
- * descending. Returns [] when Supabase is unconfigured.
- */
-export async function getFriendsStats(userId: string): Promise<FriendStats[]> {
+/** Each friend's net across their games, by id. A friend with none is left out. */
+export async function getFriendsStats(friendIds: string[]): Promise<Record<string, number>> {
   const supabase = getBrowserSupabase();
-  if (!supabase) {
-    return [];
+  if (!supabase || !friendIds.length) {
+    return {};
   }
 
-  const { data: friendships, error } = await supabase
-    .from("friendships")
-    .select("requester_id, addressee_id")
-    .eq("status", "accepted")
-    .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
-
+  const { data, error } = await supabase
+    .from("game_participants")
+    .select("user_id, net_result")
+    .in("user_id", friendIds);
   if (error) {
-    throw new Error(`Failed to load friends: ${error.message}`);
+    throw new Error(`Failed to load friend stats: ${error.message}`);
   }
 
-  const friendIds = new Set<string>();
-  for (const row of (friendships ?? []) as Array<{
-    requester_id: string;
-    addressee_id: string;
-  }>) {
-    friendIds.add(
-      row.requester_id === userId ? row.addressee_id : row.requester_id
-    );
+  const totals: Record<string, number> = {};
+  for (const row of (data ?? []) as Array<{ user_id: string; net_result: number | string | null }>) {
+    totals[row.user_id] = round2((totals[row.user_id] ?? 0) + Number(row.net_result ?? 0));
   }
-  if (friendIds.size === 0) {
-    return [];
-  }
-
-  const friendIdList = Array.from(friendIds);
-
-  const [profilesResult, participantsResult] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, username, display_name, avatar_url")
-      .in("id", friendIdList),
-    supabase
-      .from("game_participants")
-      .select("user_id, net_result")
-      .in("user_id", friendIdList),
-  ]);
-
-  if (profilesResult.error) {
-    throw new Error(
-      `Failed to load friend profiles: ${profilesResult.error.message}`
-    );
-  }
-  if (participantsResult.error) {
-    throw new Error(
-      `Failed to load friend stats: ${participantsResult.error.message}`
-    );
-  }
-
-  const profiles = new Map(
-    ((profilesResult.data ?? []) as Array<{
-      id: string;
-      username: string | null;
-      display_name: string | null;
-      avatar_url: string | null;
-    }>).map((profile) => [profile.id, profile])
-  );
-
-  const totals = new Map<string, { totalPL: number; gamesPlayed: number }>();
-  for (const row of (participantsResult.data ?? []) as Array<{
-    user_id: string;
-    net_result: number | string | null;
-  }>) {
-    const entry = totals.get(row.user_id) ?? { totalPL: 0, gamesPlayed: 0 };
-    entry.totalPL += Number(row.net_result ?? 0);
-    entry.gamesPlayed += 1;
-    totals.set(row.user_id, entry);
-  }
-
-  return friendIdList
-    .map((friendId) => {
-      const profile = profiles.get(friendId);
-      const aggregate = totals.get(friendId) ?? { totalPL: 0, gamesPlayed: 0 };
-      return {
-        userId: friendId,
-        username: profile?.username ?? null,
-        displayName: profile?.display_name ?? null,
-        avatarUrl: profile?.avatar_url ?? null,
-        totalPL: round2(aggregate.totalPL),
-        gamesPlayed: aggregate.gamesPlayed,
-      };
-    })
-    .sort((a, b) => b.totalPL - a.totalPL);
+  return totals;
 }

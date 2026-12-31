@@ -236,9 +236,6 @@ body {
   margin-top: -8px;
   padding-top: 8px;
 }
-.ace-spot.ace-lean .ace {
-  rotate: 11deg;
-}
 /* The bottom of a quiet screen (components/AceScene.tsx). */
 .ace-scene {
   flex: 1 1 0;
