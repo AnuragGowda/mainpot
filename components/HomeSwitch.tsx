@@ -103,7 +103,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
     <div data-account-home className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-[20px]">
       <header className="flex min-h-[60px] items-center justify-between">
         <BrandHomeLink />
-        <Link href={signedIn ? "/dashboard" : "/signin"} className="inline-flex min-h-11 items-center rounded-[10px] px-2 font-semibold text-gray-600">
+        <Link href={signedIn ? "/dashboard" : "/signin"} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[10px] px-2 font-semibold text-gray-600">
           {signedIn ? "You" : "Sign in"}
         </Link>
       </header>

@@ -56,7 +56,7 @@ function ResultCard({ stats, onOpen }: { stats: UserStats; onOpen: () => void })
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span>{totalPL > 0 ? "You’re up" : totalPL < 0 ? "You’re down" : "You’re even"}</span>
-            <strong className="text-[2.125rem] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(Math.abs(totalPL))}</strong>
+            <strong className="text-[min(2.125rem,11vw)] whitespace-nowrap leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(Math.abs(totalPL))}</strong>
           </span>
           <span className="block text-sm text-white/85">
             {games(gamesPlayed)}{percent === null || moneyIn === null ? null : `, ${percent < 0 ? "−" : ""}${Math.abs(percent)}% return on ${formatMoney(moneyIn)} in`}

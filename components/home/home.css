@@ -29,6 +29,7 @@
   min-height: 60px;
 }
 .hp-bar a {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -42,7 +43,7 @@
 }
 .hp-hero h1 {
   margin: 10px 0 8px;
-  font-size: min(46px, 10.4cqw);
+  font-size: min(45px, 10.4cqw);
   font-weight: 800;
   letter-spacing: -0.022em;
   line-height: 1.04;
