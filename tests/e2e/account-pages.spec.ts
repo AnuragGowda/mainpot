@@ -66,7 +66,7 @@ test("shows one card, four friends and the finished games for a long history", a
   await card.click();
   const sheet = page.getByRole("dialog", { name: "Your stats" });
   await expect(sheet.getByRole("img", { name: /^Total profit over 40 games .* now \+\$145/ })).toBeVisible();
-  await expect(sheet.locator("dl > div")).toHaveText(["Games40", "Winning nights27 of 40", "Best night+$145", "Time played160 hours", "Per hour+$1"]);
+  await expect(sheet.locator("dl > div")).toHaveText(["Games40", "Winning nights27 of 40", "Best night+$145", "Time played160 hours", "Per hour+$0.91"]);
 });
 
 test("counts and lists only games someone else was in", async ({ page, context, baseURL }) => {
@@ -188,6 +188,10 @@ test("opens the stats at the full height of a phone", async ({ page, context, ba
   await page.getByRole("region", { name: "Your results" }).getByRole("button").click();
   const sheet = page.getByRole("dialog", { name: "Your stats" });
   await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(820);
+  // The graph takes what the rows leave.
+  const bottom = async (locator: typeof sheet) => { const box = (await locator.boundingBox())!; return box.y + box.height; };
+  expect(await bottom(sheet) - await bottom(sheet.locator("dl"))).toBeLessThan(40);
+  expect((await sheet.getByRole("img").boundingBox())!.height).toBeGreaterThan(300);
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toHaveCount(0);
 });

@@ -70,7 +70,7 @@ function StatsSheet({ stats, onClose }: { stats: UserStats; onClose: () => void 
     ...(stats.bestNight > 0 ? [["Best night", formatSignedMoney(stats.bestNight)] as [string, string]] : []),
     ...(stats.timed ? [
       ["Time played", `${stats.timed.hours} ${stats.timed.hours === 1 ? "hour" : "hours"}`] as [string, string],
-      ["Per hour", formatSignedMoney(Math.round(stats.timed.perHour))] as [string, string],
+      ["Per hour", formatSignedMoney(stats.timed.perHour)] as [string, string],
     ] : []),
   ];
   return (
