@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DRAWINGS } from "@/components/ace/drawing";
-import { POSES } from "@/components/ace/poses";
+import { FLOOR, POSES } from "@/components/ace/poses";
 
 const shape = (frame: number[][]) => frame.map((values) => values.length);
 
@@ -12,5 +12,12 @@ describe("Ace's poses", () => {
       expect(frame.flat().every(Number.isFinite)).toBe(true);
     }
     expect(pose.moves.length).toBeGreaterThanOrEqual(2);
+  });
+
+  // The outline, the first shape, holds the feet: none of it may pass the line he stands on.
+  it.each(Object.entries(POSES))("%s never puts a foot through the floor", (_, pose) => {
+    for (const [outline] of [pose.rest, ...pose.moves.flat()]) {
+      expect(Math.max(...outline.filter((_, i) => i % 2))).toBeLessThanOrEqual(FLOOR + 0.5);
+    }
   });
 });
