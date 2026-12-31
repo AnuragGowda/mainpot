@@ -152,22 +152,42 @@ test.describe("entry safeguards", () => {
   });
 
   test("starts with the last buy-in this phone used, unless the link names one", async ({ page }) => {
-    const chosen = (name: string) => expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.setViewportSize({ width: 320, height: 568 });
+    const buttons = page.getByRole("group", { name: "Buy-in" }).getByRole("button");
+    const row = async (amounts: string[], chosen: string) => {
+      await expect(buttons).toHaveText([...amounts, "Other"]);
+      await expect(page.getByRole("button", { name: chosen, exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByLabel("Buy-in amount")).toHaveCount(0);
+      expect(new Set(await buttons.evaluateAll((all) => all.map((button) => button.getBoundingClientRect().top))).size).toBe(1);
+    };
+    const host = async () => {
+      await page.getByRole("button", { name: "Start game" }).click();
+      await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+      await page.goto("/create");
+    };
+
     await page.goto("/create");
-    await chosen("$40");
+    await row(["$10", "$20", "$50"], "$20");
     await page.locator("#create-name").fill("Casey");
-    await fillBuyIn(page, "25");
-    await page.getByRole("button", { name: "Start game" }).click();
-    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    await fillBuyIn(page, "35");
+    await host();
+    await row(["$10", "$35", "$50"], "$35");
+
+    await page.getByRole("button", { name: "$10", exact: true }).click();
+    await page.getByRole("button", { name: "$35", exact: true }).click();
+    await row(["$10", "$35", "$50"], "$35");
+    await page.getByRole("button", { name: "Other", exact: true }).click();
+    await expect(page.getByLabel("Buy-in amount")).toBeFocused();
+
+    await page.goto("/create?name=Again&buyin=100");
+    await row(["$10", "$20", "$100"], "$100");
+    await page.goto("/create?buyin=12.5");
+    await row(["$12.50", "$20", "$50"], "$12.50");
 
     await page.goto("/create");
-    await chosen("Other");
-    const amount = page.getByLabel("Buy-in amount");
-    await expect(amount).toHaveValue("25");
-    await expect(amount).not.toBeFocused();
-
-    await page.goto("/create?name=Again&buyin=60");
-    await chosen("$60");
+    await fillBuyIn(page, "20");
+    await host();
+    await row(["$10", "$20", "$50"], "$20");
   });
 
   test("shows and submits the full setup game name at large text", async ({ page }) => {
