@@ -1,3 +1,4 @@
+import { readable } from "@/lib/readable-error";
 import { getBrowserSupabase } from "./supabase-browser";
 import { round2 } from "./format";
 import type { FriendStats, GameHistory, Game, UserStats } from "./types";
@@ -11,8 +12,8 @@ export async function getUnfinishedGames(userId: string): Promise<Game[]> {
     supabase.from("players").select("games!players_game_id_fkey!inner(*)").eq("user_id", userId).is("left_at", null)
       .in("games.status", ["active", "settling"]),
   ]);
-  if (hosted.error) throw new Error(`Could not load hosted tables: ${hosted.error.message}`);
-  if (seats.error) throw new Error(`Could not load joined tables: ${seats.error.message}`);
+  if (hosted.error) throw readable(hosted.error, "Could not load hosted tables");
+  if (seats.error) throw readable(seats.error, "Could not load joined tables");
   const joined = (seats.data ?? []) as unknown as Array<{ games: Game }>;
   const games = [...(hosted.data ?? []) as Game[], ...joined.map((seat) => seat.games)];
   return [...new Map(games.map((game) => [game.id, game])).values()]
@@ -69,7 +70,7 @@ async function countPlayers(supabase: NonNullable<ReturnType<typeof getBrowserSu
   const batches = Array.from({ length: Math.ceil(gameIds.length / 50) }, (_, i) => gameIds.slice(i * 50, i * 50 + 50));
   const counts = new Map<string, number>();
   for (const { data, error } of await Promise.all(batches.map((ids) => supabase.from("players").select("game_id").in("game_id", ids)))) {
-    if (error) throw new Error(`Failed to load player counts: ${error.message}`);
+    if (error) throw readable(error, "Failed to load player counts");
     for (const { game_id } of (data ?? []) as Array<{ game_id: string }>) counts.set(game_id, (counts.get(game_id) ?? 0) + 1);
   }
   return counts;
@@ -87,7 +88,7 @@ export async function getPlayedGames(userId: string): Promise<PlayedGame[]> {
       .eq("user_id", userId),
     supabase.rpc("get_my_money_in"),
   ]);
-  if (error) throw new Error(`Failed to load results: ${error.message}`);
+  if (error) throw readable(error, "Failed to load results");
   const rows = (data ?? []) as unknown as Array<{
     net_result: number | string | null;
     game_id: string;
@@ -145,7 +146,7 @@ export async function getUserGames(
     .order("created_at", { ascending: false });
 
   if (error) {
-    throw new Error(`Failed to load game history: ${error.message}`);
+    throw readable(error, "Failed to load game history");
   }
 
   // PostgREST returns `games` as a single to-one object at runtime, though
@@ -184,7 +185,7 @@ export async function getFriendsStats(userId: string): Promise<FriendStats[]> {
     .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
 
   if (error) {
-    throw new Error(`Failed to load friends: ${error.message}`);
+    throw readable(error, "Failed to load friends");
   }
 
   const friendIds = new Set<string>();
@@ -214,14 +215,10 @@ export async function getFriendsStats(userId: string): Promise<FriendStats[]> {
   ]);
 
   if (profilesResult.error) {
-    throw new Error(
-      `Failed to load friend profiles: ${profilesResult.error.message}`
-    );
+    throw readable(profilesResult.error, "Failed to load friend profiles");
   }
   if (participantsResult.error) {
-    throw new Error(
-      `Failed to load friend stats: ${participantsResult.error.message}`
-    );
+    throw readable(participantsResult.error, "Failed to load friend stats");
   }
 
   const profiles = new Map(

@@ -1,3 +1,4 @@
+import { readable } from "@/lib/readable-error";
 import { getBrowserSupabase } from "./supabase-browser";
 import { ACCOUNT_TRANSFER_COOKIE, isExpiredAccountTransferError } from "./account-transfer";
 
@@ -57,7 +58,7 @@ export async function prepareAnonymousAccountTransfer(destinationEmail?: string)
   // A clean sign-in page has no session to recover. Supabase reports that as
   // AuthSessionMissingError; it is not an authentication failure.
   if (userError && userError.name !== "AuthSessionMissingError") {
-    throw new Error(`Could not prepare guest games: ${userError.message}`);
+    throw readable(userError, "Could not prepare guest games");
   }
   if (!user?.is_anonymous) return null;
 
@@ -68,7 +69,7 @@ export async function prepareAnonymousAccountTransfer(destinationEmail?: string)
     }),
     "Preparing guest games",
   );
-  if (error) throw new Error(`Could not prepare guest games: ${error.message}`);
+  if (error) throw readable(error, "Could not prepare guest games");
   if (typeof data !== "string" || !/^[0-9a-f]{64}$/.test(data)) {
     throw new Error("Could not prepare guest games.");
   }
@@ -91,7 +92,7 @@ export async function claimAnonymousAccountTransfer(token = storedTransferToken(
       clearTransferToken();
       throw new Error(GUEST_RECOVERY_WINDOW_EXPIRED);
     }
-    throw new Error(`Could not recover guest games: ${error.message}`);
+    throw readable(error, "Could not recover guest games");
   }
   clearTransferToken();
 }

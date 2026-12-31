@@ -915,8 +915,8 @@ function GameRoom({ code }: { code: string }) {
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
           <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-2 pb-2">
-            <div className="flex min-h-11 items-baseline justify-between gap-3">
-              <h1 id="active-table-heading" tabIndex={-1} className="line-clamp-2 min-w-0 flex-1 font-semibold wrap-anywhere text-gray-600">{game.name}</h1>
+            <div className="flex min-h-11 flex-wrap items-baseline justify-end gap-x-3">
+              <h1 id="active-table-heading" tabIndex={-1} className="line-clamp-2 min-w-0 flex-[1_1_7em] font-semibold wrap-anywhere text-gray-600">{game.name}</h1>
               {isHost ? (
                 <Button variant={alone ? "primary" : "secondary"} aria-haspopup="dialog" onClick={() => setSheet("invite")}>
                   {localMode ? "On this device" : "Invite"}
@@ -929,7 +929,7 @@ function GameRoom({ code }: { code: string }) {
               <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(verifiedPot(snapshot))}</strong> in play</p>
             ) : (
               <>
-                <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong> you’re in</p>
+                <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong> you put in</p>
                 <p className="wrap-anywhere text-gray-600">{game.host_name} is hosting, {formatMoney(verifiedPot(snapshot))} in play</p>
               </>
             )}

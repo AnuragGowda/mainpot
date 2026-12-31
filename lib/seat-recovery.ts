@@ -1,3 +1,4 @@
+import { readable } from "@/lib/readable-error";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { ledgerWrite, restorePlayerToTableLocal } from "@/lib/data";
@@ -14,7 +15,7 @@ export async function restorePlayerToTable(gameId: string, playerId: string): Pr
     input_game_id: gameId,
     input_player_id: playerId,
   }), "Could not confirm the return. Reload the table before retrying."));
-  if (error) throw new Error(error.message);
+  if (error) throw readable(error);
   const player = Array.isArray(data) ? data[0] : data;
   if (!player) throw new Error("Could not return this player to the table.");
   return;

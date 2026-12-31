@@ -1,5 +1,6 @@
 "use client";
 
+import { readable } from "@/lib/readable-error";
 import type { User } from "@supabase/supabase-js";
 import { stopPushAlerts } from "./push-client";
 import { withTimeout } from "./request-timeout";
@@ -73,7 +74,7 @@ export async function ensureCurrentUser(): Promise<User | null> {
   if (!anonymousSignIn) {
     anonymousSignIn = supabase.auth.signInAnonymously().then(({ data, error }) => {
       if (error) {
-        throw error;
+        throw readable(error);
       }
       return data.user ?? null;
     });
