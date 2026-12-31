@@ -1,4 +1,4 @@
-import { allPayments, players, fillBuyIn, title } from "./room-helpers";
+import { allPayments, fillBuyIn, openAddPlayer, players, title } from "./room-helpers";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
 import { createDeviceContext } from "./device-context";
@@ -68,6 +68,11 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await host.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(host.getByRole("button", { name: "End game", exact: true })).toBeVisible();
     const gameUrl = host.url();
+    // A game of one is not kept in Last games or Past games.
+    const add = await openAddPlayer(host);
+    await add.getByRole("textbox", { name: "Player name" }).fill("Jordan");
+    await add.getByRole("button", { name: "Add player", exact: true }).click();
+    await expect(players(host).getByRole("listitem").filter({ hasText: "Jordan" })).toHaveCount(1);
     diagnostics.setPhase("second browser sign-in");
     await resumed.goto("/signin");
     await signInByCode(resumed, email, messages);
@@ -87,6 +92,9 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     const cashout = resumed.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
     await cashout.fill("20");
     await cashout.blur();
+    const jordanCashout = resumed.getByRole("spinbutton", { name: "Cash-out amount for Jordan" });
+    await jordanCashout.fill("20");
+    await jordanCashout.blur();
     await expect(host.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await resumed.getByRole("button", { name: "See who pays" }).click();
     await resumed.getByRole("button", { name: "Looks right" }).click();
@@ -104,16 +112,21 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await expect(resumed.getByText("Some parts could not load")).toBeVisible();
     await expect(resumed.getByRole("heading", { name: profileName, exact: true })).toBeVisible();
     await expect(resumed.getByText("No games yet. Finished games land here.")).toHaveCount(0);
+    await resumed.getByRole("link", { name: "Settings" }).click();
     await resumed.getByRole("button", { name: "Delete account", exact: true }).click();
+    await expect(resumed.getByText("Your deletion request could not load. Close this and retry.")).toBeVisible();
     await expect(resumed.getByRole("button", { name: "Request deletion", exact: true })).toHaveCount(0);
     await resumed.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    // A fresh load, so the banner is from a read that failed and not from memory.
+    await resumed.goto("/dashboard");
+    await expect(resumed.getByText("Some parts could not load")).toBeVisible();
     await resumed.unroute("**/rest/v1/account_deletion_requests**");
     await resumed.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(resumed.getByText("Some parts could not load")).toHaveCount(0);
     await resumed.getByRole("region", { name: "Past games" }).getByRole("link", { name: /Recovery regression/ }).click();
     await expect(title(resumed)).toHaveText("Even");
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
-    await resumed.goto("/dashboard");
+    await resumed.goto("/dashboard/settings");
     await resumed.getByRole("button", { name: "Delete account", exact: true }).click();
     await resumed.getByRole("button", { name: "Request deletion", exact: true }).click();
     await expect(resumed.getByText(/Your deletion request is/)).toContainText("pending");
@@ -153,6 +166,8 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
       await page.getByLabel("Name", { exact: true }).fill(names[index]);
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(page.getByText("Profile saved")).toBeVisible();
+      await page.getByRole("link", { name: "Back to you" }).click();
+      await expect(page.getByRole("heading", { name: names[index], exact: true })).toBeVisible();
     }
     await expect(host.getByRole("button", { name: "Add friends", exact: true })).toBeVisible();
     await captureCopyAudit(host, "friends-empty");

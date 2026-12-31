@@ -1,4 +1,4 @@
-import { allPayments, fillBuyIn } from "./room-helpers";
+import { fillBuyIn, openAddPlayer, players } from "./room-helpers";
 import { expect, test, type Browser } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { captureCopyAudit } from "./copy-audit";
@@ -41,12 +41,21 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Account polish game", exact: true })).toBeVisible({ timeout: 15_000 });
 
+    // A game of one is not kept in Past games, so someone else is in this one.
+    const add = await openAddPlayer(page);
+    await add.getByRole("textbox", { name: "Player name" }).fill("Jordan");
+    await add.getByRole("button", { name: "Add player", exact: true }).click();
+    await expect(players(page).getByRole("listitem").filter({ hasText: "Jordan" })).toHaveCount(1);
+
     await page.getByRole("button", { name: "End game", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Count chips", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Account Casey" });
     await cashOut.fill("20");
     await cashOut.blur();
+    const jordanCashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Jordan" });
+    await jordanCashOut.fill("20");
+    await jordanCashOut.blur();
     await expect(page.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await page.getByRole("button", { name: "See who pays", exact: true }).click();
     await page.getByRole("button", { name: "Looks right" }).click();
@@ -57,6 +66,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(gameTitle).toBeVisible();
     // A past game shows how you did.
     await expect(gameTitle).toContainText("$0");
+    await expect(gameTitle).toContainText("2 players");
     const originalViewport = page.viewportSize();
     await page.setViewportSize({ width: 320, height: 568 });
     const textSize = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
