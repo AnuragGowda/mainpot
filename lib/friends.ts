@@ -35,8 +35,9 @@ function toFriendship(row: Friendship): Friendship {
 }
 
 /**
- * Searches profiles by username OR display name (case-insensitive substring).
- * Returns up to 10 matches. Returns [] when Supabase is unconfigured.
+ * Searches accounts by username OR display name (case-insensitive substring).
+ * Returns up to 10 matches, an exact username first, with names only: a
+ * stranger's picture and bio are private. Returns [] when Supabase is unconfigured.
  */
 export async function searchUsers(query: string): Promise<Profile[]> {
   const supabase = getBrowserSupabase();
@@ -47,15 +48,12 @@ export async function searchUsers(query: string): Promise<Profile[]> {
   if (!trimmed) {
     return [];
   }
-  const { data, error } = await supabase
-    .from("profiles")
-    .select(publicProfileSelection)
-    .or(`username.ilike.%${trimmed}%,display_name.ilike.%${trimmed}%`)
-    .limit(10);
+  const { data, error } = await supabase.rpc("search_profiles", { input_query: trimmed });
   if (error) {
     throw new Error(`Failed to search users: ${error.message}`);
   }
-  return ((data ?? []) as Array<Omit<Profile, "venmo_handle" | "zelle_handle" | "supporter_until">>).map(toPublicProfile);
+  return ((data ?? []) as Array<Pick<Profile, "id" | "username" | "display_name">>).map((row) =>
+    toPublicProfile({ ...row, avatar_url: null, bio: null, plan: "free", created_at: "", updated_at: "" }));
 }
 
 /**
@@ -334,24 +332,7 @@ export async function isUsernameTaken(
   username: string,
   excludeUserId?: string
 ): Promise<boolean> {
-  const supabase = getBrowserSupabase();
-  if (!supabase) {
-    return false;
-  }
-  const trimmed = username.trim();
-  if (!trimmed) {
-    return false;
-  }
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id")
-    .ilike("username", trimmed)
-    .maybeSingle();
-  if (error) {
-    throw new Error(`Failed to check username: ${error.message}`);
-  }
-  if (!data) {
-    return false;
-  }
-  return data.id !== excludeUserId;
+  // Search ranks an exact username first, so it is among the matches if taken.
+  const wanted = username.trim().toLowerCase();
+  return (await searchUsers(wanted)).some((profile) => profile.username?.toLowerCase() === wanted && profile.id !== excludeUserId);
 }

@@ -83,15 +83,13 @@ export function buildSettlementPlan(snapshot: GameSnapshot, overrides: {
 } = {}) {
   const { game, players } = snapshot;
   const difference = countDifference(snapshot);
-  const rawNets = applyFundingAdjustments(
-    players.map((player) => ({
-      playerId: player.id,
-      name: player.name,
-      net: round2((getPlayerCashOut(snapshot, player.id)?.amount ?? 0) - playerInvested(snapshot, player.id)),
-    })),
-    snapshot.buyIns,
-  );
-  const nets = rollForwardEarlyCashOuts(rawNets, snapshot.earlyCashOuts);
+  const rawNets = players.map((player) => ({
+    playerId: player.id,
+    name: player.name,
+    net: round2((getPlayerCashOut(snapshot, player.id)?.amount ?? 0) - playerInvested(snapshot, player.id)),
+  }));
+  // Loans change who pays whom, never a result.
+  const nets = rollForwardEarlyCashOuts(applyFundingAdjustments(rawNets, snapshot.buyIns), snapshot.earlyCashOuts);
   const allocation = Math.abs(difference) < 0.005
     ? null
     : overrides.allocation === undefined ? savedAllocation(snapshot)

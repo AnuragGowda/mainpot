@@ -93,7 +93,7 @@ async function run() {
   });
   if (joined.error) throw joined.error;
   const joinedPlayer = (Array.isArray(joined.data) ? joined.data[0] : joined.data) as { player_id: string };
-  const approval = await host.client.from("buy_ins").update({ verified: true }).eq("player_id", joinedPlayer.player_id);
+  const approval = await admin.from("buy_ins").update({ verified: true }).eq("player_id", joinedPlayer.player_id);
   if (approval.error) throw approval.error;
 
   const locker = spawn("docker", psqlArgs, { stdio: ["pipe", "pipe", "pipe"] });

@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { startSettlement } from "./guarded-writes.mts";
 import { execFileSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -39,7 +41,7 @@ try {
   const game = await host.rpc("create_game_guarded", { input_code: Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[randomInt(30)]).join(""), input_game_name: "Isolated recovery fixture", input_host_name: "Recovery host", input_buy_in: 20, input_session_id: randomUUID() });
   if (game.error) throw game.error;
   fixtureGame = game.data[0].game_id;
-  const phase = await host.from("games").update({ status: "settling" }).eq("id", fixtureGame);
+  const phase = await startSettlement(host, fixtureGame!);
   if (phase.error) throw phase.error;
   const cash = await host.rpc("save_cash_out", { input_game_id: fixtureGame, input_player_id: game.data[0].player_id, input_amount: 20, input_operation_key: randomUUID() });
   if (cash.error) throw cash.error;

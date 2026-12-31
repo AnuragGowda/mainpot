@@ -34,8 +34,6 @@ begin
 
   -- The exceptions: the host's own functions fixing the ledger during the count.
   if tg_table_name = 'buy_ins' and current_status is distinct from 'active'
-    and not (tg_op = 'INSERT' and current_status = 'settling'
-      and current_setting('mainpot.count_rebuy', true) is not distinct from 'on')
     and not (current_status = 'settling'
       and current_setting('mainpot.count_edit', true) is not distinct from 'on') then
     raise exception 'The active ledger is already closed';
@@ -230,7 +228,7 @@ begin
   if exists (select 1 from public.buy_ins b where b.operation_key=input_operation_key) then
     raise exception 'The operation key belongs to a different buy-in.';
   end if;
-  -- While the chips are counted only the host adds, to put a removed entry back.
+  -- While the chips are counted only the host adds: a forgotten rebuy, or a removed entry.
   if found_game.status <> 'active' and not (found_game.status = 'settling' and found_game.host_user_id = auth.uid()) then
     raise exception 'The active ledger is already closed.';
   end if;

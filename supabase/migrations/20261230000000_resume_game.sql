@@ -77,9 +77,12 @@ begin
   set status = 'active',
       ended_at = null,
       discrepancy_allocation = null,
-      expires_at = case when host_is_anonymous then created_at + make_interval(days => (
-        select guest_max_age_days from public.app_config where id = true
-      )) else expires_at end
+      -- A guest's older game, handed over after it was made, is still kept after resuming.
+      expires_at = case when host_is_anonymous then (
+        select greatest(found_game.created_at + make_interval(days => guest_max_age_days),
+          now() + make_interval(hours => guest_retention_hours))
+        from public.app_config where id = true
+      ) else expires_at end
   where id = input_game_id
   returning * into found_game;
 
