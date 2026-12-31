@@ -342,11 +342,14 @@ export function startStory(root: HTMLElement): () => void {
         || "<p>Nobody owes anything.</p>";
   }
 
-  const rowY = (i: number) => {
-    const box = seats[i].row.getBoundingClientRect();
-    return box.top - stage.getBoundingClientRect().top + box.height / 2 + 8;
+  // Where a row sits inside the stage, in the canvas's own pixels: CSS `zoom` on the stage scales the boxes.
+  const inStage = (i: number) => {
+    const box = seats[i].row.getBoundingClientRect(), frame = stage.getBoundingClientRect();
+    const scale = frame.width / stage.offsetWidth || 1;
+    return { left: (box.left - frame.left) / scale, middle: (box.top - frame.top + box.height / 2) / scale };
   };
-  const rowX = () => seats[0].row.getBoundingClientRect().left - stage.getBoundingClientRect().left + (width < 345 ? 86 : 96);
+  const rowY = (i: number) => inStage(i).middle + 8;
+  const rowX = () => inStage(0).left + (width < 345 ? 86 : 96);
   const pileAt = (k: number, perStack: number, y: number) => ({ x: rowX() + Math.floor(k / perStack) * 21, y, z: (k % perStack) * TH * 0.56 });
 
   function piles() {
