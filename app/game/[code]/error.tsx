@@ -31,7 +31,7 @@ export default function GameRoomErrorBoundary({
         <a href={`/recover.html?game=${encodeURIComponent(code)}`}>Still not working? Update the app</a>
       </div>
     </>}>
-      <p>Neither of these clears your saved game.</p>
+      <p>Your game is still saved.</p>
       <p className="mt-3 text-sm">Support code: {roomErrorSupportCode(error, process.env.NEXT_PUBLIC_APP_VERSION ?? "unknown")}</p>
     </PlainScreen>
   );
