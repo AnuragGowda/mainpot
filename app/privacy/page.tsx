@@ -56,7 +56,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Your choices">
         <p>You can use Mainpot without an account. You do not have to add a bio, a rating or a comment.</p>
-        <p>With an account, you can export your data from your “You” page. The export leaves out the detailed buy-in, cash-out and payment records.</p>
+        <p>With an account, you can export your data in “Settings” on your “You” page. The export leaves out the detailed buy-in, cash-out and payment records.</p>
         <p>You can ask us to delete your account or information. Some game records stay. See <Link className={link} href="/delete-account">Delete your account or data</Link>.</p>
       </LegalSection>
 

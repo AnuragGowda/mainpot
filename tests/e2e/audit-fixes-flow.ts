@@ -149,10 +149,10 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
       await signInByCode(page, `${names[index]}@example.com`);
       await expect(page).toHaveURL(/dashboard/);
       // An email account has no name for others until its owner gives one.
-      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("link", { name: "Settings" }).click();
       await page.getByLabel("Name", { exact: true }).fill(names[index]);
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByText("Profile saved")).toBeVisible();
     }
     await host.goto("/friends");
     await expect(host.getByRole("heading", { name: "Friends", exact: true }).first()).toBeVisible();

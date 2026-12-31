@@ -14,9 +14,8 @@ export default function ProfitLine({ points }: { points: UserStats["running"] })
   const first = day(points[0].at);
   const last = day(points[points.length - 1].at);
   return (
-    <figure className="mt-3 flex flex-1 flex-col">
-      <p className="text-right font-semibold tabular-nums">{formatSignedMoney(now)}</p>
-      <svg viewBox="0 0 320 180" role="img" preserveAspectRatio="none" className="min-h-40 w-full flex-1"
+    <figure className="mt-4">
+      <svg viewBox="0 0 320 180" role="img" preserveAspectRatio="none" className="h-56 w-full"
         aria-label={`Total profit over ${points.length} games from ${first} to ${last}: now ${formatSignedMoney(now)}, highest ${formatSignedMoney(high)}, lowest ${formatSignedMoney(low)}.`}>
         <line x1="0" x2="320" y1={y(0)} y2={y(0)} stroke="#9ca3af" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
         <polyline points={totals.map((total, index) => `${x(index)},${y(total)}`).join(" ")} fill="none" stroke="var(--ante-accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
