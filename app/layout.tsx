@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Caprasimo, Gabarito } from "next/font/google";
 import Providers from "@/components/Providers";
-import { SITE_URL } from "@/lib/site";
+import { HOME_DESCRIPTION, publicShareMetadata, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const bodyFace = Gabarito({
@@ -16,14 +16,15 @@ const logoFace = Caprasimo({
   variable: "--face-logo",
 });
 
+const title = "Mainpot — Enjoy poker night. We’ll keep track.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Mainpot — Poker Buy-In & Settlement Tracker",
+    default: title,
     template: "%s | Mainpot",
   },
-  description:
-    "Track home poker buy-ins, final stacks, and suggested payments in one shared ledger. Players send money separately.",
+  description: HOME_DESCRIPTION,
   applicationName: "Mainpot",
   category: "Poker",
   manifest: "/manifest.webmanifest",
@@ -41,36 +42,7 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "Mainpot",
   },
-  openGraph: {
-    type: "website",
-    siteName: "Mainpot",
-    title: "Mainpot — Poker Buy-In & Settlement Tracker",
-    description:
-      "One shared record of buy-ins, final stacks, and who owes whom. Players send money separately.",
-    url: "/",
-    images: [
-      {
-        url: "/opengraph-image",
-        width: 1200,
-        height: 630,
-        alt: "Mainpot — One clear record for poker night.",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Mainpot — Poker Buy-In & Settlement Tracker",
-    description:
-      "One shared record of buy-ins, final stacks, and who owes whom. Players send money separately.",
-    images: [
-      {
-        url: "/opengraph-image",
-        width: 1200,
-        height: 630,
-        alt: "Mainpot — One clear record for poker night.",
-      },
-    ],
-  },
+  ...publicShareMetadata(undefined, title, HOME_DESCRIPTION, "Mainpot: enjoy poker night, we’ll keep track."),
   // Most routes are private game or account flows. The public homepage opts in
   // to indexing with route-specific metadata.
   robots: { index: false, follow: false },

@@ -463,3 +463,42 @@ test("recovers direct join on short screens without adding seats", async ({ brow
 test("rejects duplicate seats and failed local saves without changing the pot", async ({ page }) => {
   await runLocalSaveRecoveryFlow(page);
 });
+
+test("links preview in plain words with their own picture, and every icon loads", async ({ request }) => {
+  const read = async (path: string) => (await request.get(path)).text();
+  const meta = (html: string, name: string) => html.match(new RegExp(`(?:property|name)="${name}" content="([^"]*)"`))?.[1];
+  const loads = async (url: string) => {
+    const response = await request.get(new URL(url, "http://any").pathname);
+    expect(response.status(), url).toBe(200);
+    expect(response.headers()["content-type"], url).toMatch(/^image\//);
+  };
+
+  for (const path of ["/", "/create", "/privacy", "/join", "/game/ABC123"]) {
+    const html = await read(path);
+    const invite = path === "/join" || path.startsWith("/game/");
+    const image = meta(html, "og:image")!;
+    expect(new URL(image).pathname, path).toBe(invite ? "/share/invite.png" : "/share/home.png");
+    expect(meta(html, "twitter:image"), path).toBe(image);
+    await loads(image);
+    expect(html, path).not.toContain("Players send money separately");
+    if (!invite) continue;
+    expect(meta(html, "og:title")).toBe("Join the poker game");
+    expect(meta(html, "og:description")).toBe("Tap to join. No app, no sign-up.");
+    expect(meta(html, "description")).toBe("Tap to join. No app, no sign-up.");
+    // An og:url would send the preview to another page's card.
+    expect(meta(html, "og:url")).toBeUndefined();
+  }
+
+  const links = [...(await read("/")).matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"/g)].map((match) => match[1]);
+  const manifest = await (await request.get("/manifest.webmanifest")).json() as { icons: { src: string }[] };
+  const icons = [...links, ...manifest.icons.map((icon) => icon.src)];
+  expect(icons).toHaveLength(6);
+  // The first names are cached by browsers and phones with the old picture.
+  for (const icon of icons) {
+    expect(icon).toMatch(/^\/mainpot-/);
+    await loads(icon);
+  }
+  // Still asked for by name: by browsers, and by notifications already sent.
+  await loads("/favicon.ico");
+  await loads("/icon-192x192.png");
+});
