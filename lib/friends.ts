@@ -81,9 +81,27 @@ export async function sendFriendRequest(addresseeId: string): Promise<void> {
   }
 }
 
+/** Every row between two people, whoever asked. */
+const between = (userA: string, userB: string) =>
+  `and(requester_id.eq.${userA},addressee_id.eq.${userB}),and(requester_id.eq.${userB},addressee_id.eq.${userA})`;
+
+/** A No stays as a row, which would swallow the next request. */
+async function removeDeclined(userA: string, userB: string): Promise<void> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return;
+  const { error } = await supabase.from("friendships").delete().eq("status", "declined").or(between(userA, userB));
+  if (error) throw new Error(`Couldn't ask again: ${error.message}`);
+}
+
 /** Asks them, or says yes when they have already asked. True when the two are now friends. */
 export async function addFriend(userId: string, otherId: string): Promise<boolean> {
-  const existing = await getFriendshipBetween(userId, otherId);
+  let existing = await getFriendshipBetween(userId, otherId);
+  if (existing?.status === "declined") {
+    await removeDeclined(userId, otherId);
+    existing = await getFriendshipBetween(userId, otherId);
+    // A delete the database refuses reports no error.
+    if (existing?.status === "declined") throw new Error("Couldn't ask again. Try later.");
+  }
   if (existing?.status === "accepted") return true;
   if (existing?.status !== "pending") await sendFriendRequest(otherId);
   else if (existing.addressee_id === userId) {
@@ -251,9 +269,7 @@ export async function getFriendshipBetween(
   const { data, error } = await supabase
     .from("friendships")
     .select("*")
-    .or(
-      `and(requester_id.eq.${userA},addressee_id.eq.${userB}),and(requester_id.eq.${userB},addressee_id.eq.${userA})`
-    )
+    .or(between(userA, userB))
     .limit(1)
     .maybeSingle();
   if (error) {
