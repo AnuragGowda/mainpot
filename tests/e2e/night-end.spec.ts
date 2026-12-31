@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { allPayments } from "./room-helpers";
 import type { BuyIn, CashOut, Game, Player } from "../../lib/types";
 
 const code = "END234";
@@ -191,13 +192,14 @@ for (const { score, question, text } of [
   });
 }
 
-test("after 48 hours unmarked payments read Not marked and can still be marked", async ({ page }) => {
+test("after 48 hours the game opens on its result, with payments to read and none to make", async ({ page }) => {
   await openNight(page, { as: "Jordan", age: 3 * DAY });
-  const box = mine(page).getByRole("checkbox", { name: /^Pay Maya/ });
-  await expect(box).toContainText("Not marked");
+  await expect(title(page)).toHaveText("Down $20");
+  await expect(page.getByRole("button", { name: /^I paid/ })).toHaveCount(0);
   await expect(page.getByText(/The game closes/)).toHaveCount(0);
-  await box.click();
-  await expect(box).toBeChecked();
+  await allPayments(page).getByRole("button", { name: /See all$/ }).click();
+  await expect(everyone(page)).toContainText("Not marked");
+  await expect(everyone(page).getByRole("checkbox")).toHaveCount(0);
 });
 
 test("a $5 difference is split to the cent without changing anyone’s count", async ({ page }) => {

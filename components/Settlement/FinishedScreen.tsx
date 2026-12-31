@@ -311,7 +311,9 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const totals = `You put in ${formatMoney(putIn)}`;
   const heading = unmarkedMine.length === 0 ? "All paid"
     : toPay.length ? `You owe ${formatMoney(sum(toPay))}` : `You’re getting ${formatMoney(sum(toGet))}`;
-  const showEnd = ended ?? mineDone;
+  // A closed game has nothing left to do, whatever was ticked or can be read.
+  const closed = closedByTime(snapshot);
+  const showEnd = closed || (ended ?? mineDone);
   useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
 
   // The host had this wait before the review.
@@ -321,12 +323,12 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     </div>
   );
 
-  if (workingOut && !isHost) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
+  if (workingOut && !isHost && !closed) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-4">
-        {!status.canMutate ? <div className="mb-3"><PaymentStatusNotice status={status} /></div> : null}
+        {!status.canMutate && !closed ? <div className="mb-3"><PaymentStatusNotice status={status} /></div> : null}
         {!me && resolved ? (
           <>
             <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[1.75rem]">{game.name}</h1>
