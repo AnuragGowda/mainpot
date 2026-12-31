@@ -426,3 +426,44 @@ for (const [path, last] of [["/join", "Join"], ["/no-such-page", "Back home"]] a
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
   });
 }
+
+test("a room that crashes offers to try again, then to update the app, and both lead back", async ({ page }) => {
+  // Money can be made to fail to format, which throws while the room draws.
+  await page.addInitScript(() => {
+    const real = Object.getOwnPropertyDescriptor(Intl.NumberFormat.prototype, "format")!;
+    Object.defineProperty(Intl.NumberFormat.prototype, "format", {
+      configurable: true,
+      get() {
+        if (sessionStorage.getItem("broken")) throw new Error("broken");
+        return real.get!.call(this);
+      },
+    });
+  });
+  await page.goto("/create");
+  await page.getByLabel("Your name").fill("Sam");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
+  await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
+  const room = page.url();
+  const crashed = page.getByRole("heading", { name: "The game could not load" });
+  const inPlay = page.getByText("in play");
+  const crash = async () => {
+    await page.evaluate(() => sessionStorage.setItem("broken", "1"));
+    await page.reload();
+    await expect(crashed).toBeVisible();
+  };
+  const mend = () => page.evaluate(() => sessionStorage.removeItem("broken"));
+
+  await crash();
+  await expect(page.getByText(/Support code: mp-room-screen-/)).toBeVisible();
+  await expect(page.locator(".ace-scene .ace")).toBeVisible();
+  await mend();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(inPlay.first()).toBeVisible();
+
+  await crash();
+  await page.getByRole("link", { name: "Still not working? Update the app" }).click();
+  await mend();
+  await page.getByRole("button", { name: "Refresh and resume game" }).click();
+  await expect(inPlay.first()).toBeVisible();
+  expect(page.url().startsWith(`${room}?recovery=`)).toBe(true);
+});
