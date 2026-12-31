@@ -64,7 +64,7 @@ test("keeps public pages readable at 320px and 200% text", async ({ page }) => {
   }
 });
 
-test("returning home puts the named saved game before host and join", async ({ page, browserName }) => {
+test("returning home offers the named saved game after host and join", async ({ page }) => {
   const name = "East Village Winter Poker Invitational";
   await page.goto("/create");
   await page.locator("#create-name").fill("Casey");
@@ -80,17 +80,16 @@ test("returning home puts the named saved game before host and join", async ({ p
   const resume = page.getByRole("button", { name: `Open ${name}` });
   await expect(resume).toBeVisible();
   await expectContentFits(resume);
-  await resume.focus();
-  // WebKit uses Option-Tab to include links in the default tab order.
-  const nextLink = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  const host = page.getByRole("link", { name: "Host a game" });
+  await host.focus();
+  await expect(host).toBeInViewport();
   const code = page.getByLabel("Join with a code");
-  await page.keyboard.press(nextLink);
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeFocused();
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeInViewport();
   await page.keyboard.press("Tab");
   await expect(code).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Join", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(resume).toBeFocused();
   await code.fill("K7Q");
   await code.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "six-character" })).toBeVisible();

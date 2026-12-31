@@ -1,3 +1,4 @@
+import { readable } from "@/lib/readable-error";
 import { getCurrentUser } from "./auth-client";
 import { getBrowserSupabase } from "./supabase-browser";
 import type { GameInviteStatus, IncomingGameInvite, Profile } from "./types";
@@ -17,7 +18,7 @@ export async function inviteFriendToGame(gameId: string, inviteeId: string): Pro
     input_invitee_id: inviteeId,
   });
   if (error) {
-    throw new Error(`Could not send invite: ${error.message}`);
+    throw readable(error, "Could not send invite");
   }
 }
 
@@ -38,7 +39,7 @@ export async function getIncomingGameInvites(): Promise<IncomingGameInviteMetada
   if (!supabase) return [];
   const { data, error } = await supabase
     .rpc("get_my_incoming_game_invites");
-  if (error) throw new Error(`Could not load game invites: ${error.message}`);
+  if (error) throw readable(error, "Could not load game invites");
   return ((data ?? []) as unknown as IncomingRow[]).map((row) => ({
     ...row,
     game: { ...row.game, buy_in_amount: Number(row.game.buy_in_amount) },
@@ -56,7 +57,7 @@ export async function respondToGameInvite(
       input_invite_id: inviteId,
       input_status: status,
     });
-  if (error) throw new Error(`Could not update invite: ${error.message}`);
+  if (error) throw readable(error, "Could not update invite");
   return (data as string | null) ?? null;
 }
 

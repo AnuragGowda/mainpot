@@ -1,3 +1,4 @@
+import { readable } from "@/lib/readable-error";
 import { getBrowserSupabase } from "./supabase-browser";
 import { getCurrentUser, getCurrentUserId } from "./auth-client";
 import type { Friendship, Profile } from "./types";
@@ -50,7 +51,7 @@ export async function searchUsers(query: string): Promise<Profile[]> {
   }
   const { data, error } = await supabase.rpc("search_profiles", { input_query: trimmed });
   if (error) {
-    throw new Error(`Failed to search users: ${error.message}`);
+    throw readable(error, "Failed to search users");
   }
   return ((data ?? []) as Array<Pick<Profile, "id" | "username" | "display_name">>).map((row) =>
     toPublicProfile({ ...row, avatar_url: null, bio: null, plan: "free", created_at: "", updated_at: "" }));
@@ -77,7 +78,7 @@ export async function sendFriendRequest(addresseeId: string): Promise<void> {
   });
   // code 23505 = unique_violation on (requester_id, addressee_id).
   if (error && error.code !== "23505") {
-    throw new Error(`Failed to send friend request: ${error.message}`);
+    throw readable(error, "Failed to send friend request");
   }
 }
 
@@ -90,7 +91,7 @@ async function removeDeclined(userA: string, userB: string): Promise<void> {
   const supabase = getBrowserSupabase();
   if (!supabase) return;
   const { error } = await supabase.from("friendships").delete().eq("status", "declined").or(between(userA, userB));
-  if (error) throw new Error(`Couldn't ask again: ${error.message}`);
+  if (error) throw readable(error, "Couldn't ask again");
 }
 
 /** Asks them, or says yes when they have already asked. True when the two are now friends. */
@@ -123,7 +124,7 @@ export async function acceptFriendRequest(friendshipId: string): Promise<void> {
       input_status: "accepted",
     });
   if (error) {
-    throw new Error(`Failed to accept friend request: ${error.message}`);
+    throw readable(error, "Failed to accept friend request");
   }
 }
 
@@ -139,7 +140,7 @@ export async function declineFriendRequest(friendshipId: string): Promise<void> 
       input_status: "declined",
     });
   if (error) {
-    throw new Error(`Failed to decline friend request: ${error.message}`);
+    throw readable(error, "Failed to decline friend request");
   }
 }
 
@@ -154,7 +155,7 @@ export async function cancelFriendRequest(friendshipId: string): Promise<void> {
     .delete()
     .eq("id", friendshipId);
   if (error) {
-    throw new Error(`Failed to cancel friend request: ${error.message}`);
+    throw readable(error, "Failed to cancel friend request");
   }
 }
 
@@ -169,7 +170,7 @@ export async function removeFriend(friendshipId: string): Promise<void> {
     .delete()
     .eq("id", friendshipId);
   if (error) {
-    throw new Error(`Failed to remove friend: ${error.message}`);
+    throw readable(error, "Failed to remove friend");
   }
 }
 
@@ -190,7 +191,7 @@ export async function getIncomingRequests(
     .eq("addressee_id", userId)
     .eq("status", "pending");
   if (error) {
-    throw new Error(`Failed to load incoming requests: ${error.message}`);
+    throw readable(error, "Failed to load incoming requests");
   }
   return ((data ?? []) as FriendshipWithProfile[]).map((row) => ({
     friendship: toFriendship(row),
@@ -215,7 +216,7 @@ export async function getOutgoingRequests(
     .eq("requester_id", userId)
     .eq("status", "pending");
   if (error) {
-    throw new Error(`Failed to load outgoing requests: ${error.message}`);
+    throw readable(error, "Failed to load outgoing requests");
   }
   return ((data ?? []) as FriendshipWithProfile[]).map((row) => ({
     friendship: toFriendship(row),
@@ -242,7 +243,7 @@ export async function getFriends(
     .eq("status", "accepted")
     .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
   if (error) {
-    throw new Error(`Failed to load friends: ${error.message}`);
+    throw readable(error, "Failed to load friends");
   }
   return ((data ?? []) as FriendshipWithOtherProfiles[]).map((row) => {
     const otherProfile =
@@ -273,7 +274,7 @@ export async function getFriendshipBetween(
     .limit(1)
     .maybeSingle();
   if (error) {
-    throw new Error(`Failed to load friendship: ${error.message}`);
+    throw readable(error, "Failed to load friendship");
   }
   return (data ?? null) as Friendship | null;
 }
@@ -292,7 +293,7 @@ export async function getProfileById(userId: string): Promise<Profile | null> {
     .rpc("get_my_profile")
     .maybeSingle();
   if (error) {
-    throw new Error(`Failed to load profile: ${error.message}`);
+    throw readable(error, "Failed to load profile");
   }
   return (data ?? null) as Profile | null;
 }
@@ -329,7 +330,7 @@ export async function updateProfile(
     .update(updates)
     .eq("id", userId);
   if (error) {
-    throw new Error(`Failed to update profile: ${error.message}`);
+    throw readable(error, "Failed to update profile");
   }
   return getProfileById(userId);
 }

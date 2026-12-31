@@ -111,8 +111,10 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       return reply(nets.map((_, i) => ({ game_id: `g${i}`, money_in: 40 })));
     }
     if (path === "game_participants") {
-      if (url.searchParams.get("user_id")?.startsWith("in.")) {
-        return reply(friends.flatMap((friend, f) => Array.from({ length: friend.games }, (_, i) => ({ user_id: `friend${f}`, net_result: i ? 0 : friend.net }))));
+      const asked = url.searchParams.get("user_id");
+      if (asked?.startsWith("in.")) {
+        const ids = asked.slice(4, -1).split(",");
+        return reply(friends.flatMap((friend, f) => (ids.includes(`friend${f}`) ? Array.from({ length: friend.games }, (_, i) => ({ user_id: `friend${f}`, net_result: i ? 0 : friend.net })) : [])));
       }
       const rows = nets.map((net, i) => ({ game_id: `g${i}`, net_result: net, games: gameAt(i) }));
       return reply(rows, { "content-range": `0-${Math.max(0, count - 1)}/${count}` });
@@ -153,9 +155,5 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (openGames.length && path === "rpc/get_game_by_code") return reply(openGames.filter((game) => game.code === request.postDataJSON().input_code));
     return reply([]);
   });
-  // The friends' names for the leaderboard come from a plain profile read.
-  await context.route(`${api.origin}/rest/v1/profiles?select=id**`, (route) => route.fulfill({
-    headers: cors, json: others,
-  }));
   return { writes };
 }

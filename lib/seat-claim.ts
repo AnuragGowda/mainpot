@@ -1,5 +1,6 @@
 "use client";
 
+import { readable } from "@/lib/readable-error";
 import { withTimeout } from "./request-timeout";
 import { ensureCurrentUser, requireSessionUser } from "./auth-client";
 import { getSessionId } from "./session";
@@ -51,7 +52,7 @@ export async function mintHostManagedSeatClaim(
     input_player_id: playerId,
     input_token_hash: await sha256Hex(token),
   }), "Could not confirm the seat link. Retry to create a replacement link.");
-  if (error || typeof data !== "string") throw new Error(error?.message ?? "Could not create a seat claim link.");
+  if (error || typeof data !== "string") throw error ? readable(error) : new Error("Could not create a seat claim link.");
   return { token, expiresAt: data };
 }
 
@@ -63,7 +64,7 @@ export async function claimHostManagedSeat(gameId: string, token: string): Promi
     input_token: requireToken(token),
     input_session_id: getSessionId(),
   }), "Could not confirm the seat claim. Reload this same link to safely retry.");
-  if (error || !data || typeof data !== "object") throw new Error(error?.message ?? "Could not claim this seat.");
+  if (error || !data || typeof data !== "object") throw error ? readable(error) : new Error("Could not claim this seat.");
   const row = data as { game_id?: unknown; player_id?: unknown };
   if (typeof row.game_id !== "string" || typeof row.player_id !== "string") {
     throw new Error("Could not confirm the claimed seat.");

@@ -25,7 +25,7 @@ export function classifyProductOpsFailure(error: unknown): ProductOpsFailureReas
 
   if (/auth|jwt|refresh|session/.test(detail)) return "auth";
   if (/limit|too many requests|active guest game/.test(detail)) return "guardrail";
-  if (/fetch|network|offline|timeout|abort/.test(detail)) return "network";
+  if (/fetch|network|connection|offline|timeout|abort/.test(detail)) return "network";
   if (code || /database|relation|column|row|rpc|postgres/.test(detail)) return "database";
   return "unknown";
 }

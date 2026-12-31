@@ -45,15 +45,16 @@ function useAccount(account: boolean) {
           return;
         }
         keepFor(user.id);
-        // Either may fail by itself. The You page reports it; home just leaves it out.
+        // Either may fail by itself. The You page reports it; home keeps what it had.
+        const held = recall<Remembered>("home");
         const [games, name] = await Promise.all([
-          getUserGames(user.id, 20).catch(() => []),
-          getProfileById(user.id).then((profile) => profile?.display_name?.trim().split(/\s+/)[0] || null, () => null),
+          getUserGames(user.id, 20).catch(() => held?.games ?? []),
+          getProfileById(user.id).then((profile) => profile?.display_name?.trim().split(/\s+/)[0] || null, () => held?.name ?? null),
         ]);
         keep("home", { games, name });
         if (active) setState({ signedIn: true, loading: false, name, games, recent: recentCodes(games) });
       })
-      .catch(() => { if (active) setState((before) => ({ ...before, loading: false, name: null })); });
+      .catch(() => { if (active) setState((before) => ({ ...before, loading: false, name: before.name ?? null })); });
     return () => { active = false; };
   }, [account]);
   return state;
@@ -98,12 +99,12 @@ function JoinByCode() {
 /** Ace's welcome: him standing on the panel's floor, with soft circles turning behind him. */
 function Hello({ name }: { name: string | null | undefined }) {
   return (
-    <div className="home-hello relative flex h-[clamp(8.5rem,23dvh,12rem)] items-end gap-2 overflow-hidden rounded-2xl bg-(--ante-soft) pr-3 pl-4 lg:h-80 lg:pr-6 lg:pl-8">
+    <div className="home-hello relative flex h-[clamp(8.5rem,23dvh,12rem)] items-end gap-2 overflow-hidden rounded-2xl bg-(--ante-soft) pr-3 pl-4 max-[20em]:h-auto max-[20em]:py-5 lg:h-80 lg:pr-6 lg:pl-8">
       <div aria-hidden="true" className="home-circles"><i /><i /><i /></div>
       <h1 className="app-display-title relative min-w-0 flex-1 self-center text-[clamp(1.5rem,7.4vw,2rem)] wrap-anywhere lg:text-[2.5rem]">
         {name === undefined ? "\u00a0" : name ? <>Hi, <bdi>{name}</bdi></> : "Hi there"}
       </h1>
-      <Ace entrance="pop" tappable className="ace-host relative aspect-[330/378] h-[calc(100%-2rem)] w-auto shrink-0" />
+      <Ace entrance="pop" tappable className="ace-host relative aspect-[330/378] h-[calc(100%-2rem)] w-auto shrink-0 max-[20em]:hidden!" />
     </div>
   );
 }
@@ -151,15 +152,16 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
       <div className={`mt-2 lg:mt-[7vh] ${beside ? "lg:grid lg:grid-cols-2 lg:items-start lg:gap-16" : "lg:mx-auto lg:w-[32rem]"}`}>
         <div>
           <Hello name={name} />
-          {openList ? <div className="mt-3 lg:hidden">{openList}</div> : null}
           <div className="mt-4 space-y-3">
             <Link href="/create" className={`flex min-h-[54px] items-center justify-center rounded-xl font-semibold ${newest ? "bg-(--ante-soft) hover:bg-gray-200" : "app-primary-action"}`}>Host a game</Link>
             <JoinByCode />
           </div>
+          {/* On a phone it comes last, so nothing moves when it arrives. */}
+          {openList ? <div className="mt-4 lg:hidden">{openList}</div> : null}
         </div>
         <div className="min-w-0">
           {openList ? <div className="hidden lg:mb-8 lg:block">{openList}</div> : null}
-          {finished.length ? <GameBox title="Last games" games={finished} height="[@media(min-height:30em)]:max-h-[14.25rem] lg:[@media(min-height:30em)]:max-h-[25rem]" className="mt-5 lg:mt-0" /> : null}
+          {finished.length ? <GameBox title="Last games" games={finished} height="[@media(min-height:30em)]:max-h-[min(13.75rem,33dvh)] lg:[@media(min-height:30em)]:max-h-[25rem]" className="mt-5 lg:mt-0" /> : null}
         </div>
       </div>
     </div>

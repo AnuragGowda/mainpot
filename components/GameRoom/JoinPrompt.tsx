@@ -91,8 +91,8 @@ export default function JoinPrompt({
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 wrap-anywhere focus:outline-none">
-      <header className="flex items-start justify-between gap-3 pt-4">
-        <div className="min-w-0">
+      <header className="flex flex-wrap items-start justify-end gap-x-3 pt-4">
+        <div className="min-w-0 flex-[1_1_7em]">
           <h1 id="active-table-heading" className="app-display-title text-[1.75rem]">Join <bdi>{game.name}</bdi></h1>
           <p className="text-gray-600"><bdi>{game.host_name}</bdi> is hosting, {playerCount} {playerCount === 1 ? "player" : "players"}</p>
         </div>

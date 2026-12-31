@@ -1,3 +1,4 @@
+import { readable } from "@/lib/readable-error";
 import { getBrowserSupabase } from "./supabase-browser";
 import { getSessionId } from "./session";
 import { withTimeout } from "./request-timeout";
@@ -84,7 +85,7 @@ export async function getSettlementPaymentStatuses(gameId: string): Promise<Sett
     .from("settlement_payments")
     .select("from_player_id,to_player_id,amount,mode,settled")
     .eq("game_id", gameId);
-  if (error) throw new Error(`Could not load payment status: ${error.message}`);
+  if (error) throw readable(error, "Could not load payment status");
   return (data ?? []).map(paymentStatusFromRow);
 }
 
@@ -116,7 +117,7 @@ export async function setSettlementPaymentStatus(
     input_settled: settled,
     input_session_id: getSessionId(),
   }), NO_ANSWER);
-  if (error) throw new Error(`Could not update payment status: ${error.message}`);
+  if (error) throw readable(error, "Could not update payment status");
   notifyPaymentChange(gameId);
 }
 
@@ -144,7 +145,7 @@ export async function setEarlyCashOutPaymentStatus(
     if (error.code === "PGRST202" || error.message.includes("early_cash_out")) {
       throw new Error("This game database needs the early-cash-out migration before payment tracking is available.");
     }
-    throw new Error(`Could not update payment status: ${error.message}`);
+    throw readable(error, "Could not update payment status");
   }
   notifyPaymentChange(earlyCashOut.game_id);
 }

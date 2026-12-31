@@ -43,9 +43,9 @@ test("shows one card, four friends and the finished games for a long history", a
   await expect(last).toHaveCount(0);
   const box = (await past.getByRole("list").boundingBox())!.height;
   const row = (await past.getByRole("listitem").first().boundingBox())!.height;
-  // Five rows and about half of the next, long name or not.
-  expect(box / row).toBeGreaterThan(5.3);
-  expect(box / row).toBeLessThan(5.7);
+  // About three rows on a short phone, long name or not, and part of the next.
+  expect(box / row).toBeGreaterThan(3);
+  expect(box / row).toBeLessThan(3.7);
   // The long name is as tall as the next.
   const height = async (i: number) => (await past.getByRole("listitem").nth(i).boundingBox())!.height;
   expect(await height(1)).toBe(await height(2));
@@ -61,7 +61,7 @@ test("shows one card, four friends and the finished games for a long history", a
 
   const section = page.getByRole("region", { name: "Friends" });
   const board = section.getByRole("list", { name: "Leaderboard" }).getByRole("listitem");
-  await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^5Maximiliana.*\(you\)40 games\+\$145$/]);
+  await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^5Maximiliana.*\(you\)\+\$145$/]);
   await section.getByRole("button", { name: "Show all" }).click();
   await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^4Kim/, /^5Maximiliana/, /^6Riley/]);
   await section.getByRole("button", { name: "Show less" }).click();
@@ -133,6 +133,52 @@ test("moving between Home and You shows no stand-in while the account is slow", 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Last games" })).toBeVisible();
   expect(await standIns(page)).toEqual([]);
+});
+
+test("keeps what home showed when a refresh fails", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { games: 3 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
+  await page.getByRole("link", { name: "You", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Past games" })).toBeVisible();
+  let failed = 0;
+  await context.route(/game_participants|get_my_profile/, (route) => {
+    failed += 1;
+    return route.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, json: { message: "down" } });
+  });
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect.poll(() => failed).toBeGreaterThanOrEqual(2);
+  // Time for the failed reads to reach the page.
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Last games" })).toBeVisible();
+
+  // The check of who is signed in can fail too.
+  await page.getByRole("link", { name: "You", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Past games" })).toBeVisible();
+  let refused = 0;
+  await context.route("**/auth/v1/user", (route) => {
+    refused += 1;
+    return route.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, json: { message: "down" } });
+  });
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect.poll(() => refused).toBeGreaterThanOrEqual(1);
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
+});
+
+test("tries for your link again when the sheet is opened again", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!);
+  let down = true;
+  await context.route("**/rpc/get_my_profile", (route) => (down ? route.abort() : route.fallback()));
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Add friends" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add friends" });
+  await expect(sheet.getByText("Your link could not load. Close this and try again.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  down = false;
+  await page.getByRole("button", { name: "Add friends" }).click();
+  await expect(sheet.getByRole("img", { name: "QR code of your friend link" })).toBeVisible();
 });
 
 test("shows nothing of the account after signing out", async ({ page, context, baseURL }) => {
@@ -410,9 +456,6 @@ test("tells two open games of one name apart, and has no list before the first g
   const rows = page.getByRole("region", { name: "Open games" }).getByRole("button");
   await expect(rows).toHaveText([/Still open, started \w{3} \d+, \d+:\d\d [AP]MOpen$/, /Still open, started \w{3} \d+, \d+:\d\d [AP]MOpen$/]);
   expect(new Set(await rows.allInnerTexts()).size).toBe(2);
-  // The open games come before the way to start another.
-  const open = (await page.getByRole("region", { name: "Open games" }).boundingBox())!;
-  expect(open.y + open.height).toBeLessThan((await page.getByRole("link", { name: "Host a game" }).boundingBox())!.y);
   await expect(page.getByRole("heading", { name: "Last games" })).toHaveCount(0);
 });
 
@@ -520,3 +563,48 @@ for (const { screen, fixture, button, open } of [
     expect(banner!.y + banner!.height).toBeLessThanOrEqual(below!.y);
   });
 }
+
+test("keeps the games box short enough on a phone to scroll past it", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { games: 50, friends });
+  for (const [width, height, outside] of [[390, 660, 1 / 3], [320, 568, 2 / 3]]) {
+    await page.setViewportSize({ width, height });
+    for (const [path, title] of [["/dashboard", "Past games"], ["/", "Last games"]]) {
+      await page.goto(path);
+      const box = (await page.getByRole("region", { name: title }).getByRole("list").boundingBox())!;
+      expect(box.height).toBeLessThanOrEqual(height * (1 - outside));
+      if (path === "/dashboard" && height === 660) await expect(page.getByRole("heading", { name: "Friends" })).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
+test("adds the open game under Host and Join, so nothing moves when it arrives", async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  await signInWithFixture(context, baseURL!, { games: 3, open: "Friday game" });
+  await slow(context);
+  await page.goto("/");
+  const actions = [page.getByRole("link", { name: "Host a game" }), page.getByRole("button", { name: "Join", exact: true })];
+  await expect(actions[0]).toBeVisible();
+  const open = page.getByRole("region", { name: "Open games" });
+  await expect(open).toHaveCount(0);
+  const before = await Promise.all(actions.map((action) => action.boundingBox()));
+  await expect(open).toBeVisible();
+  expect(await Promise.all(actions.map((action) => action.boundingBox()))).toEqual(before);
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await expect(open.getByText("Open", { exact: true })).toHaveClass(/app-primary-action/);
+});
+
+test("says in one plain sentence that a change did not reach the server", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { games: 2, incoming: ["Devi"] });
+  await page.goto("/dashboard");
+  const accept = page.getByRole("list", { name: "Friend requests" }).getByRole("button", { name: "Accept" });
+  await expect(accept).toBeVisible();
+  await context.route("http://127.0.0.1:3198/**", (route) => route.abort("internetdisconnected"));
+  await accept.click();
+  await expect(page.getByText("That didn’t go through. Check your connection.", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/TypeError|Failed to/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Add friends" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add friends" });
+  await sheet.getByLabel("Or find by username").fill("riley");
+  await sheet.getByRole("button", { name: "Search" }).click();
+  await expect(sheet.getByRole("status")).toHaveText("That didn’t go through. Check your connection.");
+});

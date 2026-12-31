@@ -445,7 +445,7 @@ test("a player's amount sits where the host's does, with one quiet line under it
   await openRoom(page, { early: false });
   const hosts = (await page.locator("header strong").boundingBox())!;
   await becomeSeat(page, "guest-1");
-  await expect(page.locator("header p")).toHaveText(["$20 you’re in", `${host} is hosting, $60 in play`]);
+  await expect(page.locator("header p")).toHaveText(["$20 you put in", `${host} is hosting, $60 in play`]);
   expect((await page.locator("header strong").boundingBox())!.y).toBe(hosts.y);
 });
 

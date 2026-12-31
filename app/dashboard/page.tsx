@@ -71,7 +71,7 @@ export default function DashboardPage() {
   const beside = history.length > 0;
 
   return (
-    <AccountScreen wide={beside} title={name} back="/" backLabel="Home" loadError={loadError} onRetry={() => void load()}
+    <AccountScreen wide title={name} back="/" backLabel="Home" loadError={loadError} onRetry={() => void load()}
       action={<Link href="/dashboard/settings" className={`${quiet} inline-flex items-center`}>Settings</Link>}>
 
       {failed.length ? (
@@ -99,15 +99,15 @@ export default function DashboardPage() {
         </section>
       ) : null}
 
-      <div className={beside ? "lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16" : ""}>
+      <div className={beside ? "lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16" : "lg:max-w-[32rem]"}>
       {noGames ? (
         <p className="mt-4 text-gray-600">No games yet. Finished games land here.</p>
       ) : stats && stats.gamesPlayed ? <ResultCard stats={stats} /> : null}
 
-      {history.length ? <GameBox title="Past games" games={history} height="[@media(min-height:30em)]:max-h-[22.25rem] lg:[@media(min-height:30em)]:max-h-[30rem]" className="mt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-2" /> : null}
+      {history.length ? <GameBox title="Past games" games={history} height="[@media(min-height:30em)]:max-h-[min(13.75rem,33dvh)] lg:[@media(min-height:30em)]:max-h-[30rem]" className="mt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-2" /> : null}
 
         <div className="min-w-0">
-          <Friends userId={user.id} profile={profile} you={stats ? { name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed } : null}
+          <Friends userId={user.id} profile={profile} you={stats ? { name, totalPL: stats.totalPL } : null}
             onProfile={(next) => setData((before) => before && { ...before, profile: next })} />
         </div>
       </div>
