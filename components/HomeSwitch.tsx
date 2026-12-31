@@ -10,7 +10,7 @@ import { forgetAccount, keep, keepFor, recall } from "@/lib/account-memory";
 import { getCurrentUser } from "@/lib/auth-client";
 import { formatMoney } from "@/lib/format";
 import { navigateToFreshAppPage } from "@/lib/navigation";
-import { normalizeRoomCode, ROOM_CODE_LENGTH } from "@/lib/roomcode";
+import { normalizeRoomCode, readRoomCodeEntry, ROOM_CODE_LENGTH } from "@/lib/roomcode";
 import { getUserGames } from "@/lib/stats";
 import { useScreenRoom } from "@/lib/use-screen-room";
 import type { GameHistory } from "@/lib/types";
@@ -82,7 +82,9 @@ function JoinByCode() {
           onChange={(event) => {
             const path = pastedSeatClaimPath(event.target.value, window.location.origin);
             setClaim(path);
-            setCode(normalizeRoomCode(path ?? event.target.value));
+            // A shared message ends in its link, which is all that is read.
+            const entry = /https?:\/\/\S+$/i.exec(event.target.value.trim())?.[0] ?? event.target.value;
+            setCode(path ? normalizeRoomCode(path) : readRoomCodeEntry(entry) ?? "");
             setError(false);
           }}
           className="h-[52px] min-w-0 flex-1 rounded-[10px] border border-(--ante-field-border) bg-white px-3.5 text-base font-semibold tracking-widest uppercase" />

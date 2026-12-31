@@ -355,6 +355,45 @@ test.describe("entry safeguards", () => {
     await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
   });
 
+  test("Home takes a code typed one key at a time, or a pasted link", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/create");
+    await page.getByLabel("Your name").fill("Casey");
+    await page.locator("#create-game-name").fill("Friday");
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game", exact: true }).click();
+    await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
+    const room = page.url();
+    const code = room.split("/").at(-1)!;
+    const field = page.getByLabel("Join with a code");
+    const join = page.getByRole("button", { name: "Join", exact: true });
+    const paste = async (text: string) => {
+      await page.goto("/");
+      await page.evaluate((value) => navigator.clipboard.writeText(value), text);
+      await field.press("ControlOrMeta+v");
+    };
+
+    await page.goto("/");
+    await field.pressSequentially("k7o0i1q");
+    await expect(field).toHaveValue("K7Q");
+    await field.press("Backspace");
+    await expect(field).toHaveValue("K7");
+    for (let key = 0; key < 2; key += 1) await field.press("Backspace");
+    await field.pressSequentially(code.toLowerCase());
+    await expect(field).toHaveValue(code);
+    await join.click();
+    await expect(page).toHaveURL(room);
+
+    for (const text of [room, `Join Friday on Mainpot. Room code: ${code} ${room}`, `${room}#seat=${"A".repeat(43)}`]) {
+      await paste(text);
+      await expect(field).toHaveValue(code);
+      await join.click();
+      await expect(page).toHaveURL(text.slice(text.indexOf("http")));
+    }
+    await paste(new URL("/privacy", room).href);
+    await expect(field).toHaveValue("");
+  });
+
 });
 
 async function readLocalLedger(page: import("@playwright/test").Page, code: string) {
