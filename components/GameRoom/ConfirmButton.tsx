@@ -20,8 +20,6 @@ export interface ConfirmButtonProps
   confirmLabel?: string;
   /** Prevent confirmation while required choices inside the dialog are incomplete. */
   confirmDisabled?: boolean;
-  /** Text for the dismissive action. */
-  cancelLabel?: string;
   variant?: ButtonVariant;
   /** Visual treatment for the final action inside the dialog. */
   confirmVariant?: ButtonVariant;
@@ -38,7 +36,6 @@ export default function ConfirmButton({
   confirmationDescription,
   confirmLabel = "Confirm",
   confirmDisabled = false,
-  cancelLabel = "Cancel",
   variant = "danger",
   confirmVariant = "danger",
   size = "md",
@@ -81,9 +78,6 @@ export default function ConfirmButton({
           <div id={descriptionId} className="mt-1 text-gray-600">{confirmationDescription}</div>
           <Button variant={confirmVariant} fullWidth disabled={loading || confirmDisabled} onClick={handleConfirm} className="mt-4 h-auto! min-h-[54px] py-2">
             {confirmLabel}
-          </Button>
-          <Button variant="secondary" fullWidth data-autofocus disabled={loading} onClick={cancel} className="mt-2 h-auto! min-h-[44px] py-2">
-            {cancelLabel}
           </Button>
         </Sheet>
       ) : null}

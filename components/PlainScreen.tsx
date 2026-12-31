@@ -5,9 +5,8 @@ import SiteNav from "./SiteNav";
 import styles from "./public-paper.module.css";
 
 /** A page with one thing to say and what to do about it: not found, closed, failed to load. */
-export default function PlainScreen({ title, ace = false, actions, children }: {
+export default function PlainScreen({ title, actions, children }: {
   title: string;
-  ace?: boolean;
   /** Buttons or links wearing `styles.primary` or `styles.secondary`. */
   actions: ReactNode;
   children: ReactNode;
@@ -19,7 +18,7 @@ export default function PlainScreen({ title, ace = false, actions, children }: {
         <PublicHeading title={title}>{children}</PublicHeading>
         <div className={styles.actions}>{actions}</div>
       </main>
-      {ace ? <AceScene pose="neutral" /> : null}
+      <AceScene pose="neutral" />
     </div>
   );
 }

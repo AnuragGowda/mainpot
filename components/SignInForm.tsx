@@ -250,7 +250,7 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
   }
 
   const problem = authError ? <p role="alert" className="mt-4 text-sm font-medium text-red-700">{authError}</p> : null;
-  const quiet = "min-h-11 w-full py-2 text-center text-gray-600 underline underline-offset-4 disabled:no-underline disabled:opacity-60";
+  const quiet = "app-link min-h-11 w-full py-2 text-center disabled:no-underline disabled:opacity-60";
 
   if (accountReady) {
     return (
@@ -269,7 +269,7 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
   if (sent) {
     return (
       <form onSubmit={(event) => { event.preventDefault(); if (code.length === CODE_LENGTH) void verify(code); }}>
-        <h1 className="app-display-title text-2xl">Check your email</h1>
+        <h1 className="app-display-title text-[1.75rem]">Check your email</h1>
         <p className="mt-1.5 mb-4 text-gray-600">We sent six digits to <strong>{sent.email}</strong>.</p>
         <Input label="Code" value={code} onChange={(event) => typeCode(event.target.value)} inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoFocus data-autofocus
           className="h-[54px]! text-center text-2xl font-semibold tracking-[0.4em] tabular-nums" />
@@ -287,7 +287,7 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
     <>
       {heading ? (
         <>
-          <h1 className="app-display-title text-3xl">Sign in</h1>
+          <h1 className="app-display-title text-[1.75rem]">Sign in</h1>
           <p className="mt-1.5 text-gray-600">Only to keep your past games.</p>
         </>
       ) : null}

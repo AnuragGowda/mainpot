@@ -465,3 +465,29 @@ test("centres a sheet on a wide window, without a handle, and keeps it at the bo
   expect(low.y + low.height).toBeCloseTo(844, 0);
   await expect(sheet.locator(".rounded-full")).toBeVisible();
 });
+
+test("a past game has a back arrow that returns to You with the list where it was", async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  await signInWithFixture(context, baseURL!, { games: 40, owes: true, closed: true });
+  await page.goto("/dashboard");
+  const list = page.getByRole("region", { name: "Past games" }).getByRole("list");
+  const read = () => list.evaluate((node) => node.scrollTop);
+  // Far enough down that rows drawn after the first ten are showing.
+  await expect(async () => {
+    await list.evaluate((node) => { node.scrollTop = 900; });
+    expect(await read()).toBe(900);
+  }).toPass();
+
+  await list.getByRole("link").nth(15).click();
+  await expect(page.getByRole("list", { name: "Results" })).toBeVisible();
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(`${baseURL}/dashboard`);
+  await expect.poll(read).toBe(900);
+});
+
+test("a result opened from a link has a back arrow to the home page", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { owes: true, closed: true });
+  await page.goto("/game/OWE234");
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(`${baseURL}/`);
+});

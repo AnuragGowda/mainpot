@@ -9,7 +9,7 @@ import type { buildSettlementPlan } from "@/lib/settlement-plan";
 import type { FinalSettlementMode, Player } from "@/lib/types";
 import { missingEarlyPaymentDetails } from "./PaymentStatusNotice";
 
-const link = "min-h-11 font-semibold text-(--ante-accent) underline underline-offset-4 focus-visible:outline-2";
+const link = "app-link min-h-11 focus-visible:outline-2";
 
 /** The host's last look at who pays who, before the counts are locked. */
 export default function ReviewScreen({ plan, headingRef, mode, bankId, players, settled, locking, expiryNotice, onPayEachOther, onPayThrough, onLooksRight, onFix }: {
@@ -35,14 +35,14 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
   const changes = allocation ? getPlayerNetChanges(nets, allocatedNets).filter((item) => Math.abs(item.adjustment) >= 0.005) : [];
   const missingDetails = lockedEarlyCashOuts.some((item) =>
     item.net_amount !== 0 && !earlyPayments.some(({ earlyCashOut }) => earlyCashOut.id === item.id));
-  const choice = (active: boolean) => `min-h-11 min-w-0 flex-1 rounded-[10px] px-3 py-2 font-semibold focus-visible:outline-2 ${active ? "bg-(--ante-accent) text-white" : "bg-(--ante-soft)"}`;
+  const choice = (active: boolean) => `min-h-11 min-w-0 flex-[1_0_9rem] rounded-[10px] px-3 py-2 font-semibold focus-visible:outline-2 ${active ? "bg-(--ante-accent) text-white" : "bg-(--ante-soft)"}`;
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
       <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-          <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none">Who pays who</h1>
-          <Button variant="secondary" disabled={locking} onClick={onFix}>Fix a count</Button>
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+          <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[min(1.75rem,7.5vw)] focus:outline-none">Who pays who</h1>
+          <Button variant="secondary" className="h-auto! min-h-11 py-1" disabled={locking} onClick={onFix}>Fix a count</Button>
         </div>
         <p className="text-gray-600">Check it before everyone sees it.</p>
       </header>
@@ -74,7 +74,7 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
 
         {transfers.length ? (
           <>
-            <div role="group" aria-label="How to pay" className="mt-4 flex gap-2">
+            <div role="group" aria-label="How to pay" className="mt-4 flex flex-wrap gap-2">
               <button type="button" aria-pressed={mode === "min"} className={choice(mode === "min")} onClick={onPayEachOther}>Pay each other</button>
               {bankName ? (
                 <button type="button" aria-pressed={mode === "bank"} className={choice(mode === "bank")} onClick={() => onPayThrough(bankId)}>All through {bankName}</button>

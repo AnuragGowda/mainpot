@@ -18,7 +18,7 @@ function seat(page: Page, name: string) {
 }
 
 async function openLog(page: Page) {
-  await button(page, /See log$/).click();
+  await button(page, /(See|Edit) log$/).click();
   return page.getByRole("dialog", { name: "Game log" });
 }
 

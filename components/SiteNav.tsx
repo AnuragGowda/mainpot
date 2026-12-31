@@ -4,7 +4,7 @@ import BrandHomeLink from "@/components/BrandHomeLink";
 export default function SiteNav() {
   return (
     <header className="app-site-nav relative top-0! z-30 border-b">
-      <div className="mx-auto flex min-h-[64px] w-full max-w-6xl items-center px-[16px] sm:px-[24px]">
+      <div className="mx-auto flex min-h-[64px] w-full max-w-6xl items-center px-[20px]">
         <BrandHomeLink />
       </div>
     </header>

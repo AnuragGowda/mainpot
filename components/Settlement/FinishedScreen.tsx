@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import Ace from "@/components/Ace";
 import AcePeek from "@/components/AcePeek";
+import PageHeader from "@/components/PageHeader";
 import { useUndo } from "@/components/GameRoom/use-undo";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
@@ -11,6 +12,7 @@ import Sheet from "@/components/ui/Sheet";
 import SwipeRow from "@/components/ui/SwipeRow";
 import { useToast } from "@/components/ui/Toast";
 import { getCurrentUser } from "@/lib/auth-client";
+import { backToOrigin } from "@/lib/came-from";
 import { copyText } from "@/lib/clipboard";
 import { reopenCount, usingLocalStorage } from "@/lib/data";
 import { formatMoney, formatSignedMoney as signed, formatSignedNet, round2 } from "@/lib/format";
@@ -39,14 +41,13 @@ const END_SCREEN_DELAY_MS = 750;
 const keyOf = ({ mode, transfer }: SettlementPaymentTransfer) => settlementPaymentKey(mode, transfer);
 const sum = (payments: SettlementPaymentTransfer[]) => round2(payments.reduce((total, item) => total + item.transfer.amount, 0));
 
-function CheckRow({ payment, label, checked, disabled, saving, note, onToggle }: {
+function CheckRow({ payment, label, checked, disabled, saving, onToggle }: {
   payment: SettlementPaymentTransfer;
   label: React.ReactNode;
   checked: boolean;
   disabled: boolean;
   /** A save is running; the row stays focusable. */
   saving: boolean;
-  note?: string;
   onToggle: () => void;
 }) {
   return (
@@ -57,9 +58,8 @@ function CheckRow({ payment, label, checked, disabled, saving, note, onToggle }:
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
-          <span className="min-w-0 flex-1 basis-24 text-lg wrap-anywhere">
+          <span className="min-w-0 flex-1 basis-40 text-lg wrap-anywhere">
             <bdi>{label}</bdi>
-            {note ? <span className="block text-sm text-gray-600">{note}</span> : null}
           </span>
           <span className="ml-auto text-lg font-semibold tabular-nums">{formatMoney(payment.transfer.amount)}</span>
         </button>
@@ -131,11 +131,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     return () => window.clearTimeout(timer);
   }, [ended, known, mineDone, resolved]);
 
-  // The history page links straight to the full list.
-  useEffect(() => {
-    if (window.location.hash === "#payment-ledger") setExpanded(true);
-  }, []);
-
   useEffect(() => {
     let active = true;
     void getCurrentUser().then((user) => { if (active) setGuest(Boolean(user?.is_anonymous)); }).catch(() => undefined);
@@ -167,7 +162,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   }
 
   const toggle = (payment: SettlementPaymentTransfer) => void (isMarked(payment) ? save([payment], false) : mark([payment]));
-  const notMarked = !open && known ? "Not marked" : undefined;
   const marked = plan.payments.filter(isMarked).length;
 
   const summaryText = () => buildSummaryText({
@@ -242,33 +236,53 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const fixBlocked = plan.payments.some((payment) => payment.mode !== "early_exit" && isMarked(payment));
 
   const expiry = !usingLocalStorage() && game.host_is_anonymous && game.expires_at ? new Date(game.expires_at) : null;
-  const paymentsLine = (
+  const myNet = plan.fullNightNets.find((item) => item.playerId === me?.id)?.net ?? 0;
+  const putIn = me ? playerInvested(snapshot, me.id) : 0;
+  const finishedWith = me ? getPlayerCashOut(snapshot, me.id)?.amount ?? 0 : 0;
+  const played = Boolean(me) && (putIn > 0 || finishedWith > 0);
+  const adjustment = round2(myNet - (plan.rawNets.find((item) => item.playerId === me?.id)?.net ?? myNet));
+  const totals = `You put in ${formatMoney(putIn)}`;
+  const heading = toPay.length ? `You owe ${formatMoney(sum(toPay))}`
+    : toGet.length ? `You’re getting ${formatMoney(sum(toGet))}`
+    : marked === plan.payments.length ? "All paid" : "You’re square";
+  // A closed game has nothing left to do, whatever was ticked or can be read.
+  const closed = closedByTime(snapshot);
+  const showEnd = closed || (ended ?? mineDone);
+  useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
+  const result = showEnd || (!me && resolved);
+  // With nothing left to pay the result stands alone, and an open game keeps one link back to its list.
+  const paidUp = known && marked === plan.payments.length && !missingDetails;
+  const showPayments = !result || (!closed && (plan.payments.length ? expanded || !paidUp : missingDetails));
+  const paymentsLink = result && !closed && !showPayments && plan.payments.length > 0;
+  const link = "app-link min-h-11";
+
+  const paymentsSection = (
     <section id="payment-ledger" aria-label="All payments" className="mt-4">
       {plan.payments.length ? (
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
           className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-(--ante-border) text-left text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
           <span>
-            {!known ? "Payments" : marked === plan.payments.length ? `All ${marked} ${marked === 1 ? "payment" : "payments"} done`
+            {!known ? "Payments" : marked === plan.payments.length ? "Paid up"
               : `${marked} of ${plan.payments.length} ${plan.payments.length === 1 ? "payment" : "payments"} done`}
           </span>
-          <u className="shrink-0 font-semibold text-(--ante-accent) underline-offset-3">{expanded ? "Hide" : isHost ? "Edit" : "See all"}</u>
+          <span className="app-link shrink-0">{expanded ? "Hide" : "See all"}</span>
         </button>
-      ) : <p className="text-gray-600">Nobody owes anything.</p>}
+      ) : null}
       {known && open && left > 0 && closing ? (
         <p className="text-sm text-gray-600">The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
       ) : null}
       {canFix && fixBlocked ? <p className="mt-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p> : null}
       {expanded ? isHost ? (
         <>
-          <p className="mt-3 mb-1 text-sm text-gray-600">You’re the host, so you can tick anyone’s.</p>
+          <p className="mt-3 mb-1 text-sm text-gray-600">You’re the host, so you can mark anyone’s.</p>
           <ul aria-label="Everyone’s payments">
             {plan.payments.map((payment) => (
               <CheckRow key={keyOf(payment)} payment={payment} label={<><bdi>{payment.transfer.from}</bdi> to <bdi>{payment.transfer.to}</bdi></>}
-                checked={isMarked(payment)} disabled={!known} saving={saving} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)} />
+                checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
             ))}
           </ul>
           {known && left > 0 ? (
-            <Button variant="secondary" fullWidth className="mt-2" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Tick all</Button>
+            <Button variant="secondary" fullWidth className="mt-2" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Mark all</Button>
           ) : null}
         </>
       ) : (
@@ -277,7 +291,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             <li key={keyOf(payment)} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-(--ante-border) py-3">
               <span className="min-w-0 wrap-anywhere"><bdi>{payment.transfer.from}</bdi> pays <bdi>{payment.transfer.to}</bdi> {formatMoney(payment.transfer.amount)}</span>
               <span className={`text-sm font-semibold ${isMarked(payment) ? "text-(--ante-accent)" : "text-gray-600"}`}>
-                {!known ? paymentRecordStatus(status, keyOf(payment)) : isMarked(payment) ? "✓ Paid" : notMarked ?? "Not yet"}
+                {!known ? paymentRecordStatus(status, keyOf(payment)) : isMarked(payment) ? "✓ Paid" : "Not yet"}
               </span>
             </li>
           ))}
@@ -287,44 +301,22 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     </section>
   );
 
-  const myNet = plan.fullNightNets.find((item) => item.playerId === me?.id)?.net ?? 0;
-  const putIn = me ? playerInvested(snapshot, me.id) : 0;
-  const finishedWith = me ? getPlayerCashOut(snapshot, me.id)?.amount ?? 0 : 0;
-  const played = Boolean(me) && (putIn > 0 || finishedWith > 0);
-  const adjustment = round2(myNet - (plan.rawNets.find((item) => item.playerId === me?.id)?.net ?? myNet));
-  const totals = `You put in ${formatMoney(putIn)}`;
-  const heading = unmarkedMine.length === 0 ? "All paid"
-    : toPay.length ? `You owe ${formatMoney(sum(toPay))}` : `You’re getting ${formatMoney(sum(toGet))}`;
-  // A closed game has nothing left to do, whatever was ticked or can be read.
-  const closed = closedByTime(snapshot);
-  const showEnd = closed || (ended ?? mineDone);
-  useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
-
-  // The host had this wait before the review.
-  const fixCount = !canFix || fixBlocked ? null : (
-    <div className="flex justify-end">
-      <Button variant="secondary" loading={reopening} onClick={() => void fixACount()}>Fix a count</Button>
-    </div>
-  );
-
   if (workingOut && !isHost && !closed) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
 
+  const playedOn = new Date(game.ended_at ?? game.created_at);
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
-      <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-4">
-        {!status.canMutate && !closed ? <div className="mb-3"><PaymentStatusNotice status={status} /></div> : null}
+      <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+        <PageHeader title={game.name} back="/" backLabel="Back" onBack={backToOrigin}
+          detail={playedOn.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(playedOn.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })} />
+        {!status.canMutate && !closed ? <div className="my-3"><PaymentStatusNotice status={status} /></div> : null}
         {!me && resolved ? (
-          <>
-            <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[1.75rem]">{game.name}</h1>
-            <p className="mt-1 text-gray-600">You weren’t seated at this table.</p>
-          </>
+          <h1 id="active-table-heading" tabIndex={-1} className="mt-2 text-gray-600">You weren’t seated at this table.</h1>
         ) : showEnd ? (
           <>
-            {fixCount}
             {/* He stands on the line under the result. */}
-            <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-(--ante-border)">
+            <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-(--ante-border) pt-2">
               <div className="min-w-min flex-1 pb-3">
-                <p className="text-gray-600">{game.name}</p>
                 <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.75rem,11.25vw)] leading-tight whitespace-nowrap tabular-nums">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
                 </h1>
@@ -333,9 +325,9 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
               <Ace pose={myNet > 0 ? "won" : myNet < 0 ? "lost" : "neutral"} entrance="react" tappable className="h-[124px] w-[108px] shrink-0 max-[359px]:h-[101px] max-[359px]:w-[88px]"
                 label={myNet > 0 ? "Ace jumps for joy" : myNet < 0 ? "Ace slumps" : undefined} />
             </div>
-            {Math.abs(adjustment) >= 0.005 ? <p className="text-sm text-gray-600">Includes {formatSignedNet(adjustment)} from splitting the count difference.</p> : null}
+            {Math.abs(adjustment) >= 0.005 ? <p className="mt-2 text-sm text-gray-600">Includes {formatSignedNet(adjustment)} from splitting the count difference.</p> : null}
             {me && !closed ? (
-              <div className="mt-4">
+              <div className="mt-4 mb-2 empty:hidden">
                 <RoomSectionBoundary key={game.id} gameId={game.id} name="Feedback">
                   <GameRating key={game.id} gameId={game.id} />
                 </RoomSectionBoundary>
@@ -344,30 +336,30 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           </>
         ) : (
           <>
-            {fixCount}
-            <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-gray-600">{game.name}</p>
-                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,11vw)] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
+            {/* He peeks up from behind the line under what is owed. */}
+            <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,11vw)] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
+            <div className="flex items-end gap-3 border-b border-(--ante-border)">
+              <div className="min-w-0 flex-1 pb-3">
                 {toPay.length && toGet.length ? <p className="font-semibold">You’re also getting {formatMoney(sum(toGet))}.</p> : null}
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
                 {next ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
               </div>
-              <AcePeek spot="right" pose={mineDone ? "glad" : "neutral"} className="-mr-5" />
+              <AcePeek spot="bottom" pose={mineDone ? "glad" : "neutral"} />
             </div>
-            <ul aria-label="Your payments" className="mt-3">
+            <ul aria-label="Your payments" className="[&>li:first-child]:border-t-0">
               {mine.map((payment) => {
                 const paying = payment.transfer.fromPlayerId === me?.id;
                 return (
                   <CheckRow key={keyOf(payment)} payment={payment} label={paying ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
-                    checked={isMarked(payment)} disabled={!known} saving={saving} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)} />
+                    checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
                 );
               })}
             </ul>
           </>
         )}
-        {showEnd || (!me && resolved) ? (
-          <ul aria-label="Results" className="mt-4">
+        {result ? (
+          // The line under the result is already the first row's.
+          <ul aria-label="Results" className={me ? "[&>li:first-child]:border-t-0" : "mt-4"}>
             {results.map((item) => (
               <li key={item.playerId} className="flex justify-between gap-3 border-t border-(--ante-border) py-3">
                 <span className="min-w-0"><bdi>{item.name}</bdi>{item.playerId === me?.id ? " (you)" : ""}</span>
@@ -376,12 +368,12 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             ))}
           </ul>
         ) : null}
-        {paymentsLine}
-        {showEnd || (!me && resolved) ? (
-          <button type="button" onClick={() => void share()} className="min-h-11 font-semibold text-(--ante-accent) underline underline-offset-4">
-            Share results
-          </button>
-        ) : null}
+        {showPayments ? paymentsSection : null}
+        <div className={`flex flex-wrap items-center justify-between gap-x-4 ${result && !showPayments ? "border-t border-(--ante-border) pt-1" : ""}`}>
+          {result ? <button type="button" onClick={() => void share()} className={link}>Share results</button> : null}
+          {paymentsLink ? <button type="button" onClick={() => setExpanded(true)} className={link}>Payments</button> : null}
+          {canFix && !fixBlocked ? <button type="button" disabled={reopening} onClick={() => void fixACount()} className={`${link} disabled:opacity-60`}>Fix a count</button> : null}
+        </div>
         {expiry ? (
           <p className="mt-2 text-sm text-gray-600">
             Guest room access ends <time dateTime={expiry.toISOString()}>{expiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
@@ -399,20 +391,20 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             </div>
           ) : null}
         </div>
-        {showEnd || (!me && resolved) ? (
+        {result ? (
           <div className="flex flex-wrap gap-2">
             {/* A guest host's game is deleted when it expires, with everyone's results. */}
             {guest && me && (isHost || !game.host_is_anonymous) ? <Button className="h-[54px]! flex-1" onClick={() => setSaveStats(true)}>Save my stats</Button> : null}
             <Button variant="secondary" className="h-[54px]! flex-1" onClick={playAgain}>Play again</Button>
           </div>
-        ) : (
-          <Button fullWidth className="h-auto! min-h-[54px] py-2" loading={saving} disabled={!known || !next} // The button is disabled while saving, which drops its focus.
-            onClick={() => { if (next) void mark([next]).then(focusHeading); }}>
-            {!next ? "All paid" : next.transfer.fromPlayerId === me?.id
+        ) : next ? (
+          <Button fullWidth className="h-auto! min-h-[54px] py-2" loading={saving} disabled={!known} // The button is disabled while saving, which drops its focus.
+            onClick={() => void mark([next]).then(focusHeading)}>
+            {next.transfer.fromPlayerId === me?.id
               ? `I paid ${next.transfer.to} ${formatMoney(next.transfer.amount)}`
               : `I got ${formatMoney(next.transfer.amount)} from ${next.transfer.from}`}
           </Button>
-        )}
+        ) : null}
       </div>
 
       {saveStats ? (

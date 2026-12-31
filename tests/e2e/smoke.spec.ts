@@ -256,14 +256,14 @@ test.describe("public local-mode experience", () => {
     await endGameButton.click();
     const endGameDialog = page.getByRole("alertdialog", { name: "End the game?" });
     await expect(endGameDialog).toBeVisible();
-    await expect(endGameDialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await expect(endGameDialog.getByRole("button", { name: "Close" })).toBeFocused();
     // A modal dialog: the room behind is inert, and Escape or Android's Back closes the box.
     expect(await endGameDialog.evaluate((element) => element.matches(":modal"))).toBe(true);
     await page.keyboard.press("Escape");
     await expect(endGameDialog).toHaveCount(0);
     await expect(endGameButton).toBeFocused();
     await endGameButton.click();
-    await endGameDialog.getByRole("button", { name: "Cancel" }).click();
+    await endGameDialog.getByRole("button", { name: "Close" }).click();
     await expect(endGameDialog).toHaveCount(0);
     await expect(endGameButton).toBeFocused();
     await endGameButton.click();
@@ -293,7 +293,7 @@ test.describe("public local-mode experience", () => {
     await finalizeButton.click();
     await expect(page.getByRole("heading", { name: "Even" })).toBeVisible();
     await expect(page.getByText("You put in $20, finished with $20.")).toBeVisible();
-    await expect(page.getByText("Nobody owes anything.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "All payments" })).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Even" })).toBeVisible();
     await page.getByRole("button", { name: "4 of 5", exact: true }).click();
@@ -346,20 +346,20 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByRole("region", { name: "The count does not add up" })).toContainText("$1 missing");
     await chooseWhoSplits(page);
 
-    await expect(page.getByRole("heading", { name: "Resolve the $1.00 difference" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Who covers the $1?" })).toBeVisible();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    const reviewButton = page.getByRole("button", { name: "Review adjusted settlement" });
-    const allocationPreview = page.getByRole("group", { name: "Discrepancy impact" });
-    await expect(allocationPreview).toContainText("all affected players, proportional");
+    const reviewButton = page.getByRole("button", { name: "Check who pays" });
+    const allocationPreview = page.getByRole("group", { name: "What changes" });
+    await expect(allocationPreview.getByRole("listitem")).toHaveCount(1);
 
-    await page.getByRole("radio", { name: /Enter exact amounts/ }).check();
+    await page.getByRole("radio", { name: /I’ll type the amounts/ }).check();
     await expect(reviewButton).toBeDisabled();
     const adjustment = page.getByRole("spinbutton", { name: "Exact discrepancy adjustment for Casey" });
     await adjustment.fill("0.999");
     await expect(adjustment).toHaveValue("0.99");
     await expect(reviewButton).toBeDisabled();
     await adjustment.fill("1");
-    await expect(allocationPreview).toContainText("Discrepancy: $1.00, exact amounts");
+    await expect(allocationPreview.getByRole("listitem", { name: /^Casey: .* \+\$1\.00 adjustment/ })).toBeVisible();
     await expect(reviewButton).toBeEnabled();
     await reviewButton.click();
     await expect(page.getByText("$1 count difference split: Casey +$1.")).toBeVisible();
@@ -418,13 +418,9 @@ test.describe("public local-mode experience", () => {
     expect(endGameDialogBox).not.toBeNull();
     expect(endGameDialogBox!.y + endGameDialogBox!.height).toBeLessThanOrEqual(569);
     const startCashOutsButton = page.getByRole("button", { name: "Start cash-outs" });
-    const cancelButton = endGameDialog.getByRole("button", { name: "Cancel" });
     await expect(startCashOutsButton).toBeVisible();
     const startCashOutsBox = await startCashOutsButton.boundingBox();
-    const cancelBox = await cancelButton.boundingBox();
     expect(startCashOutsBox).not.toBeNull();
-    expect(cancelBox).not.toBeNull();
-    expect(startCashOutsBox!.y + startCashOutsBox!.height).toBeLessThanOrEqual(cancelBox!.y);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);

@@ -37,7 +37,7 @@ export async function approveAll(page: Page, expected: number) {
 /** Wide rooms show the log beside the table; narrow ones open it in a sheet. */
 export async function openLog(page: Page) {
   if ((page.viewportSize()?.width ?? 0) >= 1024) return page.getByRole("region", { name: "Game log" });
-  await page.getByRole("button", { name: /See log/ }).click();
+  await page.getByRole("button", { name: /(See|Edit) log/ }).click();
   return page.getByRole("dialog", { name: "Game log" });
 }
 

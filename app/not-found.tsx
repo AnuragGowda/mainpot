@@ -4,7 +4,7 @@ import styles from "@/components/public-paper.module.css";
 
 export default function NotFound() {
   return (
-    <PlainScreen title="Page not found" ace actions={<>
+    <PlainScreen title="Page not found" actions={<>
       <Link href="/join" className={styles.primary}>Join a game</Link>
       <Link href="/" className={styles.secondary}>Back home</Link>
     </>}>

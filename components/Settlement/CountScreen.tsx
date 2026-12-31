@@ -63,6 +63,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   const onlyZeroLeft = balanced && missing.length === 1 && (isHost || missing[0].id === currentPlayerId);
   const status = onlyZeroLeft ? `All ${formatMoney(pot)} counted. Does ${missing[0].name} have $0?`
     : split && missing.length === 0 ? `${size} split. All set.`
+    : mismatch ? `${size} ${tooMuch ? "too much" : "missing"}`
     : missing.length === 0 ? `${note ? `${note} ` : ""}All ${formatMoney(pot)} counted.`
       : `${formatMoney(counted)} of ${formatMoney(pot)} counted, ${missing.length === 1 ? `${missing[0].name} is` : `${missing.length} players are`} left`;
 
@@ -136,9 +137,9 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
       <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
           <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none">Count chips</h1>
-          {isHost ? <Button variant="secondary" loading={keepingPlaying} onClick={onKeepPlaying}>Keep playing</Button> : null}
+          {isHost ? <Button variant="secondary" className="h-auto! min-h-11 py-1" loading={keepingPlaying} onClick={onKeepPlaying}>Keep playing</Button> : null}
         </div>
         <p className="text-gray-600">What does everyone have left?</p>
       </header>
@@ -148,7 +149,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         <div className="flex flex-wrap items-center gap-x-4 border-t border-(--ante-border)">
           <div className="min-w-0 flex-1 basis-60">
             <RoomSectionBoundary key={game.id} gameId={game.id} name="Activity" onRetry={onRefresh}>
-              <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Someone forgot a rebuy?" linked={cardOffers !== "log"} open={sheet === "log"}
+              <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Forgot a rebuy?" linked={cardOffers !== "log"} open={sheet === "log"}
                 onOpen={() => setSheet("log")} onClose={() => setSheet(null)} isHost={isHost}
                 onEdit={(id, amount, key) => correct(() => updateBuyIn(id, amount, key))}
                 onRemove={(id) => correct(() => removeBuyIn(id))} onRestored={async () => { await onRefresh?.(); }} />
@@ -165,9 +166,11 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         </div>
       </div>
 
-      <div className="flex shrink-0 justify-end border-b border-(--ante-border) px-5">
-        <AcePeek spot="bottom" pose={ready ? "glad" : missing.length === 0 ? "worry" : "neutral"} />
-      </div>
+      {mismatch ? null : (
+        <div className="flex shrink-0 justify-end border-b border-(--ante-border) px-5">
+          <AcePeek spot="bottom" pose={ready ? "glad" : "neutral"} />
+        </div>
+      )}
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
         {mismatch && isHost ? (
           <section aria-label="The count does not add up" className="mb-3 rounded-2xl bg-white p-4 text-left shadow-[0_0_0_1px_var(--ante-border),0_4px_16px_rgb(40_20_50/0.14)]">
@@ -179,9 +182,9 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {wholeBuyIns ? (
-                <Button className="h-auto! min-h-12 flex-1 py-2" onClick={() => setSheet(tooMuch ? "rebuy" : "log")}>{tooMuch ? "Add a rebuy" : "See log"}</Button>
+                <Button className="h-auto! min-h-12 flex-[1_0_auto] py-2" onClick={() => setSheet(tooMuch ? "rebuy" : "log")}>{tooMuch ? "Add a rebuy" : "Edit log"}</Button>
               ) : null}
-              <Button variant={wholeBuyIns ? "secondary" : "primary"} className="h-auto! min-h-12 flex-1 py-2" onClick={() => setSheet("split")}>Split the {size}</Button>
+              <Button variant={wholeBuyIns ? "secondary" : "primary"} className="h-auto! min-h-12 flex-[1_0_auto] py-2" onClick={() => setSheet("split")}>Split the {size}</Button>
             </div>
           </section>
         ) : null}
@@ -189,13 +192,11 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
           <button type="button" onClick={() => void (onlyZeroLeft ? answerZero() : goToMissing())} disabled={busy}
             className="min-h-11 font-semibold focus-visible:outline-2">{status}</button>
         ) : <p role="status" className="flex min-h-11 items-center justify-center font-semibold">{status}</p>}
-        {isHost ? (
+        {isHost ? mismatch ? null : (
           <Button fullWidth className="h-auto! min-h-[54px] py-2" disabled={!ready} onClick={onSeePays}>See who pays</Button>
         ) : missing.length === 0 ? (
           <p role="status" className="text-sm text-gray-600">
-            {balanced || split
-              ? `Waiting for ${game.host_name} to finalize the settlement. Payment instructions will appear once it’s locked.`
-              : `${game.host_name} needs to resolve the ${size} difference before locking the payments.`}
+            {game.host_name} is {balanced || split ? "checking the numbers" : "sorting it out"}.
           </p>
         ) : null}
       </div>
@@ -225,7 +226,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
             {shares.map((player) => (
               <li key={player.playerId} className="flex justify-between gap-3 border-t border-(--ante-border) py-3">
                 <span className="min-w-0"><bdi>{player.name}</bdi></span>
-                <span className="font-semibold tabular-nums">{player.change > 0 ? "+" : "−"}{formatMoney(Math.abs(player.change))}</span>
+                <span className="font-semibold whitespace-nowrap tabular-nums">{player.change > 0 ? "+" : "−"}{formatMoney(Math.abs(player.change))}</span>
               </li>
             ))}
           </ul>

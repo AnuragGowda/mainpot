@@ -1,18 +1,14 @@
-import { formatCurrency, formatSignedNet } from "@/lib/format";
-import { discrepancyAllocationLabel, getPlayerNetChanges } from "@/lib/settlement";
-import type { DiscrepancyAllocation, PlayerNet } from "@/lib/settlement";
+import { formatSignedNet } from "@/lib/format";
+import { getPlayerNetChanges } from "@/lib/settlement";
+import type { PlayerNet } from "@/lib/settlement";
 
 export interface DiscrepancyImpactProps {
-  amount: number;
-  allocation: DiscrepancyAllocation;
   beforeNets: PlayerNet[];
   finalNets: PlayerNet[];
 }
 
 /** Compact host-facing audit of the result changes caused by a discrepancy. */
 export default function DiscrepancyImpact({
-  amount,
-  allocation,
   beforeNets,
   finalNets,
 }: DiscrepancyImpactProps) {
@@ -22,10 +18,7 @@ export default function DiscrepancyImpact({
   if (affectedPlayers.length === 0) return null;
 
   return (
-    <div role="group" aria-label="Discrepancy impact" className="mt-5">
-      <p className="mb-2 text-sm text-gray-600">
-        Discrepancy: <span className="font-semibold text-gray-950">{formatCurrency(amount)}</span>, {discrepancyAllocationLabel(allocation.basis ?? allocation.method)}
-      </p>
+    <div role="group" aria-label="What changes" className="mt-5">
       <ul>
         {affectedPlayers.map((player) => {
           const before = formatSignedNet(player.before);

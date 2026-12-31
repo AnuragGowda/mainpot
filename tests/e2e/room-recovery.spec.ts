@@ -52,7 +52,7 @@ test("a refresh leaves the host's choice of who covers the difference alone", as
   await page.goto("/game/ABC234");
   await page.getByRole("button", { name: /^Split the \$/ }).click({ timeout: 60_000 });
   await page.getByRole("button", { name: "Choose who instead" }).click();
-  const choice = page.getByRole("radio", { name: /Choose affected players/ });
+  const choice = page.getByRole("radio", { name: /Just some of them/ });
   await choice.check();
   const seen = calls.reads;
   await expect.poll(() => calls.reads).toBeGreaterThan(seen + 1);

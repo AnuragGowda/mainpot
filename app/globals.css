@@ -56,6 +56,21 @@ body:has(.app-site-nav) .app-toast {
   inset-block-start: calc(var(--app-nav-height) + var(--safe-area-top) + 0.75rem);
 }
 
+/* Every control answers a pointer and a finger. A background image tints whatever colour is under it. */
+@media (hover: hover) {
+  :where(button, a[href], summary):not(:disabled, [data-untinted]):hover {
+    background-image: linear-gradient(rgb(20 0 30 / 0.07), rgb(20 0 30 / 0.07));
+  }
+}
+:where(button, a[href], summary):not(:disabled, [data-untinted]):active {
+  background-image: linear-gradient(rgb(20 0 30 / 0.14), rgb(20 0 30 / 0.14));
+}
+
+/* Under a connection notice an error would cover its Retry, so it sits above the bottom button instead. */
+body:has([data-sync-notice]) .app-toast.fixed {
+  inset-block: auto calc(5.5rem + env(safe-area-inset-bottom));
+}
+
 @utility app-touch-row {
   min-block-size: var(--ante-touch-target);
   align-content: center;
@@ -219,40 +234,12 @@ body {
   width: 64px;
   height: auto;
 }
-/* Each window keeps 8px of room past his head for the hop, taken back with a margin. */
+/* The window keeps 8px of room past his head for the hop, taken back with a margin. */
 .ace-spot[data-spot="bottom"] {
   width: 72px;
   height: 56px;
   margin-top: -8px;
   padding-top: 8px;
-}
-.ace-spot[data-spot="top"] {
-  width: 72px;
-  height: 58px;
-  margin-bottom: -8px;
-}
-.ace-spot[data-spot="top"] .ace {
-  margin-top: -23px;
-  rotate: 180deg;
-}
-.ace-spot[data-spot="right"] {
-  width: 58px;
-  margin-left: -12px;
-  height: 80px;
-  align-items: center;
-  justify-content: flex-start;
-}
-.ace-spot[data-spot="right"] .ace {
-  margin-left: 14px;
-  rotate: -90deg;
-}
-.ace-spot[data-spot="lie"] {
-  width: 96px;
-  height: 72px;
-  align-items: center;
-}
-.ace-spot[data-spot="lie"] .ace {
-  rotate: 90deg;
 }
 .ace-spot.ace-lean .ace {
   rotate: 11deg;
@@ -352,21 +339,15 @@ body {
 }
 
 /* A short window (landscape, or large text) scrolls the whole screen: fixed bars would leave slivers.
-   In em, so text size counts. A host with requests waiting keeps them docked. */
+   In em, so text size counts. */
 @media (max-height: 30em) {
-  :has(> [data-room-scroll]):not(:has([aria-label="Requests"])) {
+  :has(> [data-room-scroll]) {
     overflow-y: auto;
     & > * { flex-shrink: 0; max-height: none; }
     & > [data-room-scroll] { flex-basis: auto; overflow: visible; }
   }
 }
 
-/* His edge at the side is the screen's, so only where the column (448px) reaches it. */
-@media (max-width: 359px), (min-width: 449px) {
-  .ace-spot[data-spot="right"] {
-    display: none;
-  }
-}
 /* Too short a screen has no room to spare for him. */
 @media (max-height: 599px) {
   .ace-spot {
@@ -377,25 +358,16 @@ body {
   .ace-spot[data-spot="bottom"] .ace {
     animation: ace-rise 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
   }
-  .ace-spot[data-spot="top"] .ace {
-    animation: ace-drop 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
-  }
-  .ace-spot[data-spot="right"] .ace {
-    animation: ace-slide 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
-  }
 }
 @keyframes ace-rise {
   from {
     translate: 0 100%;
   }
 }
-@keyframes ace-drop {
-  from {
-    translate: 0 -100%;
-  }
-}
-@keyframes ace-slide {
-  from {
-    translate: 100% 0;
-  }
+/* The one look of a plain text action. */
+@utility app-link {
+  font-weight: 600;
+  color: var(--ante-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }

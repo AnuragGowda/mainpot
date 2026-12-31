@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { keep, recall } from "@/lib/account-memory";
 import { formatSignedMoney } from "@/lib/format";
 import type { GameHistory } from "@/lib/types";
 
@@ -35,10 +36,13 @@ export default function GameBox({ title, games, height, className = "" }: {
   height: string;
   className?: string;
 }) {
-  const [shown, setShown] = useState(STEP);
+  // How far the list was read, for coming back from a game.
+  const memory = `games:${title}`;
+  const [shown, setShown] = useState(() => recall<{ shown: number }>(memory)?.shown ?? STEP);
   const list = useRef<HTMLUListElement>(null);
   const end = useRef<HTMLLIElement>(null);
   const titleId = useId();
+  useLayoutEffect(() => { list.current!.scrollTop = recall<{ top: number }>(memory)?.top ?? 0; }, [memory]);
   // Whether there is more below, which the fade at the foot says.
   const [more, setMore] = useState(false);
   useEffect(() => {
@@ -65,6 +69,7 @@ export default function GameBox({ title, games, height, className = "" }: {
       <h2 id={titleId} className="border-b border-(--ante-border) pb-1 font-semibold">{title}</h2>
       {/* Tabbing onto the last row drawn draws the next ones before the key is pressed again. */}
       <ul ref={list} className={`scroll-pb-12 [&>li:first-child>a]:border-t-0 [@media(min-height:30em)]:overflow-y-auto ${height} ${more ? "[mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]" : ""}`}
+        onClick={() => keep(memory, { shown, top: list.current!.scrollTop })}
         onFocus={(event) => { if (event.target.parentElement?.nextElementSibling === end.current) setShown((count) => count + STEP); }}>
         {games.slice(0, shown).map((game) => <Row key={game.gameId} game={game} />)}
         {shown < games.length ? <li ref={end} aria-hidden className="h-px" /> : null}

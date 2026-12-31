@@ -461,7 +461,7 @@
   align-items: center;
   justify-content: space-between;
   height: 45px;
-  border-bottom: 1px solid #dededb;
+  border-bottom: 1px solid var(--ante-border);
   font-size: 19px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;

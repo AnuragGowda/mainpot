@@ -69,14 +69,14 @@ function Leaderboard({ you, friends, onFriend }: { you: Standing | null; friends
             <>
               {/* Equal totals share a place. */}
               <span className="w-6 shrink-0 text-gray-600 tabular-nums">{1 + rows.filter((other) => other.totalPL > player.totalPL).length}</span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 basis-[6em]">
                 <strong data-testid="friend-name" className="block leading-tight font-semibold"><bdi>{player.name}</bdi>{player === own ? " (you)" : ""}</strong>
                 <span className="block text-sm text-gray-600">{games(player.gamesPlayed)}</span>
               </span>
-              <span className="shrink-0 font-semibold tabular-nums">{formatSignedMoney(player.totalPL)}</span>
+              <span className="ms-auto shrink-0 font-semibold tabular-nums">{formatSignedMoney(player.totalPL)}</span>
             </>
           );
-          const line = "flex min-h-[52px] w-full items-center gap-3 py-1 text-left";
+          const line = "flex min-h-[52px] w-full flex-wrap items-center gap-3 py-1 text-left";
           return (
             <li key={player.id} className="border-b border-(--ante-border) first:border-t-0">
               {player === own ? <div className={line}>{cells}</div> : (
@@ -378,7 +378,7 @@ export default function Friends({ userId, profile, you, onProfile }: {
       {open ? (
         <Sheet title={nameOf(open.profile)} onClose={() => setOpenId(null)}>
           {open.profile.username ? <p className="mt-1 text-gray-600">@{open.profile.username}</p> : null}
-          <Button variant="dangerOutline" fullWidth className="mt-4 h-auto! min-h-[54px] py-2" onClick={() => {
+          <Button variant="danger" fullWidth className="mt-4 h-auto! min-h-[54px] py-2" onClick={() => {
             setOpenId(null);
             later(open.friendship.id, `Removed ${nameOf(open.profile)}`, () => removeFriend(open.friendship.id));
           }}>Remove friend</Button>

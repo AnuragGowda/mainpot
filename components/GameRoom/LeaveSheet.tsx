@@ -61,7 +61,7 @@ export default function LeaveSheet({ snapshot, playerId, leaving, onRequest, onL
             </p>
           ) : null}
           <Button type="submit" fullWidth className="mt-4 h-[54px]!" loading={sending} disabled={Boolean(amountError) || pending > 0}>Send to {host}</Button>
-          <Button variant="ghost" fullWidth className="mt-1" loading={leaving} disabled={sending} onClick={() => void onLeave().then(onClose)}>
+          <Button variant="ghost" fullWidth className="mt-1 text-(--ante-accent)! underline underline-offset-4" loading={leaving} disabled={sending} onClick={() => void onLeave().then(onClose)}>
             Leave now, count me at the end
           </Button>
         </form>

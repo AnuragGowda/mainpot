@@ -22,8 +22,8 @@ interface GameLogProps {
   onClose?: () => void;
 }
 
-/** The latest entry under the table and the full log. History is only read here, so bad data stays contained. */
-export default function GameLogPanel({ snapshot, declinedEventIds, open = false, onOpen, inline = false, lineText, linked = true, ...sheet }: Omit<GameLogProps, "gameId" | "entries"> & {
+/** The latest money entry under the table and the full log. History is only read here, so bad data stays contained. */
+export default function GameLogPanel({ snapshot, declinedEventIds, open = false, onOpen, inline = false, lineText, linked = true, playerId, ...sheet }: Omit<GameLogProps, "gameId" | "entries"> & {
   snapshot: GameSnapshot;
   declinedEventIds: ReadonlySet<string>;
   open?: boolean;
@@ -33,18 +33,21 @@ export default function GameLogPanel({ snapshot, declinedEventIds, open = false,
   lineText?: string;
   /** False where "See log" is already offered elsewhere; the line is then only words. */
   linked?: boolean;
+  /** Shows only the sheet, with only this player's buy-ins. */
+  playerId?: string;
 }) {
   const entries = buildGameLog(snapshot, declinedEventIds);
   if (inline) return <GameLog {...sheet} onClose={undefined} gameId={snapshot.game.id} entries={entries} />;
-  const latest = entries.find((entry) => !entry.removed);
+  if (playerId) return <GameLog {...sheet} gameId={snapshot.game.id} entries={entries.filter((entry) => entry.playerId === playerId)} />;
+  const latest = entries.find((entry) => entry.money);
   const line = `flex min-h-12 w-full items-center justify-between gap-3 text-left text-[0.96875rem] text-gray-600${lineText ? "" : " border-t border-(--ante-border)"}`;
   return (
     <>
       {linked ? (
         <button type="button" aria-haspopup="dialog" onClick={onOpen}
           className={`${line} focus-visible:outline-2 focus-visible:outline-(--ante-accent)`}>
-          <span className="min-w-0 truncate">{lineText ?? (latest ? `${formatLogTime(latest.at)} ${latest.text}` : "No buy-ins yet")}</span>
-          <u className="shrink-0 font-semibold text-(--ante-accent) underline-offset-3">See log</u>
+          <span className="min-w-0 wrap-anywhere">{lineText ?? (latest ? `${formatLogTime(latest.at)} ${latest.text}` : "No buy-ins yet")}</span>
+          <span className="app-link shrink-0">{sheet.isHost ? "Edit log" : "See log"}</span>
         </button>
       ) : <p className={line}>{lineText}</p>}
       {open ? <GameLog {...sheet} gameId={snapshot.game.id} entries={entries} /> : null}

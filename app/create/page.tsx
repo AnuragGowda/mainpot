@@ -177,7 +177,7 @@ export default function CreateGamePage() {
     <div className="flex min-h-[calc(100dvh-var(--safe-area-top))] flex-col">
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-md px-5 wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[7vh]">
         <header className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-3 pt-2">
-          <h1 className="app-display-title text-[1.6875rem]">New game</h1>
+          <h1 className="app-display-title text-[1.75rem]">New game</h1>
           <Link href="/" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
         </header>
         <form id="create-game" aria-label="Game details" onSubmit={handleSubmit} noValidate className="min-w-0">
@@ -241,7 +241,6 @@ export default function CreateGamePage() {
               maxLength={PLAYER_NAME_MAX_LENGTH}
               error={errors.name}
             />
-            <p className="text-gray-600">Everyone else joins with a code.</p>
           </div>
         </form>
 

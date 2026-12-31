@@ -50,7 +50,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await page.getByRole("button", { name: "See who pays", exact: true }).click();
     await page.getByRole("button", { name: "Looks right" }).click();
-    await expect(allPayments(page)).toContainText("Nobody owes anything.", { timeout: 15_000 });
+    await expect(page.getByRole("list", { name: "Results" })).toBeVisible({ timeout: 15_000 });
 
     await page.goto("/dashboard");
     const gameTitle = page.getByRole("region", { name: "Past games" }).getByRole("link", { name: /Account polish game/ });
@@ -78,7 +78,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.screenshot({ path: `docs/audits/2026-09-26/evidence/account-payments-${test.info().project.name}.png`, fullPage: true });
     await gameTitle.click();
     await expect(page).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/);
-    await expect(allPayments(page)).toContainText("Nobody owes anything.");
+    await expect(page.getByRole("list", { name: "Results" })).toBeVisible();
 
     await page.goto("/dashboard/settings");
     await page.getByRole("button", { name: "Delete account", exact: true }).click();

@@ -98,10 +98,10 @@ test.describe("exact discrepancy at 320px", () => {
     expect(gapBox.x).toBeGreaterThanOrEqual(0);
     expect(gapBox.x + gapBox.width).toBeLessThanOrEqual(320);
     await chooseWhoSplits(page);
-    await page.getByRole("radio", { name: /Enter exact amounts/ }).check();
+    await page.getByRole("radio", { name: /I’ll type the amounts/ }).check();
     const fields = page.getByRole("spinbutton", { name: /^Exact discrepancy adjustment/ });
     await expect(fields).toHaveCount(6);
-    const submit = page.getByRole("button", { name: "Review adjusted settlement" });
+    const submit = page.getByRole("button", { name: "Check who pays" });
     await fields.first().fill("100000000");
     await expect(submit).toBeDisabled();
     await expect(page.getByText(/Use at most two decimal places and stay within/)).toBeVisible();
@@ -174,11 +174,11 @@ for (const width of [320, 390, 1440]) {
     await seed(page, fixture);
     if (width === 320) await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await chooseWhoSplits(page);
-    const proportional = page.getByRole("radio", { name: /^Adjust all losing players proportionally/ });
-    const label = page.getByText("Adjust all losing players proportionally", { exact: true });
+    const proportional = page.getByRole("radio", { name: /^Everyone who lost/ });
+    const label = page.getByText("Everyone who lost", { exact: true });
     const fragmented = await label.evaluate((element) => {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      const word = "proportionally";
+      const word = "Everyone";
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const start = node.textContent!.indexOf(word);
         if (start < 0) continue;
@@ -195,10 +195,10 @@ for (const width of [320, 390, 1440]) {
     await label.click();
     await expect(proportional).toBeChecked();
     await proportional.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: /^Choose affected players/ })).toBeChecked();
-    await page.getByText("Enter exact amounts", { exact: true }).click();
+    await expect(page.getByRole("radio", { name: /^Just some of them/ })).toBeChecked();
+    await page.getByText("I’ll type the amounts", { exact: true }).click();
     const fields = page.getByRole("spinbutton", { name: /^Exact discrepancy adjustment/ });
-    const submit = page.getByRole("button", { name: "Review adjusted settlement" });
+    const submit = page.getByRole("button", { name: "Check who pays" });
     await expect(submit).toBeDisabled();
     await fields.first().fill("0.02");
     await expect(page.getByText("Assigned $0.02 of $0.01.")).toBeVisible();
@@ -280,7 +280,7 @@ test.describe("early payment review", () => {
       await expect(box).toContainText(amount.replace(".00", ""));
       await expect(page.getByText("0 of 1 payment done")).toBeVisible();
       await box.press("Space");
-      await expect(page.getByText("All 1 payment done")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Share results" }).press("Enter");
       await expect.poll(() => page.evaluate(() => sessionStorage.getItem("copied-payment-record")))
         .toContain(`${direction} ${amount} · Marked sent`);
@@ -305,7 +305,7 @@ test.describe("early payment review", () => {
     await expect(finals(page)).toHaveText([/Player 5 .*pays Aleksandra .*\$7\.13/, /Aleksandra .*pays Player 6 .*\$7\.13/]);
     await lockSettlement(page);
     await expect(page.getByText("1 of 4 payments done")).toBeVisible();
-    await page.getByRole("button", { name: /Edit$/ }).click();
+    await page.getByRole("button", { name: /(See all|Hide)$/ }).click();
     const rows = page.getByRole("list", { name: "Everyone’s payments" }).getByRole("checkbox");
     await expect(rows).toHaveText([
       /Player 2 OberhauserWettsten to .*\$15\.25/,
@@ -343,7 +343,7 @@ test.describe("early payment review", () => {
         await expect(settledEarly(page)).toContainText("$15.");
         await page.getByRole("button", { name: "Looks right", exact: true }).click();
         if (status === "paid") {
-          await expect(page.getByText("All 1 payment done")).toBeVisible();
+          await expect(page.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
         } else {
           await expect(page.getByRole("button", { name: "Retry payment status" })).toBeVisible();
           await page.evaluate((key) => localStorage.removeItem(key), paymentKey);
@@ -399,7 +399,7 @@ for (const path of ["correct", "agree"] as const) {
     await jordan.fill("9");
     await jordan.blur();
     await chooseWhoSplits(page);
-    const back = page.getByRole("button", { name: "Back to cash-outs" });
+    const back = page.getByRole("button", { name: "Back to the count" });
     await expect(back).toBeInViewport();
     const adjustment = { name: "Jordan: -$11.00 before, +$1.00 adjustment, -$10.00 final" };
     await expect(page.getByRole("listitem", adjustment)).toBeVisible();
@@ -413,7 +413,7 @@ for (const path of ["correct", "agree"] as const) {
       await expect(page.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
       await page.getByRole("button", { name: "See who pays", exact: true }).press("Enter");
     } else {
-      await page.getByRole("button", { name: "Review adjusted settlement" }).press("Enter");
+      await page.getByRole("button", { name: "Check who pays" }).press("Enter");
     }
     await expect(page.getByRole("list", { name: "Payments", exact: true })).toContainText("$10");
     await expect(page.getByText(/^Settled when they left early:/)).toContainText("$5.");

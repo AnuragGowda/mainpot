@@ -319,7 +319,7 @@ test.describe("entry safeguards", () => {
     await page.getByRole("button", { name: "Join for $37" }).click();
     await expect(page).toHaveURL(new RegExp(`/game/${code}$`));
     await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
-    await expect(page.getByText("They got your request on their phone.")).toBeVisible();
+    await expect(page.getByText("Ask them to tap Approve.")).toBeVisible();
     await expect(page.locator('[data-ace="wait"]')).toBeVisible();
 
     // The host's answer, written the way another phone would leave it.

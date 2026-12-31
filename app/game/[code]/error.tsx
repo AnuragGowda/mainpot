@@ -25,8 +25,9 @@ export default function GameRoomErrorBoundary({
   }, [error]);
 
   return (
-    <main id="main-content" tabIndex={-1} className="relative flex min-h-screen items-center justify-center bg-(--ante-canvas) px-4 py-16">
-      <AcePeek spot="top" className="absolute top-0" />
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center justify-center bg-(--ante-canvas) px-4 py-16">
+      {/* He peeks up from behind the card. */}
+      <AcePeek spot="bottom" className="ace-stays" />
       <Card padding="lg" className="w-full max-w-md text-center">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-950">
           The game could not load
