@@ -17,6 +17,15 @@
   flex: 1 0 auto;
 }
 
+/* With Ace along the bottom, the spare room is his, and the bottom is the one in sight on a phone. */
+.page:has(> :global(.ace-scene)) {
+  min-height: calc(100dvh - var(--safe-area-top));
+}
+
+.page > main:has(+ :global(.ace-scene)) {
+  flex-grow: 0;
+}
+
 .title {
   font-family: var(--font-sans);
   font-weight: 750;
