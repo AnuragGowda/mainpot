@@ -43,25 +43,27 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
       <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-(--ante-room) pb-[calc(var(--ante-room)/2)]">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
-          <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[min(1.75rem,7.5vw)] focus:outline-none lg:text-[2rem]">Who pays who</h1>
+          <div className="min-w-0 flex-1 basis-48">
+            <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[min(1.75rem,7.5vw)] focus:outline-none lg:text-[2rem]">Who pays who</h1>
+            <p className="text-gray-600">Check it before everyone sees it.</p>
+          </div>
           <Button variant="secondary" className="h-auto! min-h-11 py-1" disabled={locking} onClick={onFix}>Fix a count</Button>
         </div>
-        <p className="text-gray-600">Check it before everyone sees it.</p>
       </header>
 
       <ScrollList data-room-scroll className="relative min-h-0 flex-1 px-5 pb-4 lg:flex-[0_1_auto]">
         {transfers.length ? (
-          <ul aria-label="Payments">
+          <ul aria-label="Payments" className="ante-table">
             {transfers.map((transfer) => (
-              <li key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`} className="flex min-h-(--ante-row) flex-wrap items-center justify-between gap-x-4 border-t border-(--ante-border) py-2 text-lg lg:text-xl">
+              <li key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`} className="flex min-h-(--ante-row) flex-wrap items-center justify-between gap-x-4 py-2 text-lg lg:text-xl">
                 <span className="min-w-0"><bdi>{transfer.from}</bdi> pays <bdi>{transfer.to}</bdi></span>
                 <span className="font-semibold tabular-nums">{formatMoney(transfer.amount)}</span>
               </li>
             ))}
           </ul>
-        ) : <p className="border-t border-(--ante-border) py-4 text-lg">Nobody owes anything.</p>}
+        ) : <p className="ante-table py-4 text-lg">Nobody owes anything.</p>}
 
-        <div className="space-y-2 border-t border-(--ante-border) pt-3 text-sm text-gray-600 empty:hidden">
+        <div className="space-y-2 pt-3 text-sm text-gray-600 empty:hidden">
           {changes.length ? (
             <p>
               {formatMoney(Math.abs(difference))} count difference split:{" "}

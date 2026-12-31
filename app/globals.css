@@ -25,6 +25,7 @@
   --ante-ink: var(--color-gray-950);
   --ante-muted: var(--color-gray-600);
   --ante-border: #ebe6e9;
+  --ante-rule: #a79fae;
   --ante-brand: #5a2a6b;
   --ante-brand-hover: #47215a;
   --ante-brand-tint: #f6f3f7;
@@ -226,6 +227,17 @@ body {
 /* It hides while someone types, except as the host of the signed-in home. */
 :root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace:not(.ace-host) {
   visibility: hidden;
+}
+/* A table of people or payments: a darker line starts it and thin ones part its rows, with none after the last.
+   `ante-rows` is one that starts right under an `ante-floor`. */
+.ante-table {
+  border-top: 1px solid var(--ante-rule);
+}
+.ante-floor {
+  border-bottom: 1px solid var(--ante-rule);
+}
+:is(.ante-table, .ante-rows) > * + :not([aria-hidden]) {
+  border-top: 1px solid var(--ante-border);
 }
 /* The places he turns up in (components/AcePeek.tsx). Each has its own room, so he covers nothing. */
 .ace-spot {

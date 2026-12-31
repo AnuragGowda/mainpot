@@ -310,11 +310,11 @@ test.describe("early payment review", () => {
     const rows = page.getByRole("list", { name: "Your payments" }).getByRole("checkbox");
     await expect(rows).toHaveText([
       /From Player 2 OberhauserWettsten.*\$15\.25/,
-      /Pay Player 3 OberhauserWettsten.*\$5\.50/,
       /From Player 5 OberhauserWettsten.*\$7\.13/,
+      /Pay Player 3 OberhauserWettsten.*\$5\.50/,
       /Pay Player 6 OberhauserWettsten.*\$7\.13/,
     ]);
-    await expect(rows.nth(1)).toBeChecked();
+    await expect(rows.nth(2)).toBeChecked();
     await expect(rows.nth(0)).not.toBeChecked();
   });
 
@@ -456,9 +456,9 @@ test("uses the bank player's two real payments even when their game net is zero"
   fixture.players[2].name = "Morgan";
   fixture.players[3].name = "Casey";
   await seed(page, fixture, "bank-player");
-  await expect(page.locator("#active-table-heading")).toHaveText("You owe $9.75");
-  await expect(page.getByText(/also owes you \$9\.75$/)).toBeVisible();
-  await expect(yours(page).getByRole("checkbox")).toHaveText([/Morgan.*\$9\.75/, /Casey.*\$9\.75/]);
+  await expect(page.locator("#active-table-heading")).toHaveText("Collect $9.75");
+  await expect(page.getByText("Then pay out $9.75")).toBeVisible();
+  await expect(yours(page).getByRole("checkbox")).toHaveText([/Casey.*\$9\.75/, /Morgan.*\$9\.75/]);
 });
 
 test("wraps a long personal name by words and keeps its row a full-size target", async ({ page }) => {
