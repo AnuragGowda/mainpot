@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import AcePeek from "./AcePeek";
+import AceScene from "./AceScene";
 import PublicHeading from "./PublicHeading";
 import SiteNav from "./SiteNav";
 import styles from "./public-paper.module.css";
@@ -15,11 +15,11 @@ export default function PlainScreen({ title, ace = false, actions, children }: {
   return (
     <div className={styles.page}>
       <SiteNav />
-      {ace ? <div className="flex justify-center"><AcePeek spot="top" /></div> : null}
       <main id="main-content" tabIndex={-1} className={styles.article}>
         <PublicHeading title={title}>{children}</PublicHeading>
         <div className={styles.actions}>{actions}</div>
       </main>
+      {ace ? <AceScene pose="neutral" /> : null}
     </div>
   );
 }

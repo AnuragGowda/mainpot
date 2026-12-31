@@ -286,6 +286,13 @@ body {
   bottom: 14px;
   width: 96px;
 }
+/* A wide screen has room for more of him, by the right edge of the form column. Never taller than the room there is. */
+@media (min-width: 1280px) {
+  .ace-scene .ace {
+    right: calc(50% - 12.75rem);
+    width: min(9.625rem, (100cqh - 22px) * 0.87);
+  }
+}
 /* An on-screen keyboard is up. */
 @media (pointer: coarse) {
   :root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace-scene {
