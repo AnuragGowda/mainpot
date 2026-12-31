@@ -11,7 +11,7 @@
 .hp-hero {
   position: relative;
   overflow: hidden;
-  padding: 0 max(20px, calc(50% - 175px)) 80px;
+  padding: 0 max(20px, calc(50% - 430px)) 80px;
   background: var(--ante-brand);
   color: #fff;
 }
@@ -86,7 +86,7 @@
 /* The card peeks from behind the chip band, clipped at its bottom edge only. */
 .hp-ace {
   position: absolute;
-  right: 12px;
+  right: max(12px, calc(50% - 438px));
   bottom: 10px;
   width: 76px;
   height: 54px;
@@ -100,7 +100,7 @@
     padding-bottom: 56px;
   }
   .hp-ace {
-    right: 16px;
+    right: max(16px, calc(50% - 434px));
     width: 88px;
     height: 64px;
   }
@@ -148,17 +148,19 @@
 .hp-why {
   width: min(100% - 40px, 860px);
   margin: 0 auto;
-  padding: 4px 0 22px;
+  padding: 32px 0 40px;
 }
 .hp-why p {
   margin: 0;
-  padding: 13px 0;
-  border-top: 1px solid var(--ante-border);
   color: var(--ante-muted);
   font-size: 16px;
 }
+.hp-why p + p {
+  margin-top: 28px;
+}
 .hp-why b {
   display: block;
+  margin-bottom: 4px;
   color: var(--ante-ink);
   font-size: 17px;
   font-weight: 600;
@@ -170,7 +172,7 @@
   overflow: hidden;
   width: min(100% - 40px, 860px);
   height: 530px;
-  margin: 8px auto 0;
+  margin: 20px auto 0;
   border: 1px solid var(--ante-border);
   border-radius: var(--radius-xl);
   color: #1a1a1a;
@@ -600,8 +602,12 @@
   .hp .st .pk {
     display: none;
   }
+  .hp .st,
+  .hp-why {
+    width: min(100% - 80px, 1080px);
+  }
   .hp .st {
-    margin-top: 34px;
+    margin-top: 64px;
   }
   .hp .st::before {
     border-radius: 80px;
@@ -649,14 +655,15 @@
   }
   .hp-why {
     display: flex;
-    gap: 40px;
-    margin: 26px auto 40px;
-    padding: 0;
+    gap: 56px;
+    padding: 64px 0 72px;
   }
   .hp-why p {
     flex: 1;
-    border: 0;
     font-size: 17px;
+  }
+  .hp-why p + p {
+    margin-top: 0;
   }
   .hp-why b {
     font-size: 19px;
