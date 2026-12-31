@@ -7,9 +7,10 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
+import PageHeader from "@/components/PageHeader";
 import PlainScreen from "@/components/PlainScreen";
+import { backToOrigin } from "@/lib/came-from";
 import publicStyles from "@/components/public-paper.module.css";
-import AcePeek from "@/components/AcePeek";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import { useToast } from "@/components/ui/Toast";
 import PlayerList from "@/components/GameRoom/PlayerList";
@@ -69,13 +70,12 @@ const answerFirst = (count: number) => `Answer ${count === 1 ? "1 request" : `${
 
 function LoadingScreen() {
   return (
-    <main tabIndex={-1} id="main-content"
-      role="status"
-      aria-label="Loading game"
-      className="flex min-h-screen items-center justify-center"
-    >
-      <div className="h-10 w-10 animate-spin rounded-full border-2 border-gray-200 border-t-gray-950" />
-      <span className="sr-only">Loading game…</span>
+    <main tabIndex={-1} id="main-content" className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5">
+      <PageHeader back="/" backLabel="Back" onBack={backToOrigin} />
+      <div role="status" aria-label="Loading game" className="flex flex-1 items-center justify-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-2 border-gray-200 border-t-gray-950" />
+        <span className="sr-only">Loading game…</span>
+      </div>
     </main>
   );
 }
@@ -109,13 +109,13 @@ function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: (
       <button type="button" className={publicStyles.primary} onClick={onRetry}>Retry this room</button>
       <button type="button" className={publicStyles.secondary} onClick={() => navigateToFreshAppPage("/create")}>Back to game setup</button>
     </>}>
-      <p>{message}</p>
+      {message ? <p>{message}</p> : null}
       <p className="mt-2">Check your connection, then retry in this browser to keep your seat.</p>
     </PlainScreen>
   );
 }
 
-type RoomSheet = "invite" | "log" | "leave" | "add-player" | "buy-in" | "rebuy" | { manage: string } | { cashOut: string };
+type RoomSheet = "invite" | "log" | "leave" | "add-player" | "buy-in" | "rebuy" | { manage: string } | { cashOut: string } | { fix: string };
 
 function SyncStatusNotice({
   status,
@@ -135,7 +135,7 @@ function SyncStatusNotice({
       : "Reconnecting to live updates…";
 
   return (
-    <div className="mx-auto w-full max-w-xl px-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+    <div data-sync-notice className="mx-auto w-full max-w-xl px-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
       <div
         role="status"
         className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg backdrop-blur ${
@@ -309,7 +309,7 @@ function GameRoom({ code }: { code: string }) {
           const message =
             err instanceof Error
               ? err.message
-              : "Failed to load the game. Please try again.";
+              : "";
           setLoadError(message);
           trackProductOpsEvent(
             "game.room_load_failed",
@@ -504,7 +504,7 @@ function GameRoom({ code }: { code: string }) {
       offerUndo({ message: `Added ${formatMoney(amount)} for ${player.name}`, undo: () => undoEntry(entry.id) });
       await quietRefresh();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Failed to add the buy-in.", "error");
+      toast(!navigator.onLine ? "No signal. Nothing was added." : err instanceof Error ? err.message : "Failed to add the buy-in.", "error");
     } finally {
       setAdding((current) => new Set([...current].filter((id) => id !== player.id)));
     }
@@ -814,7 +814,7 @@ function GameRoom({ code }: { code: string }) {
     return <NotFoundScreen />;
   }
 
-  if (loadError) {
+  if (loadError !== null) {
     return <GameLoadErrorScreen message={loadError} onRetry={retryRoom} />;
   }
 
@@ -856,27 +856,23 @@ function GameRoom({ code }: { code: string }) {
   const myRequests = isHost ? [] : buyIns.filter((entry) => entry.player_id === currentPlayer.id && !entry.verified);
   const hasBuyIn = buyIns.some((entry) => entry.player_id === currentPlayer.id);
   const canPlay = !leftGame && !hasRequestedCashOut;
-  const picked = typeof sheet === "object" && sheet
+  const fixing = typeof sheet === "object" && sheet && "fix" in sheet ? sheet.fix : undefined;
+  const picked = typeof sheet === "object" && sheet && !("fix" in sheet)
     ? players.find((player) => player.id === ("manage" in sheet ? sheet.manage : sheet.cashOut))
     : undefined;
   const addByName = isHost && !leftGame ? () => setSheet("add-player") : undefined;
-  const log = (inline: boolean) => (
+  const log = (inline: boolean, playerId?: string) => (
     <RoomSectionBoundary key={`log-${game.id}`} gameId={game.id} name="Activity" onRetry={refreshGameSnapshot}>
-      <GameLogPanel inline={inline} snapshot={snapshot} declinedEventIds={declinedEventIds} open={sheet === "log"} onOpen={() => setSheet("log")}
+      <GameLogPanel inline={inline} playerId={playerId} snapshot={snapshot} declinedEventIds={declinedEventIds} open={playerId ? true : sheet === "log"} onOpen={() => setSheet("log")}
         isHost={isHost} onEdit={handleEdit} onRemove={handleRemoveBuyIn} onRestored={quietRefresh} onClose={closeSheet} />
     </RoomSectionBoundary>
   );
   const deck = requests.length ? (
     <RequestDeck snapshot={snapshot} requests={requests} onApprove={handleApprove} onDecline={handleDecline} onEdit={handleEdit} />
   ) : null;
-  const endGameClass = "h-[54px] w-full";
-  // Nobody else yet: inviting is the one thing to do, and ending is only a way out of a mistake.
+  const endGameClass = "h-[54px] w-full border border-(--ante-field-border) bg-white!";
+  // Nobody else yet, so inviting is the one thing to do.
   const alone = players.length === 1;
-  const invite = (variant: "primary" | "secondary", className?: string) => (
-    <Button variant={variant} className={className} aria-haspopup="dialog" onClick={() => setSheet("invite")}>
-      {localMode ? "On this device" : "Invite"}
-    </Button>
-  );
   const bigMoney = "text-[min(2.75rem,14vw)] leading-tight font-semibold tracking-tight text-gray-950 tabular-nums";
 
   if (waitingForHost) {
@@ -904,10 +900,12 @@ function GameRoom({ code }: { code: string }) {
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
           <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-2 pb-2">
-            <div className="flex min-h-11 items-center justify-between gap-3">
+            <div className="flex min-h-11 items-baseline justify-between gap-3">
               <h1 id="active-table-heading" tabIndex={-1} className="line-clamp-2 min-w-0 flex-1 font-semibold wrap-anywhere text-gray-600">{game.name}</h1>
               {isHost ? (
-                alone ? null : invite("secondary")
+                <Button variant={alone ? "primary" : "secondary"} aria-haspopup="dialog" onClick={() => setSheet("invite")}>
+                  {localMode ? "On this device" : "Invite"}
+                </Button>
               ) : canPlay ? (
                 <Button variant="secondary" className="text-red-700!" aria-haspopup="dialog" onClick={() => setSheet("leave")}>Leave</Button>
               ) : null}
@@ -957,13 +955,6 @@ function GameRoom({ code }: { code: string }) {
               onSaved={handleHostPlayerSaved}
             />
 
-            {isHost && alone ? (
-              <div className="mt-3">
-                <AcePeek spot="bottom" className="mx-auto" />
-                {invite("primary", "h-auto! min-h-[54px] w-full py-2")}
-              </div>
-            ) : null}
-
             {wide ? null : <div className="mt-3">{log(false)}</div>}
 
             {myRequests.length ? (
@@ -998,11 +989,11 @@ function GameRoom({ code }: { code: string }) {
                 <Button variant="secondary" className={`mt-2 ${endGameClass}`} onClick={() => toast(answerFirst(requests.length), "error")}>End game</Button>
               ) : (
                 <ConfirmButton
-                  variant={alone ? "ghost" : "secondary"}
-                  className={alone ? "min-h-11 w-full" : endGameClass}
+                  variant="secondary"
+                  className={`mt-2 ${endGameClass}`}
                   confirmVariant="primary"
                   confirmationTitle="End the game?"
-                  confirmationDescription="This stops new buy-ins and moves everyone to cash-out entry."
+                  confirmationDescription="No more buy-ins. Time to count chips."
                   confirmLabel="Start cash-outs"
                   onConfirm={handleEndGame}
                   loading={ending}
@@ -1025,6 +1016,7 @@ function GameRoom({ code }: { code: string }) {
         ) : null}
       </div>
 
+      {fixing ? log(false, fixing) : null}
       {sheet === "invite" ? (
         <InviteSheet game={game} isHost={isHost} isLocalMode={localMode} onAddByName={addByName} onClose={closeSheet} />
       ) : null}
@@ -1034,7 +1026,7 @@ function GameRoom({ code }: { code: string }) {
           <CashOutSheet key={picked.id} snapshot={{ ...snapshot, buyIns: buyIns.filter((entry) => !declining.has(entry.id)) }} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />
         ) : (
           <PlayerSheet key={picked.id} snapshot={snapshot} player={picked} currentPlayerId={currentPlayer.id}
-            onCashOut={() => setSheet({ cashOut: picked.id })} onMakeHost={handleMakeHost}
+            onCashOut={() => setSheet({ cashOut: picked.id })} onFix={() => setSheet({ fix: picked.id })} onMakeHost={handleMakeHost}
             onSaved={handleHostPlayerSaved} onRemovePlayer={handleRemovePlayer} onMarkRepaid={handleMarkAdvanceRepaid} onClose={closeSheet} />
         )
       ) : null}

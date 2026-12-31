@@ -39,7 +39,7 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
             {status ? <span className="block text-sm text-gray-600">{status}</span> : null}
             {owed.map((entry) => (
               <span key={entry.id} className="block text-sm text-gray-600">
-                Owes {players.find((item) => item.id === entry.fronted_by_player_id)?.name ?? "another player"} {formatMoney(entry.amount)}
+                Owes <bdi>{players.find((item) => item.id === entry.fronted_by_player_id)?.name ?? "another player"}</bdi> {formatMoney(entry.amount)}
               </span>
             ))}
           </>

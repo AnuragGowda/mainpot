@@ -43,17 +43,17 @@ export default function WaitingForHost({ hostName, amount, pending, onCancel, on
         </div>
       ) : null}
       <div role="status">
-        <h1 id="active-table-heading" ref={heading} tabIndex={-1} className="app-display-title text-[1.6875rem] focus:outline-none">
+        <h1 id="active-table-heading" ref={heading} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none">
           {waiting ? <>Waiting for <bdi>{hostName}</bdi></> : <><bdi>{hostName}</bdi> said no</>}
         </h1>
-        <p className="mt-1 text-gray-600">{waiting ? "They got your request on their phone." : "Nothing was added for you."}</p>
+        <p className="mt-1 text-gray-600">{waiting ? "Ask them to tap Approve." : "Nothing was added for you."}</p>
       </div>
       {waiting ? (
         <Button variant="secondary" className="mt-6 min-w-40" loading={busy} onClick={() => { setCancelling(true); void run(onCancel); }}>Cancel</Button>
       ) : (
         <>
           <Button className="mt-6 min-h-[54px] w-full tabular-nums" loading={busy} onClick={() => void run(onAskAgain)}>Ask again for {formatMoney(amount)}</Button>
-          <button type="button" disabled={busy} onClick={onNotNow} className="mt-1 min-h-11 w-full text-gray-600 underline underline-offset-4">Not now</button>
+          <button type="button" disabled={busy} onClick={onNotNow} className="app-link mt-1 min-h-11 w-full">Not now</button>
         </>
       )}
     </main>

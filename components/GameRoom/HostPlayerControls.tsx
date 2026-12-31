@@ -71,11 +71,11 @@ export function AddPlayerSheet({ snapshot, onSaved, onClose }: { snapshot: GameS
       setError(err instanceof Error ? err.message : "Could not add the player. Try again.");
     } finally { inFlight.current = false; setBusy(false); }
   }
-  return <FormSheet title="Add a player" description="You’ll manage their entries. They don’t need a phone or account."
+  return <FormSheet title="Add a player" description="You’ll keep track for them. No phone needed."
     busy={busy} error={error} submitLabel="Add player" onSubmit={submit} onClose={onClose}>
     <Input label="Player name" data-autofocus value={name} onChange={(event) => setName(event.target.value)} maxLength={PLAYER_NAME_MAX_LENGTH} autoComplete="off" disabled={busy} />
     <RoomAmountInput label="Opening buy-in" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} disabled={busy} />
-    <p className="text-sm text-gray-600">Recorded as host-confirmed. Enter 0 if they haven’t bought in yet.</p>
+    <p className="text-sm text-gray-600">Not bought in yet? Put 0.</p>
   </FormSheet>;
 }
 
@@ -225,11 +225,13 @@ function MoveToPhone({ gameId, gameCode, player }: { gameId: string; gameCode: s
 }
 
 /** Everything the host does for one seat, opened from the player's name. */
-export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMakeHost, onSaved, onRemovePlayer, onMarkRepaid, onClose }: {
+export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onFix, onMakeHost, onSaved, onRemovePlayer, onMarkRepaid, onClose }: {
   snapshot: GameSnapshot;
   player: Player;
   currentPlayerId: string;
   onCashOut: () => void;
+  /** Opens the log on this player's entries. */
+  onFix: () => void;
   onMakeHost: (player: Player) => void;
   onSaved: () => Promise<void>;
   onRemovePlayer: (playerId: string) => Promise<void>;
@@ -332,6 +334,7 @@ export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMa
       {canCashOut(snapshot, player) ? <MenuRow label="Cash out" hint="They’re leaving now" onClick={onCashOut} /> : null}
       {pendingCashOut ? <p className="border-t border-(--ante-border) py-3 text-gray-600">An early cash-out is already waiting for review.</p> : null}
       {closed ? null : <MenuRow label="Add a different amount" onClick={() => setView("amount")} />}
+      {snapshot.buyIns.some((item) => item.player_id === player.id && item.verified) ? <MenuRow label="Fix a buy-in" hint="Change or remove one" onClick={onFix} /> : null}
       {!closed && !player.is_host && player.session_id ? <MenuRow label="Make host" onClick={() => setView("host")} /> : null}
       {advances.map((entry) => (
         <MenuRow key={entry.id} label={`Mark ${formatMoney(entry.amount)} to ${snapshot.players.find((item) => item.id === entry.fronted_by_player_id)?.name} repaid`}

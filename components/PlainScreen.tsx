@@ -15,8 +15,9 @@ export default function PlainScreen({ title, ace = false, actions, children }: {
   return (
     <div className={styles.page}>
       <SiteNav />
-      {ace ? <div className="flex justify-center"><AcePeek spot="top" /></div> : null}
       <main id="main-content" tabIndex={-1} className={styles.article}>
+        {/* He peeks up from behind the line over the heading. */}
+        {ace ? <div className="mb-5 flex justify-center border-b border-(--ante-border)"><AcePeek spot="bottom" className="ace-stays" /></div> : null}
         <PublicHeading title={title}>{children}</PublicHeading>
         <div className={styles.actions}>{actions}</div>
       </main>

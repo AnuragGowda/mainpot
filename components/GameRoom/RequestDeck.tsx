@@ -108,7 +108,7 @@ export default function RequestDeck({ snapshot, requests, onApprove, onDecline, 
               {name} wants to {top.type === "rebuy" ? "rebuy" : "buy in for"}{" "}
               <button type="button" disabled={busy} aria-label={`Change ${name}’s ${amount} ${kind}`} aria-expanded={Boolean(form)}
                 onClick={() => { setError(""); setAmountError(""); setEditing(form ? null : { id: top.id, amount: String(top.amount), key: randomUUID() }); }}
-                className="-my-2 min-h-11 rounded whitespace-nowrap underline decoration-gray-400 decoration-dotted underline-offset-4 focus-visible:outline-2">
+                className="-my-2 min-h-11 min-w-11 rounded text-left whitespace-nowrap underline decoration-gray-400 decoration-dotted underline-offset-4 focus-visible:outline-2">
                 {amount}
               </button>
             </p>
@@ -134,7 +134,7 @@ export default function RequestDeck({ snapshot, requests, onApprove, onDecline, 
                 onKeyDown={moveAmountCaret} value={form.amount} disabled={busy}
                 onChange={(event) => { setEditing({ id: top.id, amount: event.target.value, key: randomUUID() }); setError(""); setAmountError(""); }} />
             </div>
-            <Button type="submit" className="flex-1" loading={busy}>Save and approve</Button>
+            <Button type="submit" className="flex-[1_0_auto]" loading={busy}>Save and approve</Button>
             <Button variant="ghost" disabled={busy} onClick={() => { setEditing(null); setError(""); setAmountError(""); }}>Cancel</Button>
           </form>
         ) : (

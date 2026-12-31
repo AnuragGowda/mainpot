@@ -185,7 +185,6 @@ export default function EarlyCashOuts({
                           </div>
                         ) : null}
                         confirmLabel="Confirm & lock"
-                        cancelLabel="Keep reviewing"
                         loading={busyId === earlyCashOut.id}
                         disabled={busyId !== null || Boolean(editing)}
                         onOpen={() => setReviewedPayment({ request: earlyCashOut, review, host: reviewedHost.name, player: player.name })}
@@ -220,7 +219,6 @@ export default function EarlyCashOuts({
                           confirmationTitle={isHost ? `Return ${player.name}’s request?` : "Cancel your early cash-out?"}
                           confirmationDescription="The player stays active and can submit a new amount. No payment will be created."
                           confirmLabel={isHost ? "Return request" : "Cancel request"}
-                          cancelLabel="Keep request"
                           onConfirm={() => void run(earlyCashOut.id, () => onCancel(earlyCashOut.id))}
                           className="h-auto min-h-11 max-w-full py-2"
                         >

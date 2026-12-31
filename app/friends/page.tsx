@@ -232,7 +232,7 @@ export default function FriendsPage() {
         <Button type="submit" variant="secondary" loading={searching}>Search</Button>
       </form>
       {username ? (
-        <button type="button" className={`${quiet} self-start underline underline-offset-4`} onClick={() => void sendLink()}>Send your link</button>
+        <button type="button" className="app-link min-h-11 self-start px-2" onClick={() => void sendLink()}>Send your link</button>
       ) : null}
 
       {searchError ? (
@@ -311,7 +311,7 @@ export default function FriendsPage() {
       {removing ? (
         <Sheet title={nameOf(removing.profile)} onClose={() => setRemoving(null)}>
           {removing.profile.username ? <p className="mt-1 text-gray-600">@{removing.profile.username}</p> : null}
-          <Button variant="dangerOutline" fullWidth className="mt-4 h-auto! min-h-[54px] py-2" onClick={() => {
+          <Button variant="danger" fullWidth className="mt-4 h-auto! min-h-[54px] py-2" onClick={() => {
             const { friendship, profile } = removing;
             setRemoving(null);
             later(friendship.id, `Removed ${nameOf(profile)}`, () => removeFriend(friendship.id));

@@ -178,6 +178,8 @@ describe("Polish pass UI contracts", () => {
     expect(closed).toContain("Play again");
     expect(closed).not.toContain("I got $10 from Jordan");
     expect(closed).not.toContain("Checking payment status");
+    expect(closed).not.toContain("payment done");
+    expect(closed).not.toContain(">Payments</button>");
   });
 
   it("shows the end screen and its rating only once the viewer's own payments are marked", () => {
@@ -194,7 +196,9 @@ describe("Polish pass UI contracts", () => {
     try {
       const paid = finished();
       expect(paid).toContain("Up $10");
-      expect(paid).toContain("All 1 payment done");
+      // Nothing left to pay, so no payments section, only the way back to it.
+      expect(paid).not.toContain('aria-label="All payments"');
+      expect(paid).toContain(">Payments</button>");
       expect(paid).toContain("How easy was Mainpot tonight?");
       expect(paid).toContain('role="group" aria-label="Ease of use score"');
       expect(paid).toContain('aria-label="1 of 5: hard"');
