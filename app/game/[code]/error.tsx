@@ -24,7 +24,7 @@ export default function GameRoomErrorBoundary({
   }, [error]);
 
   return (
-    <PlainScreen title="The game could not load" actions={<>
+    <PlainScreen title="The game could not load" pose="worry" actions={<>
       <button type="button" className={styles.primary} onClick={retry}>Try again</button>
       {/* A full page load: it drops an out-of-date copy of the app, which trying again cannot. */}
       <div className={`${styles.links} w-full justify-center`}>

@@ -7,16 +7,10 @@ import PlainScreen from "@/components/PlainScreen";
 vi.mock("@/components/SiteNav", () => ({ default: () => null }));
 
 describe("a screen with one thing to say", () => {
-  it.each([
-    ["This table is closed", "sleep"],
-    ["Game not found", "around"],
-    ["Page not found", "around"],
-    ["Couldn’t load this game", "worry"],
-    ["The game could not load", "worry"],
-    ["You were signed out of your seat", "worry"],
-    ["Sign in again to get your seat back", "worry"],
-  ])("%s has Ace in the %s pose", (title, pose) => {
-    expect(renderToStaticMarkup(<PlainScreen title={title} actions={null}>.</PlainScreen>)).toContain(`data-ace="${pose}"`);
+  it("shows Ace in the pose its caller asks for", () => {
+    for (const pose of ["sleep", "around", "worry"] as const) {
+      expect(renderToStaticMarkup(<PlainScreen title="Anything" pose={pose} actions={null}>.</PlainScreen>)).toContain(`data-ace="${pose}"`);
+    }
   });
 
   it("has the same sleeping Ace on the offline page", () => {

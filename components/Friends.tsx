@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import Ace from "@/components/Ace";
 import { useUndo } from "@/components/GameRoom/use-undo";
+import ScrollList from "@/components/ScrollList";
 import UndoBar from "@/components/UndoBar";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -300,7 +301,7 @@ export default function Friends({ userId, profile, total, onProfile }: {
             {ace}
           </div>
           {/* Requests scroll in a box of their own, so they never push the page past one phone screen. */}
-          <div className="max-lg:[@media(min-height:40em)]:max-h-[6.5rem] max-lg:[@media(min-height:40em)]:overflow-y-auto">
+          <ScrollList className="max-lg:[@media(min-height:40em)]:max-h-[7rem]">
           {incoming.length ? (
             <ul aria-label="Friend requests">
               {incoming.map(({ friendship, profile: other }) => (
@@ -331,7 +332,7 @@ export default function Friends({ userId, profile, total, onProfile }: {
               ))}
             </ul>
           ) : null}
-          </div>
+          </ScrollList>
           <div>{addButton}</div>
         </>
       )}

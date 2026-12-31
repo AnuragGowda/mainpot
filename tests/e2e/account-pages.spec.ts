@@ -691,6 +691,7 @@ for (const height of [664, 844]) {
     await expect(page.getByRole("list", { name: "Waiting requests" })).toBeAttached();
     await expect(page.getByRole("region", { name: "Past games" }).getByRole("link").first()).toBeVisible();
     await fits();
+    await expect(page.getByRole("region", { name: "Friends" }).locator("[data-scroll-list]")).toHaveCSS("mask-image", /gradient/);
     expect(await rowsShown(page.getByRole("region", { name: "Past games" }).getByRole("list"))).toBeGreaterThanOrEqual(2.4);
     await expect(page.getByRole("button", { name: "Add friends" })).toBeInViewport({ ratio: 1 });
 
@@ -700,6 +701,7 @@ for (const height of [664, 844]) {
     await fits();
     expect(await rowsShown(board)).toBeGreaterThanOrEqual(2.5);
     expect(await board.evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true);
+    await expect(board).toHaveCSS("mask-image", /gradient/);
 
     await board.getByRole("link", { name: /Riley/ }).click();
     await expect(page.getByRole("button", { name: "Remove friend" })).toBeInViewport({ ratio: 1 });
