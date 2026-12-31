@@ -1,4 +1,4 @@
-import { allPayments, approveAll, fillBuyIn, openAddPlayer, requests, title, yourPayment } from "./room-helpers";
+import { allPayments, approveAll, fillBuyIn, openAddPlayer, requests, title, yourPayment, addTyped } from "./room-helpers";
 import { expect, test, type Browser, type Page, type Request, type Route } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { createDeviceContext } from "./device-context";
@@ -106,9 +106,8 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await expect(requests(host)).toHaveCount(0);
     phase = "add host player";
     const add = await openAddPlayer(host);
-    await add.getByRole("textbox", { name: "Player name" }).fill("Riley");
-    await add.getByRole("button", { name: "Add player", exact: true }).click();
-    await expect(add).toHaveCount(0);
+    await add.getByRole("searchbox", { name: "Player name" }).fill("Riley");
+    await addTyped(add, "Riley");
     phase = "finalize game";
     await host.getByRole("button", { name: "End game", exact: true }).click();
     await host.getByRole("button", { name: "Count chips" }).click();

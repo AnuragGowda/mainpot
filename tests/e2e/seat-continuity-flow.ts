@@ -1,4 +1,4 @@
-import { expectEntries, openAddPlayer, ownTotal, players, requests, seat, fillBuyIn } from "./room-helpers";
+import { expectEntries, openAddPlayer, ownTotal, players, requests, seat, fillBuyIn, addTyped } from "./room-helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 
@@ -45,10 +45,9 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
   try {
     await createGame(host);
     const addPlayer = await openAddPlayer(host);
-    await addPlayer.getByRole("textbox", { name: "Player name" }).fill("Jordan");
+    await addPlayer.getByRole("searchbox", { name: "Player name" }).fill("Jordan");
     await addPlayer.getByRole("textbox", { name: "Opening buy-in" }).fill("20");
-    await addPlayer.getByRole("button", { name: "Add player", exact: true }).click();
-    await expect(addPlayer).toHaveCount(0);
+    await addTyped(addPlayer, "Jordan");
 
     const jordanOnHost = playerCard(host, "Jordan");
     await expect(jordanOnHost).toContainText("$20");

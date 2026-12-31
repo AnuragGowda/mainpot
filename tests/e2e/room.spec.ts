@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addForSeat, openAddPlayer, seat } from "./room-helpers";
+import { addForSeat, openAddPlayer, seat, addTyped } from "./room-helpers";
 import type { BuyIn, EarlyCashOut, Game, GameEvent, Player } from "../../lib/types";
 
 const code = "CHK234";
@@ -54,12 +54,13 @@ async function openRoom(page: Page, {
 // Wider windows show the log on the page instead of behind "See log".
 const phone = { width: 390, height: 844 };
 
-test("on-device details hand off to the host Add player sheet and restore focus", async ({ page }) => {
+test("the on-device sheet opens the same Add player list and restores focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openRoom(page, { early: false });
   const inviteButton = page.getByRole("button", { name: "On this device" });
   const invite = page.getByRole("dialog", { name: "This table stays in this browser" });
-  const sheet = page.getByRole("dialog", { name: "Add a player" });
+  const addPlayer = invite.getByRole("button", { name: "Add player" });
+  const name = invite.getByRole("searchbox", { name: "Player name" });
   const table = page.getByRole("list", { name: "Players" });
 
   await inviteButton.press("Enter");
@@ -68,25 +69,20 @@ test("on-device details hand off to the host Add player sheet and restore focus"
   await expect(inviteButton).toBeFocused();
 
   await inviteButton.press("Enter");
-  await invite.getByRole("button", { name: "Add player" }).press("Enter");
-  await expect(invite).toHaveCount(0);
-  await expect(sheet.getByRole("textbox", { name: "Player name" })).toBeFocused();
-  await sheet.getByRole("textbox", { name: "Player name" }).fill("Discarded seat");
-  await sheet.getByRole("button", { name: "Close" }).press("Enter");
-  await expect(sheet).toHaveCount(0);
-  await expect(inviteButton).toBeFocused();
-  await expect(table.getByText("Discarded seat", { exact: true })).toHaveCount(0);
-
-  await inviteButton.click();
-  await invite.getByRole("button", { name: "Add player" }).click();
-  const name = sheet.getByRole("textbox", { name: "Player name" });
-  await expect(name).toBeFocused();
+  await addPlayer.press("Enter");
+  await name.fill("Discarded seat");
+  await addPlayer.press("Enter");
+  await expect(name).toHaveCount(0);
+  await addPlayer.press("Enter");
   await expect(name).toBeEmpty();
   await name.fill("Jordan");
-  await sheet.getByLabel("Opening buy-in").fill("0");
-  await sheet.getByRole("button", { name: "Add player" }).click();
-  await expect(sheet).toHaveCount(0);
+  await invite.getByLabel("Opening buy-in").fill("0");
+  await name.press("Enter");
+  await expect(invite.getByRole("button", { name: "Added Jordan" })).toBeVisible();
+  // Escape in a search box empties it first, so this leaves by Close.
+  await invite.getByRole("button", { name: "Close" }).press("Enter");
   await expect(inviteButton).toBeFocused();
+  await expect(table.getByText("Discarded seat", { exact: true })).toHaveCount(0);
   await expect(table.getByRole("listitem").filter({ hasText: "Jordan" })).toContainText("$0");
 });
 
@@ -106,9 +102,8 @@ test("a host alone sees Invite filled until someone sits down", async ({ page })
   await expect(page.getByRole("button", { name: "End game" })).toBeVisible();
 
   const sheet = await openAddPlayer(page);
-  await sheet.getByRole("textbox", { name: "Player name" }).fill("Sam");
-  await sheet.getByRole("button", { name: "Add player" }).click();
-  await expect(sheet).toHaveCount(0);
+  await sheet.getByRole("searchbox", { name: "Player name" }).fill("Sam");
+  await addTyped(sheet, "Sam");
   await expect(invite).toHaveCount(1);
   // It stays where it was, and only loses its weight.
   expect(await invite.boundingBox()).toEqual(spot);

@@ -15,6 +15,8 @@ export interface Fixture {
   outgoing?: string[];
   /** Accounts a search can find, by username. */
   players?: { username: string; name: string }[];
+  /** Who played in each earlier game this account hosted, newest first. */
+  earlier?: string[][];
   /** An unfinished game this account hosts but this browser never saved. */
   open?: string;
   /** A second one of the same name, started a day earlier. */
@@ -84,6 +86,13 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (method !== "GET" && method !== "HEAD" && !path.startsWith("rpc/get_")) writes.push({ method, path, body: request.postDataJSON() });
 
     if (path === "/auth/v1/user") return reply(user);
+    if (path === "games" && url.searchParams.get("select")?.startsWith("players!")) {
+      return reply((fixture.earlier ?? []).map((names) => ({ players: names.map((name) => ({ name, user_id: name === "Maya" ? userId : null })) })));
+    }
+    if (path === "rpc/add_host_player") {
+      const { input_game_id, input_name } = request.postDataJSON();
+      return reply({ id: "added", game_id: input_game_id, name: input_name, is_host: false, user_id: null, session_id: null, left_at: null, joined_at: new Date().toISOString() });
+    }
     if (fixture.owes) {
       const at = new Date(Date.now() - (fixture.closed ? 30 * 86_400_000 : 0)).toISOString();
       const game = { id: "owed", code: "OWE234", name: "Owed game", status: fixture.status ?? "ended", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, settlement_mode: "min", created_at: at, ended_at: fixture.status ? null : at, expires_at: null };

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { openAddPlayer, players, seat, fillBuyIn } from "./room-helpers";
+import { openAddPlayer, players, seat, fillBuyIn, addTyped } from "./room-helpers";
 
 /** The same real UI journey runs with local storage and the disposable database. */
 export async function runHostPlayerFlow(page: Page) {
@@ -16,7 +16,7 @@ export async function runHostPlayerFlow(page: Page) {
 
   for (const [name, amount] of [["Jordan", "20"], ["Taylor", "0"]]) {
     const dialog = await openAddPlayer(page);
-    await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
+    await dialog.getByRole("searchbox", { name: "Player name" }).fill(name);
     if (name === "Jordan") {
       const opening = dialog.getByRole("textbox", { name: "Opening buy-in" });
       // A comma keypad's decimal mark is read as the decimal point.
@@ -24,8 +24,7 @@ export async function runHostPlayerFlow(page: Page) {
       await expect(opening).toHaveValue("20.50");
     }
     await dialog.getByRole("textbox", { name: "Opening buy-in" }).fill(amount);
-    await dialog.getByRole("button", { name: "Add player", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
+    await addTyped(dialog, name);
     await expect(table.getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
   }
   await expect(jordan).toContainText("$20");

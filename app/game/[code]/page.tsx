@@ -24,7 +24,7 @@ import InviteSheet from "@/components/GameRoom/InviteSheet";
 import RebuySheet from "@/components/GameRoom/RebuySheet";
 import JoinPrompt from "@/components/GameRoom/JoinPrompt";
 import WaitingForHost from "@/components/GameRoom/WaitingForHost";
-import { AddPlayerSheet, CashOutSheet, PlayerSheet } from "@/components/GameRoom/HostPlayerControls";
+import { CashOutSheet, PlayerSheet } from "@/components/GameRoom/HostPlayerControls";
 import LeaveSheet from "@/components/GameRoom/LeaveSheet";
 import { useUndo } from "@/components/GameRoom/use-undo";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
@@ -116,7 +116,7 @@ function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: (
   );
 }
 
-type RoomSheet = "invite" | "log" | "leave" | "add-player" | "buy-in" | "rebuy" | { manage: string } | { cashOut: string } | { fix: string } | { correct: EarlyCashOut } | { change: EarlyCashOut };
+type RoomSheet = "invite" | "log" | "leave" | "buy-in" | "rebuy" | { manage: string } | { cashOut: string } | { fix: string } | { correct: EarlyCashOut } | { change: EarlyCashOut };
 
 function SyncStatusNotice({
   status,
@@ -884,7 +884,6 @@ function GameRoom({ code }: { code: string }) {
     ? "manage" in sheet ? sheet.manage : "cashOut" in sheet ? sheet.cashOut : correcting?.player_id
     : undefined;
   const picked = players.find((player) => player.id === pickedId);
-  const addByName = isHost && !leftGame ? () => setSheet("add-player") : undefined;
   const log = (inline: boolean, playerId?: string) => (
     <RoomSectionBoundary key={`log-${game.id}`} gameId={game.id} name="Activity" onRetry={refreshGameSnapshot}>
       <GameLogPanel inline={inline} playerId={playerId} snapshot={snapshot} declinedEventIds={declinedEventIds} open={playerId ? true : sheet === "log"} onOpen={() => setSheet("log")}
@@ -1045,9 +1044,8 @@ function GameRoom({ code }: { code: string }) {
 
       {fixing ? log(false, fixing) : null}
       {sheet === "invite" ? (
-        <InviteSheet game={game} isHost={isHost} isLocalMode={localMode} onAddByName={addByName} onClose={closeSheet} />
+        <InviteSheet game={game} isHost={isHost} isLocalMode={localMode} adding={isHost && !leftGame ? { snapshot, onSaved: handleHostPlayerSaved } : undefined} onClose={closeSheet} />
       ) : null}
-      {sheet === "add-player" && isHost ? <AddPlayerSheet snapshot={snapshot} onSaved={handleHostPlayerSaved} onClose={closeSheet} /> : null}
       {picked && isHost && typeof sheet === "object" && sheet ? (
         "cashOut" in sheet ? (
           <CashOutSheet key={picked.id} snapshot={{ ...snapshot, buyIns: buyIns.filter((entry) => !held.has(entry.id)) }} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />
