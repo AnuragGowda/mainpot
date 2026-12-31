@@ -58,7 +58,7 @@ describe("joining before buying in", () => {
     const game = await createGame("Friday", "Casey", 20);
     window.localStorage.setItem("ante_session_id", randomUUID());
     const joinWithoutBuyIn = { requestOpeningBuyIn: false };
-    await expect(joinGame(game.code, "CASEY", null, joinWithoutBuyIn)).rejects.toThrow("already used");
+    await expect(joinGame(game.code, "CASEY", null, joinWithoutBuyIn)).rejects.toThrow("already a");
     const [guest, retry] = await Promise.all([
       joinGame(game.code, "Taylor", null, joinWithoutBuyIn),
       joinGame(game.code, "Taylor", null, joinWithoutBuyIn),

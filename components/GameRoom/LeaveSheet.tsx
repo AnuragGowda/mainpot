@@ -6,19 +6,22 @@ import Sheet from "@/components/ui/Sheet";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { formatMoney, round2 } from "@/lib/format";
 import { calculateEarlyCashOutNet, getEarlyCashOutCarry } from "@/lib/settlement";
-import type { GameSnapshot } from "@/lib/types";
+import type { EarlyCashOut, GameSnapshot } from "@/lib/types";
 import RoomAmountInput from "./RoomAmountInput";
 
-/** A player leaving: send chips to the host now, or be counted at the end. */
-export default function LeaveSheet({ snapshot, playerId, leaving, onRequest, onLeave, onClose }: {
+/** A player leaving: send chips to the host now, or be counted at the end. Also changes or takes back what was sent. */
+export default function LeaveSheet({ snapshot, playerId, request, leaving, onRequest, onStay, onLeave, onClose }: {
   snapshot: GameSnapshot;
   playerId: string;
+  /** What is already waiting for the host. */
+  request?: EarlyCashOut;
   leaving: boolean;
   onRequest: (chips: number) => Promise<boolean>;
+  onStay: (request: EarlyCashOut) => Promise<void>;
   onLeave: () => Promise<void>;
   onClose: () => void;
 }) {
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(request ? String(request.cash_out_amount) : "");
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
   const host = snapshot.game.host_name;
@@ -52,7 +55,7 @@ export default function LeaveSheet({ snapshot, playerId, leaving, onRequest, onL
             error={amount ? amountError ?? undefined : undefined} onChange={(event) => setAmount(event.target.value)} />
           {net != null ? (
             <p className="mt-3 font-semibold">
-              {net > 0 ? `${host} pays you ${formatMoney(net)}` : net < 0 ? `You pay ${host} ${formatMoney(-net)}` : "Nobody owes anything"}
+              {net > 0 ? `${host} pays you ${formatMoney(net)}` : net < 0 ? `You pay ${host} ${formatMoney(-net)}` : "Nothing to pay"}
             </p>
           ) : null}
           {pending ? (
@@ -61,8 +64,9 @@ export default function LeaveSheet({ snapshot, playerId, leaving, onRequest, onL
             </p>
           ) : null}
           <Button type="submit" fullWidth className="mt-4 h-[54px]!" loading={sending} disabled={Boolean(amountError) || pending > 0}>Send to {host}</Button>
-          <Button variant="ghost" fullWidth className="mt-1 text-(--ante-accent)! underline underline-offset-4" loading={leaving} disabled={sending} onClick={() => void onLeave().then(onClose)}>
-            Leave now, count me at the end
+          <Button variant="ghost" fullWidth className="mt-1 text-(--ante-accent)! underline underline-offset-4" loading={leaving} disabled={sending}
+            onClick={() => void (request ? onStay(request) : onLeave()).then(onClose)}>
+            {request ? "Never mind, I’m staying" : "Leave now, count me at the end"}
           </Button>
         </form>
       ) : (

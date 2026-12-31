@@ -456,7 +456,7 @@ test("uses the bank player's two real payments even when their game net is zero"
   fixture.players[3].name = "Casey";
   await seed(page, fixture, "bank-player");
   await expect(page.locator("#active-table-heading")).toHaveText("You owe $9.75");
-  await expect(page.getByText("You’re also getting $9.75.")).toBeVisible();
+  await expect(page.getByText(/also owes you \$9\.75$/)).toBeVisible();
   await expect(yours(page).getByRole("checkbox")).toHaveText([/Morgan.*\$9\.75/, /Casey.*\$9\.75/]);
 });
 

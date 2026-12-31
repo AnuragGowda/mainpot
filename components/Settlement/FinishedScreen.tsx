@@ -16,7 +16,7 @@ import { getCurrentUser } from "@/lib/auth-client";
 import { backToOrigin } from "@/lib/came-from";
 import { copyText } from "@/lib/clipboard";
 import { reopenCount, usingLocalStorage } from "@/lib/data";
-import { formatMoney, formatSignedMoney as signed, formatSignedNet, round2 } from "@/lib/format";
+import { formatMoney, formatSignedMoney as signed, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { closedByTime, closesAt, closingDay, gameOpenState } from "@/lib/game-open";
 import { navigateToFreshAppPage } from "@/lib/navigation";
@@ -243,9 +243,17 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const played = Boolean(me) && (putIn > 0 || finishedWith > 0);
   const adjustment = round2(myNet - (plan.rawNets.find((item) => item.playerId === me?.id)?.net ?? myNet));
   const totals = `You put in ${formatMoney(putIn)}`;
-  const heading = toPay.length ? `You owe ${formatMoney(sum(toPay))}`
-    : toGet.length ? `You’re getting ${formatMoney(sum(toGet))}`
+  const owes = sum(toPay);
+  const gets = sum(toGet);
+  // Owed and owing at once: the bigger of the two leads.
+  const both = toPay.length && toGet.length ? (gets > owes ? "gets" : "owes") : null;
+  const heading = both === "gets" ? `You get ${formatMoney(gets)}`
+    : toPay.length ? `You owe ${formatMoney(owes)}`
+    : toGet.length ? `You’re getting ${formatMoney(gets)}`
     : marked === plan.payments.length ? "All paid" : "You’re square";
+  const also = both === "gets" ? `You also owe ${toPay.length === 1 ? `${toPay[0].transfer.to} ` : ""}${formatMoney(owes)}`
+    : both === "owes" ? `${toGet.length === 1 ? `${toGet[0].transfer.from} also owes you` : "You also get"} ${formatMoney(gets)}`
+    : null;
   // A closed game has nothing left to do, whatever was ticked or can be read.
   const closed = closedByTime(snapshot);
   const showEnd = closed || (ended ?? mineDone);
@@ -332,7 +340,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
               <Ace pose={myNet > 0 ? "won" : myNet < 0 ? "lost" : "neutral"} entrance="react" tappable className="h-[124px] w-[108px] shrink-0 max-[359px]:h-[101px] max-[359px]:w-[88px]"
                 label={myNet > 0 ? "Ace jumps for joy" : myNet < 0 ? "Ace slumps" : undefined} />
             </div>
-            {Math.abs(adjustment) >= 0.005 ? <p className="mt-2 text-sm text-gray-600">Includes {formatSignedNet(adjustment)} from splitting the count difference.</p> : null}
+            {Math.abs(adjustment) >= 0.005 ? <p className="mt-2 text-sm text-gray-600">Includes {signed(adjustment)} from splitting the count difference.</p> : null}
             {me && !closed ? (
               <div className="mt-4 mb-2 empty:hidden">
                 <RoomSectionBoundary key={game.id} gameId={game.id} name="Feedback">
@@ -347,7 +355,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,9.4vw)] leading-tight tabular-nums lg:text-5xl">{known ? heading : "Your payments"}</h1>
             <div className="flex items-end gap-3 border-b border-(--ante-border)">
               <div className="min-w-0 flex-1 pb-3">
-                {toPay.length && toGet.length ? <p className="font-semibold">You’re also getting {formatMoney(sum(toGet))}.</p> : null}
+                {also ? <p className="font-semibold">{also}</p> : null}
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
                 {next && mine.length > 1 ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
               </div>

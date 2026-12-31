@@ -127,26 +127,6 @@
   padding-block: clamp(32px, 6vw, 4rem);
 }
 
-.articleRows {
-  margin-top: 1.75rem;
-  border-top: 1px solid var(--rule);
-}
-
-.articleRows > section {
-  padding-block: 0.8rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.articleRows h2 {
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-
-.articleRows p {
-  color: var(--muted);
-  margin-top: 0.25rem;
-}
-
 @media print {
   .page {
     min-height: 0;
