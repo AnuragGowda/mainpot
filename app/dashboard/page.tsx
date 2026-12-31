@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import AcePeek from "@/components/AcePeek";
@@ -98,14 +98,14 @@ function Leaderboard({ you, friends }: { you: { name: string; totalPL: number; g
   return (
     <ol>
       {(top.includes(own) ? top : [...rows.slice(0, 3), own]).map((row) => (
-        <li key={row.id} className="flex min-h-[52px] items-center gap-3 border-t border-(--ante-border) py-1">
+        <li key={row.id} className="flex min-h-[52px] flex-wrap items-center gap-3 border-t border-(--ante-border) py-1">
           {/* Equal totals share a place. */}
           <span className="w-6 shrink-0 text-gray-600 tabular-nums">{1 + rows.filter((other) => other.totalPL > row.totalPL).length}</span>
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-1 basis-[6em]">
             <strong className="block leading-tight font-semibold"><bdi>{row.name}</bdi>{row.you ? " (you)" : ""}</strong>
             <span className="block text-sm text-gray-600">{games(row.gamesPlayed)}</span>
           </span>
-          <span className="shrink-0 font-semibold tabular-nums">{formatSignedMoney(row.totalPL)}</span>
+          <span className="ms-auto shrink-0 font-semibold tabular-nums">{formatSignedMoney(row.totalPL)}</span>
         </li>
       ))}
     </ol>
@@ -131,9 +131,11 @@ function PastGame({ game }: { game: GameHistory }) {
 
 /** About five games tall, the rest behind a scroll. A short screen, or large text, shows them all. */
 function PastGames({ history }: { history: GameHistory[] }) {
-  const [shown, setShown] = useState(GAMES_STEP);
+  // How far the list was read, for coming back from a game.
+  const [shown, setShown] = useState(() => recall<{ shown: number }>("past-games")?.shown ?? GAMES_STEP);
   const list = useRef<HTMLUListElement>(null);
   const end = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => { list.current!.scrollTop = recall<{ top: number }>("past-games")?.top ?? 0; }, []);
   useEffect(() => {
     if (!end.current) return;
     const boxed = getComputedStyle(list.current!).overflowY === "auto";
@@ -149,6 +151,7 @@ function PastGames({ history }: { history: GameHistory[] }) {
       <h2 id="history-title" className="border-b border-(--ante-border) pb-1 font-semibold">Past games</h2>
       {/* Tabbing onto the last row drawn draws the next ones before the key is pressed again. */}
       <ul ref={list} className="border-b border-(--ante-border) [&>li:first-child>a]:border-t-0 [@media(min-height:30em)]:max-h-[22.25rem] [@media(min-height:30em)]:overflow-y-auto"
+        onClick={() => keep("past-games", { shown, top: list.current!.scrollTop })}
         onFocus={(event) => { if (event.target.parentElement?.nextElementSibling === end.current) setShown((count) => count + GAMES_STEP); }}>
         {history.slice(0, shown).map((game) => <PastGame key={game.gameId} game={game} />)}
         {shown < history.length ? <li ref={end} aria-hidden className="h-px" /> : null}
