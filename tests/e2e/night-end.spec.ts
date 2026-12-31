@@ -598,7 +598,7 @@ test("a refused request no longer blocks that player’s cash-out", async ({ pag
   await expect(sheet).not.toContainText("request first");
 });
 
-test("a cash-out that could not be locked keeps its sheet open", async ({ page }) => {
+test("a cash-out that could not be locked stays on the table to answer", async ({ page }) => {
   await openNight(page, { status: "active" });
   await seatOf(page, "Sam").click();
   await page.getByRole("button", { name: /^Cash out/ }).click();
@@ -612,8 +612,11 @@ test("a cash-out that could not be locked keeps its sheet open", async ({ page }
     };
   });
   await sheet.getByRole("button", { name: "Cash out", exact: true }).click();
-  await expect(sheet.getByRole("alert")).toBeVisible();
-  await expect(sheet.getByRole("textbox", { name: "Chips" })).toHaveValue("30");
+  await expect(sheet).toHaveCount(0);
+  // Said, and sent only once Undo has passed.
+  await expect(page.getByText("Sam left with $30")).toBeVisible();
+  await expect(page.getByText(/This change was not saved/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("region", { name: "Requests" })).toContainText("Sam is leaving with $30");
 });
 
 test("an error is shown inside the open sheet", async ({ page }) => {

@@ -39,3 +39,7 @@ export const formatSignedMoney = (net: number) => `${net > 0 ? "+" : net < 0 ? "
 export function formatMoney(amount: number): string {
   return formatCurrency(amount).replace(/\.00$/, "");
 }
+
+/** What a player leaving early settles with the host, in the host’s words. */
+export const hostOwes = (player: string, net: number) =>
+  net > 0 ? `You pay ${player} ${formatMoney(net)}` : net < 0 ? `${player} pays you ${formatMoney(-net)}` : "Nothing to pay";

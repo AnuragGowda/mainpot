@@ -1,4 +1,4 @@
-import { readable } from "@/lib/readable-error";
+import { NOT_SENT, readable } from "@/lib/readable-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clearLocalFinalPayments, getSettlementPaymentStatuses, isEarlyPayment } from "./payments";
 import { isSupabaseConfigured } from "./supabase";
@@ -6,7 +6,7 @@ import { getBrowserSupabase } from "./supabase-browser";
 import { subscribeWithPollingFallback } from "./realtime-subscription";
 import { resolveCurrentPlayer } from "./player-identity";
 import { validateCurrencyAmount } from "./currency-input";
-import { ensureCurrentUser, requireSessionUser, SessionEndedError } from "./auth-client";
+import { ensureCurrentUser, getCurrentUserId, requireSessionUser, SessionEndedError } from "./auth-client";
 import type {
   BuyIn,
   BuyInType,
@@ -29,7 +29,7 @@ import { getSessionId, randomUUID } from "./session";
 import { round2 } from "./format";
 import { productOpsEnabled, trackProductOpsEvent } from "./product-ops";
 import { dispatchGamePush } from "./push-client";
-import { DUPLICATE_LOBBY_NAME_MESSAGE, lobbyNameKey, validateGameName, validatePlayerName } from "./name-validation";
+import { duplicateJoinMessage, duplicateNameMessage, lobbyNameKey, validateGameName, validatePlayerName } from "./name-validation";
 import { withTimeout } from "./request-timeout";
 
 export { isSupabaseConfigured };
@@ -464,7 +464,7 @@ async function joinGameLocal(
   }
 
   if (store.players.some(player => player.game_id === game.id && lobbyNameKey(player.name) === lobbyNameKey(playerName))) {
-    throw new Error(DUPLICATE_LOBBY_NAME_MESSAGE);
+    throw new Error(duplicateJoinMessage(playerName));
   }
   if (store.players.filter(player => player.game_id === game.id && !player.left_at).length >= 12) {
     throw new Error("This game already has the maximum number of players.");
@@ -549,7 +549,7 @@ async function addHostPlayerLocal(
     return existing;
   }
   if (store.players.some(player => player.game_id === gameId && lobbyNameKey(player.name) === lobbyNameKey(name))) {
-    throw new Error(DUPLICATE_LOBBY_NAME_MESSAGE);
+    throw new Error(duplicateNameMessage(name));
   }
   if (store.players.filter((player) => player.game_id === gameId && !player.left_at).length >= 12) {
     throw new Error("This game already has the maximum number of players.");
@@ -1561,7 +1561,7 @@ async function createGameSupabase(
       request = getGameCreationRequest(signature);
       continue;
     }
-    if (error?.code === "23505") throw new Error(DUPLICATE_LOBBY_NAME_MESSAGE);
+    if (error?.code === "23505") throw new Error(duplicateNameMessage(hostName));
     if (error?.code === "PGRST202") {
       throw new Error("Update this game database to enable safe game creation retries.");
     }
@@ -1569,6 +1569,8 @@ async function createGameSupabase(
   }
   throw new Error("Could not generate a unique room code. Please try again.");
 }
+
+const JOIN_UNCONFIRMED = "We couldn't confirm whether you joined. Retry to safely continue.";
 
 async function joinGameSupabase(
   code: string,
@@ -1588,10 +1590,10 @@ async function joinGameSupabase(
       ...(requestOpeningBuyIn ? {} : { input_request_opening_buy_in: false }),
     })
     .abortSignal(signal)
-    .single(), "We couldn't confirm whether you joined. Retry to safely continue.");
+    .single(), JOIN_UNCONFIRMED);
   if (error) {
     throw new Error(error.code === "23505" && error.message.includes("name")
-      ? DUPLICATE_LOBBY_NAME_MESSAGE : readable(error).message);
+      ? duplicateJoinMessage(playerName) : readable(error).message);
   }
   const row = data as { game_id: string; player_id: string };
   return { gameId: row.game_id, playerId: row.player_id };
@@ -2239,6 +2241,18 @@ export async function submitFeedbackComment(ratingId: string, text: string): Pro
   if (!data?.length) throw new Error("That rating was not saved.");
 }
 
+async function findOwnSeat(code: string): Promise<{ gameId: string; playerId: string } | null> {
+  try {
+    const game = await getGame(code);
+    if (!game) return null;
+    const { players } = await getGameSnapshot(game.id);
+    const seat = resolveCurrentPlayer(players, getSessionId(), await getCurrentUserId());
+    return seat ? { gameId: game.id, playerId: seat.id } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function joinGame(
   code: string,
   playerName: string,
@@ -2253,7 +2267,12 @@ export async function joinGame(
   const requestOpeningBuyIn = options?.requestOpeningBuyIn ?? true;
   const result = await ledgerWrite(() => localStorageMode
     ? joinGameLocal(code, normalizedPlayerName, userId, requestOpeningBuyIn)
-    : joinGameSupabase(code, normalizedPlayerName, requestOpeningBuyIn));
+    : joinGameSupabase(code, normalizedPlayerName, requestOpeningBuyIn)).catch(async (error: Error) => {
+    // The reply can be lost after the seat was saved, so look once.
+    const seat = error.message === NOT_SENT || error.message === JOIN_UNCONFIRMED ? await findOwnSeat(code) : null;
+    if (!seat) throw error;
+    return seat;
+  });
   if (productOpsEnabled()) {
     void getGameSnapshot(result.gameId).then((snapshot) => {
       if (snapshot.players.length === 2) trackProductOpsEvent("game.second_player_joined", { storage_mode: localStorageMode ? "local_storage" : "supabase" }, result.gameId);
@@ -2300,7 +2319,7 @@ export async function addHostPlayer(
   if (error) {
     if (error.code === "PGRST202") throw new Error("Update this game database to enable host-added players.");
     throw new Error(error.code === "23505" && error.message.includes("name")
-      ? DUPLICATE_LOBBY_NAME_MESSAGE : readable(error).message);
+      ? duplicateNameMessage(name.trim()) : readable(error).message);
   }
   const player = Array.isArray(data) ? data[0] : data;
   if (!player) throw new Error("Could not add the player. Please try again.");
