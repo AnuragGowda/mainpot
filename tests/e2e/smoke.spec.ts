@@ -248,7 +248,7 @@ test.describe("public local-mode experience", () => {
     await inviteDialog.getByRole("button", { name: "Close" }).click();
     await expect(page.getByText("Saved on this device. Live sync is off.")).toBeVisible();
 
-    await expect(page.getByText("$20 buy-in, $20 in play")).toBeVisible();
+    await expect(page.getByText("$20 in play")).toBeVisible();
     await expect(page.getByRole("button", { name: "Add $20 for Casey" })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Buy in for/ })).toHaveCount(0);
 
@@ -325,7 +325,7 @@ test.describe("public local-mode experience", () => {
 
     await expect(page.getByText("Table updated", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Requests" })).toHaveCount(0);
-    await expect(page.getByText("$20 buy-in, $35 in play")).toBeVisible();
+    await expect(page.getByText("$35 in play")).toBeVisible();
     await expect(page.getByRole("button", { name: "End game" })).toBeEnabled();
   });
 

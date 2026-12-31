@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openAddPlayer } from "./room-helpers";
 import type { BuyIn, EarlyCashOut, Game, GameEvent, Player } from "../../lib/types";
 
 const code = "CHK234";
@@ -86,6 +87,27 @@ test("on-device details hand off to the host Add player sheet and restore focus"
   await expect(sheet).toHaveCount(0);
   await expect(inviteButton).toBeFocused();
   await expect(table.getByRole("listitem").filter({ hasText: "Jordan" })).toContainText("$0");
+});
+
+test("a host alone is offered Invite once, as the main action, until someone sits down", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto("/create");
+  await page.locator("#create-name").fill("Maya");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
+  const invite = page.getByRole("button", { name: /^(Invite|On this device)$/ });
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toBeVisible();
+  await expect(invite).toHaveCount(1);
+  expect((await invite.boundingBox())!.width).toBeGreaterThan(300);
+  await expect(page.getByRole("button", { name: "End game" })).toBeVisible();
+
+  const sheet = await openAddPlayer(page);
+  await sheet.getByRole("textbox", { name: "Player name" }).fill("Sam");
+  await sheet.getByRole("button", { name: "Add player" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(invite).toHaveCount(1);
+  expect((await invite.boundingBox())!.width).toBeLessThan(200);
+  expect((await invite.boundingBox())!.y).toBeLessThan(80);
 });
 
 test("a guest gets Leave and no host actions", async ({ page }) => {

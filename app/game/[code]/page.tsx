@@ -870,6 +870,14 @@ function GameRoom({ code }: { code: string }) {
     <RequestDeck snapshot={snapshot} requests={requests} onApprove={handleApprove} onDecline={handleDecline} onEdit={handleEdit} />
   ) : null;
   const endGameClass = "h-[54px] w-full";
+  // Nobody else yet: inviting is the one thing to do, and ending is only a way out of a mistake.
+  const alone = players.length === 1;
+  const invite = (variant: "primary" | "secondary", className?: string) => (
+    <Button variant={variant} className={className} aria-haspopup="dialog" onClick={() => setSheet("invite")}>
+      {localMode ? "On this device" : "Invite"}
+    </Button>
+  );
+  const bigMoney = "text-[min(2.75rem,14vw)] leading-tight font-semibold tracking-tight text-gray-950 tabular-nums";
 
   if (waitingForHost) {
     return (
@@ -895,20 +903,23 @@ function GameRoom({ code }: { code: string }) {
       <div className="flex min-h-0 flex-1 gap-10">
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
-          <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-[20px] pt-4 pb-2">
-            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <h1 id="active-table-heading" tabIndex={-1} className="app-display-title min-w-0 flex-1 basis-32 wrap-anywhere text-[1.75rem]">{game.name}</h1>
+          <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-2 pb-2">
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <h1 id="active-table-heading" tabIndex={-1} className="line-clamp-2 min-w-0 flex-1 font-semibold wrap-anywhere text-gray-600">{game.name}</h1>
               {isHost ? (
-                <Button variant="secondary" aria-haspopup="dialog" onClick={() => setSheet("invite")}>
-                  {localMode ? "On this device" : "Invite"}
-                </Button>
+                alone ? null : invite("secondary")
               ) : canPlay ? (
                 <Button variant="secondary" className="text-red-700!" aria-haspopup="dialog" onClick={() => setSheet("leave")}>Leave</Button>
               ) : null}
             </div>
-            <p className="wrap-anywhere text-gray-600">
-              {isHost ? `${formatMoney(game.buy_in_amount)} buy-in` : `${game.host_name} is hosting`}, {formatMoney(verifiedPot(snapshot))} in play
-            </p>
+            {isHost ? (
+              <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(verifiedPot(snapshot))}</strong> in play</p>
+            ) : (
+              <>
+                <p className="text-gray-600"><span className="block text-sm">You’re in for</span><strong className={bigMoney}>{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong></p>
+                <p className="wrap-anywhere text-gray-600">{game.host_name} is hosting, {formatMoney(verifiedPot(snapshot))} in play</p>
+              </>
+            )}
             {localMode ? <p className="text-sm text-gray-600">Saved on this device. Live sync is off.</p> : null}
           </header>
 
@@ -935,18 +946,6 @@ function GameRoom({ code }: { code: string }) {
               </div>
             </RoomSectionBoundary>
 
-            {isHost ? (
-              wide ? null : log(false)
-            ) : (
-              <>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5">
-                  <span>You’re in for</span>
-                  <strong className="text-[min(2.125rem,11vw)] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>
-                </div>
-                <h2 className="mt-5 mb-2 font-semibold">At the table</h2>
-              </>
-            )}
-
             <PlayerList
               snapshot={snapshot}
               currentPlayerId={currentPlayer.id}
@@ -958,14 +957,14 @@ function GameRoom({ code }: { code: string }) {
               onSaved={handleHostPlayerSaved}
             />
 
-            {isHost && players.length === 1 ? (
-              <div className="mt-4 flex items-end justify-center gap-2 border-b border-(--ante-border)">
-                <AcePeek spot="bottom" />
-                <p className="pb-4 text-gray-600">Invite the others to the table.</p>
+            {isHost && alone ? (
+              <div className="mt-3">
+                <AcePeek spot="bottom" className="mx-auto" />
+                {invite("primary", "h-auto! min-h-[54px] w-full py-2")}
               </div>
             ) : null}
 
-            {isHost || wide ? null : log(false)}
+            {wide ? null : <div className="mt-3">{log(false)}</div>}
 
             {myRequests.length ? (
               <p role="status" className="mt-2 rounded-xl bg-(--ante-soft) px-4 py-3 font-medium">
@@ -973,7 +972,7 @@ function GameRoom({ code }: { code: string }) {
               </p>
             ) : null}
 
-            {leftGame ? null : <GameNotifications isHost={isHost} />}
+            {leftGame || alone ? null : <GameNotifications isHost={isHost} />}
             <PwaInstallCard gameCode={game.code}
               blocked={buyIns.some((entry) => !entry.verified) || snapshot.earlyCashOuts.some((item) => item.status === "requested")} />
           </div>
@@ -999,8 +998,8 @@ function GameRoom({ code }: { code: string }) {
                 <Button variant="secondary" className={`mt-2 ${endGameClass}`} onClick={() => toast(answerFirst(requests.length), "error")}>End game</Button>
               ) : (
                 <ConfirmButton
-                  variant="secondary"
-                  className={endGameClass}
+                  variant={alone ? "ghost" : "secondary"}
+                  className={alone ? "min-h-11 w-full" : endGameClass}
                   confirmVariant="primary"
                   confirmationTitle="End the game?"
                   confirmationDescription="This stops new buy-ins and moves everyone to cash-out entry."
