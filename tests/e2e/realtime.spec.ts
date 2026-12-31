@@ -935,7 +935,7 @@ test("starts a fresh table after the count and never resumes a finalized game", 
   await setup.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(first).toHaveCount(0);
   await setup.close();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("ante_active_games"))).not.toContain(firstCode);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("ante_active_games") ?? "")).not.toContain(firstCode);
   await page.screenshot({ path: testInfo.outputPath("restart-finished.png"), fullPage: true });
 
   // Simulate an older app's saved ended code; neither screen may offer it again.
