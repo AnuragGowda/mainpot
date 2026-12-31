@@ -2,17 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { keep, keepFor, recall } from "./account-memory";
-import { getCurrentUser } from "./auth-client";
+import { getCurrentUser, getCurrentUserId } from "./auth-client";
 import { withTimeout } from "./request-timeout";
 import { getUnfinishedGames, getUserGames } from "./stats";
 import { getGame, getGameSnapshot } from "./data";
 import { gameOpenState } from "./game-open";
 import { getSettlementPaymentStatuses } from "./payments";
-import { ACTIVE_GAMES_CHANGED, clearActiveGame, getActiveGames } from "./session";
+import { ACTIVE_GAMES_CHANGED, clearActiveGame, getActiveGames, getSessionId } from "./session";
 import type { GameStatus } from "./types";
 
 export interface ResumableGame {
+  id: string;
   code: string;
+  /** This person is the host now, not one who handed it on. */
+  hosted: boolean;
   name: string;
   status: GameStatus;
   createdAt: string;
@@ -34,7 +37,10 @@ export async function getPastGames(userId: string) {
 async function readOpenGame(code: string): Promise<ResumableGame | null> {
   const game = await withTimeout(getGame(code), "Could not refresh this saved table.", 10_000);
   if (!game) return null;
-  const table = { code: game.code, name: game.name, createdAt: game.created_at };
+  const hosted = game.host_user_id
+    ? game.host_user_id === await withTimeout(getCurrentUserId(), "Could not refresh this saved table.", 10_000)
+    : game.host_session_id === getSessionId();
+  const table = { id: game.id, code: game.code, name: game.name, createdAt: game.created_at, hosted };
   if (game.status !== "ended") return { ...table, status: game.status, left: 0 };
   const [snapshot, statuses] = await withTimeout(
     Promise.all([getGameSnapshot(game.id), getSettlementPaymentStatuses(game.id)]),
@@ -42,6 +48,48 @@ async function readOpenGame(code: string): Promise<ResumableGame | null> {
   );
   const state = gameOpenState(snapshot, new Set(statuses.filter((item) => item.settled).map((item) => item.key)));
   return state.open ? { ...table, status: "ended", left: state.left } : null;
+}
+
+/** The unfinished games of a signed-in account, which this device may never have saved. */
+async function accountCodes() {
+  const user = await getCurrentUser();
+  if (!user || user.is_anonymous) return null;
+  keepFor(user.id);
+  const codes = (await getUnfinishedGames(user.id)).map((game) => game.code);
+  keep("held", codes);
+  return { userId: user.id, codes };
+}
+
+/** Reads the device's saved tables and `extra`, forgetting those that are over. */
+async function readOpenGames(extra: readonly string[]) {
+  const codes = [...new Set([...getActiveGames(), ...extra])];
+  const results = await Promise.all(codes.map(async (code) => {
+    try {
+      const game = await readOpenGame(code);
+      if (!game) clearActiveGame(code);
+      return game;
+    } catch {
+      // An unavailable table must not prevent other tables being resumed.
+      return null;
+    }
+  }));
+  return results.filter((game): game is ResumableGame => game !== null);
+}
+
+const newestHosted = (games: ResumableGame[]) =>
+  games.filter((game) => game.hosted).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+export const rememberedHostedGames = () => newestHosted(recall<ResumableGame[]>("open") ?? []);
+
+/** The open games this person hosts, newest first, looked up afresh. */
+export async function findHostedGames() {
+  const account = await accountCodes().catch(() => null);
+  // A finished game with payments left is not among the unfinished ones.
+  const finished = account ? await getUserGames(account.userId, 5).catch(() => []) : [];
+  const open = await readOpenGames([...account?.codes ?? [], ...finished
+    .filter((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS).map((game) => game.gameCode)]);
+  keep("open", open);
+  return newestHosted(open);
 }
 
 /**
@@ -56,14 +104,8 @@ export function useResumableGames(recent: readonly string[] = []): ResumableGame
   // An account's tables are open even on a phone that never saved them.
   useEffect(() => {
     let active = true;
-    void getCurrentUser()
-      .then(async (user) => {
-        if (!user || user.is_anonymous) return;
-        keepFor(user.id);
-        const codes = (await getUnfinishedGames(user.id)).map((game) => game.code);
-        keep("held", codes);
-        if (active) setHeld(codes);
-      })
+    void accountCodes()
+      .then((account) => { if (account && active) setHeld(account.codes); })
       // The saved tables still show.
       .catch(() => undefined);
     return () => { active = false; };
@@ -74,20 +116,8 @@ export function useResumableGames(recent: readonly string[] = []): ResumableGame
     let revision = 0;
     async function refresh() {
       const currentRevision = ++revision;
-      const codes = [...new Set([...getActiveGames(), ...(extra ? extra.split(",") : [])])];
-      const results = await Promise.all(codes.map(async (code) => {
-        try {
-          const game = await readOpenGame(code);
-          if (!game) clearActiveGame(code);
-          return game;
-        } catch {
-          // An unavailable table must not prevent other tables being resumed.
-          return null;
-        }
-      }));
-      if (!disposed && currentRevision === revision) {
-        setGames(results.filter((game): game is ResumableGame => game !== null));
-      }
+      const open = await readOpenGames(extra ? extra.split(",") : []);
+      if (!disposed && currentRevision === revision) setGames(open);
     }
     const onReturn = () => { if (document.visibilityState === "visible") void refresh(); };
     const onStorage = (event: StorageEvent) => {
