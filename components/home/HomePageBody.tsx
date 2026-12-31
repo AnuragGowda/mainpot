@@ -46,7 +46,7 @@ export default function HomePageBody({ account = false }: { account?: boolean })
   };
 
   return (
-    <div className={styles.page}>
+    <div className={account ? `${styles.page} ${styles.account}` : styles.page}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}

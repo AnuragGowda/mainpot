@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import AccountScreen from "@/components/AccountScreen";
+import SupportLink from "@/components/SupportLink";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Sheet from "@/components/ui/Sheet";
@@ -18,7 +19,7 @@ import {
   validateDisplayName,
   validateUsername,
 } from "@/lib/name-validation";
-import { SUPPORT_EMAIL } from "@/lib/product";
+import { SUPPORT_EMAIL, SUPPORT_URL } from "@/lib/product";
 import type { Profile } from "@/lib/types";
 import { useYou } from "@/lib/use-you";
 
@@ -186,9 +187,12 @@ export default function SettingsPage() {
               onSaved={(next) => { setData((before) => before && { ...before, profile: next }); toast("Profile saved", "success"); }} />
           )}
 
-          <ul aria-label="Account" className="mt-10 text-gray-600">
-            {/* The app stores require a way to the privacy policy from inside the app. */}
+          <ul aria-label="Account" className="mt-6 grid grid-cols-2 gap-x-4 text-gray-600">
+            {/* Phones have no footer on the signed-in home, so its links are here. The app stores also require the privacy one. */}
+            <li><Link href="/feedback" className={row}>Feedback</Link></li>
+            {SUPPORT_URL ? <li><SupportLink href={SUPPORT_URL} className={row}>Support Mainpot</SupportLink></li> : null}
             <li><Link href="/privacy" className={row}>Privacy</Link></li>
+            <li><Link href="/terms" className={row}>Terms</Link></li>
             <li><button type="button" className={row} onClick={() => setSheet("export")}>Export my data</button></li>
             <li><button type="button" className={row} onClick={() => setSheet("delete")}>Delete account</button></li>
             <li><button type="button" className={row} disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out…" : "Sign out"}</button></li>

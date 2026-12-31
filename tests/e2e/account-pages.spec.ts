@@ -43,8 +43,8 @@ test("shows one card, four friends and the finished games for a long history", a
   await expect(last).toHaveCount(0);
   const box = (await past.getByRole("list").boundingBox())!.height;
   const row = (await past.getByRole("listitem").first().boundingBox())!.height;
-  // About three rows on a short phone, long name or not, and part of the next.
-  expect(box / row).toBeGreaterThan(3);
+  // What the screen has left on a short phone: two rows and part of the next, even under a two-line name.
+  expect(box / row).toBeGreaterThan(2.5);
   expect(box / row).toBeLessThan(3.7);
   // The long name is as tall as the next.
   const height = async (i: number) => (await past.getByRole("listitem").nth(i).boundingBox())!.height;
@@ -60,12 +60,8 @@ test("shows one card, four friends and the finished games for a long history", a
   await fitsWidth(page);
 
   const section = page.getByRole("region", { name: "Friends" });
-  const board = section.getByRole("list", { name: "Leaderboard" }).getByRole("listitem");
-  await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^5Maximiliana.*\(you\)\+\$145$/]);
-  await section.getByRole("button", { name: "Show all" }).click();
-  await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^4Kim/, /^5Maximiliana/, /^6Riley/]);
-  await section.getByRole("button", { name: "Show less" }).click();
-  await expect(board).toHaveCount(4);
+  await expect(section.getByRole("link", { name: "You’re 5th of 6" })).toHaveAttribute("href", "/dashboard/stats");
+  await expect(section.getByRole("list", { name: "Leaderboard" })).toHaveCount(0);
   // Ace stands on the line under the heading.
   const ace = (await section.locator(".ace").boundingBox())!;
   const line = (await section.getByRole("heading", { name: "Friends" }).locator("..").boundingBox())!;
@@ -74,8 +70,9 @@ test("shows one card, four friends and the finished games for a long history", a
 
   await card.click();
   await expect(page).toHaveURL(/\/dashboard\/stats$/);
-  await expect(page.getByRole("img", { name: /^Total profit over 40 games .* now \+\$145/ })).toBeVisible();
-  await expect(page.locator("dl > div")).toHaveText(["Games40", "Winning nights27 of 40", "Best night+$145", "Time played160 hours", "Per hour+$0.91"]);
+  await expect(page.getByRole("slider", { name: /^Total profit over 40 games .* now \+\$145/ })).toBeVisible();
+  await expect(page.locator("dl > div")).toHaveText(["Games40", "Winning nights27 of 40", /^Best night, Mar 6(, 2026)?\+\$145$/, /^Worst night, \w{3} \d+(, \d{4})?−\$20$/, "Average night+$3.63", "Time played160 hours"]);
+  await expect(page.getByRole("list", { name: "Leaderboard" }).getByRole("listitem")).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^4Kim/, /^5Maximiliana.*\(you\)\+\$145$/, /^6Riley/]);
 });
 
 test("counts and lists only games someone else was in", async ({ page, context, baseURL }) => {
@@ -119,43 +116,29 @@ test("moving between Home and You shows no stand-in while the account is slow", 
   await watchForStandIns(context);
   await slow(context);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Last games" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Host a game" })).toBeVisible();
   await page.getByRole("link", { name: "You", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maya");
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  // What was loaded is there at once, before the slow refresh answers.
-  await expect(page.getByRole("heading", { name: "Last games" })).toBeVisible({ timeout: 500 });
+  // There at once, before the slow refresh answers.
+  await expect(page.getByRole("link", { name: "Host a game" })).toBeVisible({ timeout: 500 });
   await page.getByRole("link", { name: "You", exact: true }).click();
   await expect(page.getByRole("region", { name: "Past games" })).toBeVisible({ timeout: 500 });
   await page.reload();
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Last games" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Host a game" })).toBeVisible();
   expect(await standIns(page)).toEqual([]);
 });
 
-test("keeps what home showed when a refresh fails", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!, { games: 3 });
+test("keeps the open game on Home when a refresh fails", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { open: "Friday game" });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
+  const open = page.getByRole("region", { name: "Open games" });
+  await expect(open).toBeVisible();
   await page.getByRole("link", { name: "You", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Past games" })).toBeVisible();
-  let failed = 0;
-  await context.route(/game_participants|get_my_profile/, (route) => {
-    failed += 1;
-    return route.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, json: { message: "down" } });
-  });
-  await page.getByRole("link", { name: "Home", exact: true }).click();
-  await expect.poll(() => failed).toBeGreaterThanOrEqual(2);
-  // Time for the failed reads to reach the page.
-  await page.waitForTimeout(1500);
-  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Last games" })).toBeVisible();
-
-  // The check of who is signed in can fail too.
-  await page.getByRole("link", { name: "You", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Past games" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maya");
   let refused = 0;
   await context.route("**/auth/v1/user", (route) => {
     refused += 1;
@@ -164,7 +147,7 @@ test("keeps what home showed when a refresh fails", async ({ page, context, base
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect.poll(() => refused).toBeGreaterThanOrEqual(1);
   await page.waitForTimeout(1500);
-  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
+  await expect(open).toBeVisible();
 });
 
 test("tries for your link again when the sheet is opened again", async ({ page, context, baseURL }) => {
@@ -240,7 +223,7 @@ test("keeps the profile and the account rows in Settings, and leaves the saved b
   const saved = writes.find((write) => write.method === "PATCH")!.body as Record<string, unknown>;
   expect(saved).toMatchObject({ display_name: "Maya R" });
   const account = page.getByRole("list", { name: "Account" });
-  await expect(account.getByRole("listitem")).toHaveText(["Privacy", "Export my data", "Delete account", "Sign out"]);
+  await expect(account.getByRole("listitem")).toHaveText(["Feedback", "Privacy", "Terms", "Export my data", "Delete account", "Sign out"]);
   await expect(account.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   // Values saved before are left as they are.
   expect(saved).not.toHaveProperty("venmo_handle");
@@ -257,7 +240,7 @@ test("goes to the stats and back, with the back arrow or the phone's own back", 
   const past = page.getByRole("region", { name: "Past games" });
   await card.click();
   // What You loaded is there at once, before the slow refresh answers.
-  await expect(page.getByRole("img", { name: /^Total profit over 3 games/ })).toBeVisible({ timeout: 500 });
+  await expect(page.getByRole("slider", { name: /^Total profit over 3 games/ })).toBeVisible({ timeout: 500 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await fitsWidth(page);
   await page.goBack();
@@ -283,15 +266,15 @@ test("asks for deletion in a sheet over Settings and takes it back there", async
   await expect(page).toHaveURL(/\/dashboard\/settings$/);
 });
 
-test("removes a friend behind a tap, with Undo before anything is written", async ({ page, context, baseURL }) => {
+test("removes a friend from their page, with Undo before anything is written", async ({ page, context, baseURL }) => {
   const { writes } = await signInWithFixture(context, baseURL!, { friends });
   const deletes = () => writes.filter((write) => write.method === "DELETE").length;
-  await page.goto("/dashboard");
-  const section = page.getByRole("region", { name: "Friends" });
-  const rows = section.getByRole("list", { name: "Leaderboard" }).getByRole("button");
+  await page.goto("/dashboard/stats");
+  const rows = page.getByRole("list", { name: "Leaderboard" }).getByRole("link");
   const remove = async () => {
     await rows.filter({ hasText: "Riley" }).click();
-    await page.getByRole("dialog", { name: "Riley" }).getByRole("button", { name: "Remove friend" }).click();
+    await page.getByRole("button", { name: "Remove friend" }).click();
+    await expect(page).toHaveURL(/\/dashboard\/stats$/);
     await expect(rows).toHaveCount(1);
   };
   await expect(rows).toHaveCount(2);
@@ -302,7 +285,7 @@ test("removes a friend behind a tap, with Undo before anything is written", asyn
   await remove();
   expect(deletes()).toBe(0);
   // Leaving the page ends the chance to undo.
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Back to you" }).click();
   await expect.poll(deletes).toBe(1);
 });
 
@@ -313,7 +296,7 @@ test("puts requests to answer first and waiting ones last", async ({ page, conte
   const section = page.getByRole("region", { name: "Friends" });
   const requests = section.getByRole("list", { name: "Friend requests" }).getByRole("listitem");
   const waiting = section.getByRole("list", { name: "Waiting requests" }).getByRole("listitem");
-  await expect(section.getByRole("list")).toHaveCount(3);
+  await expect(section.getByRole("list")).toHaveCount(2);
   await expect(section.getByRole("list").first()).toHaveAccessibleName("Friend requests");
   await expect(section.getByRole("list").last()).toHaveAccessibleName("Waiting requests");
   await fitsWidth(page);
@@ -325,7 +308,7 @@ test("puts requests to answer first and waiting ones last", async ({ page, conte
   expect(writes.filter((write) => write.path.startsWith("rpc/respond"))).toEqual([]);
 
   await requests.filter({ hasText: "Anurag" }).getByRole("button", { name: "Accept" }).click();
-  await expect(section.getByRole("list", { name: "Leaderboard" })).toContainText("Anurag");
+  await expect(section.getByRole("link", { name: /of 4$/ })).toBeVisible();
   await expect(requests).toHaveCount(1);
   expect(writes.find((write) => write.path === "rpc/respond_to_friend_request")!.body).toMatchObject({ input_friendship_id: "f-asker0", input_status: "accepted" });
 
@@ -387,7 +370,7 @@ test("says yes at the link of someone who already asked", async ({ page, context
   const { writes } = await signInWithFixture(context, baseURL!, { incoming: ["Anurag"] });
   await page.goto("/friends?find=asker0");
   await page.getByRole("button", { name: "Add friend" }).click();
-  await expect(page.getByRole("list", { name: "Leaderboard" })).toContainText("Anurag");
+  await expect(page.getByRole("region", { name: "Friends" }).getByRole("link", { name: "You’re tied for 1st of 2" })).toBeVisible();
   expect(writes.some((write) => write.path === "friendships")).toBe(false);
   await page.goto("/friends?find=asker0");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("You and Anurag are already friends.");
@@ -424,46 +407,24 @@ test("marks a payment paid and takes it back", async ({ page, context, baseURL }
   await expect(paid).toBeVisible();
 });
 
-test("greets by first name, with the actions and the games on a short phone's first screen", async ({ page, context, baseURL }) => {
-  await page.setViewportSize({ width: 390, height: 660 });
-  await signInWithFixture(context, baseURL!, { games: 13, name: "Maya Rodriguez" });
+test("tells two open games of one name apart", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { open: "Friday game", twin: true });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hi, Maya");
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: "Join", exact: true })).toBeInViewport({ ratio: 1 });
-  const last = page.getByRole("region", { name: "Last games" });
-  await expect(last.getByRole("link").first()).toBeInViewport({ ratio: 1 });
-  // Three rows and about half of the next.
-  const box = (await last.getByRole("list").boundingBox())!.height;
-  const row = (await last.getByRole("listitem").first().boundingBox())!.height;
-  expect(box / row).toBeGreaterThan(3.3);
-  expect(box / row).toBeLessThan(3.7);
-  await fitsWidth(page);
-});
-
-test("tells two open games of one name apart, and has no list before the first game", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!, { open: "Friday game", twin: true, profile: { display_name: null } });
-  // With past games too, both still show.
-  const busy = await context.browser()!.newContext({ baseURL, serviceWorkers: "block" });
-  await signInWithFixture(busy, baseURL!, { games: 3, open: "Friday game" });
-  const other = await busy.newPage();
-  await other.goto("/");
-  await expect(other.getByRole("region", { name: "Open games" })).toContainText("Friday game");
-  await expect(other.getByRole("region", { name: "Last games" })).toBeVisible();
-  await busy.close();
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hi there");
   const rows = page.getByRole("region", { name: "Open games" }).getByRole("button");
   await expect(rows).toHaveText([/Still open, started \w{3} \d+, \d+:\d\d [AP]MOpen$/, /Still open, started \w{3} \d+, \d+:\d\d [AP]MOpen$/]);
   expect(new Set(await rows.allInnerTexts()).size).toBe(2);
-  await expect(page.getByRole("heading", { name: "Last games" })).toHaveCount(0);
+});
+
+test("keeps a finished game with a payment left on Home, on a device that never saved it", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { games: 2, owes: true, recent: true });
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Open games" })).toContainText("Still open, 1 payment left");
 });
 
 test("has Ace on the signed-in home, with or without an open game", async ({ page, context, baseURL }) => {
   const ace = page.locator("[data-account-home] .ace");
-  await signInWithFixture(context, baseURL!, { games: 2 });
+  await signInWithFixture(context, baseURL!);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Last games" })).toBeVisible();
   await expect(ace).toHaveCount(1);
   await expect(ace).toBeVisible();
   await context.unrouteAll();
@@ -568,7 +529,7 @@ test("keeps the games box short enough on a phone to scroll past it", async ({ p
   await signInWithFixture(context, baseURL!, { games: 50, friends });
   for (const [width, height, outside] of [[390, 660, 1 / 3], [320, 568, 2 / 3]]) {
     await page.setViewportSize({ width, height });
-    for (const [path, title] of [["/dashboard", "Past games"], ["/", "Last games"]]) {
+    for (const [path, title] of [["/dashboard", "Past games"]]) {
       await page.goto(path);
       const box = (await page.getByRole("region", { name: title }).getByRole("list").boundingBox())!;
       expect(box.height).toBeLessThanOrEqual(height * (1 - outside));
@@ -577,18 +538,16 @@ test("keeps the games box short enough on a phone to scroll past it", async ({ p
   }
 });
 
-test("adds the open game under Host and Join, so nothing moves when it arrives", async ({ page, context, baseURL }) => {
+test("pushes the panels down for a game that arrives late, and turns Host gray", async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 660 });
-  await signInWithFixture(context, baseURL!, { games: 3, open: "Friday game" });
+  await signInWithFixture(context, baseURL!, { open: "Friday game" });
   await slow(context);
   await page.goto("/");
-  const actions = [page.getByRole("link", { name: "Host a game" }), page.getByRole("button", { name: "Join", exact: true })];
-  await expect(actions[0]).toBeVisible();
+  const host = page.getByRole("link", { name: "Host a game" });
+  await expect(host).toHaveClass(/app-primary-action/);
   const open = page.getByRole("region", { name: "Open games" });
-  await expect(open).toHaveCount(0);
-  const before = await Promise.all(actions.map((action) => action.boundingBox()));
   await expect(open).toBeVisible();
-  expect(await Promise.all(actions.map((action) => action.boundingBox()))).toEqual(before);
+  await expect(host).not.toHaveClass(/app-primary-action/);
   await expect(open).toBeInViewport({ ratio: 1 });
   await expect(open.getByText("Open", { exact: true })).toHaveClass(/app-primary-action/);
 });
@@ -608,3 +567,149 @@ test("says in one plain sentence that a change did not reach the server", async 
   await sheet.getByRole("button", { name: "Search" }).click();
   await expect(sheet.getByRole("status")).toHaveText("Lost connection. Check your signal.");
 });
+
+test("shows the date and total of the game under the finger, and today again on letting go", async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await signInWithFixture(context, baseURL!, { games: 3 });
+  await page.goto("/dashboard/stats");
+  const chart = page.getByRole("slider", { name: /^Total profit over 3 games/ });
+  const head = page.getByTestId("total");
+  await expect(head).toContainText("Your total+$135");
+  await expect(head).not.toContainText("that night");
+  const graph = page.getByTestId("graph");
+  await expect(graph).toHaveCSS("touch-action", "pan-y");
+  const box = (await graph.boundingBox())!;
+  const top = async () => (await graph.boundingBox())!.y;
+  const before = await top();
+  // Oldest first: −$20, +$10, +$145.
+  await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
+  await expect(head).toContainText("Feb 20, 2026−$20");
+  await expect(head).toContainText("−$20 that night");
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.65, box.y + 10);
+  await expect(head).toContainText("Feb 27, 2026−$10");
+  await expect(head).toContainText("+$10 that night");
+  expect(await top()).toBe(before);
+  await page.mouse.up();
+  await page.mouse.move(0, 0);
+  await expect(head).toContainText("Your total+$135");
+
+  await chart.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(chart).toHaveAttribute("aria-valuetext", "Feb 27, 2026: total −$10, +$10 that night");
+  await page.keyboard.press("Home");
+  await expect(head).toContainText("Feb 20, 2026−$20");
+  await chart.blur();
+  await expect(head).toContainText("Your total+$135");
+});
+
+test("a touch drag along the graph follows the finger and ends on today", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 }, serviceWorkers: "block" });
+  await signInWithFixture(context, baseURL!, { games: 3 });
+  const page = await context.newPage();
+  await page.goto("/dashboard/stats");
+  const graph = page.getByTestId("graph");
+  const head = page.getByTestId("total");
+  await expect(graph).toBeVisible();
+  const before = (await graph.boundingBox())!;
+  const session = await context.newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number) =>
+    session.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: before.y + before.height / 2 }] });
+  await touch("touchStart", before.x + before.width / 3);
+  await expect(head).toContainText("Feb 20, 2026");
+  for (const part of [0.45, 0.55, 0.65]) await touch("touchMove", before.x + before.width * part);
+  await expect(head).toContainText("Feb 27, 2026");
+  expect((await graph.boundingBox())!.y).toBe(before.y);
+  await touch("touchEnd", 0);
+  await expect(head).toContainText("Your total");
+  await fitsWidth(page);
+  await context.close();
+});
+
+test("opens a friend's stats from the leaderboard, with only what a friend may see", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { games: 3, friends });
+  await page.goto("/dashboard/stats");
+  await page.getByRole("list", { name: "Leaderboard" }).getByRole("link", { name: /Aleksandra/ }).click();
+  await expect(page).toHaveURL(/\/dashboard\/stats\/friend0$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aleksandra Wiśniewska-Kowalczyk");
+  await expect(page.getByTestId("total")).toContainText("Total+$900");
+  await expect(page.getByRole("slider", { name: /^Total profit over 12 games/ })).toBeVisible();
+  await expect(page.locator("dl > div")).toHaveText(["Games12", "Winning nights1 of 12", /^Best night, Mar 6(, 2026)?\+\$900$/, "Average night+$75"]);
+  await expect(page.getByRole("button", { name: "Remove friend" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Leaderboard" })).toHaveCount(0);
+  await fitsWidth(page);
+  await page.getByRole("link", { name: "Back to your stats" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/stats$/);
+});
+
+test("has the plain problem screen for someone who is not a friend", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { friends, outgoing: ["Sam"] });
+  for (const id of ["asked0", "nobody"]) {
+    await page.goto(`/dashboard/stats/${id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+  }
+});
+
+test("keeps the rest of the page when a friend's results cannot be read", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { games: 2, friends, noFriendResults: true });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "Friends" }).getByRole("link", { name: "Leaderboard" })).toBeVisible();
+  await page.goto("/dashboard/stats");
+  await expect(page.getByTestId("total")).toContainText("+$155");
+  await expect(page.getByText("Friends’ totals could not load.")).toBeVisible();
+  await page.getByRole("list", { name: "Leaderboard" }).getByRole("link", { name: /Riley/ }).click();
+  await expect(page.getByText("Their results could not load.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove friend" })).toBeVisible();
+});
+
+test("has no footer on a signed-in phone, and keeps Feedback in Settings", async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await signInWithFixture(context, baseURL!, { games: 2 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Host a game" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+  await page.goto("/dashboard/settings");
+  await expect(page.getByRole("list", { name: "Account" }).getByRole("link", { name: "Feedback" })).toHaveAttribute("href", "/feedback");
+  await context.clearCookies();
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("/");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Privacy" })).toBeVisible();
+});
+
+for (const height of [664, 844]) {
+  test(`fits You, Stats, a friend's page and Settings on one ${height}px screen`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 390, height });
+    const many = [...friends, ...["Sam", "Jo", "Kim", "Lee"].map((name, i) => ({ name, net: 500 - i, games: 4 }))];
+    await signInWithFixture(context, baseURL!, { games: 40, friends: many, incoming: ["Anurag", "Devi"], outgoing: ["Ravi", "Noor"] });
+    const fits = async () => {
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+      await fitsWidth(page);
+    };
+    const rowsShown = async (list: ReturnType<Page["getByRole"]>) =>
+      (await list.boundingBox())!.height / (await list.getByRole("listitem").first().boundingBox())!.height;
+
+    await page.goto("/dashboard");
+    await expect(page.getByRole("list", { name: "Waiting requests" })).toBeAttached();
+    await expect(page.getByRole("region", { name: "Past games" }).getByRole("link").first()).toBeVisible();
+    await fits();
+    expect(await rowsShown(page.getByRole("region", { name: "Past games" }).getByRole("list"))).toBeGreaterThanOrEqual(2.4);
+    await expect(page.getByRole("button", { name: "Add friends" })).toBeInViewport({ ratio: 1 });
+
+    await page.goto("/dashboard/stats");
+    const board = page.getByRole("list", { name: "Leaderboard" });
+    await expect(board).toBeVisible();
+    await fits();
+    expect(await rowsShown(board)).toBeGreaterThanOrEqual(2.5);
+    expect(await board.evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true);
+
+    await board.getByRole("link", { name: /Riley/ }).click();
+    await expect(page.getByRole("button", { name: "Remove friend" })).toBeInViewport({ ratio: 1 });
+    await fits();
+
+    await page.goto("/dashboard/settings");
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await fits();
+  });
+}

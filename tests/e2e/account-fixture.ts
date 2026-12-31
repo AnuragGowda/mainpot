@@ -15,15 +15,20 @@ export interface Fixture {
   outgoing?: string[];
   /** Accounts a search can find, by username. */
   players?: { username: string; name: string }[];
+  /** Who played in each earlier game this account hosted, newest first. */
+  earlier?: string[][];
   /** An unfinished game this account hosts but this browser never saved. */
   open?: string;
   /** A second one of the same name, started a day earlier. */
   twin?: boolean;
+  openCount?: number;
   profile?: Record<string, string | null>;
   /** The database does not answer for the account's money in. */
   noMoneyIn?: boolean;
   /** This many of the newest games had nobody else in them. */
   solo?: number;
+  /** The database has no function for a friend's results yet. */
+  noFriendResults?: boolean;
   /** Every night lost. */
   losing?: boolean;
   /** The newest game is the one in `owes`, finished just now. */
@@ -64,7 +69,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (fixture.recent && i === 0) return { id: "owed", code: "OWE234", name: "Owed game", buy_in_amount: 20, created_at: new Date().toISOString(), ended_at: new Date().toISOString() };
     return { id: `g${i}`, code: "ABC234", name: i === 1 ? "The Extraordinarily Long Thursday Night Home Game Regulars" : `Friday game ${count - i}`, buy_in_amount: 20, created_at: new Date(started).toISOString(), ended_at: new Date(started + 4 * 3_600_000).toISOString() };
   };
-  const openGames = fixture.open ? (fixture.twin ? ["OPN234", "OPN345"] : ["OPN234"]).map((code, i) => ({ id: code, code, name: fixture.open!, status: "active", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, created_at: new Date(Date.now() - i * 86_400_000).toISOString(), ended_at: null, expires_at: null })) : [];
+  const openGames = fixture.open ? ["OPN234", "OPN345", "OPN456"].slice(0, fixture.openCount ?? (fixture.twin ? 2 : 1)).map((code, i) => ({ id: code, code, name: fixture.open!, status: "active", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, created_at: new Date(Date.now() - i * 86_400_000).toISOString(), ended_at: null, expires_at: null })) : [];
 
   const exp = Math.floor(Date.now() / 1000) + 3600;
   await context.addCookies([{
@@ -84,6 +89,13 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (method !== "GET" && method !== "HEAD" && !path.startsWith("rpc/get_")) writes.push({ method, path, body: request.postDataJSON() });
 
     if (path === "/auth/v1/user") return reply(user);
+    if (path === "games" && url.searchParams.get("select")?.startsWith("players!")) {
+      return reply((fixture.earlier ?? []).map((names) => ({ players: names.map((name) => ({ name, user_id: name === "Maya" ? userId : null })) })));
+    }
+    if (path === "rpc/add_host_player") {
+      const { input_game_id, input_name } = request.postDataJSON();
+      return reply({ id: "added", game_id: input_game_id, name: input_name, is_host: false, user_id: null, session_id: null, left_at: null, joined_at: new Date().toISOString() });
+    }
     if (fixture.owes) {
       const at = new Date(Date.now() - (fixture.closed ? 30 * 86_400_000 : 0)).toISOString();
       const game = { id: "owed", code: "OWE234", name: "Owed game", status: fixture.status ?? "ended", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, settlement_mode: "min", created_at: at, ended_at: fixture.status ? null : at, expires_at: null };
@@ -110,12 +122,14 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       if (fixture.noMoneyIn) return route.fulfill({ status: 404, headers: cors, json: { message: "Could not find the function" } });
       return reply(nets.map((_, i) => ({ game_id: `g${i}`, money_in: 40 })));
     }
+    if (path === "rpc/get_friend_results") {
+      if (fixture.noFriendResults) return route.fulfill({ status: 404, headers: cors, json: { message: "Could not find the function" } });
+      const id = request.postDataJSON().input_friend_id;
+      const friend = friends[Number(id.replace("friend", ""))];
+      // A week apart, the newest first: its whole result, then nights that broke even.
+      return reply(Array.from({ length: friend?.games ?? 0 }, (_, i) => ({ ended_at: gameAt(i).ended_at, net_result: i ? 0 : friend.net })));
+    }
     if (path === "game_participants") {
-      const asked = url.searchParams.get("user_id");
-      if (asked?.startsWith("in.")) {
-        const ids = asked.slice(4, -1).split(",");
-        return reply(friends.flatMap((friend, f) => (ids.includes(`friend${f}`) ? Array.from({ length: friend.games }, (_, i) => ({ user_id: `friend${f}`, net_result: i ? 0 : friend.net })) : [])));
-      }
       const rows = nets.map((net, i) => ({ game_id: `g${i}`, net_result: net, games: gameAt(i) }));
       return reply(rows, { "content-range": `0-${Math.max(0, count - 1)}/${count}` });
     }

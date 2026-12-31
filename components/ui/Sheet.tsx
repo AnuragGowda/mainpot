@@ -38,6 +38,24 @@ export default function Sheet({ title, onClose, busy = false, describedBy, child
     };
   }, []);
 
+  // A keyboard covers the foot of the window without making it shorter: a sheet being searched sits above it.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const fit = () => {
+      const element = dialog.current;
+      const field = element?.querySelector("[data-keyboard-top]");
+      if (!element || !field) return;
+      const covered = viewport.scale === 1 ? window.innerHeight - viewport.height - viewport.offsetTop : 0;
+      element.style.bottom = covered > 1 ? `${covered}px` : "";
+      element.style.maxHeight = covered > 1 ? `${viewport.height - 8}px` : "";
+      if (covered > 1 && field.contains(document.activeElement)) field.scrollIntoView({ block: "start" });
+    };
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => { viewport.removeEventListener("resize", fit); viewport.removeEventListener("scroll", fit); };
+  }, []);
+
   const close = () => { if (!busy) onClose(); };
 
   function drag(event: PointerEvent<HTMLDivElement>) {
@@ -75,7 +93,7 @@ export default function Sheet({ title, onClose, busy = false, describedBy, child
           (event.shiftKey ? last : first)?.focus();
         }
       }}
-      className="fixed inset-x-0 top-auto bottom-0 mx-auto my-0 max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[18px] bg-white px-[20px] pb-[calc(1.375rem+env(safe-area-inset-bottom))] text-gray-950 wrap-anywhere backdrop:bg-gray-950/40 md:bottom-0 md:top-0 md:my-auto md:h-fit md:rounded-[18px] md:pb-[1.375rem]"
+      className="fixed inset-x-0 top-auto bottom-0 mx-auto my-0 max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[18px] bg-white px-[20px] pb-[calc(1.375rem+env(safe-area-inset-bottom))] text-gray-950 wrap-anywhere backdrop:bg-gray-950/40 md:bottom-0 md:top-0 md:my-auto md:h-fit md:rounded-[18px] md:pb-[1.375rem] [&:has([data-pick-list])]:flex [&:has([data-pick-list])]:flex-col"
     >
       <div
         className="cursor-grab touch-none pt-2.5 md:cursor-auto md:pt-3"

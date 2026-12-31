@@ -99,15 +99,16 @@ export default function DashboardPage() {
         </section>
       ) : null}
 
-      <div className={beside ? "lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16" : "lg:max-w-[32rem]"}>
+      {/* On a phone the past games take what the screen has left, and scroll in their box. */}
+      <div className={beside ? "max-lg:[@media(min-height:40em)]:flex max-lg:[@media(min-height:40em)]:flex-1 max-lg:[@media(min-height:40em)]:flex-col lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16" : "lg:max-w-[32rem]"}>
       {noGames ? (
         <p className="mt-4 text-gray-600">No games yet. Finished games land here.</p>
       ) : stats && stats.gamesPlayed ? <ResultCard stats={stats} /> : null}
 
-      {history.length ? <GameBox title="Past games" games={history} height="[@media(min-height:30em)]:max-h-[min(13.75rem,33dvh)] lg:[@media(min-height:30em)]:max-h-[30rem]" className="mt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-2" /> : null}
+      {history.length ? <GameBox title="Past games" games={history} height="[@media(min-height:30em)_and_(max-height:39.99em)]:max-h-[33dvh] max-lg:[@media(min-height:40em)]:flex-1 max-lg:[@media(min-height:40em)]:basis-0 lg:[@media(min-height:30em)]:max-h-[30rem]" className="mt-3 max-lg:[@media(min-height:40em)]:flex max-lg:[@media(min-height:40em)]:min-h-[12rem] max-lg:[@media(min-height:40em)]:flex-1 max-lg:[@media(min-height:40em)]:basis-0 max-lg:[@media(min-height:40em)]:flex-col lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-2" /> : null}
 
         <div className="min-w-0">
-          <Friends userId={user.id} profile={profile} you={stats ? { name, totalPL: stats.totalPL } : null}
+          <Friends userId={user.id} profile={profile} total={stats ? stats.totalPL : null}
             onProfile={(next) => setData((before) => before && { ...before, profile: next })} />
         </div>
       </div>

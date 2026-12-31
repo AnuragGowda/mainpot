@@ -1,4 +1,4 @@
-import { openAddPlayer, players, requests, fillBuyIn } from "./room-helpers";
+import { openAddPlayer, players, requests, fillBuyIn, addTyped, addRow } from "./room-helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { writeFile } from "node:fs/promises";
@@ -57,10 +57,9 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     setPhase("duplicate name guards");
     const guardedGameUrl = host.url();
     const addPlayer = await openAddPlayer(host);
-    await addPlayer.getByRole("textbox", { name: "Player name" }).fill("Jordan");
+    await addPlayer.getByRole("searchbox", { name: "Player name" }).fill("Jordan");
     await addPlayer.getByRole("textbox", { name: "Opening buy-in" }).fill("20");
-    await addPlayer.getByRole("button", { name: "Add player", exact: true }).click();
-    await expect(addPlayer).toHaveCount(0);
+    await addTyped(addPlayer, "Jordan");
     await expect(playerList(host)).toHaveCount(2);
     await expect(pot(host)).toContainText("$40");
 
@@ -82,8 +81,8 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     await firstGuest.evaluate(session => localStorage.setItem("ante_session_id", session!), guestSession);
 
     await openAddPlayer(host);
-    await addPlayer.getByRole("textbox", { name: "Player name" }).fill("CASEY");
-    await addPlayer.getByRole("button", { name: "Add player", exact: true }).click();
+    await addPlayer.getByRole("searchbox", { name: "Player name" }).fill("CASEY");
+    await addRow(addPlayer, "CASEY").click();
     await expect(addPlayer.getByRole("alert")).toContainText("There’s already a CASEY here.");
     await expect(playerList(host)).toHaveCount(2);
     await expect(pot(host)).toContainText("$40");

@@ -19,12 +19,13 @@ import { useToast } from "@/components/ui/Toast";
 import PlayerList from "@/components/GameRoom/PlayerList";
 import RequestDeck, { isLeaving, requestKey, type RoomRequest } from "@/components/GameRoom/RequestDeck";
 import LeftPayment from "@/components/GameRoom/LeftPayment";
+import NobodyYet from "@/components/GameRoom/NobodyYet";
 import GameLogPanel from "@/components/GameRoom/GameLog";
 import InviteSheet from "@/components/GameRoom/InviteSheet";
 import RebuySheet from "@/components/GameRoom/RebuySheet";
 import JoinPrompt from "@/components/GameRoom/JoinPrompt";
 import WaitingForHost from "@/components/GameRoom/WaitingForHost";
-import { AddPlayerSheet, CashOutSheet, PlayerSheet } from "@/components/GameRoom/HostPlayerControls";
+import { CashOutSheet, PlayerSheet } from "@/components/GameRoom/HostPlayerControls";
 import LeaveSheet from "@/components/GameRoom/LeaveSheet";
 import { useUndo } from "@/components/GameRoom/use-undo";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
@@ -116,7 +117,7 @@ function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: (
   );
 }
 
-type RoomSheet = "invite" | "log" | "leave" | "add-player" | "buy-in" | "rebuy" | { manage: string } | { cashOut: string } | { fix: string } | { correct: EarlyCashOut } | { change: EarlyCashOut };
+type RoomSheet = "invite" | "log" | "leave" | "buy-in" | "rebuy" | { manage: string } | { cashOut: string } | { fix: string } | { correct: EarlyCashOut } | { change: EarlyCashOut };
 
 function SyncStatusNotice({
   status,
@@ -884,7 +885,6 @@ function GameRoom({ code }: { code: string }) {
     ? "manage" in sheet ? sheet.manage : "cashOut" in sheet ? sheet.cashOut : correcting?.player_id
     : undefined;
   const picked = players.find((player) => player.id === pickedId);
-  const addByName = isHost && !leftGame ? () => setSheet("add-player") : undefined;
   const log = (inline: boolean, playerId?: string) => (
     <RoomSectionBoundary key={`log-${game.id}`} gameId={game.id} name="Activity" onRetry={refreshGameSnapshot}>
       <GameLogPanel inline={inline} playerId={playerId} snapshot={snapshot} declinedEventIds={declinedEventIds} open={playerId ? true : sheet === "log"} onOpen={() => setSheet("log")}
@@ -898,7 +898,11 @@ function GameRoom({ code }: { code: string }) {
   const endGameClass = "h-[54px] w-full border border-(--ante-field-border) bg-white!";
   // Nobody else yet, so inviting is the one thing to do.
   const alone = players.length === 1;
-  const bigMoney = "text-[min(2.75rem,14vw)] leading-tight font-semibold tracking-tight text-gray-950 tabular-nums lg:text-6xl";
+  const nobodyYet = isHost && alone && !deck;
+  // The amount comes first for a screen reader, and its label is drawn over it.
+  const figure = "flex flex-col-reverse items-start text-gray-600";
+  const figureLabel = "text-sm first-letter:uppercase lg:text-base";
+  const bigMoney = "text-[min(2.125rem,11vw)] leading-[1.15] font-semibold tracking-tight text-gray-950 tabular-nums lg:text-6xl lg:leading-tight";
 
   // On a wide window these go under the button, so what arrives late does not move it.
   const extras = (
@@ -932,7 +936,7 @@ function GameRoom({ code }: { code: string }) {
       <div className="flex min-h-0 flex-1 gap-10 lg:gap-16 lg:pt-4">
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
-          <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-3 pb-2">
+          <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-2 pb-2.5">
             <div className="flex min-h-11 flex-wrap items-center justify-end gap-x-3">
               {/* Where the arrow sits on the result page. */}
               <Link href="/" aria-label="Back" onClick={backToOrigin} className="-mr-1 -ml-3 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-600">
@@ -940,25 +944,24 @@ function GameRoom({ code }: { code: string }) {
               </Link>
               <h1 id="active-table-heading" tabIndex={-1} className="line-clamp-2 min-w-0 flex-[1_1_5em] font-semibold wrap-anywhere text-gray-600">{game.name}</h1>
               {isHost ? (
-                <Button variant={alone ? "primary" : "secondary"} aria-haspopup="dialog" onClick={() => setSheet("invite")}>
-                  {localMode ? "On this device" : "Invite"}
-                </Button>
+                nobodyYet ? null : (
+                  <Button variant="secondary" aria-haspopup="dialog" onClick={() => setSheet("invite")}>
+                    {localMode ? "On this device" : "Invite"}
+                  </Button>
+                )
               ) : canPlay ? (
                 <Button variant="secondary" className="text-red-700!" aria-haspopup="dialog" onClick={() => setSheet("leave")}>Leave</Button>
               ) : null}
             </div>
-            {isHost ? (
-              <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(chipsInPlay(snapshot))}</strong> in play</p>
-            ) : (
-              <>
-                <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong> you put in</p>
-                <p className="wrap-anywhere text-gray-600">{game.host_name} is hosting, {formatMoney(chipsInPlay(snapshot))} in play</p>
-              </>
-            )}
+            <p className={`mt-2.5 ${figure}`}>
+              <strong className={bigMoney}>{formatMoney(isHost ? chipsInPlay(snapshot) : playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>{" "}
+              <span className={figureLabel}>{isHost ? "in play" : "you put in"}</span>
+            </p>
+            {isHost ? null : <p className="wrap-anywhere text-gray-600">{game.host_name} is hosting, {formatMoney(chipsInPlay(snapshot))} in play</p>}
             {localMode && isHost ? <p className="text-sm text-gray-600 lg:text-base">Saved on this device. Live sync is off.</p> : null}
           </header>
 
-          <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-[20px] pb-4 lg:flex-[0_1_auto]">
+          <div data-room-scroll className={`relative min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-[min(3rem,25%)] px-[20px] lg:pb-4 ${wide ? "" : "[container-type:size]"} ${nobodyYet ? "flex flex-col" : "lg:flex-[0_1_auto]"}`}>
             {shortcutMissing && (
               <p role="status" className="mb-3 text-sm text-gray-700">
                 This browser couldn’t save a shortcut. Bookmark this page to reopen the table here.
@@ -978,9 +981,16 @@ function GameRoom({ code }: { code: string }) {
               paymentStatus={leftPayments}
             />
 
-            {wide ? null : <div className="mt-3">{log(false)}</div>}
+            {/* Follows the last row, and stays at an edge of the list once that row is out of view, where the list has room for it and a row. */}
+            {wide ? null : (
+              <div className="top-0 bottom-0 z-10 mt-3 bg-(--ante-canvas) [@container(min-height:8.5rem)]:sticky">{log(false)}</div>
+            )}
 
-            {wide ? null : extras}
+            {nobodyYet ? (
+              <NobodyYet action={localMode ? "Add player" : "Invite friends"} onAction={() => setSheet("invite")} />
+            ) : null}
+
+            {wide ? null : <div className="not-empty:pb-4">{extras}</div>}
           </div>
 
           {/* On a wide window the button follows the list, so the notice goes under it and does not move it. */}
@@ -1045,9 +1055,8 @@ function GameRoom({ code }: { code: string }) {
 
       {fixing ? log(false, fixing) : null}
       {sheet === "invite" ? (
-        <InviteSheet game={game} isHost={isHost} isLocalMode={localMode} onAddByName={addByName} onClose={closeSheet} />
+        <InviteSheet game={game} isHost={isHost} isLocalMode={localMode} adding={isHost && !leftGame ? { snapshot, onSaved: handleHostPlayerSaved } : undefined} onClose={closeSheet} />
       ) : null}
-      {sheet === "add-player" && isHost ? <AddPlayerSheet snapshot={snapshot} onSaved={handleHostPlayerSaved} onClose={closeSheet} /> : null}
       {picked && isHost && typeof sheet === "object" && sheet ? (
         "cashOut" in sheet ? (
           <CashOutSheet key={picked.id} snapshot={{ ...snapshot, buyIns: buyIns.filter((entry) => !held.has(entry.id)) }} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />

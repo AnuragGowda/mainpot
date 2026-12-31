@@ -1,12 +1,30 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/** The host's way to invite, which is in the middle of the table until someone joins. */
+export function inviteButton(page: Page) {
+  return page.getByRole("button", { name: /^(On this device|Invite|Invite friends|Add player)$/ });
+}
 
 /** The host adds a phone-free seat from the invite sheet. */
 export async function openAddPlayer(page: Page) {
-  await page.getByRole("button", { name: /^(On this device|Invite)$/ }).click();
-  await page.getByRole("button", { name: /^(Add player|Add by name)$/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a player" });
-  await expect(dialog.getByRole("textbox", { name: "Player name" })).toBeFocused();
+  await inviteButton(page).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Add player" }).click();
+  await expect(dialog.getByRole("searchbox", { name: "Player name" })).toBeVisible();
   return dialog;
+}
+
+/** The one row for a name typed in that list. */
+export function addRow(dialog: Locator, name: string) {
+  return dialog.getByRole("button", { name: `Add “${name}”`, exact: true });
+}
+
+/** Seats the name typed there, then closes the sheet. */
+export async function addTyped(dialog: Locator, name: string) {
+  await addRow(dialog, name).click();
+  await expect(dialog.getByRole("button", { name: `Added ${name}`, exact: true })).toBeVisible({ timeout: 15_000 });
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 export function players(page: Page) {

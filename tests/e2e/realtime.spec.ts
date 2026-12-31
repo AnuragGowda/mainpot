@@ -1,4 +1,4 @@
-import { addForSeat, allPayments, approveAll, expectEntries, fillBuyIn, openAddPlayer, openLog, ownTotal, players, requests, seat, title } from "./room-helpers";
+import { addForSeat, allPayments, approveAll, expectEntries, fillBuyIn, openAddPlayer, openLog, ownTotal, players, requests, seat, title, addTyped } from "./room-helpers";
 import { runSeatContinuityFlow } from "./seat-continuity-flow";
 import { runLobbyNameGuardFlow } from "./lobby-name-guard-flow";
 import { runPaymentReadRecoveryFlow } from "./payment-read-recovery-flow";
@@ -721,11 +721,11 @@ test("syncs host-added players to guests without exposing host controls", async 
     await joinGame(guest, host.url(), "Jordan");
     await approveAll(host, 1);
     const add = await openAddPlayer(host);
-    await add.getByRole("textbox", { name: "Player name" }).fill("Taylor");
-    await add.getByRole("button", { name: "Add player", exact: true }).click();
+    await add.getByRole("searchbox", { name: "Player name" }).fill("Taylor");
+    await addTyped(add, "Taylor");
     await expect(playerCard(guest, "Taylor")).toContainText("$20");
     await expect(players(guest).getByRole("button")).toHaveCount(0);
-    await expect(guest.getByRole("button", { name: /^(Add player|Add by name)$/ })).toHaveCount(0);
+    await expect(guest.getByRole("button", { name: /^(Add player|Invite friends)$/ })).toHaveCount(0);
     await addForSeat(host, "Taylor", "5");
     await expect(playerCard(guest, "Taylor")).toContainText("$25");
     await expectEntries(guest, "Taylor", 2);

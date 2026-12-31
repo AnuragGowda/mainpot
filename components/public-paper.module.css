@@ -17,6 +17,10 @@
   flex: 1 0 auto;
 }
 
+.page.quiet {
+  min-height: calc(100dvh - var(--safe-area-top));
+}
+
 /* With Ace along the bottom, the spare room is his, and the bottom is the one in sight on a phone. */
 .page:has(> :global(.ace-scene)) {
   min-height: calc(100dvh - var(--safe-area-top));
@@ -120,6 +124,11 @@
 }
 
 .footer .links { justify-content: center; }
+
+/* A signed-in phone has these links under Settings. Signed out, Google and the stores look for them here. */
+@media (width < 64rem) {
+  .account:has([data-account-home]) > .footer { display: none; }
+}
 
 .article {
   width: min(100% - 40px, 42rem);

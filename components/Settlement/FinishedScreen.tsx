@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import Ace from "@/components/Ace";
 import AcePeek from "@/components/AcePeek";
 import PageHeader from "@/components/PageHeader";
+import ScrollList from "@/components/ScrollList";
 import { useUndo } from "@/components/GameRoom/use-undo";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
@@ -55,7 +56,7 @@ function CheckRow({ payment, label, checked, disabled, saving, onToggle }: {
     <li className="border-t border-(--ante-border)">
       <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
         <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
-          className="flex min-h-[62px] w-full flex-wrap items-center gap-x-3 py-2 lg:min-h-[68px] text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
+          className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
@@ -304,7 +305,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             <CheckRow key={keyOf(payment)} payment={payment} label={<><bdi>{payment.transfer.from}</bdi> pays <bdi>{payment.transfer.to}</bdi></>}
               checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
           ) : (
-            <li key={keyOf(payment)} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-(--ante-border) py-3">
+            <li key={keyOf(payment)} className="flex min-h-(--ante-row) flex-wrap content-center items-baseline justify-between gap-x-3 border-t border-(--ante-border) py-2">
               <span className="min-w-0 wrap-anywhere"><bdi>{payment.transfer.from}</bdi> pays <bdi>{payment.transfer.to}</bdi> {formatMoney(payment.transfer.amount)}</span>
               <span className={`text-sm font-semibold ${isMarked(payment) ? "text-(--ante-accent)" : "text-gray-600"}`}>
                 {!known ? paymentRecordStatus(status, keyOf(payment)) : isMarked(payment) ? "✓ Paid" : "Not yet"}
@@ -325,7 +326,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const playedOn = new Date(game.ended_at ?? game.created_at);
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
-      <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 lg:flex-[0_1_auto]">
+      <div className="min-h-0 shrink overflow-y-auto px-5 lg:shrink-0">
         <PageHeader title={game.name} back="/" backLabel="Back" onBack={backToOrigin}
           detail={playedOn.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(playedOn.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })} />
         {!status.canMutate && !closed ? <div className="my-3"><PaymentStatusNotice status={status} /></div> : null}
@@ -334,8 +335,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : showEnd ? (
           <>
             {/* He stands on the line under the result. */}
-            <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-(--ante-border) pt-2">
-              <div className="min-w-min flex-1 pb-3">
+            <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-(--ante-border) pt-[calc(var(--ante-room)/2)]">
+              <div className="min-w-min flex-1 pb-(--ante-room)">
                 <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.75rem,11.25vw)] leading-tight whitespace-nowrap tabular-nums lg:text-6xl">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
                 </h1>
@@ -344,46 +345,47 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
               <Ace pose={myNet > 0 ? "won" : myNet < 0 ? "lost" : "neutral"} entrance="react" tappable className="h-[124px] w-[108px] shrink-0 max-[359px]:h-[101px] max-[359px]:w-[88px]"
                 label={myNet > 0 ? "Ace jumps for joy" : myNet < 0 ? "Ace slumps" : undefined} />
             </div>
-            {Math.abs(adjustment) >= 0.005 ? <p className="mt-2 text-sm text-gray-600">Includes {signed(adjustment)} from splitting the count difference.</p> : null}
-            {me && !closed ? (
-              <div className="mt-4 mb-2 empty:hidden">
-                <RoomSectionBoundary key={game.id} gameId={game.id} name="Feedback">
-                  <GameRating key={game.id} gameId={game.id} />
-                </RoomSectionBoundary>
-              </div>
-            ) : null}
           </>
         ) : (
           <>
             {/* He peeks up from behind the line under what is owed. */}
             <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,9.4vw)] leading-tight tabular-nums lg:text-5xl">{known ? heading : "Your payments"}</h1>
             <div className="flex items-end gap-3 border-b border-(--ante-border)">
-              <div className="min-w-0 flex-1 pb-3">
+              <div className="min-w-0 flex-1 pb-(--ante-room)">
                 {also ? <p className="font-semibold">{also}</p> : null}
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
                 {next && mine.length > 1 ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
               </div>
               <AcePeek pose={mineDone ? "glad" : "neutral"} />
             </div>
-            {/* One payment needs only the button below. */}
-            {mine.length > 1 ? (
-              <ul aria-label="Your payments" className="[&>li:first-child]:border-t-0">
-                {mine.map((payment) => {
-                  const paying = payment.transfer.fromPlayerId === me?.id;
-                  return (
-                    <CheckRow key={keyOf(payment)} payment={payment} label={paying ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
-                      checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
-                  );
-                })}
-              </ul>
-            ) : null}
           </>
         )}
+      </div>
+
+      {/* Never under about two and a half rows: with large text the title gives way first. */}
+      <ScrollList data-room-scroll className="relative min-h-[min(10rem,25dvh)] flex-1 px-5 pb-4 lg:flex-[0_1_auto]">
+        {/* One payment needs only the button below. */}
+        {!result && mine.length > 1 ? (
+          <ul aria-label="Your payments" className="[&>li:first-child]:border-t-0">
+            {mine.map((payment) => (
+              <CheckRow key={keyOf(payment)} payment={payment} label={payment.transfer.fromPlayerId === me?.id ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
+                checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
+            ))}
+          </ul>
+        ) : null}
+        {showEnd && Math.abs(adjustment) >= 0.005 ? <p className="mt-2 text-sm text-gray-600">Includes {signed(adjustment)} from splitting the count difference.</p> : null}
+        {showEnd && me && !closed ? (
+          <div className="mt-4 mb-2 empty:hidden">
+            <RoomSectionBoundary key={game.id} gameId={game.id} name="Feedback">
+              <GameRating key={game.id} gameId={game.id} />
+            </RoomSectionBoundary>
+          </div>
+        ) : null}
         {result ? (
           // The line under the result is already the first row's.
           <ul aria-label="Results" className={me ? "[&>li:first-child]:border-t-0" : "mt-4"}>
             {results.map((item) => (
-              <li key={item.playerId} className="flex justify-between gap-3 border-t border-(--ante-border) py-3 lg:py-4 lg:text-xl">
+              <li key={item.playerId} className="flex min-h-(--ante-row) items-center justify-between gap-3 border-t border-(--ante-border) py-2 lg:text-xl">
                 <span className="min-w-0"><bdi>{item.name}</bdi>{item.playerId === me?.id ? " (you)" : ""}</span>
                 <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{signed(item.net)}</span>
               </li>
@@ -401,7 +403,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             Guest room access ends <time dateTime={expiry.toISOString()}>{expiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
           </p>
         ) : null}
-      </div>
+      </ScrollList>
 
       <SyncNoticeSlot />
 

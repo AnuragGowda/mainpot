@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chooseWhoSplits, fillBuyIn, openAddPlayer } from "./room-helpers";
+import { chooseWhoSplits, fillBuyIn, openAddPlayer, addTyped } from "./room-helpers";
 
 /** Exercise cents allocation, locking, payment acknowledgement and reload. */
 export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = false) {
@@ -12,8 +12,8 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   await expect(page.getByRole("heading", { name: "Cents rounding test" })).toBeVisible();
   for (const name of names.slice(1)) {
     const dialog = await openAddPlayer(page);
-    await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
-    await dialog.getByRole("button", { name: "Add player", exact: true }).click();
+    await dialog.getByRole("searchbox", { name: "Player name" }).fill(name);
+    await addTyped(dialog, name);
     // Match the application's guarded mutation deadline. Preserve evidence if
     // the dialog remains open; never resubmit a potentially committed seat.
     try {

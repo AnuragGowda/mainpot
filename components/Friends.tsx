@@ -1,17 +1,19 @@
 "use client";
 
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import Ace from "@/components/Ace";
 import { useUndo } from "@/components/GameRoom/use-undo";
+import UndoBar from "@/components/UndoBar";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Sheet from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { keep, recall } from "@/lib/account-memory";
 import { copyText } from "@/lib/clipboard";
-import { formatSignedMoney } from "@/lib/format";
 import {
   acceptFriendRequest,
   addFriend,
@@ -22,28 +24,22 @@ import {
   getOutgoingRequests,
   getProfileById,
   isUsernameTaken,
-  removeFriend,
+  nameOf,
   searchUsers,
   updateProfile,
+  type FriendItem,
 } from "@/lib/friends";
 import { USERNAME_MAX_LENGTH, validateUsername } from "@/lib/name-validation";
 import { withTimeout } from "@/lib/request-timeout";
 import { getFriendsStats } from "@/lib/stats";
-import type { Friendship, Profile } from "@/lib/types";
+import type { Profile } from "@/lib/types";
 
-type FriendItem = { friendship: Friendship; profile: Profile };
-type Lists = { friends: FriendItem[]; incoming: FriendItem[]; outgoing: FriendItem[]; totals: Record<string, number> };
-type Standing = { name: string; totalPL: number };
-
-/** Rows of the leaderboard before "Show all". */
-const FIRST = 4;
+type Lists = { friends: FriendItem[]; incoming: FriendItem[]; outgoing: FriendItem[]; totals: Record<string, number> | null };
 /** A link to here opens the "Add friends" sheet at once. */
 const ADD_HASH = "#add-friends";
 
 const quiet = "min-h-11 rounded-lg px-2 font-semibold text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-50";
 const row = "flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-(--ante-border) py-1";
-
-const nameOf = (profile: Profile) => profile.display_name || profile.username || "Player";
 
 function Who({ profile, detail }: { profile: Profile; detail?: string }) {
   const line = detail ?? (profile.username ? `@${profile.username}` : null);
@@ -55,42 +51,13 @@ function Who({ profile, detail }: { profile: Profile; detail?: string }) {
   );
 }
 
-function Leaderboard({ you, friends, onFriend }: { you: Standing | null; friends: (Standing & { id: string })[]; onFriend: (id: string) => void }) {
-  const [all, setAll] = useState(false);
-  const own = you && { ...you, id: "you" };
-  const rows = [...(own ? [own] : []), ...friends].sort((a, b) => b.totalPL - a.totalPL);
-  const top = rows.slice(0, FIRST);
-  const first = !own || top.includes(own) ? top : [...rows.slice(0, FIRST - 1), own];
-  return (
-    <>
-      <ol aria-label="Leaderboard">
-        {(all ? rows : first).map((player) => {
-          const cells = (
-            <>
-              {/* Equal totals share a place. */}
-              <span className="w-6 shrink-0 text-gray-600 tabular-nums">{1 + rows.filter((other) => other.totalPL > player.totalPL).length}</span>
-              <span className="min-w-0 flex-1 basis-[6em]">
-                <strong data-testid="friend-name" className="block leading-tight font-semibold"><bdi>{player.name}</bdi>{player === own ? " (you)" : ""}</strong>
-              </span>
-              <span className="ms-auto shrink-0 font-semibold tabular-nums">{formatSignedMoney(player.totalPL)}</span>
-            </>
-          );
-          const line = "flex min-h-[52px] w-full flex-wrap items-center gap-3 py-1 text-left";
-          return (
-            <li key={player.id} className="border-b border-(--ante-border) first:border-t-0">
-              {player === own ? <div className={line}>{cells}</div> : (
-                <button type="button" aria-haspopup="dialog" onClick={() => onFriend(player.id)}
-                  className={`${line} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)`}>{cells}</button>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {rows.length > FIRST ? (
-        <button type="button" className={`${quiet} -ml-2`} aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show less" : "Show all"}</button>
-      ) : null}
-    </>
-  );
+const ORDINALS: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
+const ordinals = new Intl.PluralRules("en-US", { type: "ordinal" });
+
+/** Where your total puts you among your friends'. */
+function standing(yours: number, theirs: number[]) {
+  const place = 1 + theirs.filter((total) => total > yours).length;
+  return `You’re ${theirs.includes(yours) ? "tied for " : ""}${place}${ORDINALS[ordinals.select(place)]} of ${theirs.length + 1}`;
 }
 
 /** A QR code and link of your own for someone beside or away from you, then a search. */
@@ -221,10 +188,11 @@ function AddFriendsSheet({ userId, profile, lists, onProfile, onChange, onClose 
 }
 
 /** Everything about friends on the You page. */
-export default function Friends({ userId, profile, you, onProfile }: {
+export default function Friends({ userId, profile, total, onProfile }: {
   userId: string;
   profile: Profile | null;
-  you: Standing | null;
+  /** Your own total, null when it could not be read. */
+  total: number | null;
   onProfile: (profile: Profile | null) => void;
 }) {
   const { toast } = useToast();
@@ -233,7 +201,6 @@ export default function Friends({ userId, profile, you, onProfile }: {
   useEffect(() => keep("friends", lists), [lists]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const { current: undoable, offer, undo } = useUndo();
@@ -242,7 +209,7 @@ export default function Friends({ userId, profile, you, onProfile }: {
     try {
       const mine = getFriends(userId);
       const [friends, incoming, outgoing, totals] = await withTimeout(Promise.all([
-        mine, getIncomingRequests(userId), getOutgoingRequests(userId), mine.then((items) => getFriendsStats(items.map((item) => item.profile.id))),
+        mine, getIncomingRequests(userId), getOutgoingRequests(userId), mine.then((items) => getFriendsStats(items.map((item) => item.profile.id))).catch(() => null),
       ]), "Friends took too long.");
       setLists({ friends, incoming, outgoing, totals });
       setLoadFailed(false);
@@ -304,8 +271,7 @@ export default function Friends({ userId, profile, you, onProfile }: {
   const incoming = shown(lists.incoming);
   const outgoing = shown(lists.outgoing);
   const empty = !mine.length && !incoming.length && !outgoing.length;
-  const board = mine.map(({ profile: friend }) => ({ id: friend.id, name: nameOf(friend), totalPL: lists.totals[friend.id] ?? 0 }));
-  const open = mine.find((item) => item.profile.id === openId);
+  const { totals } = lists;
   const addButton = (
     <button type="button" aria-haspopup="dialog" onClick={() => {
       setAdding(true);
@@ -333,6 +299,8 @@ export default function Friends({ userId, profile, you, onProfile }: {
             <h2 className="min-w-0 pb-1 font-semibold">Friends</h2>
             {ace}
           </div>
+          {/* Requests scroll in a box of their own, so they never push the page past one phone screen. */}
+          <div className="max-lg:[@media(min-height:40em)]:max-h-[6.5rem] max-lg:[@media(min-height:40em)]:overflow-y-auto">
           {incoming.length ? (
             <ul aria-label="Friend requests">
               {incoming.map(({ friendship, profile: other }) => (
@@ -346,7 +314,12 @@ export default function Friends({ userId, profile, you, onProfile }: {
               ))}
             </ul>
           ) : null}
-          {mine.length ? <Leaderboard you={you} friends={board} onFriend={setOpenId} /> : null}
+          {mine.length ? (
+            <Link href="/dashboard/stats" className="flex min-h-[52px] items-center justify-between gap-3 border-b border-(--ante-border) py-1 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)">
+              {totals && total !== null ? standing(total, mine.map((item) => totals[item.profile.id] ?? 0)) : "Leaderboard"}
+              <ChevronRight aria-hidden className="size-5 shrink-0 text-gray-600" />
+            </Link>
+          ) : null}
           {outgoing.length ? (
             <ul aria-label="Waiting requests">
               {outgoing.map(({ friendship, profile: other }) => (
@@ -358,32 +331,17 @@ export default function Friends({ userId, profile, you, onProfile }: {
               ))}
             </ul>
           ) : null}
+          </div>
           <div>{addButton}</div>
         </>
       )}
 
-      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-0 z-10 mx-auto w-full max-w-md px-5 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        {undoable ? (
-          <div className="pointer-events-auto flex min-h-[50px] items-center justify-between gap-3 rounded-xl bg-gray-950 pr-1.5 pl-4 text-white">
-            <span className="min-w-0">{undoable.message}</span>
-            <button type="button" onClick={() => void undo()} className="min-h-11 shrink-0 rounded-lg px-3 font-bold focus-visible:outline-2 focus-visible:outline-white">Undo</button>
-          </div>
-        ) : null}
-      </div>
+      <UndoBar undoable={undoable} undo={undo} />
 
       {adding ? (
         <AddFriendsSheet userId={userId} profile={profile} lists={lists} onProfile={onProfile} onChange={load}
           // Someone may have asked while the code was on screen.
           onClose={() => { setAdding(false); void load(); }} />
-      ) : null}
-      {open ? (
-        <Sheet title={nameOf(open.profile)} onClose={() => setOpenId(null)}>
-          {open.profile.username ? <p className="mt-1 text-gray-600">@{open.profile.username}</p> : null}
-          <Button variant="danger" fullWidth className="mt-4 h-auto! min-h-[54px] py-2" onClick={() => {
-            setOpenId(null);
-            later(open.friendship.id, `Removed ${nameOf(open.profile)}`, () => removeFriend(open.friendship.id));
-          }}>Remove friend</Button>
-        </Sheet>
       ) : null}
     </section>
   );

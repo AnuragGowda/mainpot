@@ -7,6 +7,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import WrappingTextField from "@/components/WrappingTextField";
 import AceScene from "@/components/AceScene";
+import OpenGameFirst from "@/components/OpenGameFirst";
 import { focusEntryField } from "@/components/focus-entry-field";
 import { useToast } from "@/components/ui/Toast";
 import { createGame, getGame, recordGameEvent, usingLocalStorage } from "@/lib/data";
@@ -25,9 +26,13 @@ import {
 
 import { withTimeout } from "@/lib/request-timeout";
 import { validateCurrencyAmount } from "@/lib/currency-input";
+import { findHostedGames, rememberedHostedGames } from "@/lib/use-resumable-games";
 import { formatMoney } from "@/lib/format";
 
 const PRESETS = ["10", "20", "50"];
+
+/** A check that fails or drags never stands in the way of hosting. */
+const findOpenGames = () => withTimeout(findHostedGames(), "Could not check for open games.", 4_000).catch(() => []);
 
 /** The presets, with the nearest one giving its place to another amount, so the row stays in order. */
 function buyInRow(amount: string) {
@@ -60,13 +65,23 @@ export default function CreateGamePage() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
   const [creationError, setCreationError] = useState<string | null>(null);
+  const [openGames, setOpenGames] = useState(rememberedHostedGames);
+  const [checking, setChecking] = useState(true);
+  async function checkOpenGames() {
+    const found = await findOpenGames();
+    setOpenGames(found);
+    setChecking(false);
+    return found.length > 0;
+  }
   useEffect(() => onPageRestored(() => {
     creationInFlight.current = false;
     setLoading(false);
+    void checkOpenGames();
   }), []);
   useEffect(() => {
     setName((current) => current || getPlayerName() || "");
     setReady(true);
+    void checkOpenGames();
     const previousGames = getActiveGames();
     if (previousGames.length) {
       void Promise.all(previousGames.map(async (code) => {
@@ -111,7 +126,7 @@ export default function CreateGamePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready || creationInFlight.current) return;
+    if (!ready || checking || creationInFlight.current) return;
 
     const trimmedName = name.trim();
     const trimmedGameName = gameName.trim();
@@ -135,6 +150,12 @@ export default function CreateGamePage() {
     creationInFlight.current = true;
     setLoading(true);
     try {
+      // Another tab or device may have hosted since.
+      if (await checkOpenGames()) {
+        setLoading(false);
+        creationInFlight.current = false;
+        return;
+      }
       setPlayerName(trimmedName);
       const userId = await withTimeout(getCurrentUserId(), "Could not confirm your session. Check your connection and try again.");
       const { code } = await createGame(trimmedGameName, trimmedName, parsedBuyIn, userId);
@@ -172,6 +193,9 @@ export default function CreateGamePage() {
     setBuyIn(amount ?? "");
     setErrors((current) => ({ ...current, buyIn: undefined }));
   }
+
+  const [openGame] = openGames;
+  if (openGame) return <OpenGameFirst key={openGame.code + openGame.status} game={openGame} onClosed={checkOpenGames} />;
 
   return (
     <div className="flex min-h-[calc(100dvh-var(--safe-area-top))] flex-col">
@@ -246,12 +270,12 @@ export default function CreateGamePage() {
 
         {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
         <div data-focus-obstacle="bottom" className="sticky bottom-0 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <Button type="submit" form="create-game" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-[54px] py-2">
+          <Button type="submit" form="create-game" fullWidth loading={loading} disabled={!ready || checking} className="h-auto! min-h-[54px] py-2">
             {ready ? "Start game" : "Loading game setup…"}
           </Button>
         </div>
       </main>
-      <AceScene pose="stroll" />
+      <AceScene pose="neutral" />
     </div>
   );
 }

@@ -295,7 +295,7 @@ function RowShell({ player, isCurrentUser, status, children }: {
   children: ReactNode;
 }) {
   return (
-    <li data-player={player.id} className="flex min-h-[62px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--ante-border) py-2 lg:min-h-[68px]">
+    <li data-player={player.id} className="flex min-h-(--ante-row) flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--ante-border) py-2">
       <div className="min-w-0 flex-1 basis-[6em] wrap-anywhere">
         <h3 className="text-lg font-semibold"><bdi>{player.name}</bdi>{isCurrentUser ? " (you)" : ""}</h3>
         {status ? <p className="text-sm text-gray-600">{status}</p> : null}

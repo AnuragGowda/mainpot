@@ -163,6 +163,8 @@ test.describe("entry safeguards", () => {
     const host = async () => {
       await page.getByRole("button", { name: "Start game" }).click();
       await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+      // Another host next, as one host has one open game.
+      await page.evaluate(() => localStorage.removeItem("ante_session_id"));
       await page.goto("/create");
     };
 
@@ -369,6 +371,7 @@ test.describe("entry safeguards", () => {
     };
     await answer(null);
     await expect(page.getByRole("heading", { name: "Casey said no" })).toBeVisible();
+    await expect(page.locator("svg.ace")).toHaveAttribute("data-ace", "worry");
     await page.getByRole("button", { name: "Ask again for $37" }).click();
     await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
 
@@ -446,22 +449,21 @@ test("the table edge with Ace takes only spare room, under everything else", asy
   }
 });
 
-for (const [path, last] of [["/join", "Join"], ["/no-such-page", "Back home"]] as const) {
-  test(`${path} has one Ace, under everything else, larger on a wide screen`, async ({ page }) => {
-    const ace = page.locator(".ace-scene .ace");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(path);
-    await expect(ace).toBeVisible();
-    await expect(page.locator("svg.ace")).toHaveCount(1);
-    const above = (await page.getByRole(path === "/join" ? "button" : "link", { name: last, exact: true }).boundingBox())!;
-    expect((await ace.boundingBox())!.y).toBeGreaterThan(above.y + above.height);
-    expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([390, 844]);
+test("/join has one Ace, under everything else, larger on a tall phone and on a wide screen", async ({ page }) => {
+  const ace = page.locator(".ace-scene .ace");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/join");
+  await expect(ace).toBeVisible();
+  await expect(page.locator("svg.ace")).toHaveCount(1);
+  const above = (await page.getByRole("button", { name: "Join", exact: true }).boundingBox())!;
+  expect((await ace.boundingBox())!.y).toBeGreaterThan(above.y + above.height);
+  expect((await ace.boundingBox())!.width).toBeGreaterThanOrEqual(128);
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([390, 844]);
 
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await expect.poll(async () => (await ace.boundingBox())!.width).toBeGreaterThan(140);
-    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
-  });
-}
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(async () => (await ace.boundingBox())!.width).toBeGreaterThan(140);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
+});
 
 test("a room that crashes offers to try again, then to update the app, and both lead back", async ({ page }) => {
   // Money can be made to fail to format, which throws while the room draws.
@@ -491,7 +493,7 @@ test("a room that crashes offers to try again, then to update the app, and both 
 
   await crash();
   await expect(page.getByText(/Support code: mp-room-screen-/)).toBeVisible();
-  await expect(page.locator(".ace-scene .ace")).toBeVisible();
+  await expect(page.locator("svg.ace")).toHaveAttribute("data-ace", "worry");
   await mend();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(inPlay.first()).toBeVisible();
@@ -515,6 +517,8 @@ test("with a game open, going back to it is the one purple action on Home", asyn
     await page.getByLabel("Your name").fill("Sam");
     await page.getByRole("button", { name: "Start game", exact: true }).click();
     await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
+    // Another host for the next one, as one host has one open game.
+    await page.evaluate(() => localStorage.removeItem("ante_session_id"));
   }
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Open / })).toHaveCount(2);

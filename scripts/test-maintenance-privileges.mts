@@ -68,6 +68,8 @@ end;
 $verify$;
 `;
 sql(assertions);
+sql(readFileSync(new URL("./test-friend-results.sql", import.meta.url), "utf8"));
+console.log("✓ only a person and their accepted friends can read their results");
 sql(`begin;
 do $retention$
 declare
