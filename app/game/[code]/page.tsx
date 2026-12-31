@@ -856,7 +856,8 @@ function GameRoom({ code }: { code: string }) {
     return <LoadingScreen />;
   }
 
-  if (!usingLocalStorage() && (syncStatus === "signed-out" || (resolved && !userId))) {
+  // `guest` is known only once a session was seen, so a failed check on poor signal is not an ended one.
+  if (!usingLocalStorage() && (syncStatus === "signed-out" || (resolved && !userId && guest !== undefined))) {
     return <SessionEnded code={snapshot.game.code} guest={guest === true} onRejoin={retryRoom} />;
   }
 
