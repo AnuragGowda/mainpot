@@ -121,6 +121,11 @@
 
 .footer .links { justify-content: center; }
 
+/* A signed-in phone has these links under Settings. Signed out, Google and the stores look for them here. */
+@media (width < 64rem) {
+  .account:has([data-account-home]) > .footer { display: none; }
+}
+
 .article {
   width: min(100% - 40px, 42rem);
   margin-inline: auto;

@@ -24,6 +24,8 @@ export interface Fixture {
   noMoneyIn?: boolean;
   /** This many of the newest games had nobody else in them. */
   solo?: number;
+  /** The database has no function for a friend's results yet. */
+  noFriendResults?: boolean;
   /** Every night lost. */
   losing?: boolean;
   /** The newest game is the one in `owes`, finished just now. */
@@ -110,12 +112,14 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       if (fixture.noMoneyIn) return route.fulfill({ status: 404, headers: cors, json: { message: "Could not find the function" } });
       return reply(nets.map((_, i) => ({ game_id: `g${i}`, money_in: 40 })));
     }
+    if (path === "rpc/get_friend_results") {
+      if (fixture.noFriendResults) return route.fulfill({ status: 404, headers: cors, json: { message: "Could not find the function" } });
+      const id = request.postDataJSON().input_friend_id;
+      const friend = friends[Number(id.replace("friend", ""))];
+      // A week apart, the newest first: its whole result, then nights that broke even.
+      return reply(Array.from({ length: friend?.games ?? 0 }, (_, i) => ({ ended_at: gameAt(i).ended_at, net_result: i ? 0 : friend.net })));
+    }
     if (path === "game_participants") {
-      const asked = url.searchParams.get("user_id");
-      if (asked?.startsWith("in.")) {
-        const ids = asked.slice(4, -1).split(",");
-        return reply(friends.flatMap((friend, f) => (ids.includes(`friend${f}`) ? Array.from({ length: friend.games }, (_, i) => ({ user_id: `friend${f}`, net_result: i ? 0 : friend.net })) : [])));
-      }
       const rows = nets.map((net, i) => ({ game_id: `g${i}`, net_result: net, games: gameAt(i) }));
       return reply(rows, { "content-range": `0-${Math.max(0, count - 1)}/${count}` });
     }

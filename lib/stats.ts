@@ -39,7 +39,7 @@ export interface PlayedGame {
   endedAt: string | null;
 }
 
-/** The figures on the You page. */
+/** The figures on the You and stats pages. */
 export function computeUserStats(games: PlayedGame[]): UserStats {
   const total = (values: number[]) => round2(values.reduce((sum, value) => sum + value, 0));
   const timed = games
@@ -47,14 +47,18 @@ export function computeUserStats(games: PlayedGame[]): UserStats {
     .filter(({ ms }) => ms > 0 && ms <= LONGEST_GAME_MS);
   const hours = total(timed.map(({ ms }) => ms)) / 3_600_000;
   let sum = 0;
+  const running = [...games].sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    .map(({ net, startedAt }) => ({ at: startedAt, net, total: (sum = round2(sum + net)) }));
+  const night = (better: (a: number, b: number) => boolean) => running.reduce<{ net: number; at: string } | null>(
+    (found, { net, at }) => better(net, found?.net ?? 0) ? { net, at } : found, null);
   return {
-    running: [...games].sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-      .map(({ net, startedAt }) => ({ at: startedAt, total: (sum = round2(sum + net)) })),
+    running,
     gamesPlayed: games.length,
     totalPL: total(games.map(({ net }) => net)),
     moneyIn: games.some(({ moneyIn }) => moneyIn === null) ? null : total(games.map(({ moneyIn }) => moneyIn!)),
     winningNights: games.filter(({ net }) => net > 0).length,
-    bestNight: Math.max(0, ...games.map(({ net }) => net)),
+    bestNight: night((net, best) => net > best),
+    worstNight: night((net, worst) => net < worst),
     timed: timed.length >= TIMED_GAMES_NEEDED && Math.round(hours) > 0
       ? { hours: Math.round(hours), perHour: round2(total(timed.map(({ net }) => net)) / hours) }
       : null,
@@ -168,24 +172,18 @@ export async function getUserGames(
   }));
 }
 
-/** Each friend's net across their games, by id. A friend with none is left out. */
-export async function getFriendsStats(friendIds: string[]): Promise<Record<string, number>> {
+/** A friend's finished games: when each ended and their result, all that a friend may see. */
+export async function getFriendResults(friendId: string): Promise<PlayedGame[]> {
   const supabase = getBrowserSupabase();
-  if (!supabase || !friendIds.length) {
-    return {};
-  }
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc("get_friend_results", { input_friend_id: friendId });
+  if (error) throw readable(error, "Failed to load friend stats");
+  return ((data ?? []) as { ended_at: string; net_result: number | string }[])
+    .map((row) => ({ net: Number(row.net_result), moneyIn: null, startedAt: row.ended_at, endedAt: null }));
+}
 
-  const { data, error } = await supabase
-    .from("game_participants")
-    .select("user_id, net_result")
-    .in("user_id", friendIds);
-  if (error) {
-    throw readable(error, "Failed to load friend stats");
-  }
-
-  const totals: Record<string, number> = {};
-  for (const row of (data ?? []) as Array<{ user_id: string; net_result: number | string | null }>) {
-    totals[row.user_id] = round2((totals[row.user_id] ?? 0) + Number(row.net_result ?? 0));
-  }
-  return totals;
+/** Each friend's total by id, summed from the same nights their own page shows. */
+export async function getFriendsStats(friendIds: string[]): Promise<Record<string, number>> {
+  return Object.fromEntries(await Promise.all(friendIds.map(async (id) =>
+    [id, computeUserStats(await getFriendResults(id)).totalPL] as const)));
 }

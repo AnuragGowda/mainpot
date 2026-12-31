@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
-import { computeUserStats, getPlayedGames, getUserGames, type PlayedGame } from "./stats";
+import { computeUserStats, getFriendResults, getFriendsStats, getPlayedGames, getUserGames, type PlayedGame } from "./stats";
 import { getBrowserSupabase } from "./supabase-browser";
 
 vi.mock("./supabase-browser", () => ({ getBrowserSupabase: vi.fn() }));
@@ -12,17 +12,26 @@ const game = (net: number, moneyIn = 20, hours: number | null = 4): PlayedGame =
 
 describe("computeUserStats", () => {
   it("has nothing to say with no games", () => {
-    expect(computeUserStats([])).toEqual({ running: [], gamesPlayed: 0, totalPL: 0, moneyIn: 0, winningNights: 0, bestNight: 0, timed: null });
+    expect(computeUserStats([])).toEqual({ running: [], gamesPlayed: 0, totalPL: 0, moneyIn: 0, winningNights: 0, bestNight: null, worstNight: null, timed: null });
   });
 
   it("totals wins, losses and a break-even night", () => {
     expect(computeUserStats([game(145, 40), game(-30, 60), game(0, 20)])).toMatchObject({
-      gamesPlayed: 3, totalPL: 115, moneyIn: 120, winningNights: 1, bestNight: 145,
+      gamesPlayed: 3, totalPL: 115, moneyIn: 120, winningNights: 1, bestNight: { net: 145 }, worstNight: { net: -30 },
     });
   });
 
-  it("has no best night when every night lost", () => {
-    expect(computeUserStats([game(-30), game(-20)])).toMatchObject({ totalPL: -50, winningNights: 0, bestNight: 0 });
+  it("has no best night when every night lost, and no worst when none did", () => {
+    expect(computeUserStats([game(-30), game(-20)])).toMatchObject({ totalPL: -50, winningNights: 0, bestNight: null });
+    expect(computeUserStats([game(30), game(0)])).toMatchObject({ worstNight: null });
+  });
+
+  it("dates the best and worst nights, and keeps each night's own result", () => {
+    const on = (day: number, net: number) => ({ ...game(net), startedAt: `2026-03-0${day}T19:00:00Z` });
+    const stats = computeUserStats([on(3, -30), on(1, 40), on(2, 5)]);
+    expect(stats.bestNight).toEqual({ net: 40, at: "2026-03-01T19:00:00Z" });
+    expect(stats.worstNight).toEqual({ net: -30, at: "2026-03-03T19:00:00Z" });
+    expect(stats.running.map((point) => point.net)).toEqual([40, 5, -30]);
   });
 
   it("counts a game with nothing put in", () => {
@@ -111,5 +120,28 @@ describe("getUserGames", () => {
     expect(games).toHaveLength(119);
     expect(games.every((item) => item.playerCount === 2)).toBe(true);
     expect(asked).toEqual([50, 50, 20]);
+  });
+});
+
+describe("friends' results", () => {
+  const answer = (rows: Record<string, { ended_at: string; net_result: string }[]>) => vi.mocked(getBrowserSupabase).mockReturnValue({
+    rpc: async (_name: string, { input_friend_id: id }: { input_friend_id: string }) =>
+      id in rows ? { data: rows[id], error: null } : { data: null, error: { message: "Could not find the function" } },
+  } as unknown as ReturnType<typeof getBrowserSupabase>);
+  const night = (net: string) => ({ ended_at: "2026-03-06T23:00:00Z", net_result: net });
+
+  it("reads one friend's nights with no money in and no hours", async () => {
+    answer({ riley: [night("-12.50")] });
+    expect(await getFriendResults("riley")).toEqual([{ net: -12.5, moneyIn: null, startedAt: "2026-03-06T23:00:00Z", endedAt: null }]);
+  });
+
+  it("totals the same nights for the leaderboard, a friend with none at zero", async () => {
+    answer({ riley: [night("0.10"), night("0.20")], sam: [] });
+    expect(await getFriendsStats(["riley", "sam"])).toEqual({ riley: 0.3, sam: 0 });
+  });
+
+  it("throws rather than total some friends and not others", async () => {
+    answer({ riley: [] });
+    await expect(getFriendsStats(["riley", "sam"])).rejects.toThrow();
   });
 });
