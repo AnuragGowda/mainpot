@@ -201,8 +201,8 @@ body {
   display: block;
   overflow: visible;
 }
-/* It hides while someone types. */
-:root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace {
+/* It hides while someone types, except as the host of the signed-in home. */
+:root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace:not(.ace-host) {
   visibility: hidden;
 }
 /* The places he turns up in (components/AcePeek.tsx). Each has its own room, so he covers nothing. */
@@ -257,6 +257,58 @@ body {
 .ace-spot.ace-lean .ace {
   rotate: 11deg;
 }
+/* The circles behind Ace on the signed-in home, each going round its own slow path. */
+.home-circles i {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--color-gray-200);
+  width: 11rem;
+  height: 11rem;
+  top: -4.5rem;
+  right: -2.5rem;
+  transform-origin: 38% 62%;
+}
+.home-circles i:nth-child(2) {
+  width: 7rem;
+  height: 7rem;
+  top: auto;
+  right: 5.5rem;
+  bottom: -3rem;
+  transform-origin: 66% 34%;
+}
+.home-circles i:nth-child(3) {
+  width: 3.5rem;
+  height: 3.5rem;
+  top: auto;
+  right: 0.75rem;
+  bottom: 1.25rem;
+  background: var(--ante-canvas);
+  transform-origin: -30% 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-circles i {
+    animation: home-circle 34s linear infinite;
+  }
+  .home-circles i:nth-child(2) {
+    animation-duration: 26s;
+    animation-direction: reverse;
+  }
+  .home-circles i:nth-child(3) {
+    animation-duration: 18s;
+  }
+}
+@keyframes home-circle {
+  to { rotate: 1turn; }
+}
+
+/* A loading screen stays empty for half a second, so a quick load never flashes him. */
+.ace-wait {
+  animation: ace-wait 0.25s 0.5s both;
+}
+@keyframes ace-wait {
+  from { opacity: 0; }
+}
+
 /* A short window (landscape, or large text) scrolls the whole screen: fixed bars would leave slivers.
    In em, so text size counts. A host with requests waiting keeps them docked. */
 @media (max-height: 30em) {
@@ -275,8 +327,7 @@ body {
 }
 /* Too short a screen has no room to spare for him. */
 @media (max-height: 599px) {
-  /* Except beside Join on the signed-in home, where he always is. */
-  .ace-spot:not(.ace-stays) {
+  .ace-spot {
     display: none;
   }
 }

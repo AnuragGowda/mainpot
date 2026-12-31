@@ -254,6 +254,44 @@ test("marks a payment paid and takes it back", async ({ page, context, baseURL }
   await expect(row).not.toBeChecked();
 });
 
+test("greets by first name, with the actions and the games on a short phone's first screen", async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  await signInWithFixture(context, baseURL!, { games: 13, name: "Maya Rodriguez" });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hi, Maya");
+  await expect(page.getByRole("link", { name: "Host a game" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Join", exact: true })).toBeInViewport({ ratio: 1 });
+  const last = page.getByRole("region", { name: "Last games" });
+  await expect(last.getByRole("link").first()).toBeInViewport({ ratio: 1 });
+  // Three rows and about half of the next.
+  const box = (await last.getByRole("list").boundingBox())!.height;
+  const row = (await last.getByRole("listitem").first().boundingBox())!.height;
+  expect(box / row).toBeGreaterThan(3.3);
+  expect(box / row).toBeLessThan(3.7);
+  await fitsWidth(page);
+});
+
+test("tells two open games of one name apart, and has no list before the first game", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { open: "Friday game", twin: true, profile: { display_name: null } });
+  // With past games too, both still show.
+  const busy = await context.browser()!.newContext({ baseURL, serviceWorkers: "block" });
+  await signInWithFixture(busy, baseURL!, { games: 3, open: "Friday game" });
+  const other = await busy.newPage();
+  await other.goto("/");
+  await expect(other.getByRole("region", { name: "Open games" })).toContainText("Friday game");
+  await expect(other.getByRole("region", { name: "Last games" })).toBeVisible();
+  await busy.close();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hi there");
+  const rows = page.getByRole("region", { name: "Open games" }).locator("p");
+  await expect(rows).toHaveText([/Still open, started \w{3} \d+, \d+:\d\d [AP]M$/, /Still open, started \w{3} \d+, \d+:\d\d [AP]M$/]);
+  expect(new Set(await rows.allInnerTexts()).size).toBe(2);
+  // The open games come before the way to start another.
+  const open = (await page.getByRole("region", { name: "Open games" }).boundingBox())!;
+  expect(open.y + open.height).toBeLessThan((await page.getByRole("link", { name: "Host a game" }).boundingBox())!.y);
+  await expect(page.getByRole("heading", { name: "Last games" })).toHaveCount(0);
+});
+
 test("has Ace on the signed-in home, with or without an open game", async ({ page, context, baseURL }) => {
   const ace = page.locator("[data-account-home] .ace");
   await signInWithFixture(context, baseURL!, { games: 2 });

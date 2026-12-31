@@ -12,6 +12,8 @@ export interface Fixture {
   friends?: { name: string; net: number; games: number }[];
   /** An unfinished game this account hosts but this browser never saved. */
   open?: string;
+  /** A second one of the same name, started a day earlier. */
+  twin?: boolean;
   profile?: Record<string, string | null>;
   /** The database does not answer for the account's money in. */
   noMoneyIn?: boolean;
@@ -41,7 +43,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (fixture.recent && i === 0) return { id: "owed", code: "OWE234", name: "Owed game", buy_in_amount: 20, created_at: new Date().toISOString(), ended_at: new Date().toISOString() };
     return { id: `g${i}`, code: "ABC234", name: i === 1 ? "The Extraordinarily Long Thursday Night Home Game Regulars" : `Friday game ${count - i}`, buy_in_amount: 20, created_at: new Date(started).toISOString(), ended_at: new Date(started + 4 * 3_600_000).toISOString() };
   };
-  const openGame = fixture.open ? { id: "open", code: "OPN234", name: fixture.open, status: "active", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, created_at: new Date().toISOString(), ended_at: null, expires_at: null } : null;
+  const openGames = fixture.open ? (fixture.twin ? ["OPN234", "OPN345"] : ["OPN234"]).map((code, i) => ({ id: code, code, name: fixture.open!, status: "active", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, created_at: new Date(Date.now() - i * 86_400_000).toISOString(), ended_at: null, expires_at: null })) : [];
 
   const exp = Math.floor(Date.now() / 1000) + 3600;
   await context.addCookies([{
@@ -94,6 +96,8 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       const rows = nets.map((net, i) => ({ game_id: `g${i}`, net_result: net, games: gameAt(i) }));
       return reply(rows, { "content-range": `0-${Math.max(0, count - 1)}/${count}` });
     }
+    // The account's own unfinished seats: it has none beyond the games it hosts.
+    if (path === "players" && url.searchParams.get("select")?.startsWith("games!")) return reply([]);
     if (path === "players") return reply(Array.from({ length: count }, (_, i) => (i < (fixture.solo ?? 0) ? ["a"] : ["a", "b", "c", "d"]).map(() => ({ game_id: `g${i}` }))).flat());
     if (path === "friendships") {
       if (method !== "GET") return reply([]);
@@ -105,9 +109,9 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       }).filter((row) => !removed.has(row.addressee_id)));
     }
     if (path === "profiles_public") return reply([]);
-    if (openGame && path === "games") return reply([openGame]);
+    if (openGames.length && path === "games") return reply(openGames);
     if (path === "rpc/search_profiles") return reply([]);
-    if (openGame && path === "rpc/get_game_by_code") return reply([openGame]);
+    if (openGames.length && path === "rpc/get_game_by_code") return reply(openGames.filter((game) => game.code === request.postDataJSON().input_code));
     return reply([]);
   });
   // The friends' names for the leaderboard come from a plain profile read.

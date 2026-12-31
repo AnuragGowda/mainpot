@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import AcePeek from "@/components/AcePeek";
+import AceWait from "@/components/AceWait";
+import GameBox from "@/components/GameBox";
 import PageHeader from "@/components/PageHeader";
 import ProfitLine from "@/components/ProfitLine";
 import Button from "@/components/ui/Button";
@@ -32,9 +34,6 @@ import { withTimeout } from "@/lib/request-timeout";
 import { computeUserStats, getFriendsStats, getPlayedGames } from "@/lib/stats";
 import { getPastGames } from "@/lib/use-resumable-games";
 import type { FriendStats, GameHistory, Profile, UserStats } from "@/lib/types";
-
-/** Past games render this many at a time as the list is scrolled. */
-const GAMES_STEP = 10;
 
 const quiet = "min-h-11 rounded-lg px-2 font-semibold text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-50";
 const row = "flex min-h-12 w-full items-center justify-between gap-3 border-t border-(--ante-border) py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)";
@@ -109,51 +108,6 @@ function Leaderboard({ you, friends }: { you: { name: string; totalPL: number; g
         </li>
       ))}
     </ol>
-  );
-}
-
-function PastGame({ game }: { game: GameHistory }) {
-  return (
-    <li>
-      <Link href={`/game/${game.gameCode}`} className={`${row} min-h-[62px]!`}>
-        <span className="min-w-0">
-          {/* One line in the box, so every row is as tall and the last shows by half. */}
-          <strong className="block text-lg font-semibold [@media(min-height:30em)]:truncate">{game.gameName}</strong>
-          <span className="block text-sm text-gray-600">
-            {game.date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(game.date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}, {game.playerCount} {game.playerCount === 1 ? "player" : "players"}
-          </span>
-        </span>
-        <span className="shrink-0 font-semibold tabular-nums">{formatSignedMoney(game.netResult)}</span>
-      </Link>
-    </li>
-  );
-}
-
-/** About five games tall, the rest behind a scroll. A short screen, or large text, shows them all. */
-function PastGames({ history }: { history: GameHistory[] }) {
-  const [shown, setShown] = useState(GAMES_STEP);
-  const list = useRef<HTMLUListElement>(null);
-  const end = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (!end.current) return;
-    const boxed = getComputedStyle(list.current!).overflowY === "auto";
-    // Watching again after each step loads on while the end is still in sight.
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) setShown((count) => count + GAMES_STEP);
-    }, { root: boxed ? list.current : null, rootMargin: "0px 0px 200px" });
-    observer.observe(end.current);
-    return () => observer.disconnect();
-  }, [shown, history.length]);
-  return (
-    <section aria-labelledby="history-title" className="mt-4">
-      <h2 id="history-title" className="border-b border-(--ante-border) pb-1 font-semibold">Past games</h2>
-      {/* Tabbing onto the last row drawn draws the next ones before the key is pressed again. */}
-      <ul ref={list} className="border-b border-(--ante-border) [&>li:first-child>a]:border-t-0 [@media(min-height:30em)]:max-h-[22.25rem] [@media(min-height:30em)]:overflow-y-auto"
-        onFocus={(event) => { if (event.target.parentElement?.nextElementSibling === end.current) setShown((count) => count + GAMES_STEP); }}>
-        {history.slice(0, shown).map((game) => <PastGame key={game.gameId} game={game} />)}
-        {shown < history.length ? <li ref={end} aria-hidden className="h-px" /> : null}
-      </ul>
-    </section>
   );
 }
 
@@ -434,7 +388,7 @@ export default function DashboardPage() {
             <p role="alert" className="mt-3 text-gray-600">{loadError}</p>
             <Button className="mt-4 self-start" onClick={() => void load()}>Retry</Button>
           </>
-        ) : <div className="mt-2 h-32 animate-pulse rounded-2xl bg-(--ante-soft)" />}
+        ) : <AceWait label="Loading your page" className="mt-10" />}
       </main>
     );
   }
@@ -481,7 +435,7 @@ export default function DashboardPage() {
         </div>
       ) : stats && stats.gamesPlayed ? <ResultCard stats={stats} onOpen={() => setSheet("stats")} /> : null}
 
-      {history.length ? <PastGames history={history} /> : null}
+      {history.length ? <GameBox title="Past games" games={history} height="[@media(min-height:30em)]:max-h-[22.25rem]" className="mt-4" /> : null}
 
       {failed.includes("Friends") ? null : (
         <Friends you={stats ? { name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed } : null} friends={friends} />

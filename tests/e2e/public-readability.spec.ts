@@ -84,13 +84,13 @@ test("returning home puts the named saved game before host and join", async ({ p
   // WebKit uses Option-Tab to include links in the default tab order.
   const nextLink = browserName === "webkit" ? "Alt+Tab" : "Tab";
   const code = page.getByLabel("Join with a code");
+  await page.keyboard.press(nextLink);
+  await expect(page.getByRole("link", { name: "Host a game" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Host a game" })).toBeInViewport();
   await page.keyboard.press("Tab");
   await expect(code).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Join", exact: true })).toBeFocused();
-  await page.keyboard.press(nextLink);
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeFocused();
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeInViewport();
   await code.fill("K7Q");
   await code.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "six-character" })).toBeVisible();

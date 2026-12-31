@@ -15,6 +15,7 @@ export interface ResumableGame {
   code: string;
   name: string;
   status: GameStatus;
+  createdAt: string;
   /** Unmarked payments of a finished game that is still open. */
   left: number;
 }
@@ -33,13 +34,14 @@ export async function getPastGames(userId: string) {
 async function readOpenGame(code: string): Promise<ResumableGame | null> {
   const game = await withTimeout(getGame(code), "Could not refresh this saved table.", 10_000);
   if (!game) return null;
-  if (game.status !== "ended") return { code: game.code, name: game.name, status: game.status, left: 0 };
+  const table = { code: game.code, name: game.name, createdAt: game.created_at };
+  if (game.status !== "ended") return { ...table, status: game.status, left: 0 };
   const [snapshot, statuses] = await withTimeout(
     Promise.all([getGameSnapshot(game.id), getSettlementPaymentStatuses(game.id)]),
     "Could not refresh this saved table.", 10_000,
   );
   const state = gameOpenState(snapshot, new Set(statuses.filter((item) => item.settled).map((item) => item.key)));
-  return state.open ? { code: game.code, name: game.name, status: "ended", left: state.left } : null;
+  return state.open ? { ...table, status: "ended", left: state.left } : null;
 }
 
 /**

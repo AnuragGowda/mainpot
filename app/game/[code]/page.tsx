@@ -10,6 +10,7 @@ import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import PlainScreen from "@/components/PlainScreen";
 import publicStyles from "@/components/public-paper.module.css";
 import AcePeek from "@/components/AcePeek";
+import AceWait from "@/components/AceWait";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import { useToast } from "@/components/ui/Toast";
 import PlayerList from "@/components/GameRoom/PlayerList";
@@ -69,13 +70,8 @@ const answerFirst = (count: number) => `Answer ${count === 1 ? "1 request" : `${
 
 function LoadingScreen() {
   return (
-    <main tabIndex={-1} id="main-content"
-      role="status"
-      aria-label="Loading game"
-      className="flex min-h-screen items-center justify-center"
-    >
-      <div className="h-10 w-10 animate-spin rounded-full border-2 border-gray-200 border-t-gray-950" />
-      <span className="sr-only">Loading game…</span>
+    <main tabIndex={-1} id="main-content" className="flex min-h-screen items-center justify-center">
+      <AceWait label="Loading game" />
     </main>
   );
 }

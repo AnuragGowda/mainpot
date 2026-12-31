@@ -2,17 +2,17 @@
 
 import { pastedSeatClaimPath } from "@/lib/seat-claim";
 import Link from "next/link";
-import AcePeek from "@/components/AcePeek";
+import Ace from "@/components/Ace";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import BrandHomeLink from "@/components/BrandHomeLink";
+import GameBox from "@/components/GameBox";
 import Button from "@/components/ui/Button";
 import { forgetAccount, keep, keepFor, recall } from "@/lib/account-memory";
 import { getCurrentUser } from "@/lib/auth-client";
-import { formatMoney } from "@/lib/format";
+import { getProfileById } from "@/lib/friends";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { normalizeRoomCode, ROOM_CODE_LENGTH } from "@/lib/roomcode";
 import { getUserGames } from "@/lib/stats";
-import { useScreenRoom } from "@/lib/use-screen-room";
 import type { GameHistory } from "@/lib/types";
 import { MAY_STILL_BE_OPEN_MS, useResumableGames, type ResumableGame } from "@/lib/use-resumable-games";
 
@@ -20,11 +20,18 @@ function recentCodes(games: GameHistory[]) {
   return games.filter((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS).map((game) => game.gameCode);
 }
 
+interface Remembered {
+  games: GameHistory[];
+  /** The account's first name, or null without one. */
+  name: string | null;
+}
+
 /** `account` starts from the server's answer, so nobody signed in is shown the landing page. */
 function useAccount(account: boolean) {
   const [state, setState] = useState(() => {
-    const games = recall<GameHistory[]>("home") ?? [];
-    return { signedIn: account, games, recent: recentCodes(games) };
+    const held = recall<Remembered>("home");
+    const games = held?.games ?? [];
+    return { signedIn: account, loading: account && !held, name: held ? held.name : account ? undefined : null, games, recent: recentCodes(games) };
   });
   useEffect(() => {
     if (!account) return;
@@ -34,23 +41,22 @@ function useAccount(account: boolean) {
         // The session has gone since the server saw it.
         if (!user || user.is_anonymous) {
           forgetAccount();
-          if (active) setState({ signedIn: false, games: [], recent: [] });
+          if (active) setState({ signedIn: false, loading: false, name: null, games: [], recent: [] });
           return;
         }
         keepFor(user.id);
-        const games = await getUserGames(user.id, 5);
-        keep("home", games);
-        if (active) setState({ signedIn: true, games, recent: recentCodes(games) });
+        // Either may fail by itself. The You page reports it; home just leaves it out.
+        const [games, name] = await Promise.all([
+          getUserGames(user.id, 20).catch(() => []),
+          getProfileById(user.id).then((profile) => profile?.display_name?.trim().split(/\s+/)[0] || null, () => null),
+        ]);
+        keep("home", { games, name });
+        if (active) setState({ signedIn: true, loading: false, name, games, recent: recentCodes(games) });
       })
-      // The You page reports history errors; the home screen just leaves it out.
-      .catch(() => undefined);
+      .catch(() => { if (active) setState((before) => ({ ...before, loading: false, name: null })); });
     return () => { active = false; };
   }, [account]);
   return state;
-}
-
-function netLabel(net: number) {
-  return `${net > 0 ? "+" : net < 0 ? "−" : ""}${formatMoney(Math.abs(net))}`;
 }
 
 function openDetail({ status, left }: ResumableGame) {
@@ -71,13 +77,9 @@ function JoinByCode() {
 
   return (
     <form onSubmit={join} noValidate>
-      <div className="flex items-end justify-between gap-2">
-        <label htmlFor="home-code" className="mb-2 min-w-0 font-semibold">Join with a code</label>
-        {/* His cut edge is the Join button's top edge. */}
-        <AcePeek spot="bottom" className="ace-stays" />
-      </div>
+      <label htmlFor="home-code" className="mb-2 block font-semibold">Join with a code</label>
       <div className="flex gap-2">
-        <input id="home-code" value={code} placeholder="K7QF2M" autoComplete="off" autoCapitalize="characters" spellCheck={false}
+        <input id="home-code" value={code} autoComplete="off" autoCapitalize="characters" spellCheck={false}
           aria-invalid={error || undefined} aria-describedby={error ? "home-code-error" : undefined}
           onChange={(event) => {
             const path = pastedSeatClaimPath(event.target.value, window.location.origin);
@@ -93,57 +95,68 @@ function JoinByCode() {
   );
 }
 
+/** Ace's welcome: him standing on the panel's floor, with soft circles turning behind him. */
+function Hello({ name }: { name: string | null | undefined }) {
+  return (
+    <div className="home-hello relative flex h-[clamp(8.5rem,23dvh,12rem)] items-end justify-between gap-2 overflow-hidden rounded-2xl bg-(--ante-soft) pr-3 pl-4 lg:h-80 lg:pr-6 lg:pl-8">
+      <div aria-hidden="true" className="home-circles"><i /><i /><i /></div>
+      <h1 className="app-display-title relative min-w-0 self-center text-[clamp(1.5rem,7.4vw,2rem)] wrap-anywhere lg:text-[2.5rem]">
+        {name === undefined ? "\u00a0" : name ? <>Hi, <bdi>{name}</bdi></> : "Hi there"}
+      </h1>
+      <Ace tappable className="ace-host relative aspect-[330/378] h-[calc(100%-2rem)] w-auto shrink-0" />
+    </div>
+  );
+}
+
 /** First visits see the landing page. Anyone signed in or with a game to return to gets their games. */
 export default function HomeSwitch({ account, children }: { account: boolean; children: ReactNode }) {
-  const { signedIn, games: history, recent } = useAccount(account);
+  const { signedIn, loading, name, games: history, recent } = useAccount(account);
   const openGames = useResumableGames(recent);
-  // The join block stays at the bottom only where the list still shows above it.
-  const [joinBlock, pinJoin] = useScreenRoom(16, true);
   const open = new Set(openGames.map((game) => game.code));
   const finished = history.filter((game) => !open.has(game.gameCode));
   if (!signedIn && !openGames.length) return children;
+  // A wide window has a second column only where there is, or may yet be, something for it.
+  const beside = loading || openGames.length > 0 || finished.length > 0;
+  const twins = (name: string) => openGames.filter((game) => game.name === name).length > 1;
+
+  const openList = openGames.length ? (
+    <section aria-label="Open games" className="divide-y divide-(--ante-border) rounded-2xl bg-(--ante-soft) px-4 wrap-anywhere">
+      {openGames.map((game) => (
+        <div key={game.code} className="flex min-h-[62px] items-center justify-between gap-3 py-2">
+          <p className="min-w-0 flex-1">
+            <strong className="block text-lg leading-tight font-semibold">{game.name}</strong>
+            <span className="block text-sm text-gray-600">
+              {openDetail(game)}
+              {twins(game.name) ? `, started ${new Date(game.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
+            </span>
+          </p>
+          <Button className="shrink-0 whitespace-nowrap" aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>Open</Button>
+        </div>
+      ))}
+    </section>
+  ) : null;
 
   return (
-    <div data-account-home className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-[20px]">
+    <div data-account-home className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-[20px] pb-[calc(2rem+env(safe-area-inset-bottom))] lg:max-w-[1120px]">
       <header className="flex min-h-[60px] flex-wrap items-center justify-between">
         <BrandHomeLink />
-        <Link href={signedIn ? "/dashboard" : "/signin"} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[10px] px-2 font-semibold text-gray-600">
+        <Link href={signedIn ? "/dashboard" : "/signin"} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[10px] px-2 -mr-2 font-semibold text-gray-600">
           {signedIn ? "You" : "Sign in"}
         </Link>
       </header>
-      <h1 className="sr-only">Your games</h1>
-      {openGames.length ? (
-        <section aria-label="Open games" className="mt-2 space-y-2">
-          {openGames.map((game) => (
-            <div key={game.code} className="flex items-center justify-between gap-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5 wrap-anywhere">
-              <p className="min-w-0 flex-1">
-                <strong className="block text-lg font-semibold">{game.name}</strong>
-                <span className="block text-sm text-gray-600">{openDetail(game)}</span>
-              </p>
-              <Button className="shrink-0 whitespace-nowrap" aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>Open</Button>
-            </div>
-          ))}
-        </section>
-      ) : null}
-      {finished.length ? (
-        <>
-          <h2 className="mt-5 mb-2 font-semibold">Last games</h2>
-          {finished.map((game) => (
-            <Link key={game.gameId} href={`/game/${game.gameCode}`} className="flex min-h-[62px] items-center justify-between gap-3 border-t border-(--ante-border) py-2 wrap-anywhere">
-              <span className="min-w-0">
-                <strong className="block text-lg font-semibold">{game.gameName}</strong>
-                <span className="block text-sm text-gray-600">
-                  {game.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, {game.playerCount} {game.playerCount === 1 ? "player" : "players"}
-                </span>
-              </span>
-              <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{netLabel(game.netResult)}</span>
-            </Link>
-          ))}
-        </>
-      ) : null}
-      <div ref={joinBlock} data-focus-obstacle={pinJoin ? "bottom" : undefined} className={`${pinJoin ? "sticky bottom-0" : ""} mt-auto space-y-3 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]`}>
-        <JoinByCode />
-        <Link href="/create" className="app-primary-action flex min-h-[54px] items-center justify-center rounded-xl font-semibold">Host a game</Link>
+      <div className={`mt-2 lg:mt-[7vh] ${beside ? "lg:grid lg:grid-cols-2 lg:items-start lg:gap-16" : "lg:mx-auto lg:w-[32rem]"}`}>
+        <div>
+          <Hello name={name} />
+          {openList ? <div className="mt-3 lg:hidden">{openList}</div> : null}
+          <div className="mt-4 space-y-3">
+            <Link href="/create" className="app-primary-action flex min-h-[54px] items-center justify-center rounded-xl font-semibold">Host a game</Link>
+            <JoinByCode />
+          </div>
+        </div>
+        <div className="min-w-0">
+          {openList ? <div className="hidden lg:mb-8 lg:block">{openList}</div> : null}
+          {finished.length ? <GameBox title="Last games" games={finished} height="[@media(min-height:30em)]:max-h-[14.25rem] lg:[@media(min-height:30em)]:max-h-[22.25rem]" className="mt-5 lg:mt-0" /> : null}
+        </div>
       </div>
     </div>
   );
