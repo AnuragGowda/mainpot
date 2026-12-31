@@ -163,6 +163,8 @@ test.describe("entry safeguards", () => {
     const host = async () => {
       await page.getByRole("button", { name: "Start game" }).click();
       await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+      // Another host next, as one host has one open game.
+      await page.evaluate(() => localStorage.removeItem("ante_session_id"));
       await page.goto("/create");
     };
 
@@ -515,6 +517,8 @@ test("with a game open, going back to it is the one purple action on Home", asyn
     await page.getByLabel("Your name").fill("Sam");
     await page.getByRole("button", { name: "Start game", exact: true }).click();
     await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
+    // Another host for the next one, as one host has one open game.
+    await page.evaluate(() => localStorage.removeItem("ante_session_id"));
   }
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Open / })).toHaveCount(2);
