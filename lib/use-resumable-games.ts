@@ -37,8 +37,9 @@ export async function getPastGames(userId: string) {
 async function readOpenGame(code: string): Promise<ResumableGame | null> {
   const game = await withTimeout(getGame(code), "Could not refresh this saved table.", 10_000);
   if (!game) return null;
+  // Not knowing who is signed in must not hide the game.
   const hosted = game.host_user_id
-    ? game.host_user_id === await withTimeout(getCurrentUserId(), "Could not refresh this saved table.", 10_000)
+    ? game.host_user_id === await withTimeout(getCurrentUserId(), "Could not refresh this saved table.", 10_000).catch(() => null)
     : game.host_session_id === getSessionId();
   const table = { id: game.id, code: game.code, name: game.name, createdAt: game.created_at, hosted };
   if (game.status !== "ended") return { ...table, status: game.status, left: 0 };
