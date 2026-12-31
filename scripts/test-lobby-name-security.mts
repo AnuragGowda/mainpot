@@ -155,8 +155,7 @@ async function run() {
   const departedJoin = await join(departed.client, firstGame.code, "Departed Seat");
   const departedRow = (Array.isArray(departedJoin.data) ? departedJoin.data[0] : departedJoin.data) as { player_id?: string } | null;
   assert(!departedJoin.error && departedRow?.player_id, "departed fixture joins");
-  const departure = await departed.client.from("players")
-    .update({ left_at: new Date().toISOString() }).eq("id", departedRow.player_id).select("id");
+  const departure = await departed.client.rpc("leave_game_guarded", { input_game_id: firstGame.game_id, input_player_id: departedRow.player_id });
   assert(!departure.error, "player can depart without releasing the name");
   const departedCollision = await collision.client.rpc("join_game_guarded", {
     input_code: firstGame.code,
@@ -233,9 +232,8 @@ async function run() {
     if (legacyTriggerDisabled) localQuery("alter table public.players enable trigger guard_player_lobby_name");
   }
 
-  const unchangedLegacy = await legacyA.client.from("players")
-    .update({ left_at: new Date().toISOString() }).eq("id", legacyASeat).select("id");
-  assert(!unchangedLegacy.error && unchangedLegacy.data?.length === 1, "an unchanged legacy duplicate remains editable for unrelated writes");
+  const unchangedLegacy = await legacyA.client.rpc("leave_game_guarded", { input_game_id: legacyGame.game_id, input_player_id: legacyASeat });
+  assert(!unchangedLegacy.error, "an unchanged legacy duplicate remains editable for unrelated writes");
   const legacyCollision = await join(legacyNew.client, legacyGame.code, " LEGACY   SEAT ");
   assert(legacyCollision.error, "a legacy duplicate blocks a new normalized duplicate");
   const legacyNames = await admin.from("players").select("id,name").in("id", [legacyASeat, legacyBSeat]);

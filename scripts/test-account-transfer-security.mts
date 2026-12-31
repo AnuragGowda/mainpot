@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { lockSettlement, startSettlement } from "./guarded-writes.mts";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -150,9 +152,9 @@ async function run() {
     const sourceAfterConflict = await admin.from("players").select("user_id").eq("id", created.player_id).single();
     assert(sourceAfterConflict.data?.user_id === guest.id, "a rejected conflict leaves guest ownership intact");
 
-    const approved = await guest.client.from("buy_ins").update({ verified: true }).eq("game_id", created.game_id);
+    const approved = await admin.from("buy_ins").update({ verified: true }).eq("game_id", created.game_id);
     assert(!approved.error, "guest host approves opening entries");
-    const settling = await guest.client.from("games").update({ status: "settling" }).eq("id", created.game_id);
+    const settling = await startSettlement(guest.client, created.game_id);
     assert(!settling.error, "guest table enters cash-outs");
     const joinedSeat = Array.isArray(joined.data) ? joined.data[0] : joined.data;
     const cashOuts = await Promise.all([
@@ -165,7 +167,7 @@ async function run() {
       input_operation_key: randomUUID(),
     })));
     if (cashOuts.some((cashOut) => cashOut.error)) throw cashOuts.find((cashOut) => cashOut.error)?.error;
-    const finalized = await guest.client.from("games").update({ status: "ended" }).eq("id", created.game_id);
+    const finalized = await lockSettlement(guest.client, created.game_id);
     if (finalized.error) throw finalized.error;
 
     const successClaim = await recoveredAccount.client.rpc("claim_anonymous_account_transfer", { input_token: transferToken });

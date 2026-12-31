@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { lockSettlement, saveAllocation, startSettlement } from "./guarded-writes.mts";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -81,9 +83,9 @@ async function settlingGame(chips: number[]) {
 
   const playerA = await join(guestA, "A");
   const playerB = await join(guestB, "B");
-  const approval = await host.from("buy_ins").update({ verified: true }).eq("game_id", gameId).eq("verified", false).select("id");
+  const approval = await admin.from("buy_ins").update({ verified: true }).eq("game_id", gameId).eq("verified", false).select("id");
   assert(!approval.error && approval.data?.length === 2, "host approves automatic opening entries");
-  const settling = await host.from("games").update({ status: "settling" }).eq("id", gameId).select("id");
+  const settling = await startSettlement(host, gameId);
   assert(!settling.error && settling.data?.length === 1, "game enters settlement");
   const cashOuts = await Promise.all([hostPlayerId, playerA, playerB].map((playerId, index) => host.rpc("save_cash_out", {
     input_game_id: gameId,
@@ -94,10 +96,10 @@ async function settlingGame(chips: number[]) {
   assert(cashOuts.every((cashOut) => !cashOut.error && cashOut.data), "cash-outs are saved");
 
   async function setAllocation(allocation: Record<string, unknown>) {
-    const saved = await host.from("games").update({ discrepancy_allocation: allocation }).eq("id", gameId).select("id");
+    const saved = await saveAllocation(host, gameId, allocation);
     assert(!saved.error && saved.data?.length === 1, "host can save an allocation draft");
   }
-  const finalize = () => host.from("games").update({ status: "ended" }).eq("id", gameId).eq("status", "settling").select("id");
+  const finalize = () => lockSettlement(host, gameId);
   const tryFinalize = (label: string) => expectRejected(finalize, label);
   return { host, gameId, hostPlayerId, playerA, playerB, setAllocation, tryFinalize, finalize };
 }
@@ -117,7 +119,7 @@ async function run() {
   const finalized = await finalize();
   assert(!finalized.error && finalized.data?.length === 1, "eligible custom allocation finalizes the balanced plan");
   await expectRejected(
-    () => host.from("games").update({ status: "settling" }).eq("id", gameId).select("id"),
+    () => startSettlement(host, gameId),
     "a finalized game cannot reopen",
   );
 

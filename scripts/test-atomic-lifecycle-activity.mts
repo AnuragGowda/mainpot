@@ -46,7 +46,7 @@ async function run() {
   // Start settlement: participant denied, activity failure rolls back active phase, retry writes exactly once.
   const start = await game(host.client, "Atomic start");
   await join(guest.client, start.code, "Start guest");
-  const approved = await host.client.from("buy_ins").update({ verified: true }).eq("game_id", start.game_id); if (approved.error) throw approved.error;
+  const approved = await admin.from("buy_ins").update({ verified: true }).eq("game_id", start.game_id); if (approved.error) throw approved.error;
   assert((await guest.client.rpc("start_settlement_guarded", { input_game_id: start.game_id })).error, "participant cannot start settlement");
   await rejectActivity(start.game_id, () => host.client.rpc("start_settlement_guarded", { input_game_id: start.game_id }), async () => {
     const r = await admin.from("games").select("status").eq("id", start.game_id).single(); assert(r.data?.status === "active" && await eventCount(start.game_id, "game_settling") === 0, "failed start leaves active game without event");

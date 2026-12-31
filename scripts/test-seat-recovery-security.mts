@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { startSettlement } from "./guarded-writes.mts";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -108,19 +110,18 @@ function patchReturn(client: SupabaseClient, playerId: string) {
 }
 
 async function markLeft(client: SupabaseClient, playerId: string) {
-  const { data, error } = await client
-    .from("players")
-    .update({ left_at: new Date().toISOString() })
-    .eq("id", playerId)
-    .select("id, left_at")
-    .single();
+  const seat = await admin.from("players").select("game_id").eq("id", playerId).single();
+  if (seat.error) throw seat.error;
+  const left = await client.rpc("leave_game_guarded", { input_game_id: seat.data.game_id, input_player_id: playerId });
+  if (left.error) throw left.error;
+  const { data, error } = await admin.from("players").select("left_at").eq("id", playerId).single();
   if (error) throw error;
   assert(data?.left_at, "the player leaves the active game");
   return data.left_at as string;
 }
 
 async function approveOpeningBuyIn(host: SupabaseClient, gameId: string, playerId: string) {
-  const { data, error } = await host.from("buy_ins")
+  const { data, error } = await admin.from("buy_ins")
     .update({ verified: true })
     .eq("game_id", gameId)
     .eq("player_id", playerId)
@@ -258,7 +259,7 @@ async function run() {
   const closedPlayer = await join(closedPlayerClient, closedGame.code, "Closed player");
   await approveOpeningBuyIn(otherHost, closedGame.game_id, closedPlayer.playerId);
   await markLeft(closedPlayerClient, closedPlayer.playerId);
-  const close = await otherHost.from("games").update({ status: "settling" }).eq("id", closedGame.game_id);
+  const close = await startSettlement(otherHost, closedGame.game_id);
   assert(!close.error, "host closes the table");
   await expectPatchRejected(() => patchReturn(otherHost, closedPlayer.playerId), "host PATCH after the active phase closes");
   await expectError(() => restore(otherHost, closedGame.game_id, closedPlayer.playerId), "return after active phase closes");

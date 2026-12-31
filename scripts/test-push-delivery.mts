@@ -159,7 +159,7 @@ try {
   assert.equal(check(await admin.rpc("enqueue_push_dispatch", request)), null, "completed events keep deduplicating");
 
   // The lifecycle audience includes participants who have already left.
-  check(await host.client.from("buy_ins").update({ verified: true }).eq("game_id", game.game_id));
+  check(await admin.from("buy_ins").update({ verified: true }).eq("game_id", game.game_id));
   check(await host.client.rpc("start_settlement_guarded", { input_game_id: game.game_id }));
   const lifecycleInput = {
     ...request, input_event: "game_settling", input_subject_player_id: null,

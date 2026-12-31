@@ -88,6 +88,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       }).filter((row) => !removed.has(row.addressee_id)));
     }
     if (path === "profiles_public") return reply([]);
+    if (path === "rpc/search_profiles") return reply([]);
     if (openGame && path === "games" && url.searchParams.has("host_user_id")) return reply([openGame]);
     if (openGame && path === "rpc/get_game_by_code") return reply([openGame]);
     return reply([]);
