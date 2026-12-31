@@ -84,7 +84,7 @@ test("requires visitors to join before viewing an active game", async ({ browser
     await expect(players(guest)).toHaveCount(0);
 
     await guest.getByRole("link", { name: "Cancel", exact: true }).click();
-    await expect(guest.getByRole("link", { name: "Host a game", exact: true })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Host a game", exact: true }).first()).toBeVisible();
     // Wait for WebKit to finish the client-side navigation before starting another.
     await guest.waitForLoadState("networkidle");
     await guest.goto("/join");
