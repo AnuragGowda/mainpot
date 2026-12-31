@@ -56,15 +56,15 @@ function CheckRow({ payment, label, checked, disabled, saving, note, onToggle, c
     <li className="border-t border-(--ante-border)">
       <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
         <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
-          className="flex min-h-[62px] w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
+          className="flex min-h-[62px] w-full flex-wrap items-center gap-x-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
-          <span className="min-w-0 flex-1 text-lg wrap-anywhere">
+          <span className="min-w-0 flex-1 basis-24 text-lg wrap-anywhere">
             <bdi>{label}</bdi>
             {note ? <span className="block text-sm text-gray-600">{note}</span> : null}
           </span>
-          <span className="text-lg font-semibold tabular-nums">{formatMoney(payment.transfer.amount)}</span>
+          <span className="ml-auto text-lg font-semibold tabular-nums">{formatMoney(payment.transfer.amount)}</span>
         </button>
       </SwipeRow>
       {children}
@@ -335,8 +335,9 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : showEnd ? (
           <>
             {fixCount}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-min flex-1">
+            {/* He stands on the line under the result. */}
+            <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-(--ante-border)">
+              <div className="min-w-min flex-1 pb-3">
                 <p className="text-gray-600">{game.name}</p>
                 <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.75rem,11.25vw)] leading-tight whitespace-nowrap tabular-nums">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
@@ -366,7 +367,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
                 {next ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
               </div>
-              <AcePeek spot="right" pose={mineDone ? "glad" : "neutral"} className="-mr-5 max-[359px]:hidden" />
+              <AcePeek spot="right" pose={mineDone ? "glad" : "neutral"} className="-mr-5" />
             </div>
             <ul aria-label="Your payments" className="mt-3">
               {mine.map((payment) => {

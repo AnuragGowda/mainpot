@@ -120,7 +120,7 @@
   position: absolute;
   overflow: hidden;
   box-sizing: border-box;
-  left: calc(50% - 118px);
+  left: calc(50% - 108px);
   top: 106px;
   width: 78px;
   height: 70px;
@@ -136,8 +136,10 @@
 }
 @container (max-width: 345px) {
   .hp .st .pk {
-    left: calc(50% - 92px);
-    width: 60px;
+    left: calc(50% - 76px);
+    top: 120px;
+    width: 56px;
+    height: 56px;
   }
 }
 /* The facts share the example card's edges. */
@@ -618,6 +620,28 @@
     grid-column: 2;
     grid-row: 1 / 3;
     margin: 0;
+  }
+  /* Roomy rows, so the result fills the card the scenes before it use. */
+  .hp .end {
+    grid-template-rows: auto 1fr;
+  }
+  .hp .how {
+    margin-bottom: 12px;
+  }
+  .hp .how button {
+    min-height: 52px;
+  }
+  .hp .pays {
+    height: 216px;
+  }
+  .hp .pays div {
+    height: 72px;
+  }
+  .hp .try p {
+    margin-bottom: 12px;
+  }
+  .hp .tr {
+    height: 80px;
   }
   .hp-why {
     display: flex;

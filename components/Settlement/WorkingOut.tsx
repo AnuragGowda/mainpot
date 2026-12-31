@@ -23,8 +23,10 @@ export default function WorkingOut({ ready, onDone }: { ready: boolean; onDone: 
   return (
     <main id="main-content" className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md">
       <button type="button" autoFocus onClick={() => setSkipped(true)} aria-label="Skip the wait"
-        className="flex w-full flex-col items-center justify-center gap-[18px] pb-[60px]">
-        <Ace pose={ready && step ? "glad" : "think"} className="h-[150px] w-[131px]" />
+        className="flex w-full flex-col items-center justify-center gap-[18px] px-5 pb-[60px]">
+        <span className="flex w-full justify-center border-b border-(--ante-border)">
+          <Ace pose={ready && step ? "glad" : "think"} className="h-[150px] w-[131px]" />
+        </span>
         <span role="status" className="text-[1.1875rem] font-semibold">Working out who pays who</span>
       </button>
     </main>

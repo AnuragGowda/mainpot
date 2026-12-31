@@ -25,7 +25,9 @@
       .i { position: relative; display: inline-block; }
       .i svg { position: absolute; bottom: .7em; left: 50%; width: .36em; height: .374em; transform: translateX(-50%); color: #5a2a6b; }
       .mark > svg { flex: none; width: .575em; height: .575em; margin: 0 .035em; transform: translateY(.022em); color: #5a2a6b; }
-      .ace { position: absolute; top: -24px; left: 50%; width: 72px; margin-left: -36px; transform: rotate(180deg); }
+      .ace { position: absolute; top: -24px; left: 50%; width: 64px; margin-left: -32px; transform: rotate(180deg); }
+      @media (prefers-reduced-motion: no-preference) { .ace { animation: bounce 2.4s ease-in-out infinite; } }
+      @keyframes bounce { 0%, 9%, 31%, 100% { translate: 0; } 21% { translate: 0 4px; } }
       @media (max-height: 599px) { .ace { display: none; } }
       h1 { margin: 0; font-size: 1.75rem; letter-spacing: -.04em; }
       p { margin: .75rem auto 0; max-width: 23rem; color: #5f6368; line-height: 1.6; }

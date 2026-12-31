@@ -20,10 +20,24 @@ test("the card waits for the rest of the hero, and the buttons work from the sta
   await expect(page).toHaveURL(/\/create/);
 });
 
+/** The idle bounce's running state: "none" when he has no bounce at all. */
+const bounce = (page: Page) => page.locator(".hp-ace .ace-bounce").evaluate((group) => {
+  const style = getComputedStyle(group);
+  return style.animationName === "none" ? "none" : style.animationPlayState;
+});
+
+test("he bounces while idle and holds still off screen", async ({ page }) => {
+  await page.goto("/");
+  await expect.poll(() => bounce(page), { timeout: 15_000 }).toBe("running");
+  await page.locator("footer").scrollIntoViewIfNeeded();
+  await expect.poll(() => bounce(page)).toBe("paused");
+});
+
 test("with reduced motion everything shows at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.locator(".hp-ace svg path").first()).toBeAttached();
   expect(await hidden(page)).toBeLessThan(0);
   expect(await page.locator(".hp-hero").evaluate((hero) => hero.getAnimations({ subtree: true }).length)).toBe(0);
+  expect(await bounce(page)).toBe("none");
 });
