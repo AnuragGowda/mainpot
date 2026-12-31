@@ -10,8 +10,6 @@ interface Leg {
   lift?: number;
   /** Turn of the foot in degrees, clockwise. */
   turn?: number;
-  /** Which way the toes point. A leg's own side unless said. */
-  toes?: "left" | "right";
 }
 
 interface Body {
@@ -46,9 +44,9 @@ function frame({ tilt = 0, bend = 0, move = [0, 0], left, right }: Body): Frame 
     return [188 + dx * cos - dy * sin + move[0], 290 + dx * sin + dy * cos + move[1]];
   };
   const body = standing.map(card);
-  const leg = ({ x: across, lift = 0, turn = 0, toes }: Leg, side: "left" | "right") => {
+  const leg = ({ x: across, lift = 0, turn = 0 }: Leg, side: "left" | "right") => {
     const s = Math.sin((turn * Math.PI) / 180), c = Math.cos((turn * Math.PI) / 180);
-    const turned = feet[toes ?? side].map(([x, y]): Point => [x * c - y * s, x * s + y * c]);
+    const turned = feet[side].map(([x, y]): Point => [x * c - y * s, x * s + y * c]);
     // Placed by its lowest point, so no turn can put a foot through the floor.
     const down = FLOOR - lift - Math.max(...turned.map(([, y]) => y));
     return turned.map(([x, y]): Point => [across + x, down + y]);
@@ -76,18 +74,8 @@ const lean: Body = {
   right: { x: 242 },
 };
 
-/** Mid-step, going right: the back heel raised, the front toe up. */
-const stroll: Body = {
-  tilt: 5, bend: -6, move: [0, -4],
-  left: { x: 150, turn: 14, toes: "right" },
-  right: { x: 260, turn: -10 },
-};
-
 export const POSES = {
   lean: pose(lean,
     [{ tilt: -3, bend: -6 }],
     [{ right: { ...lean.right, lift: 14, turn: -6 } }, { right: lean.right }]),
-  stroll: pose(stroll,
-    [{ tilt: 1, bend: 0 }],
-    [{ right: { ...stroll.right, turn: -22 } }]),
 } satisfies Record<string, Pose>;

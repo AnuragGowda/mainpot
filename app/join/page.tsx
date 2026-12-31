@@ -103,7 +103,7 @@ export default function JoinGamePage() {
           </Button>
         </form>
       </main>
-      <AceScene pose="stroll" />
+      <AceScene pose="neutral" />
     </div>
   );
 }

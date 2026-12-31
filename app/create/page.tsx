@@ -251,7 +251,7 @@ export default function CreateGamePage() {
           </Button>
         </div>
       </main>
-      <AceScene pose="stroll" />
+      <AceScene pose="neutral" />
     </div>
   );
 }
