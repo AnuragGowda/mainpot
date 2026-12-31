@@ -436,7 +436,9 @@ test("recovers a disconnected guest after the host starts settlement", async ({ 
     const notice = await jordan.getByRole("status").filter({ hasText: /You’re offline|Live updates paused/ }).boundingBox();
     expect(action).not.toBeNull();
     expect(notice).not.toBeNull();
-    expect(notice!.y + notice!.height, "Recovery information must not cover the bottom button").toBeLessThanOrEqual(action!.y);
+    // Above the button, except on a wide window, where it goes under it so the button stays put.
+    const [upper, lower] = jordan.viewportSize()!.width >= 1024 ? [action!, notice!] : [notice!, action!];
+    expect(upper.y + upper.height, "Recovery information must not cover the bottom button").toBeLessThanOrEqual(lower.y);
     await jordan.screenshot({ path: testInfo.outputPath("offline-room.png") });
     await host.getByRole("button", { name: "End game" }).click();
     await host.getByRole("button", { name: "Count chips" }).click();
@@ -637,17 +639,20 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
 
     const mismatch = host.getByRole("region", { name: "The count does not add up" });
     await expect(mismatch).toContainText("$10 missing");
-    await expect(host.getByRole("button", { name: "See who pays" })).toBeDisabled();
+    // The card stands in place of the button until the count matches.
+    await expect(host.getByRole("button", { name: "See who pays" })).toHaveCount(0);
 
     await host.getByRole("spinbutton", { name: "Cash-out amount for Casey" }).fill("30");
     await host.getByRole("spinbutton", { name: "Cash-out amount for Casey" }).blur();
     await expect(host.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
+    await expect(mismatch).toHaveCount(0);
     await expect(host.getByRole("button", { name: "See who pays" })).toBeEnabled();
 
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).fill("20");
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).blur();
     await expect(host.getByRole("spinbutton", { name: "Cash-out amount for Jordan" })).toHaveValue("20");
     await expect(mismatch).toContainText("$10 too much");
+    await expect(host.getByRole("button", { name: "See who pays" })).toHaveCount(0);
 
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).fill("10");
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).blur();
