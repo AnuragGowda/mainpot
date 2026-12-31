@@ -138,6 +138,11 @@ async function run() {
     const expiredUnboundClaim = await recoveredAccount.client.rpc("claim_anonymous_account_transfer", { input_token: expiredUnboundResult.data });
     assert(expiredUnboundClaim.error, "an unbound transfer cannot be claimed after ten minutes");
 
+    const alerts = await guest.client.from("push_subscriptions").insert({
+      user_id: guest.id, endpoint: `https://push.example.test/${randomUUID()}`, p256dh: "p".repeat(16), auth: "a".repeat(16),
+    });
+    if (alerts.error) throw alerts.error;
+
     const tokenResult = await guest.client.rpc("issue_anonymous_account_transfer", { input_destination_email: null });
     assert(!tokenResult.error && typeof tokenResult.data === "string" && /^[0-9a-f]{64}$/.test(tokenResult.data), "anonymous identity issues an opaque transfer token");
     transferToken = tokenResult.data;
@@ -185,6 +190,9 @@ async function run() {
     assert(game.data?.host_user_id === recoveredAccount.id && game.data.host_is_anonymous === false && game.data.expires_at === null, "hosted games become permanent and clear guest expiry");
     assert(player.data?.user_id === recoveredAccount.id, "guest player ownership transfers atomically");
     assert(result.data?.player_id === created.player_id && Number(result.data.net_result) === 5, "ended guest games gain one correct permanent participation result");
+
+    const moved = await recoveredAccount.client.from("push_subscriptions").select("user_id");
+    assert(moved.data?.length === 1 && moved.data[0].user_id === recoveredAccount.id, "the guest's alert registration follows the account");
 
     // The claim grants no room access, so the account's money in comes from its own totals.
     const [rows, stored, mine, others] = await Promise.all([

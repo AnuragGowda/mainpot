@@ -1,6 +1,7 @@
 "use client";
 
 import type { User } from "@supabase/supabase-js";
+import { stopPushAlerts } from "./push-client";
 import { withTimeout } from "./request-timeout";
 import { getBrowserSupabase } from "./supabase-browser";
 
@@ -90,6 +91,8 @@ export async function signOutUser(): Promise<string> {
   if (!supabase) {
     return "signed-out";
   }
+  // Alerts are a courtesy: failing to stop them must not keep someone signed in.
+  await withTimeout(stopPushAlerts(), "Alerts did not stop.", 3_000).catch(() => undefined);
   // The SDK drops the stored session before telling the server, so without
   // signal the request can fail or stall after this device is signed out.
   const { error } = await withTimeout(supabase.auth.signOut({ scope: "local" }), "Sign-out timed out.", 5_000)

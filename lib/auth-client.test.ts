@@ -47,6 +47,14 @@ describe("sign-out", () => {
     await vi.advanceTimersByTimeAsync(5_000);
     await expect(outcome).resolves.toBe("signed-out");
   });
+  it("stops this device's alerts, without needing signal", async () => {
+    const unsubscribe = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal("navigator", { serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => ({ unsubscribe }) } }) } });
+    auth.signOut.mockResolvedValue({ error: null });
+    await signOutUser();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
   it("does not claim a sign-out while the session remains", async () => {
     auth.getSession.mockResolvedValue(session);
     auth.signOut.mockResolvedValue({ error: new Error("offline") });
