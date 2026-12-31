@@ -108,7 +108,18 @@ test("sends the old self-host page home and offers the source from Terms", async
   const footer = page.getByRole("contentinfo");
   await expect(footer.getByRole("link")).toHaveText(["Feedback", "Privacy", "Terms"]);
   await expect(footer).toContainText(`© ${new Date().getFullYear()} Mainpot`);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const offCentre = await footer.getByText(/^© /).evaluate((line) => {
+      const text = document.createRange();
+      text.selectNodeContents(line);
+      const box = text.getBoundingClientRect();
+      return Math.abs(box.left + box.right - document.documentElement.clientWidth) / 2;
+    });
+    expect(offCentre).toBeLessThan(1);
+  }
   await footer.getByRole("link", { name: "Terms" }).click();
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Source code" })).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot");
 });
 

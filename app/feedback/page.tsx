@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PublicHeading from "@/components/PublicHeading";
 import styles from "@/components/public-paper.module.css";
-import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
 import { BUG_REPORT_URL, FEATURE_REQUEST_URL, SUPPORT_EMAIL } from "@/lib/product";
 
@@ -49,7 +48,6 @@ export default function FeedbackPage() {
           </section>
         </div>
       </main>
-      <SiteFooter page="feedback" />
     </div>
   );
 }

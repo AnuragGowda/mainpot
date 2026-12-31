@@ -17,30 +17,6 @@
   flex: 1 0 auto;
 }
 
-/* The footer's frame: the same edges as the header above it. */
-.frame {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: 1.25rem;
-  width: min(100% - 32px, 1104px);
-  margin-inline: auto;
-}
-
-@media (min-width: 640px) {
-  .frame { width: min(100% - 48px, 1104px); }
-}
-
-/* The homepage keeps its own sides, and a narrow column once signed in. */
-.homeFrame.homeFrame { width: min(100% - 40px, 1080px); }
-
-@media (min-width: 900px) {
-  .homeFrame.homeFrame { width: min(100% - 80px, 1080px); }
-}
-
-.page:has([data-account-home]) .homeFrame.homeFrame { width: min(100% - 40px, 408px); }
-
 .title {
   font-family: var(--font-sans);
   font-weight: 750;
@@ -116,7 +92,8 @@
 
 .footer {
   border-top: 1px solid var(--rule);
-  padding-block: 1rem 1.5rem;
+  padding: 1rem 1.25rem 1.5rem;
+  text-align: center;
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -132,6 +109,8 @@
   column-gap: 1.25rem;
   row-gap: 0;
 }
+
+.footer .links { justify-content: center; }
 
 .article {
   width: min(100% - 32px, 42rem);

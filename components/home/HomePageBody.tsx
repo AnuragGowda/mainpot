@@ -77,7 +77,7 @@ export default function HomePageBody({ account = false }: { account?: boolean })
           </div>
         </HomeSwitch>
       </main>
-      <SiteFooter page="home" />
+      <SiteFooter />
     </div>
   );
 }

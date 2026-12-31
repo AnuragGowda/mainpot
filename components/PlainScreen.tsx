@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import AcePeek from "./AcePeek";
 import PublicHeading from "./PublicHeading";
-import SiteFooter from "./SiteFooter";
 import SiteNav from "./SiteNav";
 import styles from "./public-paper.module.css";
 
@@ -21,7 +20,6 @@ export default function PlainScreen({ title, ace = false, actions, children }: {
         <PublicHeading title={title}>{children}</PublicHeading>
         <div className={styles.actions}>{actions}</div>
       </main>
-      <SiteFooter />
     </div>
   );
 }

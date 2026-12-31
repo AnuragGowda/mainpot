@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import PublicHeading from "./PublicHeading";
 import styles from "./public-paper.module.css";
-import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
 
 interface LegalPageProps {
@@ -22,7 +21,6 @@ export default function LegalPage({ title, intro, effective = "August 30, 2026",
           {children}
         </article>
       </main>
-      <SiteFooter />
     </div>
   );
 }
