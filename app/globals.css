@@ -270,6 +270,16 @@ body {
 .ace-spot.ace-lean .ace {
   rotate: 11deg;
 }
+/* A short window (landscape, or large text) scrolls the whole screen: fixed bars would leave slivers.
+   In em, so text size counts. A host with requests waiting keeps them docked. */
+@media (max-height: 30em) {
+  :has(> [data-room-scroll]):not(:has([aria-label="Requests"])) {
+    overflow-y: auto;
+    & > * { flex-shrink: 0; max-height: none; }
+    & > [data-room-scroll] { flex-basis: auto; overflow: visible; }
+  }
+}
+
 /* Too short a screen has no room to spare for him. */
 @media (max-height: 599px) {
   .ace-spot {

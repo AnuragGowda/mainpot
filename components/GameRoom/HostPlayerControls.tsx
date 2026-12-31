@@ -75,7 +75,7 @@ export function AddPlayerSheet({ snapshot, onSaved, onClose }: { snapshot: GameS
     busy={busy} error={error} submitLabel="Add player" onSubmit={submit} onClose={onClose}>
     <Input label="Player name" data-autofocus value={name} onChange={(event) => setName(event.target.value)} maxLength={PLAYER_NAME_MAX_LENGTH} autoComplete="off" disabled={busy} />
     <RoomAmountInput label="Opening buy-in" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} disabled={busy} />
-    <p className="text-xs leading-5 text-gray-500">Recorded as host-confirmed. Enter 0 if they haven’t bought in yet.</p>
+    <p className="text-sm text-gray-600">Recorded as host-confirmed. Enter 0 if they haven’t bought in yet.</p>
   </FormSheet>;
 }
 

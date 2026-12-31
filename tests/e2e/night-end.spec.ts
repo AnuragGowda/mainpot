@@ -116,6 +116,15 @@ test("the host ticks and unticks anyone’s payment, then ticks all", async ({ p
   await expect(page.getByText("All 2 payments done")).toBeVisible();
 });
 
+test("each name in the host’s payment list keeps its own direction", async ({ page }) => {
+  const arabic = "عبد الرحمن";
+  await openNight(page, { chips: { Maya: 40, Sam: 30, [arabic]: 0, Riley: 10 } });
+  await page.getByRole("button", { name: /Edit$/ }).click();
+  // Left to one run of text, a right-to-left first name pulls "to" beside the wrong player.
+  await expect(everyone(page).getByRole("checkbox", { name: new RegExp(`^${arabic} to `) }).locator("bdi bdi"))
+    .toHaveText([arabic, "Maya"]);
+});
+
 test("a payment that could not be saved is not announced as paid", async ({ page }) => {
   await openNight(page);
   await page.getByRole("button", { name: /Edit$/ }).click();

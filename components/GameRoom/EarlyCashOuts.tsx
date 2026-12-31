@@ -107,19 +107,18 @@ export default function EarlyCashOuts({
             : earlyCashOut.verified_buy_in_amount;
 
           return (
-            <Card key={earlyCashOut.id} role="article" aria-labelledby={`${headingId}-${earlyCashOut.id}`} padding="none" className={`wrap-anywhere p-[clamp(16px,4vw,24px)] ${earlyCashOut.status === "requested" ? "border-amber-200 bg-amber-50/40 shadow-none" : ""}`}>
+            <Card key={earlyCashOut.id} role="article" aria-labelledby={`${headingId}-${earlyCashOut.id}`} padding="none" className="wrap-anywhere p-[clamp(16px,4vw,24px)]">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 id={`${headingId}-${earlyCashOut.id}`} className="min-w-0 text-base font-semibold text-gray-950"><bdi>{player.name}</bdi></h3>
-                    {ownRequest ? <Badge variant="green">You</Badge> : null}
+                    {ownRequest ? <Badge variant="gray">You</Badge> : null}
                     {earlyCashOut.status === "locked" ? <Badge variant="gray">Cashed out</Badge> : null}
                   </div>
                   <p className="mt-1 text-sm text-gray-600">
                     {buyInsDisplay != null ? (
                       <>
-                        Buy-ins <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(buyInsDisplay)}</strong>
-                        <span aria-hidden="true"> · </span>
+                        Buy-ins <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(buyInsDisplay)}</strong>.{" "}
                       </>
                     ) : null}
                     Final chips <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(earlyCashOut.cash_out_amount)}</strong>
@@ -135,7 +134,7 @@ export default function EarlyCashOuts({
               </div>
 
               {earlyCashOut.status === "requested" ? (
-                <div className="mt-4 border-t border-amber-200 pt-4">
+                <div className="mt-4 border-t border-(--ante-border) pt-4">
                   {isHost && reviewedHost && !review.pendingCount ? (
                     <p className="font-semibold text-gray-950">
                       <PaymentDirection host={reviewedHost.name} player={player.name} net={review.net} />
@@ -167,8 +166,7 @@ export default function EarlyCashOuts({
                           <div className="space-y-2">
                             <p className="text-gray-700">This finalizes the result and marks <bdi>{confirmedPayment.player}</bdi> as cashed out.</p>
                             <p className="text-sm text-gray-600">
-                              Buy-ins <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(confirmedPayment.review.buyInAmount)}</strong>
-                              <span aria-hidden="true"> · </span>
+                              Buy-ins <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(confirmedPayment.review.buyInAmount)}</strong>.{" "}
                               Final chips <strong className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatCurrency(confirmedPayment.request.cash_out_amount)}</strong>
                             </p>
                             {confirmedPayment.review.fundingAdjustment !== 0 ? (

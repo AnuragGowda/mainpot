@@ -7,10 +7,12 @@ const FOCUSABLE = "button:not([disabled]), a[href], input:not([disabled]), selec
 const DRAG_TO_CLOSE = 90;
 
 /** A modal bottom sheet. Closes on Close, Escape, a tap outside or a downward drag, then returns focus. */
-export default function Sheet({ title, onClose, busy = false, children }: {
+export default function Sheet({ title, onClose, busy = false, describedBy, children }: {
   title: string;
   onClose: () => void;
   busy?: boolean;
+  /** Makes it a question that must be answered: the id of the text that explains it. */
+  describedBy?: string;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,7 +53,9 @@ export default function Sheet({ title, onClose, busy = false, children }: {
   return createPortal(
     <dialog
       ref={dialog}
+      role={describedBy ? "alertdialog" : undefined}
       aria-labelledby={titleId}
+      aria-describedby={describedBy}
       onCancel={(event) => { event.preventDefault(); close(); }}
       onMouseDown={(event) => {
         if (event.target !== event.currentTarget) return;

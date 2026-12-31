@@ -34,13 +34,6 @@
 }
 
 @media (max-width: 359px) {
-  .exactAllocationRow {
-    border: 0;
-    border-block-start: 1px solid var(--ante-border);
-    border-radius: 0;
-    padding-inline: 0;
-  }
-
   .exactAllocationField {
     flex: 1 1 100%;
   }

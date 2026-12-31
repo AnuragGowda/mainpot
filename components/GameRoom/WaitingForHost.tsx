@@ -39,7 +39,7 @@ export default function WaitingForHost({ hostName, amount, pending, onCancel, on
     <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col items-center justify-center px-5 pb-10 text-center wrap-anywhere focus:outline-none">
       {waiting ? <Ace pose="wait" className="mb-5 h-[150px] w-[131px] shrink-0" /> : null}
       <div role="status">
-        <h1 id="active-table-heading" ref={heading} tabIndex={-1} className="app-display-title text-[1.6875rem]">
+        <h1 id="active-table-heading" ref={heading} tabIndex={-1} className="app-display-title text-[1.6875rem] focus:outline-none">
           {waiting ? <>Waiting for <bdi>{hostName}</bdi></> : <><bdi>{hostName}</bdi> said no</>}
         </h1>
         <p className="mt-1 text-gray-600">{waiting ? "They got your request on their phone." : "Nothing was added for you."}</p>

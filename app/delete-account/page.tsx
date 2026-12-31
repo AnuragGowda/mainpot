@@ -16,7 +16,6 @@ export default function DeleteAccountPage() {
 
   return (
     <LegalPage
-      eyebrow="Mainpot"
       title="Delete your account or data"
       intro="How to have your Mainpot account or information deleted. You do not need to sign in to read this or to email us."
       effective="December 30, 2026"

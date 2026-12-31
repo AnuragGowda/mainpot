@@ -8,6 +8,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
+import PublicHeading from "@/components/PublicHeading";
+import publicStyles from "@/components/public-paper.module.css";
+import SiteFooter from "@/components/SiteFooter";
+import SiteNav from "@/components/SiteNav";
 import AcePeek from "@/components/AcePeek";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import { useToast } from "@/components/ui/Toast";
@@ -80,23 +84,19 @@ function LoadingScreen() {
 
 function NotFoundScreen() {
   return (
-    <main tabIndex={-1} id="main-content" className="relative flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
-      <AcePeek spot="top" className="absolute top-0" />
-      <Card padding="lg" className="w-full max-w-md text-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
-          Game not found
-        </h1>
-        <p className="mt-1.5 text-sm text-gray-500">
-          Check the code or ask the host for the current link. This room may have expired.
-        </p>
-        <Link
-          href="/join"
-          className="mt-6 inline-flex h-11 items-center justify-center rounded-lg bg-gray-950 px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
-        >
-          Find a game
-        </Link>
-      </Card>
-    </main>
+    <div className={publicStyles.page}>
+      <SiteNav />
+      <div className="flex justify-center"><AcePeek spot="top" /></div>
+      <main id="main-content" tabIndex={-1} className={publicStyles.article}>
+        <PublicHeading title="Game not found">
+          <p>Check the code or ask the host for the current link. This room may have expired.</p>
+        </PublicHeading>
+        <div className={publicStyles.actions}>
+          <Link href="/join" className={publicStyles.primary}>Find a game</Link>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }
 
@@ -924,7 +924,7 @@ function GameRoom({ code }: { code: string }) {
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
           <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-[20px] pt-4 pb-2">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <h1 id="active-table-heading" tabIndex={-1} className="app-display-title min-w-0 wrap-anywhere text-[1.75rem]">{game.name}</h1>
+              <h1 id="active-table-heading" tabIndex={-1} className="app-display-title min-w-0 flex-1 basis-32 wrap-anywhere text-[1.75rem]">{game.name}</h1>
               {isHost ? (
                 <Button variant="secondary" aria-haspopup="dialog" onClick={() => setSheet("invite")}>
                   {localMode ? "On this device" : "Invite"}
@@ -968,7 +968,7 @@ function GameRoom({ code }: { code: string }) {
               <>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5">
                   <span>You’re in for</span>
-                  <strong className="text-[2.125rem] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>
+                  <strong className="text-[min(2.125rem,11vw)] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>
                 </div>
                 <h2 className="mt-5 mb-2 font-semibold">At the table</h2>
               </>
