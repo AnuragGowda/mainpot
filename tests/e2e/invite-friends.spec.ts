@@ -61,6 +61,7 @@ test("never scrolls the sheet: only the open list does, and the QR code makes ro
     await expect(code).toHaveCount(0);
     expect(await sheet.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
     expect(await sheet.getByRole("list").evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
+    await expect(sheet.locator("[data-scroll-list]")).toHaveCSS("mask-image", /gradient/);
     await expect(sheet.getByRole("searchbox")).toBeInViewport({ ratio: 1 });
     await expect(sheet.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
     await sheet.getByRole("button", { name: panel }).click();

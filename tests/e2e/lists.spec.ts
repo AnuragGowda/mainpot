@@ -7,6 +7,7 @@ const button = (page: Page, name: RegExp | string) => page.getByRole("button", {
 
 /** Each screen that holds a list: how to reach it, its list, and the button at its foot. */
 const screens: { name: string; from: Screen; list: string; foot: RegExp; go?: (page: Page) => Promise<unknown>; least?: number }[] = [
+  { name: "live table", from: "live", list: "Players", foot: /^End game/ },
   { name: "count chips", from: "count", list: "Cash-outs", foot: /^See who pays/ },
   { name: "count chips that don't add up", from: "mismatch", list: "Cash-outs", foot: /^Split the/ },
   { name: "who covers it", from: "mismatch", list: "Who?", foot: /^Check who pays/, go: async (page) => {
@@ -60,6 +61,15 @@ for (const size of [12, 25]) {
     });
   }
 }
+
+test("a long game log sheet scrolls its entries and fades", async ({ page }) => {
+  await openTable(page, "live", 12);
+  await button(page, /Edit log/).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("[data-scroll-list]")).toHaveCSS("mask-image", /gradient/);
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+});
 
 test("a short table has no fade", async ({ page }) => {
   await openTable(page, "count", 3);

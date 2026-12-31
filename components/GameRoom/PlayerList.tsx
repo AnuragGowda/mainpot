@@ -36,7 +36,7 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
         const left = leftEarly(player);
         if (left) {
           return (
-            <li key={player.id} className="flex min-h-[62px] flex-wrap items-center gap-x-3 border-t border-(--ante-border) py-1.5 wrap-anywhere lg:min-h-[68px]">
+            <li key={player.id} className="flex min-h-(--ante-row) flex-wrap items-center gap-x-3 border-t border-(--ante-border) py-1.5 wrap-anywhere">
               <p className="min-w-0 flex-[1_1_8rem] text-gray-600">
                 <bdi className="text-lg font-semibold text-gray-950">{player.name}</bdi>, left with {formatMoney(left.cash_out_amount)}
               </p>
@@ -63,7 +63,7 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
         const amount = <span className="ms-auto text-lg font-semibold tabular-nums lg:text-xl">{formatMoney(playerVerifiedInvested(snapshot, player.id))}</span>;
         if (!isHost) {
           return (
-            <li key={player.id} className="flex min-h-[50px] flex-wrap lg:min-h-[68px] items-center gap-3 border-t border-(--ante-border) py-1.5 wrap-anywhere">
+            <li key={player.id} className="flex min-h-(--ante-row) flex-wrap items-center gap-3 border-t border-(--ante-border) py-1.5 wrap-anywhere">
               <div className="min-w-0 flex-[1_1_5rem]">{name}</div>
               {amount}
             </li>
@@ -72,7 +72,7 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
         return (
           <li key={player.id} className="border-t border-(--ante-border)">
             <SwipeRow direction="left" label="Cash out" disabled={!canCashOut(snapshot, player)} onSwipe={() => onCashOut(player)}>
-              <div className="flex min-h-[62px] flex-wrap items-center gap-3 py-1.5 lg:min-h-[68px] wrap-anywhere">
+              <div className="flex min-h-(--ante-row) flex-wrap items-center gap-3 py-1.5 wrap-anywhere">
                 <button type="button" aria-haspopup="dialog" onClick={() => onManage(player)}
                   className="flex min-h-11 min-w-0 flex-[1_1_8rem] flex-wrap items-center gap-x-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
                   <span className="min-w-0 flex-[1_1_5rem]">{name}</span>
