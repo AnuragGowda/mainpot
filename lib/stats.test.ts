@@ -27,11 +27,16 @@ describe("computeUserStats", () => {
   });
 
   it("dates the best and worst nights, and keeps each night's own result", () => {
-    const on = (day: number, net: number) => ({ ...game(net), startedAt: `2026-03-0${day}T19:00:00Z` });
+    const on = (day: number, net: number) => ({ ...game(net), startedAt: `2026-03-0${day}T19:00:00Z`, endedAt: null });
     const stats = computeUserStats([on(3, -30), on(1, 40), on(2, 5)]);
     expect(stats.bestNight).toEqual({ net: 40, at: "2026-03-01T19:00:00Z" });
     expect(stats.worstNight).toEqual({ net: -30, at: "2026-03-03T19:00:00Z" });
     expect(stats.running.map((point) => point.net)).toEqual([40, 5, -30]);
+  });
+
+  it("dates a night by when it ended, as Past games does", () => {
+    const late: PlayedGame = { net: -5, moneyIn: 20, startedAt: "2026-03-06T19:00:00Z", endedAt: "2026-03-07T06:00:00Z" };
+    expect(computeUserStats([late]).worstNight).toEqual({ net: -5, at: "2026-03-07T06:00:00Z" });
   });
 
   it("counts a game with nothing put in", () => {
@@ -43,7 +48,7 @@ describe("computeUserStats", () => {
   });
 
   it("runs the total game by game in date order", () => {
-    const on = (day: number, net: number) => ({ ...game(net), startedAt: `2026-03-0${day}T19:00:00Z` });
+    const on = (day: number, net: number) => ({ ...game(net), startedAt: `2026-03-0${day}T19:00:00Z`, endedAt: null });
     expect(computeUserStats([on(3, -30), on(1, -10), on(2, 5.5)]).running.map((point) => point.total)).toEqual([-10, -4.5, -34.5]);
   });
 
