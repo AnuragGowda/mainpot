@@ -666,7 +666,7 @@ test("has no footer on a signed-in phone, and keeps Feedback in Settings", async
   await page.setViewportSize({ width: 390, height: 664 });
   await signInWithFixture(context, baseURL!, { games: 2 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Host a game" })).toBeVisible();
   await expect(page.getByRole("contentinfo")).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByRole("contentinfo")).toBeVisible();
