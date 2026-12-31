@@ -11,11 +11,11 @@ const STEP = 10;
 function Row({ game }: { game: GameHistory }) {
   return (
     <li>
-      <Link href={`/game/${game.gameCode}`} className="flex min-h-[62px] w-full items-center justify-between gap-3 border-t border-(--ante-border) py-2 wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)">
+      <Link href={`/game/${game.gameCode}`} className="flex min-h-[62px] lg:min-h-[68px] w-full items-center justify-between gap-3 border-t border-(--ante-border) py-2 wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)">
         <span className="min-w-0">
           {/* One line in the box, so every row is as tall and the last shows by half. */}
           <strong className="block text-lg font-semibold [@media(min-height:30em)]:truncate">{game.gameName}</strong>
-          <span className="block text-sm text-gray-600">
+          <span className="block text-sm text-gray-600 lg:text-base">
             {game.date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(game.date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}, {game.playerCount} {game.playerCount === 1 ? "player" : "players"}
           </span>
         </span>

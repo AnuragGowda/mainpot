@@ -126,7 +126,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
           className="flex min-h-[62px] w-full items-center justify-between gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
           <span className="min-w-0 flex-1">
             <strong className="block text-lg leading-tight font-semibold">{game.name}</strong>
-            <span className="block text-sm text-gray-600">
+            <span className="block text-sm text-gray-600 lg:text-base">
               {openDetail(game)}
               {twins(game.name) ? `, started ${new Date(game.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
             </span>
@@ -156,7 +156,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
         </div>
         <div className="min-w-0">
           {openList ? <div className="hidden lg:mb-8 lg:block">{openList}</div> : null}
-          {finished.length ? <GameBox title="Last games" games={finished} height="[@media(min-height:30em)]:max-h-[14.25rem] lg:[@media(min-height:30em)]:max-h-[22.25rem]" className="mt-5 lg:mt-0" /> : null}
+          {finished.length ? <GameBox title="Last games" games={finished} height="[@media(min-height:30em)]:max-h-[14.25rem] lg:[@media(min-height:30em)]:max-h-[25rem]" className="mt-5 lg:mt-0" /> : null}
         </div>
       </div>
     </div>
