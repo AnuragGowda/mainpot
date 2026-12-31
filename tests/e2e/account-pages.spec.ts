@@ -445,3 +445,23 @@ test("puts the past games beside the total on a wide window, lined up with the h
   expect((await page.getByRole("region", { name: "Friends" }).boundingBox())!.x).toBeCloseTo(card.x, 0);
   await fitsWidth(page);
 });
+
+test("centres a sheet on a wide window, without a handle, and keeps it at the bottom of a phone", async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signInWithFixture(context, baseURL!);
+  await page.goto("/dashboard/settings");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const sheet = page.getByRole("dialog", { name: "Delete account" });
+  const box = (await sheet.boundingBox())!;
+  expect(box.y + box.height / 2).toBeCloseTo(400, 0);
+  await expect(sheet.locator(".rounded-full")).toBeHidden();
+  // A tap below it closes it, as one above does.
+  await page.mouse.click(640, box.y + box.height + 40);
+  await expect(sheet).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const low = (await sheet.boundingBox())!;
+  expect(low.y + low.height).toBeCloseTo(844, 0);
+  await expect(sheet.locator(".rounded-full")).toBeVisible();
+});

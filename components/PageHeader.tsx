@@ -10,7 +10,7 @@ export default function PageHeader({ title, back, backLabel, action }: {
   action?: ReactNode;
 }) {
   return (
-    <header className="flex min-h-[60px] flex-wrap items-center gap-x-2 pt-2">
+    <header className="flex min-h-[60px] flex-wrap items-center gap-x-2 pt-2 lg:pt-0">
       <Link href={back} aria-label={backLabel} className="-ml-3 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-gray-600">
         <ChevronLeft aria-hidden className="size-6" />
       </Link>
