@@ -59,7 +59,7 @@ function buildSnapshot(status: "active" | "settling" | "ended"): GameSnapshot {
       host_is_anonymous: true,
       expires_at: "2026-12-31T23:59:59.000Z",
       created_at: "2026-12-28T20:00:00.000Z",
-      ended_at: status === "ended" ? "2026-12-28T23:00:00.000Z" : null,
+      ended_at: status === "ended" ? new Date(Date.now() - 3_600_000).toISOString() : null,
       settlement_mode: "min",
       settlement_bank_player_id: null,
       acquisition_source: null,
@@ -169,6 +169,16 @@ describe("Polish pass UI contracts", () => {
   });
 
   const finished = () => renderToStaticMarkup(<FinishedScreen snapshot={buildSnapshot("ended")} />);
+
+  it("opens a closed game on its result, ticked or not, with nothing to pay", () => {
+    const snapshot = buildSnapshot("ended");
+    snapshot.game.ended_at = new Date(Date.now() - 49 * 3_600_000).toISOString();
+    const closed = renderToStaticMarkup(<FinishedScreen snapshot={snapshot} />);
+    expect(closed).toContain("Up $10");
+    expect(closed).toContain("Play again");
+    expect(closed).not.toContain("I got $10 from Jordan");
+    expect(closed).not.toContain("Checking payment status");
+  });
 
   it("shows the end screen and its rating only once the viewer's own payments are marked", () => {
     const owing = finished();

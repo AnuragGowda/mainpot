@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const auth = vi.hoisted(() => ({ user: { id: "user" } as { id: string } | null, signOut: false }));
+const auth = vi.hoisted(() => ({ user: { id: "user" } as { id: string; is_anonymous?: boolean } | null, signOut: false }));
 vi.mock("@supabase/ssr", () => ({
   DEFAULT_COOKIE_OPTIONS: { path: "/", sameSite: "lax", maxAge: 400 * 24 * 60 * 60 },
   createServerClient: (_url: string, _key: string, options: { cookies: { setAll: (cookies: unknown[]) => void } }) => ({
@@ -53,7 +53,29 @@ describe("session cookie lifetime", () => {
     auth.signOut = true;
     expect((await visit("/")).headers.get("cache-control")).toBe("private, no-store");
     auth.signOut = false;
+    auth.user = null;
     expect((await visit("/", {}, "theme=dark")).headers.get("cache-control")).toBeNull();
+  });
+
+  it("serves a signed-in person their home at the same address, never cached, cookies intact", async () => {
+    auth.user = { id: "user" };
+    auth.signOut = false;
+    for (const headers of [{}, { accept: "*/*" }, { "sec-purpose": "prefetch" }] as Record<string, string>[]) {
+      const response = await visit("/?source=play", headers);
+      expect(response.headers.get("x-middleware-rewrite")).toBe("https://mainpot.app/home?source=play");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+    }
+    expect((await visit("/")).cookies.get("sb-test-auth-token")).toMatchObject({ value: "abc", maxAge: 400 * 24 * 60 * 60 });
+    expect((await visit("/home")).headers.get("location")).toBeNull();
+    expect((await visit("/create")).headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
+  it("leaves everyone else on the landing page and sends them there from the signed-in route", async () => {
+    for (const user of [null, { id: "guest", is_anonymous: true }]) {
+      auth.user = user;
+      expect((await visit("/")).headers.get("x-middleware-rewrite")).toBeNull();
+      expect((await visit("/home")).headers.get("location")).toBe("https://mainpot.app/");
+    }
   });
 
   it("never brings back a signed-out session", async () => {

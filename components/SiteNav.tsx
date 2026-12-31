@@ -88,7 +88,7 @@ export default function SiteNav() {
             <>
               <nav aria-label="Main navigation" className="flex max-w-full flex-wrap items-center gap-[4px] -mr-[8px] @max-[25rem]:order-last @max-[25rem]:basis-full @min-[25rem]:ml-auto">
                 <Link href="/dashboard" className={`${navLink} inline-flex`}>
-                  Dashboard
+                  You
                 </Link>
                 <Link href="/friends" className={`${navLink} inline-flex`}>
                   Friends
