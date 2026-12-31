@@ -96,6 +96,17 @@ async function guestLimit() {
   console.log("✓ only a guest's repeats are limited; the host can always end the game");
 }
 
+async function lookupLimit() {
+  const host = await account(), stranger = await guest();
+  const game = await table(host);
+  const open = (user: User, code: string) => user.client.rpc("get_game_by_code", { input_code: code });
+  for (let i = 0; i < 65; i++) assert((await ok(open(host, game.code))).length === 1, "your own game always opens");
+  for (let i = 0; i < 60; i++) await ok(open(stranger, "ZZZZZZ"));
+  await refused(open(stranger, "ZZZZZZ"), /Too many requests/, "a guessed code");
+  await refused(open(stranger, game.code), /Too many requests/, "a right guess after too many");
+  console.log("✓ guessing codes is limited; reopening your own game is not");
+}
+
 async function retention() {
   const host = await account(), player = await guest();
   const game = await table(host);
@@ -194,6 +205,7 @@ async function ledger() {
 
 try {
   await guestLimit();
+  await lookupLimit();
   await retention();
   await oneResult();
   await profiles();

@@ -1603,7 +1603,7 @@ async function getGameSupabase(code: string): Promise<Game | null> {
     .rpc("get_game_by_code", { input_code: normalized })
     .maybeSingle();
   if (error) {
-    throw error;
+    throw new Error(error.message);
   }
   if (!data) {
     return null;
