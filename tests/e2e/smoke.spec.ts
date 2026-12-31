@@ -306,6 +306,7 @@ test.describe("public local-mode experience", () => {
     await expect(cashOut).toHaveCount(0);
     await page.getByRole("button", { name: "Play again", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Friday test game");
+    await expect(page.getByRole("button", { name: "$20", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
   test("auto-approves a host rebuy in local mode", async ({ page }) => {

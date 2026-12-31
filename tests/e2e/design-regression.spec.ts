@@ -29,7 +29,7 @@ for (const viewport of sizes) {
         const bounds = (await submit.boundingBox())!;
         expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
       }
-      for (const amount of ["$20", "$40", "$60", "Other"]) {
+      for (const amount of ["$10", "$20", "$50", "Other"]) {
         expect((await page.getByRole("button", { name: amount, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
       await page.getByRole("button", { name: "Other", exact: true }).click();

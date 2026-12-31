@@ -24,8 +24,17 @@ import {
 
 import { withTimeout } from "@/lib/request-timeout";
 import { validateCurrencyAmount } from "@/lib/currency-input";
+import { formatMoney } from "@/lib/format";
 
-const BUY_INS = ["20", "40", "60"];
+const PRESETS = ["10", "20", "50"];
+
+/** The presets, with the nearest one giving its place to another amount, so the row stays in order. */
+function buyInRow(amount: string) {
+  if (PRESETS.includes(amount)) return PRESETS;
+  const distance = (preset: string) => Math.abs(Number(preset) - Number(amount));
+  const nearest = PRESETS.reduce((best, preset) => (distance(preset) < distance(best) ? preset : best));
+  return PRESETS.map((preset) => (preset === nearest ? amount : preset));
+}
 
 function singleLineGameName(value: string) {
   return value.replace(/(?:\r\n|\r|\n)+/g, " ");
@@ -44,7 +53,8 @@ export default function CreateGamePage() {
   const nameEdited = useRef(false);
   const creationInFlight = useRef(false);
   const [gameName, setGameName] = useState("");
-  const [buyIn, setBuyIn] = useState("40");
+  const [buyIn, setBuyIn] = useState("20");
+  const [buyIns, setBuyIns] = useState(PRESETS);
   const [otherBuyIn, setOtherBuyIn] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
@@ -84,8 +94,9 @@ export default function CreateGamePage() {
     const suggestedName = singleLineGameName(params.get("name") ?? "").trim();
     const suggestedBuyIn = Number(params.get("buyin") ?? getLastBuyIn());
     setGameName((current) => current || suggestedName || `${new Date().toLocaleDateString("en-US", { weekday: "long" })} Night`);
-    if (Number.isFinite(suggestedBuyIn) && suggestedBuyIn > 0) {
+    if (!validateCurrencyAmount(suggestedBuyIn, { allowZero: false })) {
       setBuyIn(String(suggestedBuyIn));
+      setBuyIns(buyInRow(String(suggestedBuyIn)));
     }
     void getAccountName().then((accountName) => {
       if (accountName && !nameEdited.current && !creationInFlight.current) setName(accountName);
@@ -155,8 +166,6 @@ export default function CreateGamePage() {
     }
   }
 
-  const showOtherBuyIn = otherBuyIn || !BUY_INS.includes(buyIn);
-
   function chooseBuyIn(amount: string | null) {
     setOtherBuyIn(amount === null);
     setBuyIn(amount ?? "");
@@ -191,18 +200,18 @@ export default function CreateGamePage() {
           <fieldset disabled={!ready || loading} className="min-w-0">
             <legend className="mb-1.5 text-sm font-medium text-gray-700">Buy-in</legend>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">
-              {[...BUY_INS, null].map((amount) => {
-                const pressed = amount === null ? showOtherBuyIn : !showOtherBuyIn && buyIn === amount;
+              {[...buyIns, null].map((amount) => {
+                const pressed = amount === null ? otherBuyIn : !otherBuyIn && buyIn === amount;
                 return (
                   <button key={amount ?? "other"} type="button" aria-pressed={pressed} onClick={() => chooseBuyIn(amount)}
                     className={`min-h-[50px] rounded-[10px] font-semibold ${pressed ? "bg-(--ante-accent) text-white" : "bg-(--ante-soft)"}`}>
-                    {amount ? `$${amount}` : "Other"}
+                    {amount ? formatMoney(Number(amount)) : "Other"}
                   </button>
                 );
               })}
             </div>
           </fieldset>
-          {showOtherBuyIn ? (
+          {otherBuyIn ? (
             <Input
               disabled={!ready || loading}
               id="create-buy-in"
@@ -210,14 +219,14 @@ export default function CreateGamePage() {
               type="text"
               inputMode="decimal"
               prefix="$"
-              autoFocus={otherBuyIn}
+              autoFocus
               className="h-[54px]!"
               value={buyIn}
-              onChange={(event) => { setOtherBuyIn(true); setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
+              onChange={(event) => { setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
               required
               error={errors.buyIn}
             />
-          ) : errors.buyIn ? <p role="alert" className="text-sm text-red-700">{errors.buyIn}</p> : null}
+          ) : null}
           <Input
             disabled={!ready || loading}
             id="create-name"
