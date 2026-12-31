@@ -17,7 +17,7 @@ export default function LegalPage({ title, intro, effective = "August 30, 2026",
       <main tabIndex={-1} id="main-content" className={styles.article}>
         <PublicHeading title={title}><p>{intro}</p></PublicHeading>
         <p className="mt-4 text-sm text-gray-500">Effective {effective}</p>
-        <article className="mt-8 space-y-8 border-t border-[#d4c9b8] pt-6 text-base leading-7 text-gray-700">
+        <article className="mt-8 space-y-8 border-t border-(--ante-border) pt-6 text-base leading-7 text-gray-700">
           {children}
         </article>
       </main>
