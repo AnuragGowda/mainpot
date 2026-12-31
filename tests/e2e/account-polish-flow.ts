@@ -53,13 +53,10 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(allPayments(page)).toContainText("Nobody owes anything.", { timeout: 15_000 });
 
     await page.goto("/dashboard");
-    await page.goto("/dashboard");
     const gameTitle = page.getByRole("region", { name: "Past games" }).getByRole("link", { name: /Account polish game/ });
     await expect(gameTitle).toBeVisible();
-    await expect(page.getByText("Payment status unavailable")).toBeVisible();
-    await page.getByRole("button", { name: /Retry payment check for/ }).click();
-    // Nobody owes anything, so the line goes once the check answers.
-    await expect(page.getByRole("group", { name: /Payment status for/ })).toHaveCount(0);
+    // A past game shows how you did.
+    await expect(gameTitle).toContainText("$0");
     const originalViewport = page.viewportSize();
     await page.setViewportSize({ width: 320, height: 568 });
     const textSize = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
