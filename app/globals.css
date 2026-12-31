@@ -219,7 +219,7 @@ body {
   width: 64px;
   height: auto;
 }
-/* Each window keeps 8px of room past his head for the bounce, taken back with a margin. */
+/* Each window keeps 8px of room past his head for the hop, taken back with a margin. */
 .ace-spot[data-spot="bottom"] {
   width: 72px;
   height: 56px;
@@ -340,58 +340,6 @@ body {
   }
   .ace-spot[data-spot="right"] .ace {
     animation: ace-slide 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
-  }
-  /* The idle bounce, from his feet: settle, spring up, land, rest. Set only while nothing else moves him. */
-  .ace[data-idle] .ace-bounce {
-    --ace-lift: -24px;
-    transform-origin: 195px 378px;
-    animation: ace-bounce 2.4s ease-in-out var(--ace-delay, 0s) infinite;
-  }
-  .ace:is([data-idle="won"], [data-idle="glad"]) .ace-bounce {
-    --ace-lift: -34px;
-    animation-duration: 1.8s;
-  }
-  .ace:is([data-idle="lost"], [data-idle="worry"]) .ace-bounce {
-    --ace-lift: -12px;
-    animation-duration: 3.4s;
-  }
-  /* A higher hop would pull his waist out of a peek window. */
-  .ace-spot .ace:is([data-idle="won"], [data-idle="glad"]) .ace-bounce {
-    --ace-lift: -24px;
-  }
-  .ace[data-idle="sleep"] .ace-bounce {
-    animation-name: ace-breathe;
-    animation-duration: 5s;
-  }
-  .ace[data-still] .ace-bounce {
-    animation-play-state: paused;
-  }
-}
-@keyframes ace-bounce {
-  0%,
-  48%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  9% {
-    transform: translateY(0) scale(1.05, 0.93);
-    animation-timing-function: ease-out;
-  }
-  21% {
-    transform: translateY(var(--ace-lift)) scale(0.96, 1.04);
-    animation-timing-function: ease-in;
-  }
-  31% {
-    transform: translateY(0) scale(1.06, 0.93);
-    animation-timing-function: ease-out;
-  }
-  40% {
-    transform: translateY(0) scale(0.99, 1.01);
-  }
-}
-@keyframes ace-breathe {
-  50% {
-    transform: scale(1, 1.025);
   }
 }
 @keyframes ace-rise {

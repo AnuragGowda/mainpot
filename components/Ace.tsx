@@ -45,7 +45,6 @@ export default function Ace({ pose = "neutral", entrance, tappable = false, labe
     let cancelled = false;
     const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
       offScreen.current = !entry.isIntersecting;
-      element.toggleAttribute("data-still", offScreen.current);
     });
     observer?.observe(element);
     void import("./ace/animate").then(({ createAce }) => {
