@@ -52,10 +52,10 @@ export async function runSettlementUxFlow(page: Page) {
   await page.getByRole("button", { name: "I paid Taylor $10" }).click();
   await expect(page.getByRole("heading", { name: "Down $20" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Feedback" })).toBeVisible();
-  await expect(page.getByText("All 2 payments done")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Down $20" })).toBeVisible();
-  await page.getByRole("button", { name: /Edit$/ }).click();
+  await page.getByRole("button", { name: "Payments", exact: true }).click();
   const jordan = page.getByRole("list", { name: "Everyone’s payments" }).getByRole("checkbox", { name: /^Casey to Jordan/ });
   await expect(jordan).toBeChecked();
   await jordan.click();

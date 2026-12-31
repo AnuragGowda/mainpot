@@ -32,7 +32,7 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
     await input.blur();
   }
   await chooseWhoSplits(page);
-  const impact = page.getByRole("group", { name: "Discrepancy impact" });
+  const impact = page.getByRole("group", { name: "What changes" });
   await expect(impact.getByRole("listitem")).toHaveCount(2);
   for (const name of names.slice(0, 2)) {
     await expect(impact.getByRole("listitem", {
@@ -52,13 +52,13 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
       }
     };
     await page.route("**/rest/v1/**", readFailure);
-    await page.getByRole("button", { name: "Review adjusted settlement" }).click();
+    await page.getByRole("button", { name: "Check who pays" }).click();
     await expect(page.getByText("Could not refresh the game. Please retry.", { exact: true })).toBeVisible();
     expect(failedReads).toBeGreaterThan(0);
     await expect(page.getByRole("button", { name: "Looks right", exact: true })).toHaveCount(0);
     await page.unroute("**/rest/v1/**", readFailure);
   }
-  await page.getByRole("button", { name: "Review adjusted settlement" }).click();
+  await page.getByRole("button", { name: "Check who pays" }).click();
   const preview = page.getByRole("list", { name: "Payments", exact: true });
   await expect(preview.getByText("$0.99", { exact: true })).toHaveCount(2);
   await expect(preview.getByText("$1", { exact: true })).toHaveCount(2);
@@ -66,16 +66,15 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   await expect(page.getByRole("heading", { name: "You owe $0.99" })).toBeVisible();
   await page.getByRole("button", { name: "I paid Elliot $0.99" }).click();
   await expect(page.getByRole("list", { name: "Your payments" }).getByRole("checkbox")).toBeChecked();
-  await page.getByRole("button", { name: /Edit$/ }).click();
+  await page.getByRole("button", { name: /(See all|Hide)$/ }).click();
   const all = page.getByRole("list", { name: "Everyone’s payments" });
   for (const [i, name] of names.slice(1, 4).entries()) {
     const checkbox = all.getByRole("checkbox", { name: new RegExp(`^${name} to Elliot.*\\$${i < 1 ? "0\\.99" : "1"}`) });
     await checkbox.click();
     await expect(checkbox).toBeChecked();
   }
-  await expect(page.getByText("All 4 payments done")).toBeVisible();
+  await expect(page.getByText("Paid up", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText("All 4 payments done")).toBeVisible();
-  await page.getByRole("button", { name: /Edit$/ }).click();
+  await page.getByRole("button", { name: "Payments", exact: true }).click();
   await expect(all.getByRole("checkbox", { checked: true })).toHaveCount(4);
 }

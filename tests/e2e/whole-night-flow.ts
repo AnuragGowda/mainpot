@@ -173,7 +173,7 @@ export async function runWholeNightFlow(host: Page, jordan: Page, taylor: Page, 
   for (const phone of phones) await expect(allPayments(phone)).toContainText("1 of 2 payments done", slow);
   await tick.click();
   for (const phone of phones) await expect(allPayments(phone)).toContainText("0 of 2 payments done", slow);
-  await allPayments(host).getByRole("button", { name: "Tick all" }).click();
+  await allPayments(host).getByRole("button", { name: "Mark all" }).click();
   for (const [phone, result] of [[host, "Up $5"], [jordan, "Up $20"], [sam, "Down $20"], [taylor, "Down $5"]] as const) {
     await expect(title(phone)).toHaveText(result, slow);
     const rows = await phone.getByRole("list", { name: "Results" }).getByRole("listitem").allInnerTexts();

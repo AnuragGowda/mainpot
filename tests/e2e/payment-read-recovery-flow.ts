@@ -128,7 +128,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     expect(writesAfterFailure).toBe(0);
     await taylorPayment.click();
     await expect(title(payer)).toHaveText("Down $20");
-    await expect(ledger).toContainText("All 2 payments done");
+    await expect(payer.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
 
     setPhase("recipient failure/resume");
     // Recipient-side refresh failures use the same neutral, non-actionable state.
@@ -140,7 +140,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     // The host changes the authoritative state while the recipient cannot
     // read it. Recovery must not depend on another Realtime event or a click.
     await expect(title(host)).toHaveText("Up $10");
-    await allPayments(host).getByRole("button", { name: /Edit$/ }).click();
+    await host.getByRole("button", { name: "Payments", exact: true }).click();
     const marked = allPayments(host).getByRole("checkbox", { name: /^Jordan to Taylor/ });
     await expect(marked).toBeChecked();
     await marked.click();

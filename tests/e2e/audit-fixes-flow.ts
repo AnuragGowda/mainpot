@@ -91,7 +91,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await resumed.getByRole("button", { name: "See who pays" }).click();
     await resumed.getByRole("button", { name: "Looks right" }).click();
     await expect(title(resumed)).toHaveText("Even");
-    await expect(allPayments(resumed)).toContainText("Nobody owes anything.");
+    await expect(allPayments(resumed)).toHaveCount(0);
     await resumed.goto("/");
     await expect(resumed.getByRole("heading", { name: "Last games" })).toBeVisible();
     await expect(resumed.getByRole("region", { name: "Open games" })).toHaveCount(0);

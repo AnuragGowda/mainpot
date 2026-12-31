@@ -186,8 +186,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     await host.getByRole("button", { name: "See who pays" }).click();
     await expect(host.getByRole("heading", { name: "Who pays who" })).toBeVisible();
     await expect(host.getByText("Settled when they left early: Casey pays Jordan $10.")).toBeVisible();
-    await expect(host.getByText("Nobody owes anything.")).toBeVisible();
-    await expect(host.getByRole("list", { name: "Payments" })).toHaveCount(0);
+      await expect(host.getByRole("list", { name: "Payments" })).toHaveCount(0);
 
     await host.getByRole("button", { name: "Looks right" }).click();
 
@@ -199,9 +198,8 @@ test("locks an early cash-out against the host and carries it out of final settl
     await host.getByRole("button", { name: "I paid Jordan $10" }).click();
     await expect(title(host)).toHaveText("Down $10");
     await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
-    await expect(ledger).toContainText("All 1 payment done");
     // The early cash-out payment stays on the finished game's record.
-    await ledger.getByRole("button", { name: /Edit$/ }).click();
+    await host.getByRole("button", { name: "Payments", exact: true }).click();
     await expect(ledger.getByRole("checkbox", { name: /^Casey to Jordan.*\$10/ })).toBeChecked();
   } finally {
     await guestContext.close().catch(() => undefined);
@@ -665,7 +663,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(host.getByRole("list", { name: "Payments" }).getByRole("listitem")).toHaveText(/Jordan pays Casey\s*\$10/);
     await expect(host.getByRole("button", { name: /^I (paid|got) / })).toHaveCount(0);
 
-    await expect(guest.getByText("Waiting for Casey to finalize the settlement. Payment instructions will appear once it’s locked.")).toBeVisible();
+    await expect(guest.getByText("Casey is checking the numbers.")).toBeVisible();
     await expect(guest.getByRole("button", { name: /^I (paid|got) / })).toHaveCount(0);
 
     await host.getByRole("button", { name: "Looks right" }).click();
@@ -688,11 +686,10 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     expect(paymentWrite.ok()).toBe(true);
     await expect(title(guest)).toHaveText("Down $10");
     await expect(guestLedger.getByRole("listitem")).toContainText("✓ Paid");
-    await expect(guestLedger).toContainText("All 1 payment done", { timeout: 15_000 });
+    await expect(guestLedger).toContainText("Paid up", { timeout: 15_000 });
     // The recipient learns of the payment without doing anything.
     await expect(title(host)).toHaveText("Up $10", { timeout: 15_000 });
-    await expect(allPayments(host)).toContainText("All 1 payment done", { timeout: 15_000 });
-    await allPayments(host).getByRole("button", { name: /Edit$/ }).click();
+    await host.getByRole("button", { name: "Payments", exact: true }).click({ timeout: 15_000 });
     await expect(allPayments(host).getByRole("checkbox", { name: /^Jordan to Casey.*\$10/ })).toBeChecked();
   } finally {
     await guestContext.close();

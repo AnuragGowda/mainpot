@@ -191,7 +191,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await expect(title(banker)).toHaveText("Down $20");
     await winner.reload();
     await expect(title(winner)).toHaveText("Up $20");
-    await expect(allPayments(winner)).toContainText("All 3 payments done");
+    await expect(winner.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
   } catch (error) {
     primaryError = error;
     let responseTimer: ReturnType<typeof setTimeout> | undefined;

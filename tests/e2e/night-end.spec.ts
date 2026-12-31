@@ -99,7 +99,7 @@ for (const { as, owes, next, row, result } of [
 test("the host ticks and unticks anyone’s payment, then ticks all", async ({ page }) => {
   await openNight(page);
   await expect(title(page)).toHaveText("You’re getting $20");
-  await page.getByRole("button", { name: /Edit$/ }).click();
+  await page.getByRole("button", { name: /(See all|Hide)$/ }).click();
   const other = everyone(page).getByRole("checkbox", { name: /^Riley to Sam/ });
   await other.click();
   await expect(other).toBeChecked();
@@ -112,15 +112,15 @@ test("the host ticks and unticks anyone’s payment, then ticks all", async ({ p
   // Someone else's payments never open the host's own result.
   await expect(title(page)).toHaveText("You’re getting $20");
 
-  await page.getByRole("button", { name: "Tick all" }).click();
+  await page.getByRole("button", { name: "Mark all" }).click();
   await expect(title(page)).toHaveText("Up $20");
-  await expect(page.getByText("All 2 payments done")).toBeVisible();
+  await expect(page.getByText("Paid up", { exact: true })).toBeVisible();
 });
 
 test("each name in the host’s payment list keeps its own direction", async ({ page }) => {
   const arabic = "عبد الرحمن";
   await openNight(page, { chips: { Maya: 40, Sam: 30, [arabic]: 0, Riley: 10 } });
-  await page.getByRole("button", { name: /Edit$/ }).click();
+  await page.getByRole("button", { name: /(See all|Hide)$/ }).click();
   // Left to one run of text, a right-to-left first name pulls "to" beside the wrong player.
   await expect(everyone(page).getByRole("checkbox", { name: new RegExp(`^${arabic} to `) }).locator("bdi bdi"))
     .toHaveText([arabic, "Maya"]);
@@ -128,8 +128,8 @@ test("each name in the host’s payment list keeps its own direction", async ({ 
 
 test("a payment that could not be saved is not announced as paid", async ({ page }) => {
   await openNight(page);
-  await page.getByRole("button", { name: /Edit$/ }).click();
-  await expect(page.getByRole("button", { name: "Tick all" })).toBeVisible();
+  await page.getByRole("button", { name: /(See all|Hide)$/ }).click();
+  await expect(page.getByRole("button", { name: "Mark all" })).toBeVisible();
   // The first save works; every later one fails.
   await page.evaluate(() => {
     const save = Storage.prototype.setItem;
@@ -139,7 +139,7 @@ test("a payment that could not be saved is not announced as paid", async ({ page
       save.call(this, key, value);
     };
   });
-  await page.getByRole("button", { name: "Tick all" }).click();
+  await page.getByRole("button", { name: "Mark all" }).click();
   await expect(page.getByText("Could not save.")).toBeVisible();
   await expect(page.getByText("1 of 2 payments done")).toBeVisible();
   await expect(page.getByText("Marked 2 payments")).toHaveCount(0);
@@ -162,7 +162,7 @@ for (const { name, age, saved, kept } of [
       localStorage.setItem("ante_active_games", JSON.stringify(games));
     }, saved);
     await openNight(page, { age });
-    await expect(page.getByText(/payments done/)).toBeVisible();
+    await expect(page.locator("#active-table-heading")).toBeVisible();
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ante_active_games")!))).toEqual(kept);
     expect(await page.evaluate(() => localStorage.getItem("ante_active_game"))).toBe("LIVE1");
   });
@@ -201,14 +201,14 @@ for (const { score, question, text } of [
   });
 }
 
-test("after 48 hours the game opens on its result, with payments to read and none to make", async ({ page }) => {
+test("after 48 hours the game opens on its result, with nothing about payments", async ({ page }) => {
   await openNight(page, { as: "Jordan", age: 3 * DAY });
   await expect(title(page)).toHaveText("Down $20");
   await expect(page.getByRole("button", { name: /^I paid/ })).toHaveCount(0);
   await expect(page.getByText(/The game closes/)).toHaveCount(0);
-  await allPayments(page).getByRole("button", { name: /See all$/ }).click();
-  await expect(everyone(page)).toContainText("Not marked");
-  await expect(everyone(page).getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Results" })).toBeVisible();
+  await expect(allPayments(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Payments", exact: true })).toHaveCount(0);
 });
 
 test("a $5 difference is split to the cent without changing anyone’s count", async ({ page }) => {
@@ -274,7 +274,7 @@ test("the host corrects, removes and puts back entries from the count", async ({
   await page.getByRole("button", { name: "Split it" }).click();
   await expect.poll(allocation).not.toBeNull();
 
-  await page.getByRole("button", { name: /See log/ }).click();
+  await page.getByRole("button", { name: /(See|Edit) log/ }).click();
   const log = page.getByRole("dialog", { name: "Game log" });
   await log.getByRole("button", { name: "Edit: Jordan rebought $20" }).click();
   await log.getByRole("spinbutton").fill("10");
@@ -300,7 +300,7 @@ test("the host corrects, removes and puts back entries from the count", async ({
 // The pot is $80.
 for (const { when, chips, card } of [
   { when: "too much by a buy-in", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 30 }, card: "Add a rebuy" },
-  { when: "missing a buy-in", chips: { Maya: 40, Sam: 20, Jordan: 0, Riley: 0 }, card: "See log" },
+  { when: "missing a buy-in", chips: { Maya: 40, Sam: 20, Jordan: 0, Riley: 0 }, card: "Edit log" },
   { when: "off by less", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 15 }, card: null },
   { when: "adding up", chips: { Maya: 40, Sam: 30, Jordan: 0, Riley: 10 }, card: null },
 ]) {
@@ -308,7 +308,7 @@ for (const { when, chips, card } of [
     await openNight(page, { status: "settling", chips });
     const offers = [
       { name: "Add a rebuy", button: page.getByRole("button", { name: "Add a rebuy" }), opens: "Who forgot a rebuy?" },
-      { name: "See log", button: page.getByRole("button", { name: /See log/ }), opens: "Game log" },
+      { name: "Edit log", button: page.getByRole("button", { name: /(See|Edit) log/ }), opens: "Game log" },
     ];
     for (const { name, button, opens } of offers) {
       await expect(button).toHaveCount(1);
@@ -324,7 +324,7 @@ for (const { when, chips, card } of [
 test("a player only reads the log during the count", async ({ page }) => {
   await openNight(page, { status: "settling", as: "Sam" });
   await expect(page.getByRole("button", { name: "Add a rebuy" })).toHaveCount(0);
-  await page.getByRole("button", { name: /See log/ }).click();
+  await page.getByRole("button", { name: /(See|Edit) log/ }).click();
   const log = page.getByRole("dialog", { name: "Game log" });
   await expect(log.getByRole("listitem")).toHaveCount(4);
   await expect(log.getByRole("button", { name: /^(Edit|Put back)/ })).toHaveCount(0);
@@ -603,12 +603,12 @@ for (const width of [320, 390]) {
     // The host is even, so their own result shows from the start.
     await openNight(page, { chips: { Maya: 20, Sam: 30, Jordan: 10, Riley: 20 } });
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
-    await page.getByRole("button", { name: /Edit$/ }).press("Enter");
+    await page.getByRole("button", { name: /(See all|Hide)$/ }).press("Enter");
     const boxes = everyone(page).getByRole("checkbox");
     await expect(boxes).toHaveCount(1);
     const order = await boxes.allInnerTexts();
     await boxes.last().press("Space");
-    await expect(page.getByText("All 1 payment done")).toBeVisible();
+    await expect(page.getByText("Paid up", { exact: true })).toBeVisible();
     await expect(boxes.last()).toBeChecked();
     await expect(boxes.last()).toBeFocused();
     await boxes.last().press("Space");
@@ -695,15 +695,21 @@ for (const status of ["active", "settling"] as const) {
 
 test("a screen that ticked a payment sees it unticked elsewhere", async ({ page, context }) => {
   await openNight(page);
-  await page.getByRole("button", { name: /Edit$/ }).click();
+  await page.getByRole("button", { name: /(See all|Hide)$/ }).click();
   const box = (screen: Page) => everyone(screen).getByRole("checkbox", { name: /^Riley to Sam/ });
   await box(page).click();
   await expect(box(page)).toBeChecked();
 
   const other = await context.newPage();
   await other.goto(`/game/${code}`);
-  await other.getByRole("button", { name: /Edit$/ }).click();
+  await other.getByRole("button", { name: /(See all|Hide)$/ }).click();
   await box(other).click();
   await expect(box(other)).not.toBeChecked();
   await expect(box(page)).not.toBeChecked();
+});
+
+test("a count that does not add up is never called all counted", async ({ page }) => {
+  await openNight(page, { status: "settling", as: "Sam", chips: { Maya: 40, Sam: 20, Jordan: 0, Riley: 0 } });
+  await expect(page.getByText("$20 missing")).toBeVisible();
+  await expect(page.getByText(/^All \$\d+ counted/)).toHaveCount(0);
 });
