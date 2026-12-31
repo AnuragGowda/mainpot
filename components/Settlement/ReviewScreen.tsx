@@ -35,7 +35,7 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
   const changes = allocation ? getPlayerNetChanges(nets, allocatedNets).filter((item) => Math.abs(item.adjustment) >= 0.005) : [];
   const missingDetails = lockedEarlyCashOuts.some((item) =>
     item.net_amount !== 0 && !earlyPayments.some(({ earlyCashOut }) => earlyCashOut.id === item.id));
-  const choice = (active: boolean) => `min-h-11 min-w-0 flex-[1_0_9rem] rounded-[10px] px-3 py-2 font-semibold focus-visible:outline-2 ${active ? "bg-(--ante-accent) text-white" : "bg-(--ante-soft)"}`;
+  const choice = (active: boolean) => `min-h-11 min-w-0 flex-[1_0_9rem] rounded-[10px] border-2 px-3 py-2 font-semibold focus-visible:outline-2 bg-(--ante-soft) ${active ? "border-(--ante-accent) text-(--ante-accent)" : "border-transparent"}`;
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
@@ -87,8 +87,8 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
       </div>
 
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
-        <p role="status" className="py-2 text-sm text-gray-600">
-          {settled ? "You can still fix a count until a payment is marked." : "A count changed. Fix a count to carry on."}
+        <p role="status" className="py-2 text-sm text-gray-600 empty:py-0">
+          {settled ? null : "A count changed. Fix a count to carry on."}
         </p>
         <Button fullWidth className="h-auto! min-h-[54px] py-2" loading={locking} disabled={!settled} onClick={onLooksRight}>Looks right</Button>
       </div>

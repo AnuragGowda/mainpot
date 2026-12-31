@@ -149,7 +149,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         <div className="flex flex-wrap items-center gap-x-4 border-t border-(--ante-border)">
           <div className="min-w-0 flex-1 basis-60">
             <RoomSectionBoundary key={game.id} gameId={game.id} name="Activity" onRetry={onRefresh}>
-              <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Forgot a rebuy?" linked={cardOffers !== "log"} open={sheet === "log"}
+              <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Buy-ins wrong?" linked={cardOffers !== "log"} open={sheet === "log"}
                 onOpen={() => setSheet("log")} onClose={() => setSheet(null)} isHost={isHost}
                 onEdit={(id, amount, key) => correct(() => updateBuyIn(id, amount, key))}
                 onRemove={(id) => correct(() => removeBuyIn(id))} onRestored={async () => { await onRefresh?.(); }} />

@@ -287,7 +287,11 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         </>
       ) : (
         <ul aria-label="Everyone’s payments">
-          {plan.payments.map((payment) => (
+          {plan.payments.map((payment) => mine.includes(payment) ? (
+            // Your own stays yours to take back, also after a reload.
+            <CheckRow key={keyOf(payment)} payment={payment} label={<><bdi>{payment.transfer.from}</bdi> pays <bdi>{payment.transfer.to}</bdi></>}
+              checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
+          ) : (
             <li key={keyOf(payment)} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-(--ante-border) py-3">
               <span className="min-w-0 wrap-anywhere"><bdi>{payment.transfer.from}</bdi> pays <bdi>{payment.transfer.to}</bdi> {formatMoney(payment.transfer.amount)}</span>
               <span className={`text-sm font-semibold ${isMarked(payment) ? "text-(--ante-accent)" : "text-gray-600"}`}>
@@ -337,24 +341,27 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : (
           <>
             {/* He peeks up from behind the line under what is owed. */}
-            <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,11vw)] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
+            <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,9.4vw)] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
             <div className="flex items-end gap-3 border-b border-(--ante-border)">
               <div className="min-w-0 flex-1 pb-3">
                 {toPay.length && toGet.length ? <p className="font-semibold">You’re also getting {formatMoney(sum(toGet))}.</p> : null}
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
-                {next ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
+                {next && mine.length > 1 ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
               </div>
               <AcePeek spot="bottom" pose={mineDone ? "glad" : "neutral"} />
             </div>
-            <ul aria-label="Your payments" className="[&>li:first-child]:border-t-0">
-              {mine.map((payment) => {
-                const paying = payment.transfer.fromPlayerId === me?.id;
-                return (
-                  <CheckRow key={keyOf(payment)} payment={payment} label={paying ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
-                    checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
-                );
-              })}
-            </ul>
+            {/* One payment needs only the button below. */}
+            {mine.length > 1 ? (
+              <ul aria-label="Your payments" className="[&>li:first-child]:border-t-0">
+                {mine.map((payment) => {
+                  const paying = payment.transfer.fromPlayerId === me?.id;
+                  return (
+                    <CheckRow key={keyOf(payment)} payment={payment} label={paying ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
+                      checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
+                  );
+                })}
+              </ul>
+            ) : null}
           </>
         )}
         {result ? (

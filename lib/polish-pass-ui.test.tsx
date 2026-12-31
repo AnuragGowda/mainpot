@@ -186,7 +186,8 @@ describe("Polish pass UI contracts", () => {
     const owing = finished();
     expect(owing).toContain("You’re getting $10");
     expect(owing).toContain("I got $10 from Jordan");
-    expect(owing).toContain('role="checkbox" aria-checked="false"');
+    // One payment of your own has its button, and no row repeating it.
+    expect(owing).not.toContain('role="checkbox"');
     expect(owing).toContain("0 of 1 payment done");
     expect(owing).not.toContain("How easy was Mainpot tonight?");
     expect(owing).not.toContain("Play again");

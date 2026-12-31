@@ -119,6 +119,9 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
   const beside = loading || openGames.length > 0 || finished.length > 0;
   const twins = (name: string) => openGames.filter((game) => game.name === name).length > 1;
 
+  // With a game open, going back to the newest one is the thing to do.
+  const newest = openGames.reduce<ResumableGame | undefined>((latest, game) => !latest || game.createdAt > latest.createdAt ? game : latest, undefined);
+
   const openList = openGames.length ? (
     <section aria-label="Open games" className="divide-y divide-(--ante-border) rounded-2xl bg-(--ante-soft) px-4 wrap-anywhere">
       {openGames.map((game) => (
@@ -131,7 +134,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
               {twins(game.name) ? `, started ${new Date(game.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
             </span>
           </span>
-          <span className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-gray-200 px-4 font-semibold">Open</span>
+          <span className={`inline-flex min-h-11 shrink-0 items-center rounded-xl px-4 font-semibold ${game === newest ? "app-primary-action" : "bg-gray-200"}`}>Open</span>
         </button>
       ))}
     </section>
@@ -150,7 +153,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
           <Hello name={name} />
           {openList ? <div className="mt-3 lg:hidden">{openList}</div> : null}
           <div className="mt-4 space-y-3">
-            <Link href="/create" className="app-primary-action flex min-h-[54px] items-center justify-center rounded-xl font-semibold">Host a game</Link>
+            <Link href="/create" className={`flex min-h-[54px] items-center justify-center rounded-xl font-semibold ${newest ? "bg-(--ante-soft) hover:bg-gray-200" : "app-primary-action"}`}>Host a game</Link>
             <JoinByCode />
           </div>
         </div>

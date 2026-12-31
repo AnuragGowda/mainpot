@@ -83,7 +83,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await expect(resumed.locator("#join-prompt-name")).toHaveCount(0);
     // The recovered host can mutate and remains the same seat in the first browser.
     await resumed.getByRole("button", { name: "End game", exact: true }).click();
-    await resumed.getByRole("button", { name: "Start cash-outs" }).click();
+    await resumed.getByRole("button", { name: "Count chips" }).click();
     const cashout = resumed.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
     await cashout.fill("20");
     await cashout.blur();

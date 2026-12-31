@@ -111,7 +111,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await expect(add).toHaveCount(0);
     phase = "finalize game";
     await host.getByRole("button", { name: "End game", exact: true }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     for (const [name, amount] of [["Casey", "0"], ["Jordan", "40"], ["Taylor", "0"], ["Riley", "40"]]) {
       const input = host.getByRole("spinbutton", { name: `Cash-out amount for ${name}` });
       await input.fill(amount);
@@ -136,7 +136,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
       await expect(payment).not.toBeChecked();
     }
     await expect(banker.getByRole("list", { name: "Your payments" }).getByRole("checkbox")).toHaveCount(3);
-    await expect(yourPayment(winner, "From Taylor")).toContainText("$20");
+    await expect(winner.getByRole("button", { name: "I got $20 from Taylor" })).toBeVisible();
     expect(await banker.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(banker.viewportSize()!.width);
     await banker.screenshot({ path: `${evidencePrefix}-${banker.viewportSize()!.width}.png`, fullPage: true });
     phase = "retain payment controls during reconciliation";

@@ -328,7 +328,7 @@ test("entering settlement clears the previous phase's success toast", async ({ p
   const toast = page.locator(".app-toast").getByText("Early cash-out locked — payment is ready");
   await expect(toast).toBeVisible();
   await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await page.getByRole("button", { name: "Count chips" }).click();
   await expect(page.getByRole("list", { name: "Cash-outs", exact: true })).toBeVisible();
   await expect(toast).toHaveCount(0, { timeout: 500 });
 });

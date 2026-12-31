@@ -42,7 +42,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.getByRole("heading", { name: "Account polish game", exact: true })).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "End game", exact: true }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Start cash-outs", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Count chips", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Account Casey" });
     await cashOut.fill("20");

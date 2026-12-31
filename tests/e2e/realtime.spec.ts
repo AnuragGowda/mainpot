@@ -1,4 +1,4 @@
-import { addForSeat, allPayments, approveAll, expectEntries, fillBuyIn, openAddPlayer, openLog, ownTotal, players, requests, seat, title, yourPayment } from "./room-helpers";
+import { addForSeat, allPayments, approveAll, expectEntries, fillBuyIn, openAddPlayer, openLog, ownTotal, players, requests, seat, title } from "./room-helpers";
 import { runSeatContinuityFlow } from "./seat-continuity-flow";
 import { runLobbyNameGuardFlow } from "./lobby-name-guard-flow";
 import { runPaymentReadRecoveryFlow } from "./payment-read-recovery-flow";
@@ -173,7 +173,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     await expect(guestEarlyCashOuts.getByTitle("Mark sent")).toBeVisible();
 
     await host.getByRole("button", { name: "End game" }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     await expect(host.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     const lockedJordan = host.getByRole("list", { name: "Cash-outs" }).getByRole("listitem").filter({ hasText: "Jordan" });
     await expect(lockedJordan).toContainText("Cashed out early");
@@ -193,8 +193,7 @@ test("locks an early cash-out against the host and carries it out of final settl
     const ledger = allPayments(host);
     await expect(ledger).toContainText("0 of 1 payment done");
     await expect(title(host)).toHaveText("You owe $10");
-    await expect(yourPayment(host, "Pay Jordan")).toContainText("$10");
-    await expect(host.getByRole("list", { name: "Your payments" }).getByRole("checkbox")).toHaveCount(1);
+    await expect(host.getByRole("list", { name: "Your payments" })).toHaveCount(0);
     await host.getByRole("button", { name: "I paid Jordan $10" }).click();
     await expect(title(host)).toHaveText("Down $10");
     await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
@@ -264,7 +263,7 @@ for (const failRealtime of [false, true]) {
       await host.screenshot({ path: testInfo.outputPath("two-early-cash-outs.png"), fullPage: true });
 
       await host.getByRole("button", { name: "End game" }).click();
-      await host.getByRole("button", { name: "Start cash-outs" }).click();
+      await host.getByRole("button", { name: "Count chips" }).click();
       const hostCashOut = host.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
       await hostCashOut.fill("25");
       await hostCashOut.blur();
@@ -440,7 +439,7 @@ test("recovers a disconnected guest after the host starts settlement", async ({ 
     expect(notice!.y + notice!.height, "Recovery information must not cover the table title").toBeLessThanOrEqual(heading!.y);
     await jordan.screenshot({ path: testInfo.outputPath("offline-room.png") });
     await host.getByRole("button", { name: "End game" }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     await expect(host.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
 
     await jordanContext.setOffline(false);
@@ -551,7 +550,7 @@ test("keeps a zero cash-out draft through a delayed failure and retries it", asy
   try {
     await createGame(host, "Realtime test game");
     await host.getByRole("button", { name: "End game" }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
 
     await host.route("**/rest/v1/rpc/save_cash_out", stallFirstCashOutSave);
     const cashOut = host.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
@@ -624,7 +623,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(requests(host)).toHaveCount(0);
 
     await host.getByRole("button", { name: "End game" }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     await expect(guest.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     const guestRows = guest.getByRole("list", { name: "Cash-outs" }).getByRole("listitem");
     await expect(guestRows.first().getByRole("textbox", { name: "Cash-out amount for Jordan" })).toBeVisible();
@@ -668,14 +667,12 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
 
     await host.getByRole("button", { name: "Looks right" }).click();
     await expect(title(host)).toHaveText("You’re getting $10");
-    await expect(yourPayment(host, "From Jordan")).toContainText("$10");
     await expect(host.getByRole("button", { name: "I got $10 from Jordan" })).toBeVisible();
     await expect(title(guest)).toHaveText("You owe $10");
-    await expect(yourPayment(guest, "Pay Casey")).toContainText("$10");
     const guestLedger = allPayments(guest);
     await expect(guestLedger).toContainText("0 of 1 payment done");
     await guestLedger.getByRole("button", { name: /See all$/ }).click();
-    await expect(guestLedger.getByRole("listitem")).toContainText("Jordan pays Casey $10");
+    await expect(guestLedger.getByRole("listitem")).toContainText(/Jordan pays Casey\s*\$10/);
     const [paymentWrite] = await Promise.all([
       guest.waitForResponse((response) =>
         response.url().includes("/rest/v1/rpc/set_settlement_payment_status_guarded"),
@@ -685,7 +682,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     ]);
     expect(paymentWrite.ok()).toBe(true);
     await expect(title(guest)).toHaveText("Down $10");
-    await expect(guestLedger.getByRole("listitem")).toContainText("✓ Paid");
+    await expect(guestLedger.getByRole("checkbox", { name: /^Jordan pays Casey/ })).toBeChecked();
     await expect(guestLedger).toContainText("Paid up", { timeout: 15_000 });
     // The recipient learns of the payment without doing anything.
     await expect(title(host)).toHaveText("Up $10", { timeout: 15_000 });
@@ -915,7 +912,7 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   const firstUrl = page.url();
   const firstCode = firstUrl.split("/").pop()!;
   await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await page.getByRole("button", { name: "Count chips" }).click();
   // Leaving before the count opens would cancel the request that opens it.
   await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
   await page.goto("/");

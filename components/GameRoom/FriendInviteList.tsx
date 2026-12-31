@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
 import { withTimeout } from "@/lib/request-timeout";
 import { getCurrentUser } from "@/lib/auth-client";
@@ -70,28 +69,28 @@ export default function FriendInviteList({ gameId, isHost }: FriendInviteListPro
     );
   }
 
+  // Usernames tell apart friends who share a name.
+  const labels = friends.map(({ profile }) => friendLabel(profile));
+
   return (
     <div className="mt-5 border-t border-gray-100 pt-4">
       <h3 className="mb-2 text-sm font-semibold text-gray-950">Saved friends</h3>
       <ul className="divide-y divide-gray-100">
         {friends.map(({ profile }) => {
           const wasSent = sent.has(profile.id);
+          const label = friendLabel(profile);
+          const username = labels.indexOf(label) !== labels.lastIndexOf(label) && profile.display_name ? profile.username : null;
           return (
             <li key={profile.id} className="flex flex-wrap items-center gap-2 py-2">
-              <div className="flex min-w-0 flex-[1_1_8rem] items-start gap-2">
-                <Avatar profile={profile} size="sm" />
-                <div className="min-w-0 self-center wrap-anywhere text-sm font-medium text-gray-950">
-                  <bdi>{friendLabel(profile)}</bdi>
-                  {profile.display_name && profile.username ? (
-                    <p className="text-xs font-normal text-gray-600"><bdi>@{profile.username}</bdi></p>
-                  ) : null}
-                </div>
+              <div className="min-w-0 flex-[1_1_8rem] wrap-anywhere text-sm font-medium text-gray-950">
+                <bdi>{label}</bdi>
+                {username ? <p className="text-xs font-normal text-gray-600"><bdi>@{username}</bdi></p> : null}
               </div>
               <Button
                 size="sm"
                 variant={wasSent ? "ghost" : "secondary"}
                 aria-disabled={wasSent || sending !== null}
-                aria-label={`${wasSent ? "Invited" : "Invite"} ${friendLabel(profile)}${profile.display_name && profile.username ? ` (@${profile.username})` : ""}`}
+                aria-label={`${wasSent ? "Invited" : "Invite"} ${label}${username ? ` (@${username})` : ""}`}
                 className="h-auto min-h-11 py-1 aria-disabled:opacity-60"
                 onClick={async () => {
                   if (wasSent || inFlight.current) return;

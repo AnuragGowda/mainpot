@@ -328,7 +328,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       <header>
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h1 ref={setStageHeadingRef} tabIndex={-1} className="app-display-title min-w-0 flex-1 basis-48 scroll-mt-6 text-[1.75rem] focus:outline-none">Who covers the {formatMoney(Math.abs(difference))}?</h1>
-          <Button variant="secondary" onClick={() => setMode("entry")}>Back to the count</Button>
+          <Button variant="secondary" onClick={() => setMode("entry")}>Back</Button>
         </div>
       </header>
 

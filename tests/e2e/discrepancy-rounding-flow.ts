@@ -25,7 +25,7 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
     }
   }
   await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await page.getByRole("button", { name: "Count chips" }).click();
   for (const [i, name] of names.entries()) {
     const input = page.getByRole("spinbutton", { name: `Cash-out amount for ${name}` });
     await input.fill(i === 4 ? "23.98" : "19");
@@ -65,7 +65,7 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
   await page.getByRole("button", { name: "Looks right" }).click();
   await expect(page.getByRole("heading", { name: "You owe $0.99" })).toBeVisible();
   await page.getByRole("button", { name: "I paid Elliot $0.99" }).click();
-  await expect(page.getByRole("list", { name: "Your payments" }).getByRole("checkbox")).toBeChecked();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   await page.getByRole("button", { name: /(See all|Hide)$/ }).click();
   const all = page.getByRole("list", { name: "Everyone’s payments" });
   for (const [i, name] of names.slice(1, 4).entries()) {

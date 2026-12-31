@@ -275,18 +275,18 @@ test.describe("early payment review", () => {
       await page.screenshot({ path: info.outputPath("early-review.png"), fullPage: true });
 
       await lockSettlement(page);
-      const box = yours(page).getByRole("checkbox");
-      await expect(box).toHaveCount(1);
-      await expect(box).toContainText(amount.replace(".00", ""));
+      const button = page.getByRole("button", { name: /^I (paid|got) / });
+      await expect(button).toContainText(amount.replace(".00", ""));
+      await expect(yours(page)).toHaveCount(0);
       await expect(page.getByText("0 of 1 payment done")).toBeVisible();
-      await box.press("Space");
+      await button.press("Enter");
       await expect(page.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Share results" }).press("Enter");
       await expect.poll(() => page.evaluate(() => sessionStorage.getItem("copied-payment-record")))
         .toContain(`${direction} ${amount} · Marked sent`);
       await page.screenshot({ path: info.outputPath("finished.png"), fullPage: true });
       await page.getByRole("button", { name: "Undo" }).press("Space");
-      await expect(box).not.toBeChecked();
+      await expect(button).toBeVisible();
       await expect(page.getByText("0 of 1 payment done")).toBeVisible();
     });
   }
@@ -366,9 +366,10 @@ test("keeps equal-cent early and final payments independent for a host and a gue
       if (guest) fixture.players[2].session_id = "settlement-fixture-guest";
       await seed(page, fixture, guest ? "settlement-fixture-guest" : hostSession);
       await expect(yours(page).getByRole("checkbox", { name: /Jordan/ })).toHaveCount(guest ? 0 : 1);
-      const final = yours(page).getByRole("checkbox", { name: guest ? /^Pay / : /^From Taylor/ });
+      // The guest's one payment is the button; the host's two are rows.
+      const final = guest ? page.getByRole("button", { name: /^I paid / }) : yours(page).getByRole("checkbox", { name: /^From Taylor/ });
       await final.press("Space");
-      await expect(final).toBeChecked();
+      if (!guest) await expect(final).toBeChecked();
       await expect(page.getByText("1 of 2 payments done")).toBeVisible();
       await page.reload();
       // The guest has nothing else to pay, so a reload opens their result.
@@ -399,7 +400,7 @@ for (const path of ["correct", "agree"] as const) {
     await jordan.fill("9");
     await jordan.blur();
     await chooseWhoSplits(page);
-    const back = page.getByRole("button", { name: "Back to the count" });
+    const back = page.getByRole("button", { name: "Back", exact: true });
     await expect(back).toBeInViewport();
     const adjustment = { name: "Jordan: -$11.00 before, +$1.00 adjustment, -$10.00 final" };
     await expect(page.getByRole("listitem", adjustment)).toBeVisible();
@@ -461,12 +462,12 @@ test("uses the bank player's two real payments even when their game net is zero"
 
 test("wraps a long personal name by words and keeps its row a full-size target", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const fixture = earlyReviewGame([5, 35, 20], 0);
+  const fixture = earlyReviewGame([0, 35, 25], 0);
   fixture.game.status = "ended";
   const name = "Morgan Alexandra Fernández del Castillo";
   fixture.players[1].name = name;
   await seed(page, fixture);
-  await expect(page.locator("#active-table-heading")).toHaveText("You owe $15");
+  await expect(page.locator("#active-table-heading")).toHaveText("You owe $20");
   const row = yours(page).getByRole("checkbox", { name: new RegExp(name) });
   const linesPerWord = await row.locator("bdi").evaluate((element) => {
     const text = element.firstChild!;

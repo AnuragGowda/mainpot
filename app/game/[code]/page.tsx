@@ -992,7 +992,7 @@ function GameRoom({ code }: { code: string }) {
                   confirmVariant="primary"
                   confirmationTitle="End the game?"
                   confirmationDescription="No more buy-ins. Time to count chips."
-                  confirmLabel="Start cash-outs"
+                  confirmLabel="Count chips"
                   onConfirm={handleEndGame}
                   loading={ending}
                 >
