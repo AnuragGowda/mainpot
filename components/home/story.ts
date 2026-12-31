@@ -346,7 +346,7 @@ export function startStory(root: HTMLElement): () => void {
     const box = seats[i].row.getBoundingClientRect();
     return box.top - stage.getBoundingClientRect().top + box.height / 2 + 8;
   };
-  const rowX = () => seats[0].row.getBoundingClientRect().left - stage.getBoundingClientRect().left + 96;
+  const rowX = () => seats[0].row.getBoundingClientRect().left - stage.getBoundingClientRect().left + (width < 345 ? 86 : 96);
   const pileAt = (k: number, perStack: number, y: number) => ({ x: rowX() + Math.floor(k / perStack) * 21, y, z: (k % perStack) * TH * 0.56 });
 
   function piles() {

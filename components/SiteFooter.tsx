@@ -6,7 +6,7 @@ import styles from "./public-paper.module.css";
 export default function SiteFooter({ page }: { page?: "home" | "feedback" }) {
   return (
     <footer className={styles.footer}>
-      <div className={styles.frame}>
+      <div className={`${styles.frame}${page === "home" ? ` ${styles.homeFrame}` : ""}`}>
         <nav aria-label="Footer navigation" className={styles.links}>
           {page !== "feedback" && <Link href="/feedback">Feedback</Link>}
           <SupportLink href={SUPPORT_URL}>Support Mainpot</SupportLink>

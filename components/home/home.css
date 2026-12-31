@@ -140,10 +140,11 @@
     width: 60px;
   }
 }
+/* The facts share the example card's edges. */
 .hp-why {
-  max-width: 390px;
+  width: min(100% - 40px, 860px);
   margin: 0 auto;
-  padding: 4px 20px 22px;
+  padding: 4px 0 22px;
 }
 .hp-why p {
   margin: 0;
@@ -159,13 +160,15 @@
   font-weight: 600;
 }
 
-/* The example. */
+/* The example: one card, 528px inside its border, the height story.ts draws in. */
 .hp .st {
   position: relative;
   overflow: hidden;
-  height: 528px;
-  max-width: 860px;
+  width: min(100% - 40px, 860px);
+  height: 530px;
   margin: 8px auto 0;
+  border: 1px solid var(--ante-border);
+  border-radius: var(--radius-xl);
   color: #1a1a1a;
   user-select: none;
 }
@@ -513,6 +516,43 @@
   pointer-events: none;
 }
 
+/* Narrow phones: less room inside the card, so the tabs stay clear of Pause. */
+@container (max-width: 374px) {
+  .hp .tabs {
+    left: 12px;
+    gap: 12px;
+  }
+  .hp .tabs button,
+  .hp .ctl,
+  .hp .how button {
+    font-size: 14px;
+  }
+  .hp .ctl {
+    right: 4px;
+    padding: 0 4px;
+  }
+  .hp .cap {
+    left: 12px;
+    right: 12px;
+    font-size: 18px;
+  }
+  .hp .end {
+    inset-inline: 12px;
+  }
+}
+/* At 320 px the try-it rows need every pixel to keep the chips off the buttons. */
+@container (max-width: 345px) {
+  .hp .end {
+    inset-inline: 8px;
+  }
+  .hp .tr button {
+    width: 40px;
+  }
+  .hp .tr b {
+    width: 44px;
+  }
+}
+
 @media (min-width: 900px) {
   .hp-hero {
     height: 446px;
@@ -582,9 +622,8 @@
   .hp-why {
     display: flex;
     gap: 40px;
-    max-width: 1080px;
     margin: 26px auto 40px;
-    padding: 0 20px;
+    padding: 0;
   }
   .hp-why p {
     flex: 1;
