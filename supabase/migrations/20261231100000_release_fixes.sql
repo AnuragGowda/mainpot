@@ -221,7 +221,7 @@ alter table public.early_cash_outs add constraint early_cash_outs_amount_range
 -- The ledger, seats and games are written by functions, which log what they do.
 revoke insert, update, delete on table public.buy_ins from public, anon, authenticated;
 revoke update on table public.players from public, anon, authenticated;
-revoke update on table public.games from public, anon, authenticated;
+revoke insert, update, delete on table public.games from public, anon, authenticated;
 grant update (acquisition_source) on table public.games to authenticated;
 
 -- A seat belongs to a user. A phone keeps its session id after sign-out.

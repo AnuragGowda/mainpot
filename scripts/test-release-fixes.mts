@@ -169,6 +169,8 @@ async function ledger() {
     await refused(host.client.from("games").update(patch).eq("id", game.id), /permission denied/, `game edit ${Object.keys(patch)[0]}`);
   }
   await ok(host.client.from("games").update({ acquisition_source: null }).eq("id", game.id));
+  await refused(host.client.from("games").insert({ code: "AAAAAA", name: "Direct", host_session_id: randomUUID(), host_name: "Host", host_user_id: host.id, buy_in_amount: -3 }), /permission denied/, "direct game");
+  await refused(host.client.from("games").delete().eq("id", game.id), /permission denied/, "direct game delete");
   console.log("✓ the ledger, seats and games refuse bad amounts and unlogged edits");
 
   // The same phone after sign-out: a new user with the old session id.
