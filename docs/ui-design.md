@@ -22,6 +22,7 @@ Mainpot should feel like a plain, quick table ledger. Lead with the task for the
 - **Chip count:** one amount per player and a line naming what is left; tapping it goes there. A difference shows one card: too much by whole buy-ins asks about a forgotten rebuy, missing by whole buy-ins points to the log, and any difference can be split, showing each share before confirming. Keep playing goes back. The app never changes a typed count.
 - **Who pays who:** the host's check before the counts are locked: one row per payment, one line for a split difference or an early exit, Pay each other or All through the host, Other ways, Looks right and Fix a count.
 - **Payments:** what you owe or are getting, a tick list of your own payments and one button for the next one. Swiping right marks it too. Every mark offers Undo for 6 seconds and can be unticked later. See all lists every payment; the host's Edit ticks anyone's.
+- **Home and You:** "/" is the landing page, or, for a signed-in person, their home, decided by the server. The You page is one card (tap for stats), up to four friends and the finished games, which scroll on their own when there is room; account actions are rows at the end of Edit. A closed game opens on its result.
 - **End screen:** once your own payments are marked: up, down or even, the score card, everyone's results, then the payments line. Guests can save their stats; anyone can play again.
 - **Sign in:** Continue with Google, or an email code. Signing in is only for keeping past games.
 
@@ -54,7 +55,7 @@ Keep the landing page focused on starting or joining a game. The source code lin
 
 Start with a normal four-player game, then repeat the same task with long names, missing or duplicate values, large amounts and enlarged text. Inspect the rendered text and controls, including anything inside a clipped container. A page can be the correct width while a number or a link is invisible.
 
-At 200% text, check 320, 768 and 844 px widths. Let the space available to each component determine when columns stack. Verify that longer names wrap at spaces and hyphens where possible. Check that opening Edit profile focuses the display name and closing it returns focus to the button that opened it.
+At 200% text, check 320, 768 and 844 px widths. Let the space available to each component determine when columns stack. Verify that longer names wrap at spaces and hyphens where possible. Check that opening Edit on the You page focuses the display name and closing it returns focus to the button that opened it.
 
 Impeccable helps review hierarchy, contrast, spacing and interaction states. Break UI helps choose difficult inputs for those checks. The skills guide review when invoked. Encode repeatable failures in tests so other contributors get the same protection without installing either skill.
 

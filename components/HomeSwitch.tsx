@@ -6,34 +6,46 @@ import Ace from "@/components/Ace";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import Button from "@/components/ui/Button";
+import { forgetAccount, keep, keepFor, recall } from "@/lib/account-memory";
 import { getCurrentUser } from "@/lib/auth-client";
 import { formatMoney } from "@/lib/format";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { normalizeRoomCode, ROOM_CODE_LENGTH } from "@/lib/roomcode";
 import { getUserGames } from "@/lib/stats";
 import type { GameHistory } from "@/lib/types";
-import { useResumableGames, type ResumableGame } from "@/lib/use-resumable-games";
+import { MAY_STILL_BE_OPEN_MS, useResumableGames, type ResumableGame } from "@/lib/use-resumable-games";
 
-/** A game closes 48 hours after its count, so only newer ones can still be open. */
-const MAY_STILL_BE_OPEN_MS = 3 * 24 * 60 * 60 * 1000;
+function recentCodes(games: GameHistory[]) {
+  return games.filter((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS).map((game) => game.gameCode);
+}
 
-function useAccount() {
-  const [account, setAccount] = useState<{ signedIn: boolean; games: GameHistory[]; recent: string[] }>({ signedIn: false, games: [], recent: [] });
+/** `account` starts from the server's answer, so nobody signed in is shown the landing page. */
+function useAccount(account: boolean) {
+  const [state, setState] = useState(() => {
+    const games = recall<GameHistory[]>("home") ?? [];
+    return { signedIn: account, games, recent: recentCodes(games) };
+  });
   useEffect(() => {
+    if (!account) return;
     let active = true;
     void getCurrentUser()
       .then(async (user) => {
-        if (!user || user.is_anonymous) return;
-        if (active) setAccount({ signedIn: true, games: [], recent: [] });
+        // The session has gone since the server saw it.
+        if (!user || user.is_anonymous) {
+          forgetAccount();
+          if (active) setState({ signedIn: false, games: [], recent: [] });
+          return;
+        }
+        keepFor(user.id);
         const games = await getUserGames(user.id, 5);
-        const recent = games.filter((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS).map((game) => game.gameCode);
-        if (active) setAccount({ signedIn: true, games, recent });
+        keep("home", games);
+        if (active) setState({ signedIn: true, games, recent: recentCodes(games) });
       })
-      // The dashboard reports history errors; the home screen just leaves it out.
+      // The You page reports history errors; the home screen just leaves it out.
       .catch(() => undefined);
     return () => { active = false; };
-  }, []);
-  return account;
+  }, [account]);
+  return state;
 }
 
 function netLabel(net: number) {
@@ -77,8 +89,8 @@ function JoinByCode() {
 }
 
 /** First visits see the landing page. Anyone signed in or with a game to return to gets their games. */
-export default function HomeSwitch({ children }: { children: ReactNode }) {
-  const { signedIn, games: history, recent } = useAccount();
+export default function HomeSwitch({ account, children }: { account: boolean; children: ReactNode }) {
+  const { signedIn, games: history, recent } = useAccount(account);
   const openGames = useResumableGames(recent);
   const open = new Set(openGames.map((game) => game.code));
   const finished = history.filter((game) => !open.has(game.gameCode));

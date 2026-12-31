@@ -12,7 +12,7 @@ const game = (net: number, moneyIn = 20, hours: number | null = 4): PlayedGame =
 
 describe("computeUserStats", () => {
   it("has nothing to say with no games", () => {
-    expect(computeUserStats([])).toEqual({ gamesPlayed: 0, totalPL: 0, moneyIn: 0, winningNights: 0, bestNight: 0, timed: null });
+    expect(computeUserStats([])).toEqual({ running: [], gamesPlayed: 0, totalPL: 0, moneyIn: 0, winningNights: 0, bestNight: 0, timed: null });
   });
 
   it("totals wins, losses and a break-even night", () => {
@@ -31,6 +31,11 @@ describe("computeUserStats", () => {
 
   it("adds cents exactly over 40 games", () => {
     expect(computeUserStats(Array.from({ length: 40 }, () => game(0.1, 0.2)))).toMatchObject({ totalPL: 4, moneyIn: 8, winningNights: 40 });
+  });
+
+  it("runs the total game by game in date order", () => {
+    const on = (day: number, net: number) => ({ ...game(net), startedAt: `2026-03-0${day}T19:00:00Z` });
+    expect(computeUserStats([on(3, -30), on(1, -10), on(2, 5.5)]).running.map((point) => point.total)).toEqual([-10, -4.5, -34.5]);
   });
 
   it("times only games that ended within 16 hours", () => {

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { keep, keepFor, recall } from "./account-memory";
 import { getCurrentUser } from "./auth-client";
 import { withTimeout } from "./request-timeout";
-import { getUnfinishedGames } from "./stats";
+import { getUnfinishedGames, getUserGames } from "./stats";
 import { getGame, getGameSnapshot } from "./data";
 import { gameOpenState } from "./game-open";
 import { getSettlementPaymentStatuses } from "./payments";
@@ -16,6 +17,17 @@ export interface ResumableGame {
   status: GameStatus;
   /** Unmarked payments of a finished game that is still open. */
   left: number;
+}
+
+/** A game closes 48 hours after its count, so only newer ones can still be open. */
+export const MAY_STILL_BE_OPEN_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** Games finished with, for the You page. One still being paid is on Home instead. */
+export async function getPastGames(userId: string) {
+  const games = await getUserGames(userId, 1000);
+  const open = await Promise.all(games.map((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS
+    && readOpenGame(game.gameCode).then(Boolean).catch(() => false)));
+  return games.filter((_, index) => !open[index]);
 }
 
 async function readOpenGame(code: string): Promise<ResumableGame | null> {
@@ -36,16 +48,19 @@ async function readOpenGame(code: string): Promise<ResumableGame | null> {
  * unfinished ones and `recent`.
  */
 export function useResumableGames(recent: readonly string[] = []): ResumableGame[] {
-  const [games, setGames] = useState<ResumableGame[]>([]);
-  const [held, setHeld] = useState<string[]>([]);
+  const [games, setGames] = useState(() => recall<ResumableGame[]>("open") ?? []);
+  const [held, setHeld] = useState(() => recall<string[]>("held") ?? []);
+  useEffect(() => keep("open", games), [games, held]);
   // An account's tables are open even on a phone that never saved them.
   useEffect(() => {
     let active = true;
     void getCurrentUser()
       .then(async (user) => {
         if (!user || user.is_anonymous) return;
-        const unfinished = await getUnfinishedGames(user.id);
-        if (active) setHeld(unfinished.map((game) => game.code));
+        keepFor(user.id);
+        const codes = (await getUnfinishedGames(user.id)).map((game) => game.code);
+        keep("held", codes);
+        if (active) setHeld(codes);
       })
       // The saved tables still show.
       .catch(() => undefined);

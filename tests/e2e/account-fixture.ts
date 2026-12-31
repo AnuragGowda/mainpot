@@ -1,7 +1,7 @@
 import type { BrowserContext, Route } from "@playwright/test";
 
 /** A signed-in account with made-up games and friends, for the fake Supabase of the password config. */
-const api = new URL("https://auth-test.invalid");
+const api = new URL("http://127.0.0.1:3198");
 export const userId = "aeeec311-9e36-4896-a87c-1ea14bb20db1";
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const user = { id: userId, email: "maya@example.invalid", is_anonymous: false, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
@@ -15,6 +15,10 @@ export interface Fixture {
   profile?: Record<string, string | null>;
   /** The database does not answer for the account's money in. */
   noMoneyIn?: boolean;
+  /** The newest game is the one in `owes`, finished just now. */
+  recent?: boolean;
+  /** The game in `owes` closed long ago. */
+  closed?: boolean;
   /** A finished game in which the account still owes Riley $20, and what Riley saved. */
   owes?: { venmo: string | null; zelle: string | null };
 }
@@ -29,6 +33,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
   const nets = Array.from({ length: count }, (_, i) => (i % 3 === 2 ? -20 : i === 0 ? 145 : 10));
   const gameAt = (i: number) => {
     const started = Date.parse("2026-03-06T19:00:00Z") - i * 7 * 86_400_000;
+    if (fixture.recent && i === 0) return { id: "owed", code: "OWE234", name: "Owed game", buy_in_amount: 20, created_at: new Date().toISOString(), ended_at: new Date().toISOString() };
     return { id: `g${i}`, code: "ABC234", name: i === 1 ? "The Extraordinarily Long Thursday Night Home Game Regulars" : `Friday game ${count - i}`, buy_in_amount: 20, created_at: new Date(started).toISOString(), ended_at: new Date(started + 4 * 3_600_000).toISOString() };
   };
   const openGame = fixture.open ? { id: "open", code: "OPN234", name: fixture.open, status: "active", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, created_at: new Date().toISOString(), ended_at: null, expires_at: null } : null;
@@ -36,7 +41,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
   const exp = Math.floor(Date.now() / 1000) + 3600;
   await context.addCookies([{
     name: `sb-${api.hostname.split(".")[0]}-auth-token`,
-    value: `base64-${encode({ access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: userId, role: "authenticated", exp })}.c3ludGhldGlj`, token_type: "bearer", refresh_token: "fixture", expires_in: 3600, expires_at: exp, user })}`,
+    value: `base64-${encode({ access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: userId, role: "authenticated", exp, fixture: true })}.c3ludGhldGlj`, token_type: "bearer", refresh_token: "fixture", expires_in: 3600, expires_at: exp, user })}`,
     url: baseURL,
   }]);
 
@@ -52,7 +57,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
 
     if (path === "/auth/v1/user") return reply(user);
     if (fixture.owes) {
-      const at = new Date().toISOString();
+      const at = new Date(Date.now() - (fixture.closed ? 30 * 86_400_000 : 0)).toISOString();
       const game = { id: "owed", code: "OWE234", name: "Owed game", status: "ended", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, settlement_mode: "min", created_at: at, ended_at: at, expires_at: null };
       const seats = [["p1", "Maya", userId, true, 0], ["p2", "Riley", "other", false, 40]] as const;
       if (path === "rpc/get_game_by_code" || path === "games") return reply([game]);

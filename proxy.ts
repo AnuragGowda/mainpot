@@ -46,6 +46,17 @@ export async function updateSession(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getUser();
+  const account = Boolean(data.user && !data.user.is_anonymous);
+  const { pathname } = request.nextUrl;
+  // "/" is one address with two pages: the prerendered landing, and a signed-in person's home.
+  const home = account && pathname === "/";
+  if (home || (!account && pathname === "/home")) {
+    const url = request.nextUrl.clone();
+    url.pathname = home ? "/home" : "/";
+    const next = home ? NextResponse.rewrite(url, { request }) : NextResponse.redirect(url);
+    response.cookies.getAll().forEach((cookie) => next.cookies.set(cookie));
+    response = next;
+  }
   // The browser client renews the session with document.cookie, which Safari
   // keeps for only seven days. Sending it from the server restores its life.
   // Only a verified, unchanged session: a signed-out one is never revived.
@@ -55,7 +66,7 @@ export async function updateSession(request: NextRequest) {
       .forEach(({ name, value }) => response.cookies.set(name, value, DEFAULT_COOKIE_OPTIONS));
   }
   // A prerendered page is otherwise publicly cacheable, session and all.
-  if (response.cookies.getAll().some(({ name }) => sessionCookie.test(name))) {
+  if (home || response.cookies.getAll().some(({ name }) => sessionCookie.test(name))) {
     response.headers.set("Cache-Control", "private, no-store");
   }
   return response;

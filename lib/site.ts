@@ -13,3 +13,5 @@ export function publicShareMetadata(path: string, title: string, description: st
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
+
+export const HOME_DESCRIPTION = "Enjoy poker night, we’ll keep track. A free, open-source home poker buy-in tracker: track buy-ins, count chips and settle up. No app needed, no sign-up.";
