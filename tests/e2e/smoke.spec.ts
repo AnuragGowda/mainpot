@@ -5,7 +5,7 @@ import { runSettlementUxFlow } from "./settlement-ux-flow";
 import { runDiscrepancyRoundingFlow } from "./discrepancy-rounding-flow";
 import { expect, test } from "@playwright/test";
 import { checkPwaRecovery } from "./pwa-flow";
-import { chooseWhoSplits, openAddPlayer, players, seat, fillBuyIn } from "./room-helpers";
+import { chooseWhoSplits, openAddPlayer, players, seat, fillBuyIn, addTyped } from "./room-helpers";
 
 const runtimeErrors = new WeakMap<import("@playwright/test").Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -72,7 +72,7 @@ test.describe("public local-mode experience", () => {
       const table = players(page);
       const dialog = await openAddPlayer(page);
       await dialog.getByLabel("Player name", { exact: true }).fill("Jordan");
-      await dialog.getByRole("button", { name: "Add player", exact: true }).click();
+      await addTyped(dialog, "Jordan");
       await expect(table.getByRole("listitem").filter({ hasText: "Jordan" })).toBeVisible();
     } finally {
       await context.setOffline(false);
@@ -396,10 +396,8 @@ test.describe("public local-mode experience", () => {
 
     await invite.press("Enter");
     await inviteDialog.getByRole("button", { name: "Add player", exact: true }).press("Enter");
-    await expect(inviteDialog).toHaveCount(0);
-    const addPlayer = page.getByRole("dialog", { name: "Add a player" });
-    await expect(addPlayer.getByRole("textbox", { name: "Player name" })).toBeFocused();
-    await addPlayer.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(inviteDialog.getByRole("searchbox", { name: "Player name" })).toBeVisible();
+    await inviteDialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
     await expect(invite).toBeFocused();
 
     await seat(page, "Casey With A Long Name").click();

@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { fillBuyIn, openAddPlayer, players, seat } from "./room-helpers";
+import { fillBuyIn, openAddPlayer, players, seat, addTyped } from "./room-helpers";
 import { createDeviceContext } from "./device-context";
 
 const sizes = [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1440, height: 900 }];
@@ -118,9 +118,8 @@ test("keyboard focus clears the room and cash-out docks at 390px", async ({ brow
     await page.getByRole("button", { name: "Start game", exact: true }).click();
     for (const name of ["Jordan", "Taylor", "Morgan", "Ari", "Riley", "Sasha"]) {
       const dialog = await openAddPlayer(page);
-      await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
-      await dialog.getByRole("button", { name: "Add player", exact: true }).click();
-      await expect(dialog).toBeHidden();
+      await dialog.getByRole("searchbox", { name: "Player name" }).fill(name);
+      await addTyped(dialog, name);
     }
     await expect(page.locator(".app-toast")).not.toContainText("Table updated");
     await players(page).getByRole("button", { name: "Add $20 for Casey" }).focus();

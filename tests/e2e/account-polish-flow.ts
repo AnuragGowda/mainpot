@@ -1,4 +1,4 @@
-import { fillBuyIn, openAddPlayer, players } from "./room-helpers";
+import { fillBuyIn, openAddPlayer, players, addTyped } from "./room-helpers";
 import { expect, test, type Browser } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { captureCopyAudit } from "./copy-audit";
@@ -43,8 +43,8 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
 
     // A game of one is not kept in Past games, so someone else is in this one.
     const add = await openAddPlayer(page);
-    await add.getByRole("textbox", { name: "Player name" }).fill("Jordan");
-    await add.getByRole("button", { name: "Add player", exact: true }).click();
+    await add.getByRole("searchbox", { name: "Player name" }).fill("Jordan");
+    await addTyped(add, "Jordan");
     await expect(players(page).getByRole("listitem").filter({ hasText: "Jordan" })).toHaveCount(1);
 
     await page.getByRole("button", { name: "End game", exact: true }).click();

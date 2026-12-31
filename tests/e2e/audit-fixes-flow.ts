@@ -1,4 +1,4 @@
-import { allPayments, fillBuyIn, openAddPlayer, players, title } from "./room-helpers";
+import { allPayments, fillBuyIn, openAddPlayer, players, title, addTyped } from "./room-helpers";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
 import { createDeviceContext } from "./device-context";
@@ -70,8 +70,8 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     const gameUrl = host.url();
     // A game of one is not kept in Last games or Past games.
     const add = await openAddPlayer(host);
-    await add.getByRole("textbox", { name: "Player name" }).fill("Jordan");
-    await add.getByRole("button", { name: "Add player", exact: true }).click();
+    await add.getByRole("searchbox", { name: "Player name" }).fill("Jordan");
+    await addTyped(add, "Jordan");
     await expect(players(host).getByRole("listitem").filter({ hasText: "Jordan" })).toHaveCount(1);
     diagnostics.setPhase("second browser sign-in");
     await resumed.goto("/signin");
@@ -199,13 +199,14 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
     await host.getByRole("button", { name: "Invite", exact: true }).click();
     const inviteDialog = host.getByRole("dialog");
     try {
-      await expect(inviteDialog.getByRole("status").filter({ hasText: "Loading saved friends" })).toBeVisible();
+      await inviteDialog.getByRole("button", { name: "Invite friends" }).click();
+      await expect(inviteDialog.getByRole("status").filter({ hasText: "Loading friends" })).toBeVisible();
       await expect(inviteDialog.getByText("Add friends", { exact: true })).toHaveCount(0);
     } finally { releaseFriends(); }
-    await expect(inviteDialog.getByRole("alert")).toContainText("Saved friends could not load.");
+    await expect(inviteDialog.getByRole("alert")).toContainText("Friends could not load.");
     await host.unroute("**/rest/v1/friendships**");
     await inviteDialog.getByRole("button", { name: "Retry friends", exact: true }).click();
-    await inviteDialog.getByRole("button", { name: /^Invite / }).click();
+    await inviteDialog.getByRole("button", { name: /^Invite (?!friends)/ }).click();
     await expect(inviteDialog.getByRole("button", { name: /^Invited / })).toBeVisible();
     await friend.goto("/dashboard");
     const invitation = friend.getByRole("region", { name: "Game invitations" });

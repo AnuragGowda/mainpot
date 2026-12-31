@@ -21,6 +21,7 @@ export default defineConfig({
         "**/entry-ux.spec.ts",
         "**/design-regression.spec.ts",
         "**/room.spec.ts",
+        "**/invite.spec.ts",
         "**/room-buy-in-feedback.spec.ts",
         "**/night-end.spec.ts",
         "**/settlement-review.spec.ts",
