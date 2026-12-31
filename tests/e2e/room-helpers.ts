@@ -66,7 +66,7 @@ export function title(page: Page) {
 
 /** A player's own confirmed total. */
 export function ownTotal(page: Page) {
-  return page.getByText("You’re in for").locator("..");
+  return page.getByText(/you’re in$/);
 }
 
 /** The host records a custom amount for one seat. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import Ace from "@/components/Ace";
@@ -380,6 +381,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           </p>
         ) : null}
       </div>
+
+      <SyncNoticeSlot />
 
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
         <div role="status">

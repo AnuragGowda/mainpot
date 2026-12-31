@@ -32,6 +32,10 @@ export interface Fixture {
   closed?: boolean;
   /** A finished game in which the account still owes Riley $20. */
   owes?: boolean;
+  /** The game in `owes` has not finished. */
+  status?: "active" | "settling";
+  /** The counts in `owes` come up $10 short. */
+  short?: boolean;
 }
 
 export async function signInWithFixture(context: BrowserContext, baseURL: string, fixture: Fixture = {}) {
@@ -82,12 +86,12 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (path === "/auth/v1/user") return reply(user);
     if (fixture.owes) {
       const at = new Date(Date.now() - (fixture.closed ? 30 * 86_400_000 : 0)).toISOString();
-      const game = { id: "owed", code: "OWE234", name: "Owed game", status: "ended", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, settlement_mode: "min", created_at: at, ended_at: at, expires_at: null };
-      const seats = [["p1", "Maya", userId, true, 0], ["p2", "Riley", "other", false, 40]] as const;
+      const game = { id: "owed", code: "OWE234", name: "Owed game", status: fixture.status ?? "ended", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, settlement_mode: "min", created_at: at, ended_at: fixture.status ? null : at, expires_at: null };
+      const seats = [["p1", "Maya", userId, true, 0], ["p2", "Riley", "other", false, fixture.short ? 30 : 40]] as const;
       if (path === "rpc/get_game_by_code" || path === "games") return reply([game]);
       if (path === "players" && !url.searchParams.get("game_id")?.startsWith("in.")) return reply(seats.map(([id, name, user_id, is_host]) => ({ id, game_id: game.id, name, user_id, is_host, left_at: null, joined_at: at })));
       if (path === "buy_ins") return reply(seats.map(([id]) => ({ id: `b${id}`, game_id: game.id, player_id: id, amount: 20, type: "buy_in", verified: true, created_at: at })));
-      if (path === "cash_outs") return reply(seats.map(([id, , , , amount]) => ({ id: `c${id}`, game_id: game.id, player_id: id, amount, created_at: at })));
+      if (path === "cash_outs") return reply(fixture.status === "active" ? [] : seats.map(([id, , , , amount]) => ({ id: `c${id}`, game_id: game.id, player_id: id, amount, created_at: at })));
       if (path === "rpc/set_settlement_payment_status_guarded") {
         const body = request.postDataJSON();
         marked = [{ mode: body.input_mode, from_player_id: body.input_from_player_id, to_player_id: body.input_to_player_id, amount: body.input_amount, settled: body.input_settled }];

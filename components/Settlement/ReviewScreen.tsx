@@ -1,5 +1,6 @@
 "use client";
 
+import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { useState, type Ref } from "react";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
@@ -85,6 +86,8 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
         ) : null}
         {expiryNotice ? <div className="mt-3">{expiryNotice}</div> : null}
       </div>
+
+      <SyncNoticeSlot />
 
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
         <p role="status" className="py-2 text-sm text-gray-600">

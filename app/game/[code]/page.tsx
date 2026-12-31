@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import PageHeader from "@/components/PageHeader";
+import { SyncNotice } from "@/components/SyncNotice";
 import PlainScreen from "@/components/PlainScreen";
 import { backToOrigin } from "@/lib/came-from";
 import publicStyles from "@/components/public-paper.module.css";
@@ -133,7 +134,7 @@ function SyncStatusNotice({
       : "Reconnecting to live updates…";
 
   return (
-    <div data-sync-notice className="mx-auto w-full max-w-xl px-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+    <div className="mx-auto w-full max-w-xl shrink-0 px-5 py-1">
       <div
         role="status"
         className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg backdrop-blur ${
@@ -838,14 +839,15 @@ function GameRoom({ code }: { code: string }) {
     );
   }
 
+  const notice = <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />;
+
   if (snapshot.game.status !== "active") {
     return (
-      <>
-        <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
+      <SyncNotice value={notice}>
         {snapshot.game.status === "ended"
           ? <FinishedScreen key={snapshot.game.id} snapshot={snapshot} />
           : <SettlementScreen snapshot={snapshot} onRefresh={refreshGameSnapshot} />}
-      </>
+      </SyncNotice>
     );
   }
 
@@ -876,7 +878,8 @@ function GameRoom({ code }: { code: string }) {
   if (waitingForHost) {
     return (
       <>
-        <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
+        {/* Over the empty foot of the screen, so the middle of it does not move. */}
+        <div className="fixed inset-x-0 bottom-[env(safe-area-inset-bottom)]">{notice}</div>
         <WaitingForHost hostName={game.host_name} amount={game.buy_in_amount} pending={myRequests.length > 0}
           onCancel={() => handleCancelRequest(myRequests)} onAskAgain={handleAskAgain} onNotNow={stopAsking} />
       </>
@@ -893,7 +896,6 @@ function GameRoom({ code }: { code: string }) {
           </Link>
         </div>
       ) : null}
-      <SyncStatusNotice status={syncStatus} onRetry={handleRetrySync} />
       <div className="flex min-h-0 flex-1 gap-10">
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
@@ -912,11 +914,11 @@ function GameRoom({ code }: { code: string }) {
               <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(verifiedPot(snapshot))}</strong> in play</p>
             ) : (
               <>
-                <p className="text-gray-600"><span className="block text-sm">You’re in for</span><strong className={bigMoney}>{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong></p>
+                <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong> you’re in</p>
                 <p className="wrap-anywhere text-gray-600">{game.host_name} is hosting, {formatMoney(verifiedPot(snapshot))} in play</p>
               </>
             )}
-            {localMode ? <p className="text-sm text-gray-600">Saved on this device. Live sync is off.</p> : null}
+            {localMode && isHost ? <p className="text-sm text-gray-600">Saved on this device. Live sync is off.</p> : null}
           </header>
 
           <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-[20px] pb-4">
@@ -966,6 +968,7 @@ function GameRoom({ code }: { code: string }) {
               blocked={buyIns.some((entry) => !entry.verified) || snapshot.earlyCashOuts.some((item) => item.status === "requested")} />
           </div>
 
+          {notice}
           <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-[20px] pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
             <div role="status">
               {undoable ? (

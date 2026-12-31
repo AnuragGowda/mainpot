@@ -491,3 +491,32 @@ test("a result opened from a link has a back arrow to the home page", async ({ p
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(`${baseURL}/`);
 });
+
+for (const { screen, fixture, button, open } of [
+  { screen: "live table", fixture: { status: "active" as const }, button: "End game" },
+  { screen: "chip count", fixture: { status: "settling" as const }, button: "See who pays" },
+  { screen: "review", fixture: { status: "settling" as const }, button: "Looks right", open: ["See who pays"] },
+  { screen: "split chooser", fixture: { status: "settling" as const, short: true }, button: "Check who pays", open: ["Split the $10", "Choose who instead"] },
+  { screen: "payments", fixture: {}, button: "I paid Riley $20" },
+  { screen: "result", fixture: { closed: true }, button: "Play again" },
+]) {
+  test(`the reconnecting notice leaves the ${screen}'s bottom button in view`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 660 });
+    await signInWithFixture(context, baseURL!, { owes: true, ...fixture });
+    await page.goto("/game/OWE234");
+    for (const name of open ?? []) await page.getByRole("button", { name }).click();
+    await expect(page.getByRole("button", { name: button, exact: true })).toBeVisible();
+    const main = page.locator("#main-content");
+    const before = await main.boundingBox();
+    await context.setOffline(true);
+    const notice = page.getByRole("status").filter({ hasText: "You’re offline." });
+    await expect(notice).toBeVisible();
+    const action = page.getByRole("button", { name: button, exact: true });
+    await expect(action).toBeInViewport({ ratio: 1 });
+    // It sits under the content, just above the button, so nothing above it moves.
+    expect((await main.boundingBox())!.y).toBe(before!.y);
+    const [heading, banner, below] = await Promise.all([page.locator("h1"), notice, action].map((part) => part.boundingBox()));
+    expect(banner!.y).toBeGreaterThan(heading!.y + heading!.height);
+    expect(banner!.y + banner!.height).toBeLessThanOrEqual(below!.y);
+  });
+}

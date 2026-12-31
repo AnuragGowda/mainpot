@@ -267,7 +267,7 @@ test("a host fixes a mistyped rebuy from the player's row", async ({ page }) => 
 
   await seat(page, lender).click();
   await page.getByRole("button", { name: /^Fix a buy-in/ }).click();
-  const log = page.getByRole("dialog", { name: "Game log" });
+  const log = page.getByRole("dialog", { name: `${lender}’s buy-ins` });
   // Only this player's two entries, not the host's.
   await expect(log.getByRole("button", { name: /^Edit: / })).toHaveCount(2);
   await log.getByRole("button", { name: `Edit: ${lender} rebought $40` }).click();
@@ -438,4 +438,13 @@ test("unreadable history takes down only the log, not the table", async ({ page 
   await expect(page.getByRole("button", { name: "Retry activity" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add $20 for Casey" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
+});
+
+test("a player's amount sits where the host's does, with one quiet line under it", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await openRoom(page, { early: false });
+  const hosts = (await page.locator("header strong").boundingBox())!;
+  await becomeSeat(page, "guest-1");
+  await expect(page.locator("header p")).toHaveText(["$20 you’re in", `${host} is hosting, $60 in play`]);
+  expect((await page.locator("header strong").boundingBox())!.y).toBe(hosts.y);
 });
