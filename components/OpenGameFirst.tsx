@@ -74,9 +74,11 @@ export function useCloseGame(game: ResumableGame, onClosed: (undoable?: Undoable
       .filter(({ mode, transfer }) => !marked.has(settlementPaymentKey(mode, transfer)));
     const kept = getActiveGames().includes(game.code);
     const done = await save(unmarked, true);
-    if (!done.length || done.length < unmarked.length) return;
+    if (!done.length) return;
     return {
-      message: `${game.name} closed, ${done.length} ${done.length === 1 ? "payment" : "payments"} marked paid`,
+      message: done.length < unmarked.length
+        ? `${done.length} of ${unmarked.length} payments marked paid`
+        : `${game.name} closed, ${done.length} ${done.length === 1 ? "payment" : "payments"} marked paid`,
       undo: async () => {
         const undone = await save(done, false);
         if (kept) keepFinishedGame(game.code);

@@ -14,9 +14,10 @@ interface Table {
   chips?: number[];
   unverified?: boolean;
   leftEarly?: boolean;
+  hostSitsOut?: boolean;
 }
 
-function rows({ code, name, status, hoursAgo = 1, chips, unverified, leftEarly }: Table) {
+function rows({ code, name, status, hoursAgo = 1, chips, unverified, leftEarly, hostSitsOut }: Table) {
   const at = new Date(Date.now() - hoursAgo * HOUR).toISOString();
   const ended = status === "ended";
   const game: Game = {
@@ -28,8 +29,8 @@ function rows({ code, name, status, hoursAgo = 1, chips, unverified, leftEarly }
     id: `${code}-${seat}`, game_id: code, name: player, joined_at: at, is_host: seat === 0, left_at: null,
     session_id: `seat-${seat}`, user_id: null,
   }));
-  const buyIns: BuyIn[] = players.map(({ id }, seat) => ({
-    id: `in-${id}`, game_id: code, player_id: id, amount: 20, type: "buy_in", verified: !(unverified && seat === 2),
+  const buyIns: BuyIn[] = players.slice(hostSitsOut ? 1 : 0).map(({ id }, seat) => ({
+    id: `in-${id}`, game_id: code, player_id: id, amount: 20, type: "buy_in", verified: !(unverified && id.endsWith("-2")),
     fronted_by_player_id: null, created_at: at,
   }));
   const cashOuts: CashOut[] = (chips ?? []).map((amount, seat) => ({
@@ -255,9 +256,37 @@ for (const [where, path] of [["/create", "/create"], ["Home", "/"]]) {
   });
 }
 
-for (const [chips, offered] of [[[0], 1], [[10], 0]] as const) {
-  test(`with a count of ${chips[0]} in, the quick close is offered ${offered} times`, async ({ page }) => {
-    await seed(page, [{ ...running, status: "settling", chips: [...chips] }]);
+for (const [where, path] of [["/create", "/create"], ["Home", "/"]]) {
+  test(`on ${where}, marks that stopped halfway can be undone too`, async ({ page }) => {
+    await seed(page, [friday]);
+    await page.addInitScript((key) => {
+      const write = Storage.prototype.setItem;
+      let writes = 0;
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key && ++writes === 2) throw new Error("Connection lost.");
+        write.call(this, name, value);
+      };
+    }, marksKey);
+    await page.goto(path);
+    await button(page, "Mark all paid and close").click();
+    await expect(page.getByText("1 of 2 payments marked paid")).toBeVisible();
+    expect(await marks(page)).toHaveLength(1);
+    // The game is still open, and the bar does not cover the way back into it.
+    const open = where === "Home" ? button(page, "Open") : page.getByRole("link", { name: "Open Friday Night" });
+    await open.click({ trial: true });
+    await button(page, "Undo").click();
+    await expect.poll(() => marks(page)).toEqual([]);
+    await expect(button(page, "Undo")).toHaveCount(0);
+  });
+}
+
+for (const [who, table, offered] of [
+  ["someone who bought in counted at $0", { chips: [0] }, 0],
+  ["someone counted at $10", { chips: [10] }, 0],
+  ["only a host who never bought in at $0", { chips: [0], hostSitsOut: true }, 1],
+] as const) {
+  test(`with ${who}, the quick close is offered ${offered} times`, async ({ page }) => {
+    await seed(page, [{ ...running, status: "settling", ...table, chips: [...table.chips] }]);
     await page.goto("/create");
     await expect(page.getByRole("link", { name: "Open Friday Night" })).toBeVisible();
     await page.waitForLoadState("networkidle");

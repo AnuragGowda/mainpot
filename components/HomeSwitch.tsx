@@ -134,7 +134,7 @@ function HostPanel({ signedIn, waiting }: { signedIn: boolean; waiting: boolean 
         : getPlayerName())?.trim();
       if (!name || validatePlayerName(name)) return navigateToFreshAppPage(`/create?buyin=${amount}`);
       // Another tab or device may have hosted since. /create says what to do about it.
-      if ((await findOpenGames()).length) return navigateToFreshAppPage("/create");
+      if ((await findOpenGames()).length) return navigateToFreshAppPage(`/create?buyin=${amount}`);
       const code = await startGame(defaultGameName(), name, amount);
       toast("Game created!", "success");
       navigateToFreshAppPage(`/game/${code}`);

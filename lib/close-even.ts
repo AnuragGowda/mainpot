@@ -8,7 +8,8 @@ export function canCloseEven(snapshot: GameSnapshot) {
   return snapshot.game.status !== "ended"
     && snapshot.buyIns.every((buyIn) => buyIn.verified)
     && snapshot.earlyCashOuts.every((cashOut) => cashOut.status === "cancelled")
-    && snapshot.players.every((player) => !getPlayerCashOut(snapshot, player.id)?.amount);
+    // Someone who put nothing in is counted at $0 without anyone counting.
+    && snapshot.players.every((player) => !getPlayerCashOut(snapshot, player.id) || !playerVerifiedInvested(snapshot, player.id));
 }
 
 /** Finishes a game with nobody having won or lost. Does nothing once that is no longer true. */
