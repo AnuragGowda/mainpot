@@ -430,3 +430,18 @@ test("has Ace on the signed-in home, with or without an open game", async ({ pag
   await expect(ace).toHaveCount(1);
   await expect(ace).toBeVisible();
 });
+
+test("puts the past games beside the total on a wide window, lined up with the home page", async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 1694, height: 1050 });
+  await signInWithFixture(context, baseURL!, { games: 3, friends });
+  await page.goto("/");
+  const logo = (await page.getByRole("link", { name: /mainpot/i }).first().boundingBox())!;
+  await page.getByRole("link", { name: "You", exact: true }).click();
+  const card = (await page.getByRole("region", { name: "Your results" }).boundingBox())!;
+  const past = (await page.getByRole("region", { name: "Past games" }).boundingBox())!;
+  expect(card.x).toBeCloseTo(logo.x, 0);
+  expect(past.x).toBeGreaterThan(card.x + card.width);
+  expect(past.y).toBeLessThan(card.y + card.height);
+  expect((await page.getByRole("region", { name: "Friends" }).boundingBox())!.x).toBeCloseTo(card.x, 0);
+  await fitsWidth(page);
+});

@@ -24,11 +24,11 @@ function ResultCard({ stats }: { stats: UserStats }) {
   return (
     <section aria-label="Your results" className="mt-2">
       <Link href="/dashboard/stats"
-        className="flex w-full items-center gap-3 rounded-2xl bg-(--ante-accent) py-3 pr-3 pl-4 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
+        className="flex w-full items-center gap-3 rounded-2xl bg-(--ante-accent) py-3 pr-3 pl-4 text-white lg:py-6 lg:pr-5 lg:pl-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
         <span className="min-w-0 flex-1">
-          <span className="block text-sm text-white/85">Your total</span>
-          <strong className="block text-[min(2.125rem,11vw)] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums">{formatSignedMoney(totalPL)}</strong>
-          <span className="block text-sm text-white/85">
+          <span className="block text-sm text-white/85 lg:text-base">Your total</span>
+          <strong className="block text-[min(2.125rem,11vw)] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums lg:text-5xl">{formatSignedMoney(totalPL)}</strong>
+          <span className="block text-sm text-white/85 lg:text-base">
             {games(gamesPlayed)}{percent === null || moneyIn === null ? null : `, ${percent < 0 ? "−" : ""}${Math.abs(percent)}% return on ${formatMoney(moneyIn)} in`}
           </span>
         </span>
@@ -61,15 +61,17 @@ export default function DashboardPage() {
 
   if (!data) {
     // No stand-in title: the name arrives or the place stays empty.
-    return <AccountScreen back="/" backLabel="Home" loadError={loadError} onRetry={() => void load()}>{null}</AccountScreen>;
+    return <AccountScreen wide back="/" backLabel="Home" loadError={loadError} onRetry={() => void load()}>{null}</AccountScreen>;
   }
 
   const { user, profile, stats, history, invites, failed } = data;
   const name = profile?.display_name || user.email?.split("@")[0] || "Player";
   const noGames = stats?.gamesPlayed === 0 && !history.length;
+  // A wide window puts the past games beside the rest.
+  const beside = history.length > 0;
 
   return (
-    <AccountScreen title={name} back="/" backLabel="Home" loadError={loadError} onRetry={() => void load()}
+    <AccountScreen wide={beside} title={name} back="/" backLabel="Home" loadError={loadError} onRetry={() => void load()}
       action={<Link href="/dashboard/settings" className={`${quiet} inline-flex items-center`}>Settings</Link>}>
 
       {failed.length ? (
@@ -97,14 +99,18 @@ export default function DashboardPage() {
         </section>
       ) : null}
 
+      <div className={beside ? "lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16" : ""}>
       {noGames ? (
         <p className="mt-4 text-gray-600">No games yet. Finished games land here.</p>
       ) : stats && stats.gamesPlayed ? <ResultCard stats={stats} /> : null}
 
-      {history.length ? <GameBox title="Past games" games={history} height="[@media(min-height:30em)]:max-h-[22.25rem]" className="mt-4" /> : null}
+      {history.length ? <GameBox title="Past games" games={history} height="[@media(min-height:30em)]:max-h-[22.25rem] lg:[@media(min-height:30em)]:max-h-[30rem]" className="mt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-2" /> : null}
 
-      <Friends userId={user.id} profile={profile} you={stats ? { name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed } : null}
-        onProfile={(next) => setData((before) => before && { ...before, profile: next })} />
+        <div className="min-w-0">
+          <Friends userId={user.id} profile={profile} you={stats ? { name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed } : null}
+            onProfile={(next) => setData((before) => before && { ...before, profile: next })} />
+        </div>
+      </div>
     </AccountScreen>
   );
 }
