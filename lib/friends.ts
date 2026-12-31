@@ -81,6 +81,18 @@ export async function sendFriendRequest(addresseeId: string): Promise<void> {
   }
 }
 
+/** Asks them, or says yes when they have already asked. True when the two are now friends. */
+export async function addFriend(userId: string, otherId: string): Promise<boolean> {
+  const existing = await getFriendshipBetween(userId, otherId);
+  if (existing?.status === "accepted") return true;
+  if (existing?.status !== "pending") await sendFriendRequest(otherId);
+  else if (existing.addressee_id === userId) {
+    await acceptFriendRequest(existing.id);
+    return true;
+  }
+  return false;
+}
+
 /** Accepts a pending friend request. No-op when Supabase is unconfigured. */
 export async function acceptFriendRequest(friendshipId: string): Promise<void> {
   const supabase = getBrowserSupabase();
