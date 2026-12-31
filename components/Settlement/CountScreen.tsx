@@ -169,7 +169,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
 
       {mismatch ? null : (
         <div className="flex shrink-0 justify-end border-b border-(--ante-border) px-5">
-          <AcePeek spot="bottom" pose={ready ? "glad" : "neutral"} />
+          <AcePeek pose={ready ? "glad" : "neutral"} />
         </div>
       )}
       <SyncNoticeSlot />

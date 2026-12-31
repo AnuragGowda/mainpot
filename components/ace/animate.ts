@@ -1,7 +1,7 @@
 import { COORDINATES_PER_COMMAND, DRAWINGS, SHAPES } from "./drawing";
 import { POSES, type Frame } from "./poses";
 
-export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think" | "wait" | "sleep" | "around" | keyof typeof POSES;
+export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think" | "wait" | "around" | keyof typeof POSES;
 interface Move { x?: number; y?: number; r?: number; ease?: (t: number) => number }
 
 const inOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -37,7 +37,6 @@ const blink = (frame: Frame) => frame.map((shape, i) => {
   return shape.map((value, k) => (k % 2 ? middle + (value - middle) * 0.12 : value));
 });
 
-ALL.sleep = blink(DRAWINGS.neutral);
 ALL.around = DRAWINGS.neutral;
 
 const pathData = (commands: string, values: number[]) => {
@@ -146,7 +145,7 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
     let last = "";
     for (;;) {
       await wait(resting === "around" ? 250 : 4000 + Math.random() * 4000);
-      if (!visible() || resting === "sleep") continue;
+      if (!visible()) continue;
       const moves: typeof small = resting === "around" ? around : resting in POSES ? posed(resting as keyof typeof POSES) : small;
       const names = Object.keys(moves).filter((name) => name !== last);
       last = names[Math.floor(Math.random() * names.length)];

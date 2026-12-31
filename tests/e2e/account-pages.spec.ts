@@ -61,7 +61,7 @@ test("shows one card, four friends and the finished games for a long history", a
 
   const section = page.getByRole("region", { name: "Friends" });
   const board = section.getByRole("list", { name: "Leaderboard" }).getByRole("listitem");
-  await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^5Maximiliana.*\(you\)40 games\+\$145$/]);
+  await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^5Maximiliana.*\(you\)\+\$145$/]);
   await section.getByRole("button", { name: "Show all" }).click();
   await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^4Kim/, /^5Maximiliana/, /^6Riley/]);
   await section.getByRole("button", { name: "Show less" }).click();
@@ -133,6 +133,52 @@ test("moving between Home and You shows no stand-in while the account is slow", 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Last games" })).toBeVisible();
   expect(await standIns(page)).toEqual([]);
+});
+
+test("keeps what home showed when a refresh fails", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { games: 3 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
+  await page.getByRole("link", { name: "You", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Past games" })).toBeVisible();
+  let failed = 0;
+  await context.route(/game_participants|get_my_profile/, (route) => {
+    failed += 1;
+    return route.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, json: { message: "down" } });
+  });
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect.poll(() => failed).toBeGreaterThanOrEqual(2);
+  // Time for the failed reads to reach the page.
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Last games" })).toBeVisible();
+
+  // The check of who is signed in can fail too.
+  await page.getByRole("link", { name: "You", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Past games" })).toBeVisible();
+  let refused = 0;
+  await context.route("**/auth/v1/user", (route) => {
+    refused += 1;
+    return route.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, json: { message: "down" } });
+  });
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect.poll(() => refused).toBeGreaterThanOrEqual(1);
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("heading", { name: "Hi, Maya" })).toBeVisible();
+});
+
+test("tries for your link again when the sheet is opened again", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!);
+  let down = true;
+  await context.route("**/rpc/get_my_profile", (route) => (down ? route.abort() : route.fallback()));
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Add friends" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add friends" });
+  await expect(sheet.getByText("Your link could not load. Close this and try again.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  down = false;
+  await page.getByRole("button", { name: "Add friends" }).click();
+  await expect(sheet.getByRole("img", { name: "QR code of your friend link" })).toBeVisible();
 });
 
 test("shows nothing of the account after signing out", async ({ page, context, baseURL }) => {
