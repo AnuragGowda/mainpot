@@ -98,9 +98,9 @@ function JoinByCode() {
 /** Ace's welcome: him standing on the panel's floor, with soft circles turning behind him. */
 function Hello({ name }: { name: string | null | undefined }) {
   return (
-    <div className="home-hello relative flex h-[clamp(8.5rem,23dvh,12rem)] items-end justify-between gap-2 overflow-hidden rounded-2xl bg-(--ante-soft) pr-3 pl-4 lg:h-80 lg:pr-6 lg:pl-8">
+    <div className="home-hello relative flex h-[clamp(8.5rem,23dvh,12rem)] items-end gap-2 overflow-hidden rounded-2xl bg-(--ante-soft) pr-3 pl-4 lg:h-80 lg:pr-6 lg:pl-8">
       <div aria-hidden="true" className="home-circles"><i /><i /><i /></div>
-      <h1 className="app-display-title relative min-w-0 self-center text-[clamp(1.5rem,7.4vw,2rem)] wrap-anywhere lg:text-[2.5rem]">
+      <h1 className="app-display-title relative min-w-0 flex-1 self-center text-[clamp(1.5rem,7.4vw,2rem)] wrap-anywhere lg:text-[2.5rem]">
         {name === undefined ? "\u00a0" : name ? <>Hi, <bdi>{name}</bdi></> : "Hi there"}
       </h1>
       <Ace tappable className="ace-host relative aspect-[330/378] h-[calc(100%-2rem)] w-auto shrink-0" />
@@ -122,16 +122,17 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
   const openList = openGames.length ? (
     <section aria-label="Open games" className="divide-y divide-(--ante-border) rounded-2xl bg-(--ante-soft) px-4 wrap-anywhere">
       {openGames.map((game) => (
-        <div key={game.code} className="flex min-h-[62px] items-center justify-between gap-3 py-2">
-          <p className="min-w-0 flex-1">
+        <button key={game.code} type="button" aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}
+          className="flex min-h-[62px] w-full items-center justify-between gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
+          <span className="min-w-0 flex-1">
             <strong className="block text-lg leading-tight font-semibold">{game.name}</strong>
             <span className="block text-sm text-gray-600">
               {openDetail(game)}
               {twins(game.name) ? `, started ${new Date(game.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
             </span>
-          </p>
-          <Button className="shrink-0 whitespace-nowrap" aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>Open</Button>
-        </div>
+          </span>
+          <span className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-gray-200 px-4 font-semibold">Open</span>
+        </button>
       ))}
     </section>
   ) : null;

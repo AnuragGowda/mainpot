@@ -39,6 +39,17 @@ export default function GameBox({ title, games, height, className = "" }: {
   const list = useRef<HTMLUListElement>(null);
   const end = useRef<HTMLLIElement>(null);
   const titleId = useId();
+  // Whether there is more below, which the fade at the foot says.
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const ul = list.current!;
+    const measure = () => setMore(ul.scrollHeight - ul.scrollTop - ul.clientHeight > 1);
+    // Also measures once at the start.
+    const observer = new ResizeObserver(measure);
+    observer.observe(ul);
+    ul.addEventListener("scroll", measure, { passive: true });
+    return () => { observer.disconnect(); ul.removeEventListener("scroll", measure); };
+  }, [shown, games.length]);
   useEffect(() => {
     if (!end.current) return;
     const boxed = getComputedStyle(list.current!).overflowY === "auto";
@@ -53,7 +64,7 @@ export default function GameBox({ title, games, height, className = "" }: {
     <section aria-labelledby={titleId} className={className}>
       <h2 id={titleId} className="border-b border-(--ante-border) pb-1 font-semibold">{title}</h2>
       {/* Tabbing onto the last row drawn draws the next ones before the key is pressed again. */}
-      <ul ref={list} className={`border-b border-(--ante-border) [&>li:first-child>a]:border-t-0 [@media(min-height:30em)]:overflow-y-auto ${height}`}
+      <ul ref={list} className={`scroll-pb-12 [&>li:first-child>a]:border-t-0 [@media(min-height:30em)]:overflow-y-auto ${height} ${more ? "[mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]" : ""}`}
         onFocus={(event) => { if (event.target.parentElement?.nextElementSibling === end.current) setShown((count) => count + STEP); }}>
         {games.slice(0, shown).map((game) => <Row key={game.gameId} game={game} />)}
         {shown < games.length ? <li ref={end} aria-hidden className="h-px" /> : null}

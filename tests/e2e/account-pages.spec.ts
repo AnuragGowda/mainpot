@@ -32,9 +32,10 @@ test("shows one card, four friends and the finished games for a long history", a
   await page.goto("/dashboard");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maximiliana Vanderbilt-Oyelaran");
-  const card = page.getByRole("region", { name: "Your results" }).getByRole("button");
+  const card = page.getByRole("region", { name: "Your results" }).getByRole("link");
   // One $145 night, 26 of $10 and 13 lost $20 ones, $40 in each time.
   await expect(card).toContainText("Your total+$14540 games, 9% return on $1,600 in");
+  await expect(page.getByRole("region", { name: "Your results" }).locator(".ace")).toHaveCount(0);
   // About five games show, and the list scrolls by itself to the very first one.
   const past = page.getByRole("region", { name: "Past games" });
   await expect(past.getByRole("link").first()).toHaveAttribute("href", "/game/ABC234");
@@ -48,10 +49,13 @@ test("shows one card, four friends and the finished games for a long history", a
   // The long name is as tall as the next.
   const height = async (i: number) => (await past.getByRole("listitem").nth(i).boundingBox())!.height;
   expect(await height(1)).toBe(await height(2));
+  // The foot fades while there is more below, and not at the end.
+  await expect(past.getByRole("list")).toHaveCSS("mask-image", /gradient/);
   await expect(async () => {
     await past.getByRole("list").evaluate((list) => { list.scrollTop = list.scrollHeight; });
     await expect(last).toBeInViewport({ timeout: 100 });
   }).toPass();
+  await expect(past.getByRole("list")).toHaveCSS("mask-image", "none");
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await fitsWidth(page);
 
@@ -69,15 +73,17 @@ test("shows one card, four friends and the finished games for a long history", a
   expect(ace.width).toBeGreaterThan(64);
 
   await card.click();
-  const sheet = page.getByRole("dialog", { name: "Your stats" });
-  await expect(sheet.getByRole("img", { name: /^Total profit over 40 games .* now \+\$145/ })).toBeVisible();
-  await expect(sheet.locator("dl > div")).toHaveText(["Games40", "Winning nights27 of 40", "Best night+$145", "Time played160 hours", "Per hour+$0.91"]);
+  await expect(page).toHaveURL(/\/dashboard\/stats$/);
+  await expect(page.getByRole("img", { name: /^Total profit over 40 games .* now \+\$145/ })).toBeVisible();
+  await expect(page.locator("dl > div")).toHaveText(["Games40", "Winning nights27 of 40", "Best night+$145", "Time played160 hours", "Per hour+$0.91"]);
 });
 
 test("counts and lists only games someone else was in", async ({ page, context, baseURL }) => {
   await signInWithFixture(context, baseURL!, { games: 3, solo: 1 });
   await page.goto("/dashboard");
-  await expect(page.getByRole("region", { name: "Your results" }).getByRole("button")).toContainText("2 games");
+  await expect(page.getByRole("region", { name: "Your results" }).getByRole("link")).toContainText("2 games");
+  // Two rows fit, so nothing fades.
+  await expect(page.getByRole("region", { name: "Past games" }).getByRole("list")).toHaveCSS("mask-image", "none");
   await expect(page.getByRole("region", { name: "Past games" }).getByRole("link")).toHaveText([/Long Thursday/, /^Friday game 1/]);
 });
 
@@ -133,6 +139,7 @@ test("shows nothing of the account after signing out", async ({ page, context, b
   await signInWithFixture(context, baseURL!, { games: 3 });
   await page.goto("/");
   await page.getByRole("link", { name: "You", exact: true }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Enjoy poker night");
   await expect(page.getByText(/Friday game|Last games/)).toHaveCount(0);
@@ -163,24 +170,30 @@ test("says so in one line before the first game", async ({ page, context, baseUR
   await expect(page.getByRole("heading", { name: "Friends" })).toHaveCount(0);
 });
 
-test("keeps only the profile in the Edit sheet and leaves the saved bio alone", async ({ page, context, baseURL }) => {
+test("keeps the profile and the account rows in Settings, and leaves the saved bio alone", async ({ page, context, baseURL }) => {
   const { writes } = await signInWithFixture(context, baseURL!);
   await page.goto("/dashboard");
-  const edit = page.getByRole("button", { name: "Edit", exact: true });
-  await edit.click();
-  const sheet = page.getByRole("dialog", { name: "Account" });
-  await expect(sheet.getByLabel("Name", { exact: true })).toBeFocused();
-  await expect(sheet.getByRole("button")).toHaveText(["Close", "Save"]);
-  await expect(sheet.getByRole("link")).toHaveCount(0);
-  await expect(sheet.getByLabel("Name", { exact: true })).toHaveAccessibleDescription("What people see at the table.");
-  await expect(sheet.getByLabel("Username")).toHaveAccessibleDescription("Friends use this to add you.");
-  const account = page.getByRole("list", { name: "Account" });
-  await sheet.getByLabel("Name", { exact: true }).fill("Maya R");
-  await sheet.getByRole("button", { name: "Save" }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(edit).toBeFocused();
+  // Nothing of the account is left on You.
+  await expect(page.getByRole("button", { name: /Sign out|Delete account|Export my data/ })).toHaveCount(0);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+  const name = page.getByLabel("Name", { exact: true });
+  await expect(name).toHaveValue("Maya");
+  await expect(name).toHaveAccessibleDescription("What people see at the table.");
+  await expect(page.getByLabel("Username")).toHaveAccessibleDescription("Friends use this to add you.");
+  const save = page.getByRole("button", { name: "Save" });
+  const color = () => save.evaluate((button) => getComputedStyle(button).backgroundColor);
+  const quiet = await color();
+  await name.fill("Maya R");
+  // Save stands out once something changed, and settles once it is saved.
+  await expect.poll(color).not.toBe(quiet);
+  await save.click();
+  await expect(page.getByText("Profile saved")).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect.poll(color).toBe(quiet);
   const saved = writes.find((write) => write.method === "PATCH")!.body as Record<string, unknown>;
   expect(saved).toMatchObject({ display_name: "Maya R" });
+  const account = page.getByRole("list", { name: "Account" });
   await expect(account.getByRole("listitem")).toHaveText(["Privacy", "Export my data", "Delete account", "Sign out"]);
   await expect(account.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   // Values saved before are left as they are.
@@ -189,24 +202,29 @@ test("keeps only the profile in the Edit sheet and leaves the saved bio alone", 
   expect(saved).not.toHaveProperty("bio");
 });
 
-test("opens the stats at the full height of a phone", async ({ page, context, baseURL }) => {
+test("goes to the stats and back, with the back arrow or the phone's own back", async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInWithFixture(context, baseURL!, { games: 3 });
+  await slow(context);
   await page.goto("/dashboard");
-  await page.getByRole("region", { name: "Your results" }).getByRole("button").click();
-  const sheet = page.getByRole("dialog", { name: "Your stats" });
-  await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(820);
-  // The graph takes what the rows leave.
-  const bottom = async (locator: typeof sheet) => { const box = (await locator.boundingBox())!; return box.y + box.height; };
-  expect(await bottom(sheet) - await bottom(sheet.locator("dl"))).toBeLessThan(40);
-  expect((await sheet.getByRole("img").boundingBox())!.height).toBeGreaterThan(300);
-  await sheet.getByRole("button", { name: "Close" }).click();
-  await expect(sheet).toHaveCount(0);
+  const card = page.getByRole("region", { name: "Your results" }).getByRole("link");
+  const past = page.getByRole("region", { name: "Past games" });
+  await card.click();
+  // What You loaded is there at once, before the slow refresh answers.
+  await expect(page.getByRole("img", { name: /^Total profit over 3 games/ })).toBeVisible({ timeout: 500 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await fitsWidth(page);
+  await page.goBack();
+  await expect(past).toBeVisible({ timeout: 500 });
+  await card.click();
+  await page.getByRole("link", { name: "Back to you" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(past).toBeVisible({ timeout: 500 });
 });
 
-test("asks for deletion in a sheet and takes it back there", async ({ page, context, baseURL }) => {
+test("asks for deletion in a sheet over Settings and takes it back there", async ({ page, context, baseURL }) => {
   await signInWithFixture(context, baseURL!);
-  await page.goto("/dashboard");
+  await page.goto("/dashboard/settings");
   await page.getByRole("button", { name: "Delete account" }).click();
   const sheet = page.getByRole("dialog", { name: "Delete account" });
   await sheet.getByRole("button", { name: "Request deletion" }).click();
@@ -214,6 +232,9 @@ test("asks for deletion in a sheet and takes it back there", async ({ page, cont
   await sheet.getByRole("button", { name: "Cancel deletion request" }).click();
   await expect(sheet.getByRole("status").first()).toContainText("cancelled");
   await expect(sheet.getByRole("button", { name: "Request deletion" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard\/settings$/);
 });
 
 test("removes a friend behind a tap, with Undo before anything is written", async ({ page, context, baseURL }) => {
@@ -386,8 +407,8 @@ test("tells two open games of one name apart, and has no list before the first g
   await busy.close();
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hi there");
-  const rows = page.getByRole("region", { name: "Open games" }).locator("p");
-  await expect(rows).toHaveText([/Still open, started \w{3} \d+, \d+:\d\d [AP]M$/, /Still open, started \w{3} \d+, \d+:\d\d [AP]M$/]);
+  const rows = page.getByRole("region", { name: "Open games" }).getByRole("button");
+  await expect(rows).toHaveText([/Still open, started \w{3} \d+, \d+:\d\d [AP]MOpen$/, /Still open, started \w{3} \d+, \d+:\d\d [AP]MOpen$/]);
   expect(new Set(await rows.allInnerTexts()).size).toBe(2);
   // The open games come before the way to start another.
   const open = (await page.getByRole("region", { name: "Open games" }).boundingBox())!;
