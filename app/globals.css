@@ -25,6 +25,7 @@
   --ante-ink: var(--color-gray-950);
   --ante-muted: var(--color-gray-600);
   --ante-border: #ebe6e9;
+  --ante-rule: #a79fae;
   --ante-brand: #5a2a6b;
   --ante-brand-hover: #47215a;
   --ante-brand-tint: #f6f3f7;
@@ -54,6 +55,16 @@ html:has(.app-site-nav) {
 
 body:has(.app-site-nav) .app-toast {
   inset-block-start: calc(var(--app-nav-height) + var(--safe-area-top) + 0.75rem);
+}
+
+/* Every control answers a pointer and a finger. A background image tints whatever colour is under it. */
+@media (hover: hover) {
+  :where(button, a[href], summary):not(:disabled, [data-untinted]):hover {
+    background-image: linear-gradient(rgb(20 0 30 / 0.07), rgb(20 0 30 / 0.07));
+  }
+}
+:where(button, a[href], summary):not(:disabled, [data-untinted]):active {
+  background-image: linear-gradient(rgb(20 0 30 / 0.14), rgb(20 0 30 / 0.14));
 }
 
 @utility app-touch-row {
@@ -194,6 +205,18 @@ body {
   }
 }
 
+/* Rows and the room round titles grow with the screen's height, never with how many rows there are. */
+:root {
+  --ante-row: 62px;
+  --ante-room: 1rem;
+}
+@media (min-height: 750px) {
+  :root {
+    --ante-row: 70px;
+    --ante-room: 1.5rem;
+  }
+}
+
 /* The card character (components/Ace.tsx). */
 .ace {
   --ace-body: #d9b8e8;
@@ -201,9 +224,20 @@ body {
   display: block;
   overflow: visible;
 }
-/* It hides while someone types. */
-:root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace {
+/* It hides while someone types, except as the host of the signed-in home. */
+:root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace:not(.ace-host) {
   visibility: hidden;
+}
+/* A table of people or payments: a darker line starts it and thin ones part its rows, with none after the last.
+   `ante-rows` is one that starts right under an `ante-floor`. */
+.ante-table {
+  border-top: 1px solid var(--ante-rule);
+}
+.ante-floor {
+  border-bottom: 1px solid var(--ante-rule);
+}
+:is(.ante-table, .ante-rows) > * + :not([aria-hidden]) {
+  border-top: 1px solid var(--ante-border);
 }
 /* The places he turns up in (components/AcePeek.tsx). Each has its own room, so he covers nothing. */
 .ace-spot {
@@ -219,64 +253,98 @@ body {
   width: 64px;
   height: auto;
 }
-/* Each window keeps 8px of room past his head for the bounce, taken back with a margin. */
+/* The window keeps 8px of room past his head for the hop, taken back with a margin. */
 .ace-spot[data-spot="bottom"] {
   width: 72px;
   height: 56px;
   margin-top: -8px;
   padding-top: 8px;
 }
-.ace-spot[data-spot="top"] {
-  width: 72px;
-  height: 58px;
-  margin-bottom: -8px;
+/* The bottom of a quiet screen (components/AceScene.tsx). */
+.ace-scene {
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
 }
-.ace-spot[data-spot="top"] .ace {
-  margin-top: -23px;
-  rotate: 180deg;
+.ace-scene > div {
+  display: none;
 }
-.ace-spot[data-spot="right"] {
-  width: 58px;
-  margin-left: -12px;
-  height: 80px;
-  align-items: center;
-  justify-content: flex-start;
+@container (min-height: 160px) {
+  .ace-scene > div {
+    display: block;
+    position: relative;
+    height: 100cqh;
+  }
 }
-.ace-spot[data-spot="right"] .ace {
-  margin-left: 14px;
-  rotate: -90deg;
+.ace-scene > div::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 14px;
+  background: repeating-linear-gradient(90deg, var(--ante-brand) 0 26px, #d9b8e8 26px 46px);
 }
-.ace-spot[data-spot="lie"] {
+.ace-scene .ace {
+  position: absolute;
+  right: max(2rem, calc(50% - 11rem));
+  bottom: 14px;
   width: 96px;
-  height: 72px;
-  align-items: center;
 }
-.ace-spot[data-spot="lie"] .ace {
-  rotate: 90deg;
+/* A third bigger on a tall phone. */
+@media (min-height: 750px) {
+  .ace-scene .ace {
+    width: min(8rem, (100cqh - 22px) * 0.87);
+  }
 }
-.ace-spot.ace-lean .ace {
-  rotate: 11deg;
+/* A wide screen has room for more of him, by the right edge of the form column. Never taller than the room there is. */
+@media (min-width: 1280px) {
+  .ace-scene .ace {
+    right: calc(50% - 12.75rem);
+    width: min(9.625rem, (100cqh - 22px) * 0.87);
+  }
 }
+/* An on-screen keyboard is up. */
+@media (pointer: coarse) {
+  :root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace-scene {
+    visibility: hidden;
+  }
+}
+/* An open game found after Home is drawn opens its own room, so the panels below move smoothly. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-open-late {
+    display: grid;
+    animation: home-open 0.3s ease both;
+  }
+  .home-open-late > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+@keyframes home-open {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; }
+}
+
+/* A loading screen stays empty for half a second, so a quick load never flashes him. */
+.ace-wait {
+  animation: ace-wait 0.25s 0.5s both;
+}
+@keyframes ace-wait {
+  from { opacity: 0; }
+}
+
 /* A short window (landscape, or large text) scrolls the whole screen: fixed bars would leave slivers.
-   In em, so text size counts. A host with requests waiting keeps them docked. */
+   In em, so text size counts. */
 @media (max-height: 30em) {
-  :has(> [data-room-scroll]):not(:has([aria-label="Requests"])) {
+  :has(> [data-room-scroll]) {
     overflow-y: auto;
     & > * { flex-shrink: 0; max-height: none; }
-    & > [data-room-scroll] { flex-basis: auto; overflow: visible; }
+    & > [data-room-scroll] { flex-basis: auto; overflow: visible; container-type: normal; }
   }
 }
 
-/* His edge at the side is the screen's, so only where the column (448px) reaches it. */
-@media (max-width: 359px), (min-width: 449px) {
-  .ace-spot[data-spot="right"] {
-    display: none;
-  }
-}
 /* Too short a screen has no room to spare for him. */
 @media (max-height: 599px) {
-  /* Except beside Join on the signed-in home, where he always is. */
-  .ace-spot:not(.ace-stays) {
+  .ace-spot {
     display: none;
   }
 }
@@ -284,77 +352,16 @@ body {
   .ace-spot[data-spot="bottom"] .ace {
     animation: ace-rise 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
   }
-  .ace-spot[data-spot="top"] .ace {
-    animation: ace-drop 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
-  }
-  .ace-spot[data-spot="right"] .ace {
-    animation: ace-slide 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.5s both;
-  }
-  /* The idle bounce, from his feet: settle, spring up, land, rest. Set only while nothing else moves him. */
-  .ace[data-idle] .ace-bounce {
-    --ace-lift: -24px;
-    transform-origin: 195px 378px;
-    animation: ace-bounce 2.4s ease-in-out var(--ace-delay, 0s) infinite;
-  }
-  .ace:is([data-idle="won"], [data-idle="glad"]) .ace-bounce {
-    --ace-lift: -34px;
-    animation-duration: 1.8s;
-  }
-  .ace:is([data-idle="lost"], [data-idle="worry"]) .ace-bounce {
-    --ace-lift: -12px;
-    animation-duration: 3.4s;
-  }
-  /* A higher hop would pull his waist out of a peek window. */
-  .ace-spot .ace:is([data-idle="won"], [data-idle="glad"]) .ace-bounce {
-    --ace-lift: -24px;
-  }
-  .ace[data-idle="sleep"] .ace-bounce {
-    animation-name: ace-breathe;
-    animation-duration: 5s;
-  }
-  .ace[data-still] .ace-bounce {
-    animation-play-state: paused;
-  }
-}
-@keyframes ace-bounce {
-  0%,
-  48%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  9% {
-    transform: translateY(0) scale(1.05, 0.93);
-    animation-timing-function: ease-out;
-  }
-  21% {
-    transform: translateY(var(--ace-lift)) scale(0.96, 1.04);
-    animation-timing-function: ease-in;
-  }
-  31% {
-    transform: translateY(0) scale(1.06, 0.93);
-    animation-timing-function: ease-out;
-  }
-  40% {
-    transform: translateY(0) scale(0.99, 1.01);
-  }
-}
-@keyframes ace-breathe {
-  50% {
-    transform: scale(1, 1.025);
-  }
 }
 @keyframes ace-rise {
   from {
     translate: 0 100%;
   }
 }
-@keyframes ace-drop {
-  from {
-    translate: 0 -100%;
-  }
-}
-@keyframes ace-slide {
-  from {
-    translate: 100% 0;
-  }
+/* The one look of a plain text action. */
+@utility app-link {
+  font-weight: 600;
+  color: var(--ante-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }

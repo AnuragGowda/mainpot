@@ -26,4 +26,8 @@ Edit `app/build.gradle`: add 1 to `versionCode` (Play rejects a reused number) a
 
 ## Regenerating
 
-The project was generated once with Bubblewrap 1.28.1 from `twa-manifest.json`. `bubblewrap update` overwrites these hand edits: the `/game/` and `/join` link filter in `AndroidManifest.xml`, `source=play` in `LauncherActivity.java`, `mavenCentral()` in `build.gradle`, and the version numbers.
+The project was generated once with Bubblewrap 1.28.1 from `twa-manifest.json`. `bubblewrap update` overwrites these hand edits: the `/game/` and `/join` link filter in `AndroidManifest.xml`, the `monochrome` layer in `ic_launcher.xml`, `source=play` in `LauncherActivity.java`, `mavenCentral()` in `build.gradle`, and the version numbers.
+
+## Icons
+
+`node scripts/icons.mts` from the repo root redraws every icon, these included.

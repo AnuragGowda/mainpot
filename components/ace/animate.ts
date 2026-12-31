@@ -1,8 +1,7 @@
 import { COORDINATES_PER_COMMAND, DRAWINGS, SHAPES } from "./drawing";
+import { POSES, type Frame } from "./poses";
 
-export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think" | "wait" | "sleep";
-
-type Frame = number[][];
+export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think" | "wait" | "around" | keyof typeof POSES;
 interface Move { x?: number; y?: number; r?: number; ease?: (t: number) => number }
 
 const inOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -20,6 +19,7 @@ const ALL: Record<string, Frame> = {
   tall: squash("neutral", 1.07, 0.95),
   land: squash("won", 0.88, 1.06),
   dip: squash("lost", 0.93, 1.04),
+  ...Object.fromEntries(Object.entries(POSES).map(([name, pose]) => [name, pose.rest])),
 };
 
 /** The same face with the two eyes moved. */
@@ -37,7 +37,22 @@ const blink = (frame: Frame) => frame.map((shape, i) => {
   return shape.map((value, k) => (k % 2 ? middle + (value - middle) * 0.12 : value));
 });
 
-ALL.sleep = blink(DRAWINGS.neutral);
+ALL.around = DRAWINGS.neutral;
+
+/** A happy eye has all four of its corners low down; an oval one has them all round. */
+const arched = (eye: number[]) => {
+  const all = eye.filter((_, k) => k % 2), corners = all.filter((_, k) => k % 3 === 0);
+  return Math.max(...corners) - Math.min(...corners) < (Math.max(...all) - Math.min(...all)) / 2;
+};
+
+/** `v` of the way from one drawing to another. Oval and happy eyes cannot blend, so he shuts one and opens the other. */
+export const between = (from: Frame, frame: Frame, v: number): Frame => from.map((shape, i) => {
+  let a = shape, b = frame[i], u = v;
+  if ((i === 3 || i === 4) && arched(a) !== arched(b)) {
+    [a, b, u] = v < 0.5 ? [a, blink(from)[i], 2 * v] : [blink(frame)[i], b, 2 * v - 1];
+  }
+  return a.map((value, k) => value + (b[k] - value) * u);
+});
 
 const pathData = (commands: string, values: number[]) => {
   let i = 0, path = "";
@@ -54,11 +69,9 @@ export const acePaths = (pose: AcePose) => ALL[pose].map((shape, i) => pathData(
 /** Draws into an empty `<svg>` and moves it. `visible` pauses the blinking when off screen. */
 export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => boolean) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  svg.innerHTML = `<g class="ace-bounce"><g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 || i === 5 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g></g>`;
-  const group = svg.firstElementChild!.firstElementChild!;
+  svg.innerHTML = `<g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 || i === 5 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g>`;
+  const group = svg.firstElementChild!;
   const paths = [...group.children];
-  // Copies start their idle bounce at different moments, so they never move in step.
-  svg.style.setProperty("--ace-delay", `${(Math.random() * 1.5).toFixed(2)}s`);
   let current = ALL[pose].map((shape) => [...shape]);
   let x = 0, y = 0, r = 0, job = 0;
   let resting: AcePose = pose;
@@ -67,11 +80,8 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
     paths.forEach((path, i) => path.setAttribute("d", pathData(SHAPES[i], current[i])));
     group.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(2)} 195 378)`);
   };
-  // Every motion belongs to a job; starting another one abandons it and the idle bounce (globals.css).
-  const begin = () => {
-    svg.removeAttribute("data-idle");
-    return ++job;
-  };
+  // Every motion belongs to a job; starting another one abandons it.
+  const begin = () => ++job;
   const alive = (mine: number) => mine === job && svg.isConnected;
   const to = (target: string | Frame, ms: number, move: Move = {}) => new Promise<void>((done) => {
     const mine = job;
@@ -85,7 +95,7 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
       if (!alive(mine)) return;
       began ||= now;
       const t = Math.min(1, (now - began) / ms), v = ease(t);
-      current = from.map((shape, i) => shape.map((value, k) => value + (frame[i][k] - value) * v));
+      current = between(from, frame, v);
       [x, y, r] = start.map((value, i) => value + (end[i] - value) * v);
       draw();
       if (t < 1) requestAnimationFrame(step);
@@ -109,18 +119,60 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
     await to(blink(open), 70);
     await to(open, 110);
   };
+  // What he does now and then while idle: each moves a few pixels and ends where it began.
+  const side = () => (Math.random() < 0.5 ? -1 : 1);
+  const small: Record<string, () => Promise<void>> = {
+    blink: wink,
+    lean: async () => {
+      await to(current, 450, { r: 1.5 * side() });
+      await wait(500);
+      await to(current, 450, { r: 0 });
+    },
+    glance: async () => {
+      const ahead = current;
+      await to(look(ahead, 12 * side(), 0), 180);
+      await wait(800);
+      await to(ahead, 180);
+    },
+    hop: async () => {
+      await to(current, 150, { y: -8, ease: out });
+      await to(current, 150, { y: 0, ease: into });
+    },
+  };
+  const peek = (dx: number) => async () => {
+    await to(look(ALL.around, dx, 0), 220);
+    await wait(500);
+  };
+  /** Looking about while something loads: one side, then the other. */
+  const around = { left: peek(-14), right: peek(14) };
+  /** A blink, a glance, or one of the pose's own moves. None of them lifts him off what he rests on. */
+  const posed = (name: keyof typeof POSES): Record<string, () => Promise<void>> => ({
+    blink: wink,
+    glance: small.glance,
+    ...Object.fromEntries(POSES[name].moves.map((steps, i) => [i, async () => {
+      for (const step of steps) await to(step, 320);
+      await wait(300);
+      await to(name, 420);
+    }])),
+  });
+  /** Still, then one small thing every 4 to 8 seconds, never the same twice in a row. */
   const idle = async () => {
-    svg.setAttribute("data-idle", resting);
-    for (;;) {
-      await wait(2600 + Math.random() * 2600);
-      if (!visible() || resting === "sleep") continue;
-      // While waiting he sometimes glances the other way.
-      if (resting !== "wait" || Math.random() < 0.5) await wink();
+    // Asleep, he only breathes.
+    while (resting === "sleep") {
+      if (!visible()) await wait(1000);
       else {
-        await to(look(ALL.wait, -14, 0), 180);
-        await wait(900);
-        await to("wait", 180);
+        await to(POSES.sleep.moves[0][0], 1900);
+        await to("sleep", 2300);
       }
+    }
+    let last = "";
+    for (;;) {
+      await wait(resting === "around" ? 250 : 4000 + Math.random() * 4000);
+      if (!visible()) continue;
+      const moves: typeof small = resting === "around" ? around : resting in POSES ? posed(resting as keyof typeof POSES) : small;
+      const names = Object.keys(moves).filter((name) => name !== last);
+      last = names[Math.floor(Math.random() * names.length)];
+      await moves[last]();
     }
   };
   const hop = async (name: string, height: number, up = 230) => {

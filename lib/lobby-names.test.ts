@@ -26,10 +26,10 @@ describe("lobby seat name uniqueness", () => {
     const game = await createGame("Friday", "Casey", 20);
     await addHostPlayer(game.gameId, "Jordan Doe", 20, randomUUID());
     for (const name of ["casey", "Jordan   Doe", "Ｊｏｒｄａｎ Doe"]) {
-      await expect(addHostPlayer(game.gameId, name, 20, randomUUID())).rejects.toThrow("already used");
+      await expect(addHostPlayer(game.gameId, name, 20, randomUUID())).rejects.toThrow("already a");
     }
     window.localStorage.setItem("ante_session_id", randomUUID());
-    await expect(joinGame(game.code, " jordan   doe ")).rejects.toThrow("already used");
+    await expect(joinGame(game.code, " jordan   doe ")).rejects.toThrow("already a");
     const snapshot = await getGameSnapshot(game.gameId);
     expect(snapshot.players).toHaveLength(2);
     expect(snapshot.buyIns).toHaveLength(2);
@@ -42,14 +42,14 @@ describe("lobby seat name uniqueness", () => {
     expect(await joinGame(game.code, "JORDAN")).toEqual(guest);
     await leaveGame(guest.playerId);
     window.localStorage.setItem("ante_session_id", randomUUID());
-    await expect(joinGame(game.code, "Jordan")).rejects.toThrow("already used");
+    await expect(joinGame(game.code, "Jordan")).rejects.toThrow("already a");
     expect((await getGameSnapshot(game.gameId)).buyIns).toHaveLength(2);
   });
 
   it("does not resume an authenticated local seat with a copied browser session", async () => {
     const hostUser = randomUUID();
     const game = await createGame("Friday", "Casey", 20, hostUser);
-    await expect(joinGame(game.code, "Casey", randomUUID())).rejects.toThrow("already used");
+    await expect(joinGame(game.code, "Casey", randomUUID())).rejects.toThrow("already a");
     window.localStorage.setItem("ante_session_id", randomUUID());
     const resumed = await joinGame(game.code, "Casey", hostUser);
     expect(resumed.playerId).toBe((await getGameSnapshot(game.gameId)).players[0].id);

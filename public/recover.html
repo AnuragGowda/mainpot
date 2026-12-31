@@ -15,6 +15,7 @@
       button { width: 100%; margin-top: 1.5rem; min-height: 2.75rem; border: 0; border-radius: .65rem; background: #5a2a6b; padding: 0 1rem; color: white; font: inherit; font-weight: 600; cursor: pointer; }
       button:disabled { opacity: .6; cursor: wait; }
       button:focus-visible { outline: 2px solid #111318; outline-offset: 3px; }
+      a { display: inline-block; padding: .75rem 0; color: #5a2a6b; font-weight: 600; }
       #status { font-size: .875rem; }
     </style>
   </head>
@@ -24,6 +25,7 @@
       <p>Refresh Mainpot’s app files and reopen your saved table. Refreshing does not clear your login or game records.</p>
       <button id="recover" type="button">Refresh and resume game</button>
       <p id="status" role="status"></p>
+      <p><a href="/">Back to Mainpot</a></p>
       <noscript><p>Enable JavaScript to refresh the app.</p></noscript>
     </main>
     <script src="/recover.js"></script>

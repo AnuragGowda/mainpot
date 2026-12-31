@@ -1,4 +1,4 @@
-import { allPayments, approveAll, fillBuyIn, openAddPlayer, requests, title, yourPayment } from "./room-helpers";
+import { allPayments, approveAll, fillBuyIn, openAddPlayer, requests, title, yourPayment, addTyped } from "./room-helpers";
 import { expect, test, type Browser, type Page, type Request, type Route } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { createDeviceContext } from "./device-context";
@@ -106,12 +106,11 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await expect(requests(host)).toHaveCount(0);
     phase = "add host player";
     const add = await openAddPlayer(host);
-    await add.getByRole("textbox", { name: "Player name" }).fill("Riley");
-    await add.getByRole("button", { name: "Add player", exact: true }).click();
-    await expect(add).toHaveCount(0);
+    await add.getByRole("searchbox", { name: "Player name" }).fill("Riley");
+    await addTyped(add, "Riley");
     phase = "finalize game";
     await host.getByRole("button", { name: "End game", exact: true }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     for (const [name, amount] of [["Casey", "0"], ["Jordan", "40"], ["Taylor", "0"], ["Riley", "40"]]) {
       const input = host.getByRole("spinbutton", { name: `Cash-out amount for ${name}` });
       await input.fill(amount);
@@ -125,8 +124,8 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await host.getByRole("button", { name: "Looks right" }).click();
 
     phase = "verify bank plan";
-    await expect(title(banker)).toHaveText("You owe $40");
-    await expect(banker.getByText("You’re also getting $20.", { exact: true })).toBeVisible();
+    await expect(title(banker)).toHaveText("Collect $20");
+    await expect(banker.getByText("Then pay out $40", { exact: true })).toBeVisible();
     await expect(title(winner)).toHaveText("You’re getting $20");
     const collection = yourPayment(banker, "From Casey");
     const jordanPayment = yourPayment(banker, "Pay Jordan");
@@ -136,7 +135,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
       await expect(payment).not.toBeChecked();
     }
     await expect(banker.getByRole("list", { name: "Your payments" }).getByRole("checkbox")).toHaveCount(3);
-    await expect(yourPayment(winner, "From Taylor")).toContainText("$20");
+    await expect(winner.getByRole("button", { name: "I got $20 from Taylor" })).toBeVisible();
     expect(await banker.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(banker.viewportSize()!.width);
     await banker.screenshot({ path: `${evidencePrefix}-${banker.viewportSize()!.width}.png`, fullPage: true });
     phase = "retain payment controls during reconciliation";
@@ -191,7 +190,7 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await expect(title(banker)).toHaveText("Down $20");
     await winner.reload();
     await expect(title(winner)).toHaveText("Up $20");
-    await expect(allPayments(winner)).toContainText("All 3 payments done");
+    await expect(winner.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
   } catch (error) {
     primaryError = error;
     let responseTimer: ReturnType<typeof setTimeout> | undefined;

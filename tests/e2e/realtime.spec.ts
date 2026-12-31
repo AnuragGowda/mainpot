@@ -1,4 +1,4 @@
-import { addForSeat, allPayments, approveAll, expectEntries, fillBuyIn, openAddPlayer, openLog, ownTotal, players, requests, seat, title, yourPayment } from "./room-helpers";
+import { addForSeat, allPayments, approveAll, expectEntries, fillBuyIn, openAddPlayer, openLog, ownTotal, players, requests, seat, title, addTyped } from "./room-helpers";
 import { runSeatContinuityFlow } from "./seat-continuity-flow";
 import { runLobbyNameGuardFlow } from "./lobby-name-guard-flow";
 import { runPaymentReadRecoveryFlow } from "./payment-read-recovery-flow";
@@ -84,14 +84,13 @@ test("requires visitors to join before viewing an active game", async ({ browser
     await expect(players(guest)).toHaveCount(0);
 
     await guest.getByRole("link", { name: "Cancel", exact: true }).click();
-    await expect(guest.getByRole("link", { name: "Host a game", exact: true })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Host a game", exact: true }).first()).toBeVisible();
     // Wait for WebKit to finish the client-side navigation before starting another.
     await guest.waitForLoadState("networkidle");
     await guest.goto("/join");
     const form = guest.getByRole("form", { name: "Join a game" });
     await expect(form.getByText("Only tables saved in this browser work here. To join from another device, ask the host for a table with live sync.", { exact: true })).toHaveCount(0);
     const roomCode = form.getByRole("textbox", { name: "Room code", exact: true });
-    await expect(roomCode).toHaveAccessibleDescription("Six characters like ABC234. No 0, 1, I or O.");
     await roomCode.fill(new URL(host.url()).pathname.split("/").at(-1)!);
     await form.getByRole("button", { name: "Join", exact: true }).click();
     await expect(guest).toHaveURL(host.url());
@@ -155,29 +154,30 @@ test("locks an early cash-out against the host and carries it out of final settl
     await expect(requestDialog.getByText("Casey pays you $10", { exact: true })).toBeVisible();
     await requestDialog.getByRole("button", { name: "Send to Casey" }).click();
 
-    const hostEarlyCashOuts = host.getByRole("region", { name: "Early cash-outs" });
-    await expect(hostEarlyCashOuts).toContainText("Jordan", { timeout: 15_000 });
-    await hostEarlyCashOuts.getByRole("button", { name: "Review payment" }).click();
-    const lock = host.getByRole("alertdialog", { name: "Lock this early cash-out?" });
-    await expect(lock).toContainText("Casey pays Jordan $10.00.");
-    await expect(guest.getByRole("status").filter({ hasText: /Waiting for Casey to confirm/ })).toBeVisible();
-    await lock.getByRole("button", { name: "Confirm & lock" }).click();
+    await expect(requests(host)).toContainText("Jordan is leaving with $30", { timeout: 15_000 });
+    await expect(requests(host)).toContainText("You pay Jordan $10");
+    await expect(guest.getByRole("status").filter({ hasText: "Waiting for Casey to check your chips." })).toBeVisible();
+    await requests(host).getByRole("button", { name: "Yes, Jordan leaving with $30" }).click();
 
-    await expect(guest.getByText("You cashed out early. Your payment record is above.", { exact: true })).toBeVisible({ timeout: 15_000 });
-    const guestEarlyCashOuts = guest.getByRole("region", { name: "Early cash-outs" });
-    await expect(guestEarlyCashOuts).toContainText("Casey pays Jordan");
-    await expect(guestEarlyCashOuts).toContainText("$10.00");
-    await guestEarlyCashOuts.getByTitle("Mark sent").click();
-    await expect(guest.getByText("Payment marked sent", { exact: true })).toBeVisible();
-    await guestEarlyCashOuts.getByTitle("Reopen payment").click();
-    await expect(guestEarlyCashOuts.getByTitle("Mark sent")).toBeVisible();
+    await expect(guest.getByText("You left with $30", { exact: true })).toBeVisible({ timeout: 15_000 });
+    const guestPaid = guest.getByRole("checkbox", { name: "Mark $10 from Casey to you as paid" });
+    const hostPaid = players(host).getByRole("checkbox", { name: "Mark $10 from you to Jordan as paid" });
+    await expect(players(host).getByRole("listitem").filter({ hasText: "Jordan, left with $30" })).toBeVisible({ timeout: 15_000 });
+    await expect(guestPaid).toBeEnabled();
+    await expect(guestPaid).not.toBeChecked();
+    await guest.getByText("Casey owes you $10").click();
+    await expect(guestPaid).toBeChecked();
+    await expect(hostPaid).toBeChecked({ timeout: 15_000 });
+    await guest.getByText("Paid $10").click();
+    await expect(guestPaid).not.toBeChecked();
+    await expect(hostPaid).not.toBeChecked({ timeout: 15_000 });
 
     await host.getByRole("button", { name: "End game" }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     await expect(host.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     const lockedJordan = host.getByRole("list", { name: "Cash-outs" }).getByRole("listitem").filter({ hasText: "Jordan" });
     await expect(lockedJordan).toContainText("Cashed out early");
-    await expect(host.getByRole("spinbutton", { name: "Cash-out amount for Jordan" })).toBeDisabled();
+    await expect(host.getByRole("spinbutton", { name: "Cash-out amount for Jordan" })).toHaveCount(0);
 
     const hostCashOut = host.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
     await hostCashOut.fill("10");
@@ -186,22 +186,19 @@ test("locks an early cash-out against the host and carries it out of final settl
     await host.getByRole("button", { name: "See who pays" }).click();
     await expect(host.getByRole("heading", { name: "Who pays who" })).toBeVisible();
     await expect(host.getByText("Settled when they left early: Casey pays Jordan $10.")).toBeVisible();
-    await expect(host.getByText("Nobody owes anything.")).toBeVisible();
-    await expect(host.getByRole("list", { name: "Payments" })).toHaveCount(0);
+      await expect(host.getByRole("list", { name: "Payments" })).toHaveCount(0);
 
     await host.getByRole("button", { name: "Looks right" }).click();
 
     const ledger = allPayments(host);
     await expect(ledger).toContainText("0 of 1 payment done");
     await expect(title(host)).toHaveText("You owe $10");
-    await expect(yourPayment(host, "Pay Jordan")).toContainText("$10");
-    await expect(host.getByRole("list", { name: "Your payments" }).getByRole("checkbox")).toHaveCount(1);
+    await expect(host.getByRole("list", { name: "Your payments" })).toHaveCount(0);
     await host.getByRole("button", { name: "I paid Jordan $10" }).click();
     await expect(title(host)).toHaveText("Down $10");
     await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
-    await expect(ledger).toContainText("All 1 payment done");
     // The early cash-out payment stays on the finished game's record.
-    await ledger.getByRole("button", { name: /Edit$/ }).click();
+    await host.getByRole("button", { name: "Payments", exact: true }).click();
     await expect(ledger.getByRole("checkbox", { name: /^Casey to Jordan.*\$10/ })).toBeChecked();
   } finally {
     await guestContext.close().catch(() => undefined);
@@ -243,30 +240,33 @@ for (const failRealtime of [false, true]) {
       await joinGame(taylor, gameUrl, "Taylor");
       await approveAll(host, 2);
       await expect(requests(host)).toHaveCount(0);
-      const hostEarly = host.getByRole("region", { name: "Early cash-outs" });
       for (const [guest, name, amount] of [[jordan, "Jordan", "30"], [taylor, "Taylor", "5"]] as const) {
         await guest.getByRole("button", { name: "Leave", exact: true }).click();
         const dialog = guest.getByRole("dialog", { name: "Leave the game?" });
         await dialog.getByRole("textbox", { name: "Your chips" }).fill(amount);
         await dialog.getByRole("button", { name: "Send to Casey" }).click();
-        await hostEarly.getByRole("article", { name, exact: true }).getByRole("button", { name: "Review payment" }).click();
-        await host.getByRole("alertdialog", { name: "Lock this early cash-out?" }).getByRole("button", { name: "Confirm & lock" }).click();
-        await expect(guest.getByText("You cashed out early. Your payment record is above.", { exact: true })).toBeVisible();
-        await expect(hostEarly.getByRole("button", { name: "Review payment" })).toHaveCount(0);
+        await requests(host).getByRole("button", { name: `Yes, ${name} leaving with $${amount}` }).click();
+        await expect(guest.getByText(`You left with $${amount}`, { exact: true })).toBeVisible({ timeout: 15_000 });
+        await expect(requests(host)).toHaveCount(0);
       }
-      await expect(hostEarly.getByTitle("Mark sent")).toHaveCount(2);
+      const hostTicks = players(host).getByRole("checkbox");
+      const owedJordan = players(host).getByRole("checkbox", { name: "Mark $10 from you to Jordan as paid" });
+      const owedByTaylor = players(host).getByRole("checkbox", { name: "Mark $15 from Taylor to you as paid" });
+      await expect(hostTicks).toHaveCount(2);
       await expect(host.getByRole("heading", { name: "The game could not load" })).toHaveCount(0);
       await diagnostics.navigate(host, "host early cash-outs reload", () => host.reload());
-      await expect(hostEarly.getByTitle("Mark sent")).toHaveCount(2);
-      await hostEarly.getByTitle("Mark sent").first().click();
-      await expect(jordan.getByRole("region", { name: "Early cash-outs" }).getByTitle("Reopen payment")).toHaveCount(1);
+      await expect(hostTicks).toHaveCount(2);
+      await expect(owedJordan).toBeEnabled();
+      await players(host).getByText("You owe $10").click();
+      await expect(owedJordan).toBeChecked();
+      await expect(jordan.getByRole("checkbox", { name: "Mark $10 from Casey to you as paid" })).toBeChecked({ timeout: 15_000 });
       await diagnostics.navigate(host, "host early payment reload", () => host.reload());
-      await expect(hostEarly.getByTitle("Reopen payment")).toHaveCount(1);
-      await expect(hostEarly.getByTitle("Mark sent")).toHaveCount(1);
+      await expect(owedJordan).toBeChecked();
+      await expect(owedByTaylor).not.toBeChecked();
       await host.screenshot({ path: testInfo.outputPath("two-early-cash-outs.png"), fullPage: true });
 
       await host.getByRole("button", { name: "End game" }).click();
-      await host.getByRole("button", { name: "Start cash-outs" }).click();
+      await host.getByRole("button", { name: "Count chips" }).click();
       const hostCashOut = host.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
       await hostCashOut.fill("25");
       await hostCashOut.blur();
@@ -396,7 +396,7 @@ test("hands over host authority so the old host can leave", async ({ browser }) 
     await host.getByRole("dialog", { name: "Leave the game?" }).getByRole("button", { name: "Leave now, count me at the end" }).click();
 
     await expect(host.getByRole("button", { name: "End game" })).toHaveCount(0);
-    await expect(host.getByText("You left this game. Ask Jordan to return your existing seat to the table.", { exact: true })).toBeVisible();
+    await expect(host.getByText("You left. Jordan can add you back.", { exact: true })).toBeVisible();
     await expect(jordan.getByRole("button", { name: "End game" })).toBeVisible();
     await expect(
       jordan.getByText(
@@ -435,14 +435,16 @@ test("recovers a disconnected guest after the host starts settlement", async ({ 
     await expect(
       jordan.getByText(/You’re offline|Live updates paused/),
     ).toBeVisible();
-    const heading = await jordan.getByRole("heading", { name: "Realtime test game", exact: true }).boundingBox();
+    const action = await jordan.getByRole("button", { name: "Rebuy", exact: true }).boundingBox();
     const notice = await jordan.getByRole("status").filter({ hasText: /You’re offline|Live updates paused/ }).boundingBox();
-    expect(heading).not.toBeNull();
+    expect(action).not.toBeNull();
     expect(notice).not.toBeNull();
-    expect(notice!.y + notice!.height, "Recovery information must not cover the table title").toBeLessThanOrEqual(heading!.y);
+    // Above the button, except on a wide window, where it goes under it so the button stays put.
+    const [upper, lower] = jordan.viewportSize()!.width >= 1024 ? [action!, notice!] : [notice!, action!];
+    expect(upper.y + upper.height, "Recovery information must not cover the bottom button").toBeLessThanOrEqual(lower.y);
     await jordan.screenshot({ path: testInfo.outputPath("offline-room.png") });
     await host.getByRole("button", { name: "End game" }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     await expect(host.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
 
     await jordanContext.setOffline(false);
@@ -553,7 +555,7 @@ test("keeps a zero cash-out draft through a delayed failure and retries it", asy
   try {
     await createGame(host, "Realtime test game");
     await host.getByRole("button", { name: "End game" }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
 
     await host.route("**/rest/v1/rpc/save_cash_out", stallFirstCashOutSave);
     const cashOut = host.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
@@ -626,7 +628,7 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(requests(host)).toHaveCount(0);
 
     await host.getByRole("button", { name: "End game" }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     await expect(guest.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     const guestRows = guest.getByRole("list", { name: "Cash-outs" }).getByRole("listitem");
     await expect(guestRows.first().getByRole("textbox", { name: "Cash-out amount for Jordan" })).toBeVisible();
@@ -640,17 +642,20 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
 
     const mismatch = host.getByRole("region", { name: "The count does not add up" });
     await expect(mismatch).toContainText("$10 missing");
-    await expect(host.getByRole("button", { name: "See who pays" })).toBeDisabled();
+    // The card stands in place of the button until the count matches.
+    await expect(host.getByRole("button", { name: "See who pays" })).toHaveCount(0);
 
     await host.getByRole("spinbutton", { name: "Cash-out amount for Casey" }).fill("30");
     await host.getByRole("spinbutton", { name: "Cash-out amount for Casey" }).blur();
     await expect(host.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
+    await expect(mismatch).toHaveCount(0);
     await expect(host.getByRole("button", { name: "See who pays" })).toBeEnabled();
 
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).fill("20");
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).blur();
     await expect(host.getByRole("spinbutton", { name: "Cash-out amount for Jordan" })).toHaveValue("20");
     await expect(mismatch).toContainText("$10 too much");
+    await expect(host.getByRole("button", { name: "See who pays" })).toHaveCount(0);
 
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).fill("10");
     await guest.getByRole("textbox", { name: "Cash-out amount for Jordan" }).blur();
@@ -665,19 +670,18 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     await expect(host.getByRole("list", { name: "Payments" }).getByRole("listitem")).toHaveText(/Jordan pays Casey\s*\$10/);
     await expect(host.getByRole("button", { name: /^I (paid|got) / })).toHaveCount(0);
 
-    await expect(guest.getByText("Waiting for Casey to finalize the settlement. Payment instructions will appear once it’s locked.")).toBeVisible();
+    await expect(guest.getByText("Casey is checking the numbers.")).toBeVisible();
     await expect(guest.getByRole("button", { name: /^I (paid|got) / })).toHaveCount(0);
 
     await host.getByRole("button", { name: "Looks right" }).click();
     await expect(title(host)).toHaveText("You’re getting $10");
-    await expect(yourPayment(host, "From Jordan")).toContainText("$10");
     await expect(host.getByRole("button", { name: "I got $10 from Jordan" })).toBeVisible();
     await expect(title(guest)).toHaveText("You owe $10");
-    await expect(yourPayment(guest, "Pay Casey")).toContainText("$10");
     const guestLedger = allPayments(guest);
     await expect(guestLedger).toContainText("0 of 1 payment done");
-    await guestLedger.getByRole("button", { name: /See all$/ }).click();
-    await expect(guestLedger.getByRole("listitem")).toContainText("Jordan pays Casey $10");
+    // Their one payment is the button, so there is nothing else to list.
+    await expect(guestLedger.getByRole("button", { name: /(See all|Hide)$/ })).toHaveCount(0);
+    await expect(guestLedger.getByRole("listitem")).toHaveCount(0);
     const [paymentWrite] = await Promise.all([
       guest.waitForResponse((response) =>
         response.url().includes("/rest/v1/rpc/set_settlement_payment_status_guarded"),
@@ -687,12 +691,13 @@ test("holds a multi-user settlement until cash-outs reconcile", async ({ browser
     ]);
     expect(paymentWrite.ok()).toBe(true);
     await expect(title(guest)).toHaveText("Down $10");
-    await expect(guestLedger.getByRole("listitem")).toContainText("✓ Paid");
-    await expect(guestLedger).toContainText("All 1 payment done", { timeout: 15_000 });
+    // Once paid, the result leads back to it, where it can be taken back.
+    await guest.getByRole("button", { name: "Payments", exact: true }).click({ timeout: 15_000 });
+    await expect(guestLedger.getByRole("checkbox", { name: /^Jordan pays Casey.*\$10/ })).toBeChecked();
+    await expect(guestLedger).toContainText("Paid up", { timeout: 15_000 });
     // The recipient learns of the payment without doing anything.
     await expect(title(host)).toHaveText("Up $10", { timeout: 15_000 });
-    await expect(allPayments(host)).toContainText("All 1 payment done", { timeout: 15_000 });
-    await allPayments(host).getByRole("button", { name: /Edit$/ }).click();
+    await host.getByRole("button", { name: "Payments", exact: true }).click({ timeout: 15_000 });
     await expect(allPayments(host).getByRole("checkbox", { name: /^Jordan to Casey.*\$10/ })).toBeChecked();
   } finally {
     await guestContext.close();
@@ -715,11 +720,11 @@ test("syncs host-added players to guests without exposing host controls", async 
     await joinGame(guest, host.url(), "Jordan");
     await approveAll(host, 1);
     const add = await openAddPlayer(host);
-    await add.getByRole("textbox", { name: "Player name" }).fill("Taylor");
-    await add.getByRole("button", { name: "Add player", exact: true }).click();
+    await add.getByRole("searchbox", { name: "Player name" }).fill("Taylor");
+    await addTyped(add, "Taylor");
     await expect(playerCard(guest, "Taylor")).toContainText("$20");
     await expect(players(guest).getByRole("button")).toHaveCount(0);
-    await expect(guest.getByRole("button", { name: /^(Add player|Add by name)$/ })).toHaveCount(0);
+    await expect(guest.getByRole("button", { name: /^(Add player|Invite friends)$/ })).toHaveCount(0);
     await addForSeat(host, "Taylor", "5");
     await expect(playerCard(guest, "Taylor")).toContainText("$25");
     await expectEntries(guest, "Taylor", 2);
@@ -802,36 +807,28 @@ test("ends an expired guest recovery window without trapping the signed-in accou
   await runExpiredGuestRecoveryWindowFlow(browser, baseURL!);
 });
 
-test("starts a second guest table and keeps both unfinished games recoverable", async ({ page }) => {
+test("asks the host to close the open table before hosting another", async ({ page }) => {
   await createGame(page, "First unfinished table");
   const firstUrl = page.url();
-  await page.goto("/");
-  const open = page.getByRole("region", { name: "Open games" });
-  await expect(open).toContainText("First unfinished table");
-  await page.getByRole("link", { name: "Host a game", exact: true }).click();
-  await page.locator("#create-name").fill("Casey");
-  await page.locator("#create-game-name").fill("Second unfinished table");
-  await fillBuyIn(page, "20");
-  await page.getByRole("button", { name: "Start game", exact: true }).click();
-  await expect(page).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/, { timeout: 15_000 });
-  const secondUrl = page.url();
-  expect(secondUrl).not.toBe(firstUrl);
-  await page.goto("/");
-  await expect(open.getByRole("button", { name: /^Open / })).toHaveCount(2);
-  await expect(open.getByRole("button", { name: "Open First unfinished table", exact: true })).toBeVisible();
-  await expect(open.getByRole("button", { name: "Open Second unfinished table", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Host a game", exact: true }).click();
-  await page.locator("#create-name").fill("Casey");
-  await page.locator("#create-game-name").fill("Third table");
-  await fillBuyIn(page, "20");
-  await page.getByRole("button", { name: "Start game", exact: true }).click();
-  await expect(page.locator("main").getByRole("alert")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start game", exact: true })).toBeEnabled();
-  await page.getByRole("link", { name: "Cancel", exact: true }).click();
-  await open.getByRole("button", { name: "Open First unfinished table", exact: true }).click();
+  await page.goto("/create");
+  await expect(page.getByRole("heading", { name: "First unfinished table is still open" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start game", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open First unfinished table", exact: true }).click();
   await expect(page).toHaveURL(firstUrl);
   await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
   await expect(page.getByText(/\$20 in play/)).toBeVisible();
+
+  await page.goto("/create");
+  await page.getByRole("button", { name: "Close it, nobody won or lost" }).click();
+  await page.getByRole("button", { name: "Close it", exact: true }).click();
+  await expect(page.locator("#create-game-name")).toBeVisible();
+  await createGame(page, "Second table");
+  expect(page.url()).not.toBe(firstUrl);
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Second table" }).getByRole("button", { name: "Open", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Open games" })).toHaveCount(0);
+  await page.goto(firstUrl);
+  await expect(title(page)).toHaveText("Even");
 });
 
 test("recovers the same created table after its committed response is lost", async ({ browser, baseURL }) => {
@@ -863,9 +860,9 @@ test("recovers the same created table after its committed response is lost", asy
     await expect(players(page).getByRole("listitem")).toHaveCount(1);
     await expect(page.getByText(/\$20 in play/)).toBeVisible();
     await page.goto("/");
-    const open = page.getByRole("region", { name: "Open games" });
-    await expect(open).toContainText("Lost creation response");
-    await expect(open.getByRole("button", { name: /^Open / })).toHaveCount(1);
+    const own = page.getByRole("region", { name: "Lost creation response" });
+    await expect(own.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Open games" })).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -912,57 +909,51 @@ test("claims and restores the same host-managed seat without another buy-in", as
   await runSeatContinuityFlow(browser, baseURL!);
 });
 
-test("starts a fresh table during cash-outs and never resumes a finalized game", async ({ page }, testInfo) => {
+test("starts a fresh table after the count and never resumes a finalized game", async ({ page }, testInfo) => {
   test.slow();
   await createGame(page, "First restart table");
   const firstUrl = page.url();
   const firstCode = firstUrl.split("/").pop()!;
   await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await page.getByRole("button", { name: "Count chips" }).click();
   // Leaving before the count opens would cancel the request that opens it.
   await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
-  await page.goto("/");
-  const open = page.getByRole("region", { name: "Open games" });
-  await expect(open).toContainText("First restart table");
-  await expect(open).toContainText("Still open");
-  await page.getByRole("link", { name: "Host a game", exact: true }).click();
-  await page.locator("#create-game-name").fill("Fresh restart table");
-  await fillBuyIn(page, "20");
-  await page.getByRole("button", { name: "Start game", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Fresh restart table" })).toBeVisible();
-  const secondUrl = page.url();
-  expect(secondUrl).not.toBe(firstUrl);
+  await page.goto("/create");
+  await expect(page.getByRole("heading", { name: "First restart table is still open" })).toBeVisible();
   const setup = await page.context().newPage();
   await setup.goto("/");
-  const setupOpen = setup.getByRole("region", { name: "Open games" });
-  await expect(setupOpen.getByRole("button", { name: /^Open / })).toHaveCount(2);
+  const first = setup.getByRole("region", { name: "First restart table" });
+  await expect(first).toContainText("Still open");
   await page.goto(firstUrl);
   const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
   await cashOut.fill("20");
   await cashOut.blur();
   await page.getByRole("button", { name: "See who pays" }).click();
   await page.getByRole("button", { name: "Looks right" }).click();
-  // Nobody owes anything, so the finished game closes and leaves the list.
+  // Nobody owes anything, so the finished game closes and leaves Home.
   await expect(title(page)).toHaveText("Even");
   await setup.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(setupOpen).not.toContainText("First restart table");
-  await expect(setupOpen).toContainText("Fresh restart table");
+  await expect(first).toHaveCount(0);
   await setup.close();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("ante_active_games"))).not.toContain(firstCode);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("ante_active_games") ?? "")).not.toContain(firstCode);
   await page.screenshot({ path: testInfo.outputPath("restart-finished.png"), fullPage: true });
 
-  // Simulate an older app's saved ended code; home must not offer it again.
+  // Simulate an older app's saved ended code; neither screen may offer it again.
   await page.evaluate(code => {
     localStorage.setItem("ante_active_game", code);
-    localStorage.setItem("ante_active_games", JSON.stringify([code, ...JSON.parse(localStorage.getItem("ante_active_games") || "[]")]));
+    localStorage.setItem("ante_active_games", JSON.stringify([code]));
   }, firstCode);
   await page.getByRole("button", { name: "Play again", exact: true }).click();
   await expect(page.locator("#create-game-name")).toHaveValue("First restart table");
   await expect(page.getByRole("button", { name: "$20", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Cancel", exact: true }).click();
-  await expect(open.getByRole("button", { name: /^Open / })).toHaveCount(1);
-  await expect(open).toContainText("Fresh restart table");
-  await open.getByRole("button", { name: "Open Fresh restart table", exact: true }).click();
+  await page.locator("#create-game-name").fill("Fresh restart table");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Fresh restart table" })).toBeVisible({ timeout: 15_000 });
+  const secondUrl = page.url();
+  expect(secondUrl).not.toBe(firstUrl);
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Open games" })).toHaveCount(0);
+  await page.getByRole("region", { name: "Fresh restart table" }).getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(secondUrl);
   await expect(seat(page, "Casey")).toContainText("$20");
 });
@@ -988,6 +979,9 @@ test("contains a table panel crash while another table keeps saving and refreshi
     await createGame(faultTable, "Panel fault table");
     const faultUrl = faultTable.url();
     diagnostics.setPhase("create same-device table");
+    // A phone can still hold two tables from before one open game per host.
+    await sameDeviceTable.goto("/privacy");
+    await sameDeviceTable.evaluate(() => { localStorage.removeItem("ante_active_game"); localStorage.removeItem("ante_active_games"); });
     await createGame(sameDeviceTable, "Unaffected same-device table");
     diagnostics.setPhase("create other-device table");
     await createGame(otherDeviceTable, "Unaffected other-device table");
@@ -1020,7 +1014,7 @@ test("contains a table panel crash while another table keeps saving and refreshi
     await expect(faultTable.getByRole("alert", { name: "Activity unavailable" })).toHaveCount(0, { timeout: 15_000 });
     await expect(seat(faultTable, "Casey")).toContainText("$30");
     await faultTable.goto("/");
-    await faultTable.getByRole("button", { name: "Open Unaffected same-device table", exact: true }).click();
+    await faultTable.getByRole("region", { name: "Unaffected same-device table" }).getByRole("button", { name: "Open", exact: true }).click();
     await expect(faultTable.getByRole("heading", { name: "Unaffected same-device table" })).toBeVisible();
     await expect(seat(faultTable, "Casey")).toContainText("$40");
     diagnostics.setPhase("final assertions");

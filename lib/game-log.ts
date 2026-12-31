@@ -8,6 +8,10 @@ export interface LogEntry {
   /** Who changed or removed a ledger entry. */
   note?: string;
   removed?: boolean;
+  /** Whose buy-in or rebuy the line is about. */
+  playerId?: string | null;
+  /** A buy-in, rebuy or cash-out, not other table history. */
+  money?: boolean;
   /** A confirmed buy-in or rebuy that the host can correct. */
   buyIn?: BuyIn;
   /** Enough of a removed entry to add it back once, keyed by the removed id. */
@@ -101,7 +105,7 @@ export function buildGameLog(snapshot: GameSnapshot, declinedEventIds: ReadonlyS
       return;
     }
     const text = noteText(event, actorName(event));
-    if (text) entries.push({ id: event.id, at: event.created_at, text, order });
+    if (text) entries.push({ id: event.id, at: event.created_at, text, order, ...(event.event_type === "early_cash_out_locked" ? { money: true } : {}) });
   });
 
   for (const [id, history] of byBuyIn) {
@@ -137,11 +141,13 @@ export function buildGameLog(snapshot: GameSnapshot, declinedEventIds: ReadonlyS
       id,
       at,
       order,
+      playerId,
       text: `${name} ${type === "rebuy" ? "rebought" : "bought in for"} ${formatMoney(amount)}${lenderName ? ` · ${lenderName} paid` : ""}`,
     };
 
     if (buyIn) {
       entry.buyIn = buyIn;
+      entry.money = true;
       const original = Number(updates[0]?.metadata.previous_amount ?? amount);
       if (updates.length && original !== amount) entry.note = `${actorName(updates.at(-1)!)} changed it from ${formatMoney(original)}`;
     } else {

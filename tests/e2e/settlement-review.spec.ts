@@ -98,10 +98,10 @@ test.describe("exact discrepancy at 320px", () => {
     expect(gapBox.x).toBeGreaterThanOrEqual(0);
     expect(gapBox.x + gapBox.width).toBeLessThanOrEqual(320);
     await chooseWhoSplits(page);
-    await page.getByRole("radio", { name: /Enter exact amounts/ }).check();
+    await page.getByRole("radio", { name: /I’ll type the amounts/ }).check();
     const fields = page.getByRole("spinbutton", { name: /^Exact discrepancy adjustment/ });
     await expect(fields).toHaveCount(6);
-    const submit = page.getByRole("button", { name: "Review adjusted settlement" });
+    const submit = page.getByRole("button", { name: "Check who pays" });
     await fields.first().fill("100000000");
     await expect(submit).toBeDisabled();
     await expect(page.getByText(/Use at most two decimal places and stay within/)).toBeVisible();
@@ -174,11 +174,11 @@ for (const width of [320, 390, 1440]) {
     await seed(page, fixture);
     if (width === 320) await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await chooseWhoSplits(page);
-    const proportional = page.getByRole("radio", { name: /^Adjust all losing players proportionally/ });
-    const label = page.getByText("Adjust all losing players proportionally", { exact: true });
+    const proportional = page.getByRole("radio", { name: /^Everyone who lost/ });
+    const label = page.getByText("Everyone who lost", { exact: true });
     const fragmented = await label.evaluate((element) => {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      const word = "proportionally";
+      const word = "Everyone";
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const start = node.textContent!.indexOf(word);
         if (start < 0) continue;
@@ -195,10 +195,10 @@ for (const width of [320, 390, 1440]) {
     await label.click();
     await expect(proportional).toBeChecked();
     await proportional.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: /^Choose affected players/ })).toBeChecked();
-    await page.getByText("Enter exact amounts", { exact: true }).click();
+    await expect(page.getByRole("radio", { name: /^Just some of them/ })).toBeChecked();
+    await page.getByText("I’ll type the amounts", { exact: true }).click();
     const fields = page.getByRole("spinbutton", { name: /^Exact discrepancy adjustment/ });
-    const submit = page.getByRole("button", { name: "Review adjusted settlement" });
+    const submit = page.getByRole("button", { name: "Check who pays" });
     await expect(submit).toBeDisabled();
     await fields.first().fill("0.02");
     await expect(page.getByText("Assigned $0.02 of $0.01.")).toBeVisible();
@@ -275,18 +275,18 @@ test.describe("early payment review", () => {
       await page.screenshot({ path: info.outputPath("early-review.png"), fullPage: true });
 
       await lockSettlement(page);
-      const box = yours(page).getByRole("checkbox");
-      await expect(box).toHaveCount(1);
-      await expect(box).toContainText(amount.replace(".00", ""));
+      const button = page.getByRole("button", { name: /^I (paid|got) / });
+      await expect(button).toContainText(amount.replace(".00", ""));
+      await expect(yours(page)).toHaveCount(0);
       await expect(page.getByText("0 of 1 payment done")).toBeVisible();
-      await box.press("Space");
-      await expect(page.getByText("All 1 payment done")).toBeVisible();
+      await button.press("Enter");
+      await expect(page.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Share results" }).press("Enter");
       await expect.poll(() => page.evaluate(() => sessionStorage.getItem("copied-payment-record")))
         .toContain(`${direction} ${amount} · Marked sent`);
       await page.screenshot({ path: info.outputPath("finished.png"), fullPage: true });
       await page.getByRole("button", { name: "Undo" }).press("Space");
-      await expect(box).not.toBeChecked();
+      await expect(button).toBeVisible();
       await expect(page.getByText("0 of 1 payment done")).toBeVisible();
     });
   }
@@ -305,15 +305,16 @@ test.describe("early payment review", () => {
     await expect(finals(page)).toHaveText([/Player 5 .*pays Aleksandra .*\$7\.13/, /Aleksandra .*pays Player 6 .*\$7\.13/]);
     await lockSettlement(page);
     await expect(page.getByText("1 of 4 payments done")).toBeVisible();
-    await page.getByRole("button", { name: /Edit$/ }).click();
-    const rows = page.getByRole("list", { name: "Everyone’s payments" }).getByRole("checkbox");
+    // All four involve the host, so they are the list at the top and there is nothing else to open.
+    await expect(page.getByRole("button", { name: /(See all|Hide)$/ })).toHaveCount(0);
+    const rows = page.getByRole("list", { name: "Your payments" }).getByRole("checkbox");
     await expect(rows).toHaveText([
-      /Player 2 OberhauserWettsten to .*\$15\.25/,
-      new RegExp(`${hostName} to Player 3 OberhauserWettsten.*\\$5\\.50`),
-      /Player 5 OberhauserWettsten to .*\$7\.13/,
-      new RegExp(`${hostName} to Player 6 OberhauserWettsten.*\\$7\\.13`),
+      /From Player 2 OberhauserWettsten.*\$15\.25/,
+      /From Player 5 OberhauserWettsten.*\$7\.13/,
+      /Pay Player 3 OberhauserWettsten.*\$5\.50/,
+      /Pay Player 6 OberhauserWettsten.*\$7\.13/,
     ]);
-    await expect(rows.nth(1)).toBeChecked();
+    await expect(rows.nth(2)).toBeChecked();
     await expect(rows.nth(0)).not.toBeChecked();
   });
 
@@ -343,7 +344,7 @@ test.describe("early payment review", () => {
         await expect(settledEarly(page)).toContainText("$15.");
         await page.getByRole("button", { name: "Looks right", exact: true }).click();
         if (status === "paid") {
-          await expect(page.getByText("All 1 payment done")).toBeVisible();
+          await expect(page.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
         } else {
           await expect(page.getByRole("button", { name: "Retry payment status" })).toBeVisible();
           await page.evaluate((key) => localStorage.removeItem(key), paymentKey);
@@ -366,9 +367,10 @@ test("keeps equal-cent early and final payments independent for a host and a gue
       if (guest) fixture.players[2].session_id = "settlement-fixture-guest";
       await seed(page, fixture, guest ? "settlement-fixture-guest" : hostSession);
       await expect(yours(page).getByRole("checkbox", { name: /Jordan/ })).toHaveCount(guest ? 0 : 1);
-      const final = yours(page).getByRole("checkbox", { name: guest ? /^Pay / : /^From Taylor/ });
+      // The guest's one payment is the button; the host's two are rows.
+      const final = guest ? page.getByRole("button", { name: /^I paid / }) : yours(page).getByRole("checkbox", { name: /^From Taylor/ });
       await final.press("Space");
-      await expect(final).toBeChecked();
+      if (!guest) await expect(final).toBeChecked();
       await expect(page.getByText("1 of 2 payments done")).toBeVisible();
       await page.reload();
       // The guest has nothing else to pay, so a reload opens their result.
@@ -399,7 +401,7 @@ for (const path of ["correct", "agree"] as const) {
     await jordan.fill("9");
     await jordan.blur();
     await chooseWhoSplits(page);
-    const back = page.getByRole("button", { name: "Back to cash-outs" });
+    const back = page.getByRole("button", { name: "Back", exact: true });
     await expect(back).toBeInViewport();
     const adjustment = { name: "Jordan: -$11.00 before, +$1.00 adjustment, -$10.00 final" };
     await expect(page.getByRole("listitem", adjustment)).toBeVisible();
@@ -413,7 +415,7 @@ for (const path of ["correct", "agree"] as const) {
       await expect(page.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
       await page.getByRole("button", { name: "See who pays", exact: true }).press("Enter");
     } else {
-      await page.getByRole("button", { name: "Review adjusted settlement" }).press("Enter");
+      await page.getByRole("button", { name: "Check who pays" }).press("Enter");
     }
     await expect(page.getByRole("list", { name: "Payments", exact: true })).toContainText("$10");
     await expect(page.getByText(/^Settled when they left early:/)).toContainText("$5.");
@@ -454,19 +456,19 @@ test("uses the bank player's two real payments even when their game net is zero"
   fixture.players[2].name = "Morgan";
   fixture.players[3].name = "Casey";
   await seed(page, fixture, "bank-player");
-  await expect(page.locator("#active-table-heading")).toHaveText("You owe $9.75");
-  await expect(page.getByText("You’re also getting $9.75.")).toBeVisible();
-  await expect(yours(page).getByRole("checkbox")).toHaveText([/Morgan.*\$9\.75/, /Casey.*\$9\.75/]);
+  await expect(page.locator("#active-table-heading")).toHaveText("Collect $9.75");
+  await expect(page.getByText("Then pay out $9.75")).toBeVisible();
+  await expect(yours(page).getByRole("checkbox")).toHaveText([/Casey.*\$9\.75/, /Morgan.*\$9\.75/]);
 });
 
 test("wraps a long personal name by words and keeps its row a full-size target", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const fixture = earlyReviewGame([5, 35, 20], 0);
+  const fixture = earlyReviewGame([0, 35, 25], 0);
   fixture.game.status = "ended";
   const name = "Morgan Alexandra Fernández del Castillo";
   fixture.players[1].name = name;
   await seed(page, fixture);
-  await expect(page.locator("#active-table-heading")).toHaveText("You owe $15");
+  await expect(page.locator("#active-table-heading")).toHaveText("You owe $20");
   const row = yours(page).getByRole("checkbox", { name: new RegExp(name) });
   const linesPerWord = await row.locator("bdi").evaluate((element) => {
     const text = element.firstChild!;

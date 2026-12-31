@@ -17,6 +17,19 @@
   flex: 1 0 auto;
 }
 
+.page.quiet {
+  min-height: calc(100dvh - var(--safe-area-top));
+}
+
+/* With Ace along the bottom, the spare room is his, and the bottom is the one in sight on a phone. */
+.page:has(> :global(.ace-scene)) {
+  min-height: calc(100dvh - var(--safe-area-top));
+}
+
+.page > main:has(+ :global(.ace-scene)) {
+  flex-grow: 0;
+}
+
 .title {
   font-family: var(--font-sans);
   font-weight: 750;
@@ -26,7 +39,7 @@
 }
 
 .title {
-  font-size: clamp(1.5rem, 1.1rem + 4vw, 3.65rem);
+  font-size: clamp(1.5rem, 1.1rem + 4vw, 2.25rem);
   overflow-wrap: normal;
   text-wrap: pretty;
 }
@@ -112,30 +125,15 @@
 
 .footer .links { justify-content: center; }
 
+/* A signed-in phone has these links under Settings. Signed out, Google and the stores look for them here. */
+@media (width < 64rem) {
+  .account:has([data-account-home]) > .footer { display: none; }
+}
+
 .article {
-  width: min(100% - 32px, 42rem);
+  width: min(100% - 40px, 42rem);
   margin-inline: auto;
   padding-block: clamp(32px, 6vw, 4rem);
-}
-
-.articleRows {
-  margin-top: 1.75rem;
-  border-top: 1px solid var(--rule);
-}
-
-.articleRows > section {
-  padding-block: 0.8rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.articleRows h2 {
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-
-.articleRows p {
-  color: var(--muted);
-  margin-top: 0.25rem;
 }
 
 @media print {

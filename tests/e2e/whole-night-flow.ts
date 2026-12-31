@@ -21,7 +21,7 @@ async function answer(host: Page, verb: "Approve" | "No to", name: string, kind 
 
 async function endGame(host: Page) {
   await host.getByRole("button", { name: "End game", exact: true }).click();
-  await host.getByRole("button", { name: "Start cash-outs" }).click();
+  await host.getByRole("button", { name: "Count chips" }).click();
   await expect(host.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible(slow);
 }
 
@@ -114,9 +114,8 @@ export async function runWholeNightFlow(host: Page, jordan: Page, taylor: Page, 
   const leaving = taylor.getByRole("dialog", { name: "Leave the game?" });
   await leaving.getByLabel("Your chips").fill("15");
   await leaving.getByRole("button", { name: "Send to Casey" }).click();
-  await host.getByRole("region", { name: "Early cash-outs" }).getByRole("button", { name: "Review payment" }).click(slow);
-  await host.getByRole("alertdialog", { name: "Lock this early cash-out?" }).getByRole("button", { name: "Confirm & lock" }).click();
-  await expect(taylor.getByText("You cashed out early. Your payment record is above.", { exact: true })).toBeVisible(slow);
+  await requests(host).getByRole("button", { name: "Yes, Taylor leaving with $15" }).click(slow);
+  await expect(taylor.getByText("You left with $15", { exact: true })).toBeVisible(slow);
 
   // Back to the game keeps what was counted.
   await endGame(host);
@@ -153,15 +152,18 @@ export async function runWholeNightFlow(host: Page, jordan: Page, taylor: Page, 
   await enter(host, "Casey", "25");
   await everyPhone(phones, /All \$130 counted\./);
   await lock(host);
-  for (const phone of phones) {
+  // Each phone has its own payment on the button and lists only the other one.
+  for (const [phone, own, other] of [
+    [host, "I got $5 from Taylor", /Sam to Jordan\s*\$20/],
+    [jordan, "I got $20 from Sam", /Taylor pays Casey\s*\$5/],
+    [sam, "I paid Jordan $20", /Taylor pays Casey\s*\$5/],
+    [taylor, "I paid Casey $5", /Sam pays Jordan\s*\$20/],
+  ] as const) {
     await seePayments(phone);
     await openPayments(phone);
     await expect(allPayments(phone)).toContainText("0 of 2 payments done", slow);
-    await expect(allPayments(phone).getByRole("listitem")).toHaveCount(2);
-  }
-  for (const guest of guests) {
-    await expect(allPayments(guest)).toContainText("Sam pays Jordan $20");
-    await expect(allPayments(guest)).toContainText("Taylor pays Casey $5");
+    await expect(allPayments(phone).getByRole("listitem")).toHaveText([other]);
+    await expect(phone.getByRole("button", { name: own, exact: true })).toBeVisible();
   }
   await expect(title(jordan)).toHaveText("You’re getting $20");
   await expect(title(sam)).toHaveText("You owe $20");
@@ -173,7 +175,7 @@ export async function runWholeNightFlow(host: Page, jordan: Page, taylor: Page, 
   for (const phone of phones) await expect(allPayments(phone)).toContainText("1 of 2 payments done", slow);
   await tick.click();
   for (const phone of phones) await expect(allPayments(phone)).toContainText("0 of 2 payments done", slow);
-  await allPayments(host).getByRole("button", { name: "Tick all" }).click();
+  await allPayments(host).getByRole("button", { name: "Mark all" }).click();
   for (const [phone, result] of [[host, "Up $5"], [jordan, "Up $20"], [sam, "Down $20"], [taylor, "Down $5"]] as const) {
     await expect(title(phone)).toHaveText(result, slow);
     const rows = await phone.getByRole("list", { name: "Results" }).getByRole("listitem").allInnerTexts();

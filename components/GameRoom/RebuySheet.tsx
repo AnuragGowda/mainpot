@@ -85,7 +85,7 @@ export default function RebuySheet({ kind, tableAmount, hostName, lenders, onSub
           <>
             <button type="button" aria-pressed={someoneElse} disabled={busy}
               onClick={() => { setSomeoneElse(!someoneElse); setLender(""); }}
-              className="mt-2 min-h-11 rounded-lg px-1 font-semibold text-gray-600 underline underline-offset-4 aria-pressed:text-gray-950 focus-visible:outline-2">
+              className="app-link mt-2 min-h-11 rounded-lg px-1 aria-pressed:text-gray-950 focus-visible:outline-2">
               Someone else paid
             </button>
             {someoneElse ? (

@@ -193,23 +193,16 @@ export interface GameHistory {
 export interface UserStats {
   gamesPlayed: number;
   totalPL: number;
-  /** Total profit after each game, oldest first. */
-  running: { at: string; total: number }[];
+  /** Each game's result and the total after it, oldest first. */
+  running: { at: string; net: number; total: number }[];
   /** Null when it could not be read in full. */
   moneyIn: number | null;
   winningNights: number;
-  bestNight: number;
-  /** Null when too few games have believable start and end times. */
-  timed: { hours: number; perHour: number } | null;
-}
-
-export interface FriendStats {
-  userId: string;
-  username: string | null;
-  displayName: string | null;
-  avatarUrl: string | null;
-  totalPL: number;
-  gamesPlayed: number;
+  /** Null when no night was won, and for `worstNight` when none was lost. */
+  bestNight: { net: number; at: string } | null;
+  worstNight: { net: number; at: string } | null;
+  /** Time played, null when too few games have believable start and end times. */
+  hours: number | null;
 }
 
 export type GameInviteStatus = "pending" | "accepted" | "declined";

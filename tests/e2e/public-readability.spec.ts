@@ -64,7 +64,7 @@ test("keeps public pages readable at 320px and 200% text", async ({ page }) => {
   }
 });
 
-test("returning home puts the named saved game before host and join", async ({ page, browserName }) => {
+test("returning home offers the named saved game after host and join", async ({ page }) => {
   const name = "East Village Winter Poker Invitational";
   await page.goto("/create");
   await page.locator("#create-name").fill("Casey");
@@ -77,25 +77,20 @@ test("returning home puts the named saved game before host and join", async ({ p
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  const resume = page.getByRole("button", { name: `Open ${name}` });
+  const resume = page.getByRole("region", { name }).getByRole("button", { name: "Open", exact: true });
   await expect(resume).toBeVisible();
   await expectContentFits(resume);
   await resume.focus();
-  // WebKit uses Option-Tab to include links in the default tab order.
-  const nextLink = browserName === "webkit" ? "Alt+Tab" : "Tab";
-  const code = page.getByLabel("Join with a code");
   await page.keyboard.press("Tab");
+  // The close button shows once the game has been read.
+  const close = page.getByRole("button", { name: "Close it, nobody won or lost" });
+  if (await close.evaluate((button) => button === document.activeElement)) await page.keyboard.press("Tab");
+  const code = page.getByLabel("Room code");
   await expect(code).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Join", exact: true })).toBeFocused();
-  await page.keyboard.press(nextLink);
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeFocused();
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeInViewport();
   await code.fill("K7Q");
   await code.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "six-character" })).toBeVisible();
   await code.fill(room.split("/").at(-1)!.toLowerCase());
-  await code.press("Enter");
   await expect(page).toHaveURL(room);
   await page.goto("/");
   await resume.press("Enter");
@@ -123,36 +118,18 @@ test("sends the old self-host page home and offers the source from Terms", async
   await expect(page.getByRole("link", { name: "Source code" })).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot");
 });
 
-test("Feedback leads with private email and separates public issue links", async ({ page, browserName }) => {
+test("Feedback is one line, the email and a way back", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/feedback");
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Poker night support");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Need a hand?");
 
-  const email = main.getByRole("region", { name: "Email us privately" }).getByRole("link");
+  const email = main.getByRole("link", { name: /@/ });
   await expect(email).toHaveAttribute("href", /^mailto:[^@]+@[^@]+$/);
   await expectContentFits(email);
-  const join = main.getByRole("link", { name: "enter the room code" });
-  const publicIssues = main.getByRole("region", { name: "Public GitHub issues" });
-  await expect(publicIssues).toContainText("Keep room links, player names, and payment details out of public issues.");
-  const bug = publicIssues.getByRole("link", { name: "Report a bug" });
-  const feature = publicIssues.getByRole("link", { name: "Request a feature" });
-  await expect(bug).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot/issues/new?template=bug_report.yml");
-  await expect(feature).toHaveAttribute("href", "https://github.com/AnuragGowda/mainpot/issues/new?template=feature_request.yml");
-  await expect(main.getByRole("link")).toHaveCount(4);
-
-  const nextLink = browserName === "webkit" ? "Alt+Tab" : "Tab";
-  await email.focus();
-  await page.keyboard.press(nextLink);
-  await expect(join).toBeFocused();
-  await page.keyboard.press(nextLink);
-  await expect(bug).toBeFocused();
-  await page.keyboard.press(nextLink);
-  await expect(feature).toBeFocused();
+  await expect(main.getByRole("link")).toHaveCount(2);
   await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
-  await join.press("Enter");
-  await expect(page).toHaveURL(/\/join$/);
-  await expect(page.getByLabel("Room code", { exact: true })).toBeVisible();
+  await main.getByRole("link", { name: "Back" }).press("Enter");
+  await expect(page).toHaveURL(/\/$/);
 });
-

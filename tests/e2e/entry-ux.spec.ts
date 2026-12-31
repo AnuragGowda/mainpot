@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { seat, fillBuyIn } from "./room-helpers";
 import { readFileSync } from "node:fs";
 import { createDeviceContext } from "./device-context";
@@ -152,22 +152,44 @@ test.describe("entry safeguards", () => {
   });
 
   test("starts with the last buy-in this phone used, unless the link names one", async ({ page }) => {
-    const chosen = (name: string) => expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.setViewportSize({ width: 320, height: 568 });
+    const buttons = page.getByRole("group", { name: "Buy-in" }).getByRole("button");
+    const row = async (amounts: string[], chosen: string) => {
+      await expect(buttons).toHaveText([...amounts, "Other"]);
+      await expect(page.getByRole("button", { name: chosen, exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByLabel("Buy-in amount")).toHaveCount(0);
+      expect(new Set(await buttons.evaluateAll((all) => all.map((button) => button.getBoundingClientRect().top))).size).toBe(1);
+    };
+    const host = async () => {
+      await page.getByRole("button", { name: "Start game" }).click();
+      await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+      // Another host next, as one host has one open game.
+      await page.evaluate(() => localStorage.removeItem("ante_session_id"));
+      await page.goto("/create");
+    };
+
     await page.goto("/create");
-    await chosen("$40");
+    await row(["$10", "$20", "$50"], "$20");
     await page.locator("#create-name").fill("Casey");
-    await fillBuyIn(page, "25");
-    await page.getByRole("button", { name: "Start game" }).click();
-    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    await fillBuyIn(page, "35");
+    await host();
+    await row(["$10", "$35", "$50"], "$35");
+
+    await page.getByRole("button", { name: "$10", exact: true }).click();
+    await page.getByRole("button", { name: "$35", exact: true }).click();
+    await row(["$10", "$35", "$50"], "$35");
+    await page.getByRole("button", { name: "Other", exact: true }).click();
+    await expect(page.getByLabel("Buy-in amount")).toBeFocused();
+
+    await page.goto("/create?name=Again&buyin=100");
+    await row(["$10", "$20", "$100"], "$100");
+    await page.goto("/create?buyin=12.5");
+    await row(["$12.50", "$20", "$50"], "$12.50");
 
     await page.goto("/create");
-    await chosen("Other");
-    const amount = page.getByLabel("Buy-in amount");
-    await expect(amount).toHaveValue("25");
-    await expect(amount).not.toBeFocused();
-
-    await page.goto("/create?name=Again&buyin=60");
-    await chosen("$60");
+    await fillBuyIn(page, "20");
+    await host();
+    await row(["$10", "$20", "$50"], "$20");
   });
 
   test("shows and submits the full setup game name at large text", async ({ page }) => {
@@ -206,7 +228,7 @@ test.describe("entry safeguards", () => {
     await page.goto(`/game/${code}`);
     await page.getByLabel("Your name").fill("CASEY");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
-    await expect(page.getByText(/that name is already used/i)).toBeVisible();
+    await expect(page.getByText(/there’s already a casey here/i)).toBeVisible();
     await page.getByLabel("Your name").fill("Taylor");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
     await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
@@ -273,6 +295,42 @@ test.describe("entry safeguards", () => {
     }
   });
 
+  for (const remembered of [null, "Robin"]) {
+    test(`keeps a name typed the instant the box appears, ${remembered ? "over a remembered name" : "on a new phone"}`, async ({ page }) => {
+      await page.goto("/create");
+      await page.locator("#create-name").fill("Casey");
+      await page.locator("#create-game-name").fill("Quick fingers");
+      await fillBuyIn(page, "20");
+      await page.getByRole("button", { name: "Start game" }).click();
+      await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+      const url = page.url();
+      await page.evaluate((used) => {
+        localStorage.setItem("ante_session_id", crypto.randomUUID());
+        if (used) localStorage.setItem("ante_player_name", used);
+        else localStorage.removeItem("ante_player_name");
+      }, remembered);
+
+      // Types as the box is added to the page, before the screen has done anything else with it.
+      await page.addInitScript(() => {
+        const observer = new MutationObserver(() => {
+          const input = document.querySelector<HTMLInputElement>("#join-prompt-name");
+          if (!input) return;
+          observer.disconnect();
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Jordan");
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        observer.observe(document, { childList: true, subtree: true });
+      });
+      await page.goto(url);
+
+      // By the time Join answers, the screen has finished setting itself up.
+      await expect(page.getByLabel("Your name")).toHaveValue("Jordan");
+      await page.getByRole("button", { name: "Join for $20" }).click();
+      await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
+      expect((await readLocalLedger(page, url.split("/").at(-1)!)).players.map((player) => player.name)).toEqual(["Casey", "Jordan"]);
+    });
+  }
+
   test("requires a table preview before recording a pending opening buy-in", async ({ page }, testInfo) => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
@@ -299,7 +357,7 @@ test.describe("entry safeguards", () => {
     await page.getByRole("button", { name: "Join for $37" }).click();
     await expect(page).toHaveURL(new RegExp(`/game/${code}$`));
     await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
-    await expect(page.getByText("They got your request on their phone.")).toBeVisible();
+    await expect(page.getByText("Ask them to tap Approve.")).toBeVisible();
     await expect(page.locator('[data-ace="wait"]')).toBeVisible();
 
     // The host's answer, written the way another phone would leave it.
@@ -313,6 +371,7 @@ test.describe("entry safeguards", () => {
     };
     await answer(null);
     await expect(page.getByRole("heading", { name: "Casey said no" })).toBeVisible();
+    await expect(page.locator("svg.ace")).toHaveAttribute("data-ace", "worry");
     await page.getByRole("button", { name: "Ask again for $37" }).click();
     await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
 
@@ -355,45 +414,6 @@ test.describe("entry safeguards", () => {
     await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
   });
 
-  test("Home takes a code typed one key at a time, or a pasted link", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.goto("/create");
-    await page.getByLabel("Your name").fill("Casey");
-    await page.locator("#create-game-name").fill("Friday");
-    await fillBuyIn(page, "20");
-    await page.getByRole("button", { name: "Start game", exact: true }).click();
-    await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
-    const room = page.url();
-    const code = room.split("/").at(-1)!;
-    const field = page.getByLabel("Join with a code");
-    const join = page.getByRole("button", { name: "Join", exact: true });
-    const paste = async (text: string) => {
-      await page.goto("/");
-      await page.evaluate((value) => navigator.clipboard.writeText(value), text);
-      await field.press("ControlOrMeta+v");
-    };
-
-    await page.goto("/");
-    await field.pressSequentially("k7o0i1q");
-    await expect(field).toHaveValue("K7Q");
-    await field.press("Backspace");
-    await expect(field).toHaveValue("K7");
-    for (let key = 0; key < 2; key += 1) await field.press("Backspace");
-    await field.pressSequentially(code.toLowerCase());
-    await expect(field).toHaveValue(code);
-    await join.click();
-    await expect(page).toHaveURL(room);
-
-    for (const text of [room, `Join Friday on Mainpot. Room code: ${code} ${room}`, `${room}#seat=${"A".repeat(43)}`]) {
-      await paste(text);
-      await expect(field).toHaveValue(code);
-      await join.click();
-      await expect(page).toHaveURL(text.slice(text.indexOf("http")));
-    }
-    await paste(new URL("/privacy", room).href);
-    await expect(field).toHaveValue("");
-  });
-
 });
 
 async function readLocalLedger(page: import("@playwright/test").Page, code: string) {
@@ -409,3 +429,99 @@ async function readLocalLedger(page: import("@playwright/test").Page, code: stri
     };
   }, code);
 }
+
+test("the table edge with Ace takes only spare room, under everything else", async ({ page }) => {
+  const scene = page.locator(".ace-scene");
+  const ace = scene.locator(".ace");
+  const start = page.getByRole("button", { name: "Start game", exact: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/create");
+  await expect(ace).toBeVisible();
+  await expect(page.locator("svg.ace")).toHaveCount(1);
+  const below = (await start.boundingBox())!;
+  expect((await ace.boundingBox())!.y).toBeGreaterThan(below.y + below.height);
+  // It adds no scrolling of its own.
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([390, 844]);
+
+  for (const height of [568, 330]) {
+    await page.setViewportSize({ width: 320, height });
+    await expect(ace).toBeHidden();
+  }
+});
+
+test("/join has one Ace, under everything else, larger on a tall phone and on a wide screen", async ({ page }) => {
+  const ace = page.locator(".ace-scene .ace");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/join");
+  await expect(ace).toBeVisible();
+  await expect(page.locator("svg.ace")).toHaveCount(1);
+  const above = (await page.getByRole("button", { name: "Join", exact: true }).boundingBox())!;
+  expect((await ace.boundingBox())!.y).toBeGreaterThan(above.y + above.height);
+  expect((await ace.boundingBox())!.width).toBeGreaterThanOrEqual(128);
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([390, 844]);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(async () => (await ace.boundingBox())!.width).toBeGreaterThan(140);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
+});
+
+test("a room that crashes offers to try again, then to update the app, and both lead back", async ({ page }) => {
+  // Money can be made to fail to format, which throws while the room draws.
+  await page.addInitScript(() => {
+    const real = Object.getOwnPropertyDescriptor(Intl.NumberFormat.prototype, "format")!;
+    Object.defineProperty(Intl.NumberFormat.prototype, "format", {
+      configurable: true,
+      get() {
+        if (sessionStorage.getItem("broken")) throw new Error("broken");
+        return real.get!.call(this);
+      },
+    });
+  });
+  await page.goto("/create");
+  await page.getByLabel("Your name").fill("Sam");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
+  await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
+  const room = page.url();
+  const crashed = page.getByRole("heading", { name: "The game could not load" });
+  const inPlay = page.getByText("in play");
+  const crash = async () => {
+    await page.evaluate(() => sessionStorage.setItem("broken", "1"));
+    await page.reload();
+    await expect(crashed).toBeVisible();
+  };
+  const mend = () => page.evaluate(() => sessionStorage.removeItem("broken"));
+
+  await crash();
+  await expect(page.getByText(/Support code: mp-room-screen-/)).toBeVisible();
+  await expect(page.locator("svg.ace")).toHaveAttribute("data-ace", "worry");
+  await mend();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(inPlay.first()).toBeVisible();
+
+  await crash();
+  await page.getByRole("link", { name: "Still not working? Update the app" }).click();
+  await mend();
+  await page.getByRole("button", { name: "Refresh and resume game" }).click();
+  await expect(inPlay.first()).toBeVisible();
+  expect(page.url().startsWith(`${room}?recovery=`)).toBe(true);
+});
+
+test("with two games hosted, the newest fills the panel and the older one keeps a plain card", async ({ page }) => {
+  const fill = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const chip = (game: string) => page.getByRole("button", { name: `Open ${game}` }).getByText("Open", { exact: true });
+  const plum = "rgb(90, 42, 107)";
+  for (const game of ["Older night", "Newer night"]) {
+    await page.goto("/create");
+    await page.getByLabel("Name", { exact: true }).fill(game);
+    await page.getByLabel("Your name").fill("Sam");
+    await page.getByRole("button", { name: "Start game", exact: true }).click();
+    await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
+    // Another host for the next one, as one host has one open game.
+    await page.evaluate(() => localStorage.removeItem("ante_session_id"));
+  }
+  await page.goto("/");
+  // Signed out, the device hosted both under different seats, so both are joined games here.
+  await expect(page.getByRole("button", { name: /^Open / })).toHaveCount(2);
+  await expect.poll(() => fill(chip("Newer night"))).toBe(plum);
+  expect(await fill(chip("Older night"))).not.toBe(plum);
+});

@@ -100,7 +100,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           {error}
         </p>
       ) : null}
-      {hint ? <div id={hintId} className="mt-2 text-sm leading-5 text-(--ante-field-hint)">{hint}</div> : null}
+      {hint ? <div id={hintId} className="mt-1.5 text-sm leading-5 text-(--ante-field-hint)">{hint}</div> : null}
     </div>
   );
 });

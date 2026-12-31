@@ -2,7 +2,7 @@
 
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "dangerOutline";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -18,13 +18,12 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary: "app-primary-action",
   secondary: "bg-(--ante-soft) text-gray-900 hover:bg-gray-200",
   ghost: "bg-transparent text-gray-600 hover:bg-gray-100 hover:text-gray-950",
-  danger: "bg-red-600 text-white shadow-sm hover:bg-red-500",
-  dangerOutline: "border border-red-200 bg-white text-red-700 shadow-sm hover:border-red-300 hover:bg-red-50",
+  danger: "bg-(--ante-soft) text-red-700 hover:bg-gray-200",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
   sm: "h-11 px-3 text-sm sm:h-9",
-  md: "h-11 px-4 text-sm",
+  md: "h-11 px-4 text-base",
   lg: "h-12 px-6 text-base",
 };
 

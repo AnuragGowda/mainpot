@@ -10,7 +10,7 @@ async function openGuestSeat(page: Page, buyIn: string) {
   await page.getByLabel("Name", { exact: true }).fill("Doubled text table");
   await fillBuyIn(page, buyIn);
   await page.getByRole("button", { name: "Start game", exact: true }).click();
-  await expect(page.getByRole("button", { name: "On this device" })).toBeVisible();
+  await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
   const url = page.url();
   await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
   await page.goto(url);

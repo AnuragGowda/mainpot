@@ -24,7 +24,8 @@ export default function DeleteAccountPage() {
         <ol className="list-decimal space-y-2 pl-5">
           <li>Sign in to Mainpot, in the app or on the website.</li>
           <li>Tap “You” on the home screen.</li>
-          <li>At the bottom, tap “Delete account”. “Export my data” beside it saves a copy first.</li>
+          <li>Tap “Settings” at the top.</li>
+          <li>Tap “Delete account”. “Export my data” above it saves a copy first.</li>
           <li>Tap “Request deletion”.</li>
         </ol>
         <p>A person deletes your account within 30 days and emails you. Until then you can cancel the request in the same place.</p>
@@ -43,7 +44,7 @@ export default function DeleteAccountPage() {
       <LegalSection title="What we delete with an account">
         <ul className={list}>
           <li>Your email address and sign-in details, including anything Google sent us.</li>
-          <li>Your profile: username, display name, picture and bio, and any Venmo or Zelle details saved earlier.</li>
+          <li>Your profile: name, username, picture and bio, and any Venmo or Zelle details saved earlier.</li>
           <li>Saved games and player lists, friends, invitations and game alerts.</li>
           <li>Your personal game history and results.</li>
           <li>Your rating comments.</li>

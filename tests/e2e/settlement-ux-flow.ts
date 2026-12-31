@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { captureCopyAudit } from "./copy-audit";
-import { fillBuyIn, openAddPlayer, players } from "./room-helpers";
+import { fillBuyIn, openAddPlayer, players, addTyped } from "./room-helpers";
 
 /** Check the review decision and partial, complete, reopened payment states. */
 export async function runSettlementUxFlow(page: Page) {
@@ -12,14 +12,13 @@ export async function runSettlementUxFlow(page: Page) {
   await expect(page.getByRole("heading", { name: "Settlement review test" })).toBeVisible();
   for (const name of ["Jordan", "Taylor"]) {
     const dialog = await openAddPlayer(page);
-    await dialog.getByRole("textbox", { name: "Player name" }).fill(name);
-    await dialog.getByRole("button", { name: "Add player", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    // The sheet closes before the refreshed roster arrives.
+    await dialog.getByRole("searchbox", { name: "Player name" }).fill(name);
+    await addTyped(dialog, name);
+    // The row says Added before the refreshed roster arrives.
     await expect(players(page).getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
   }
   await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await page.getByRole("button", { name: "Count chips" }).click();
   for (const [name, amount] of [["Casey", "0"], ["Jordan", "30"], ["Taylor", "30"]]) {
     const input = page.getByRole("spinbutton", { name: `Cash-out amount for ${name}` });
     await input.fill(amount);
@@ -52,10 +51,10 @@ export async function runSettlementUxFlow(page: Page) {
   await page.getByRole("button", { name: "I paid Taylor $10" }).click();
   await expect(page.getByRole("heading", { name: "Down $20" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Feedback" })).toBeVisible();
-  await expect(page.getByText("All 2 payments done")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Down $20" })).toBeVisible();
-  await page.getByRole("button", { name: /Edit$/ }).click();
+  await page.getByRole("button", { name: "Payments", exact: true }).click();
   const jordan = page.getByRole("list", { name: "Everyone’s payments" }).getByRole("checkbox", { name: /^Casey to Jordan/ });
   await expect(jordan).toBeChecked();
   await jordan.click();

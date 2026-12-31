@@ -296,12 +296,11 @@ for (const [kind, logoutStatus] of [["normal", 200], ["server-error", 500]] as c
       await route.continue();
     });
 
-    await page.goto("/dashboard");
+    await page.goto("/dashboard/settings");
     await expect.poll(() => pinged).toBe(true);
     leaving = true;
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
-    await expect(page).toHaveURL((url) => url.pathname !== "/dashboard", { timeout: 30_000 });
+    await expect(page).toHaveURL((url) => url.pathname !== "/dashboard/settings", { timeout: 30_000 });
     expect((await context.cookies()).filter((cookie) => cookie.name.startsWith(name) && cookie.value)).toEqual([]);
   });
 }
@@ -359,8 +358,7 @@ test("a page load with a current session sends no keep-session ping", async ({ p
   }));
   const pings: string[] = [];
   page.on("request", (request) => { if (request.method() === "HEAD") pings.push(request.url()); });
-  await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.goto("/dashboard/settings");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.waitForTimeout(500);
   expect(pings).toEqual([]);

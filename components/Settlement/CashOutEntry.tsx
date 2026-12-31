@@ -30,7 +30,6 @@ interface CashOutRowProps {
   snapshot: GameSnapshot;
   editable: boolean;
   isCurrentUser: boolean;
-  earlyCashOutLocked: boolean;
   onSaveCashOut: CashOutEntryProps["onSaveCashOut"];
   register: (flush: CashOutEntryHandle["flush"]) => () => void;
 }
@@ -50,7 +49,6 @@ function CashOutRow({
   snapshot,
   editable,
   isCurrentUser,
-  earlyCashOutLocked,
   onSaveCashOut,
   register,
 }: CashOutRowProps) {
@@ -223,7 +221,7 @@ function CashOutRow({
   }
 
   const unchecked = uncheckedCashOutPlayerIds(snapshot).has(player.id);
-  const hint = !editable && !earlyCashOutLocked && player.left_at ? "Host will enter" : null;
+  const hint = !editable && player.left_at ? "Host will enter" : null;
   const invalid = value ? validateCurrencyAmount(value) : null;
   const matchesRecorded = currentAmount !== null && value !== "" && Number(value) === currentAmount;
   const recordedAmount = changedAmount ?? currentAmount;
@@ -242,17 +240,17 @@ function CashOutRow({
   const quiet = !hint && (saveLabel === "Saved" || saveLabel === "Saving…" || !saveLabel);
 
   return (
-    <RowShell player={player} isCurrentUser={isCurrentUser} status={earlyCashOutLocked ? "Cashed out early" : player.left_at ? "Left early" : null}>
+    <RowShell player={player} isCurrentUser={isCurrentUser} status={player.left_at ? "Left early" : null}>
       <span className="w-[22px] shrink-0 text-(--ante-accent)">
         {saveLabel === "Saved" ? <Check aria-hidden size={22} strokeWidth={2.4} /> : null}
       </span>
       {/* The mock-up's width, growing only for very large amounts. */}
-      <div className="max-w-full min-w-0 text-lg font-semibold" style={{ width: `max(6.5rem, ${value.length + 4}ch)` }}>
+      <div className="max-w-full min-w-0 text-lg font-semibold lg:text-xl" style={{ width: `max(6.5rem, ${value.length + 4}ch)` }}>
         <Input
           // A text field avoids native number-input steppers while preserving
           // a decimal keypad on mobile for a player's own entry.
           type={isCurrentUser && !player.is_host ? "text" : "number"}
-          className={`${styles.moneyInput} text-right text-lg font-semibold`}
+          className={`${styles.moneyInput} text-right text-lg font-semibold lg:text-xl`}
           min={0}
           step={0.01}
           inputMode="decimal"
@@ -297,7 +295,7 @@ function RowShell({ player, isCurrentUser, status, children }: {
   children: ReactNode;
 }) {
   return (
-    <li data-player={player.id} className="flex min-h-[62px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--ante-border) py-2">
+    <li data-player={player.id} className="flex min-h-(--ante-row) flex-wrap items-center gap-x-3 gap-y-1 py-2">
       <div className="min-w-0 flex-1 basis-[6em] wrap-anywhere">
         <h3 className="text-lg font-semibold"><bdi>{player.name}</bdi>{isCurrentUser ? " (you)" : ""}</h3>
         {status ? <p className="text-sm text-gray-600">{status}</p> : null}
@@ -332,14 +330,15 @@ export default function CashOutEntry({
     {isHost && uncheckedCashOutPlayerIds(snapshot).size > 0 ? (
       <p className="font-semibold">These counts are from before you went back. Check each one.</p>
     ) : null}
-    <ul aria-label="Cash-outs">
+    <ul aria-label="Cash-outs" className="ante-table">
       {orderedPlayers.map((player) => {
         const locked = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "locked");
         const self = player.id === currentPlayerId;
-        if (!isHost && currentPlayerId && !self) {
+        // Counted when they left, or someone else's: nothing to type.
+        if (locked || (!isHost && currentPlayerId && !self)) {
           const cashOut = getPlayerCashOut(snapshot, player.id);
           return (
-            <RowShell key={player.id} player={player} isCurrentUser={false} status={locked ? "Cashed out early" : player.left_at ? "Left early" : null}>
+            <RowShell key={player.id} player={player} isCurrentUser={self} status={locked ? "Cashed out early" : player.left_at ? "Left early" : null}>
               <span className="text-lg font-semibold tabular-nums">{cashOut ? formatMoney(cashOut.amount) : "Not entered"}</span>
             </RowShell>
           );
@@ -349,9 +348,8 @@ export default function CashOutEntry({
             key={player.id}
             player={player}
             snapshot={snapshot}
-            editable={!locked && snapshot.game.status === "settling" && (isHost || self)}
+            editable={snapshot.game.status === "settling" && (isHost || self)}
             isCurrentUser={self}
-            earlyCashOutLocked={locked}
             onSaveCashOut={onSaveCashOut}
             register={register}
           />

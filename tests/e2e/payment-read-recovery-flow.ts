@@ -59,7 +59,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
 
     setPhase("finalize");
     await host.getByRole("button", { name: "End game", exact: true }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     for (const [name, amount] of [["Casey", "30"], ["Jordan", "0"], ["Taylor", "30"]] as const) {
       const input = host.getByRole("spinbutton", { name: `Cash-out amount for ${name}` });
       await input.fill(amount);
@@ -70,7 +70,8 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     await host.getByRole("button", { name: "Looks right" }).click();
 
     const ledger = allPayments(payer);
-    const everyone = ledger.getByRole("list", { name: "Everyone’s payments" });
+    const everyone = (page: Page) => allPayments(page).getByRole("list", { name: "Everyone’s payments" }).getByRole("listitem");
+    const opener = (page: Page) => allPayments(page).getByRole("button", { name: /(See all|Hide)$/ });
     const caseyPayment = yourPayment(payer, "Pay Casey");
     const taylorPayment = yourPayment(payer, "Pay Taylor");
     const notice = (page: Page) => page.getByRole("alert").filter({ hasText: /Payment status/ });
@@ -89,6 +90,23 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     payer.on("request", (request) => {
       if (request.url().includes("/rest/v1/rpc/set_settlement_payment_status_guarded")) writesAfterFailure += 1;
     });
+    // Someone else's payment is only listed, so its row has to say how sure it is.
+    // Jordan's payment to Casey is that for Taylor.
+    setPhase("other player's row");
+    await expect(allPayments(recipient)).toContainText("1 of 2 payments done");
+    await opener(recipient).click();
+    await expect(everyone(recipient)).toHaveText([/Jordan pays Casey\s*\$10\s*✓ Paid/]);
+    failedReaders.add(recipient);
+    await recipient.route(paymentStatusRead, paymentReadFailure);
+    await recipient.evaluate(() => window.dispatchEvent(new StorageEvent("storage")));
+    await expect(everyone(recipient)).toHaveText([/Last recorded as sent/]);
+    await navigate(recipient, "recipient status-less reload", () => recipient.reload());
+    await opener(recipient).click();
+    await expect(everyone(recipient)).toHaveText([/Status unavailable/]);
+    failedReaders.delete(recipient);
+    await recipient.unroute(paymentStatusRead, paymentReadFailure);
+    await navigate(recipient, "recipient recovered reload", () => recipient.reload());
+
     setPhase("payer failure/reload");
     failedReaders.add(payer);
     await payer.route(paymentStatusRead, paymentReadFailure);
@@ -102,9 +120,9 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     await expect(caseyPayment).toBeDisabled();
     await expect(taylorPayment).toBeDisabled();
     await expect(payer.getByRole("button", { name: "I paid Taylor $10" })).toBeDisabled();
-    await ledger.getByRole("button", { name: /See all$/ }).click();
-    await expect(everyone.getByRole("listitem").filter({ hasText: "Last recorded as sent" })).toHaveCount(1);
-    await expect(everyone.getByRole("listitem").filter({ hasText: "Last recorded as unpaid" })).toHaveCount(1);
+    // Both payments are the payer's own, so there is no second list to open.
+    await expect(opener(payer)).toHaveCount(0);
+    await expect(ledger.getByRole("checkbox")).toHaveCount(0);
     await payer.screenshot({ path: test.info().outputPath("payment-status-stale.png"), fullPage: true });
 
     // A reload has no in-memory last read. It must remain unknown, rather than
@@ -116,8 +134,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     await expect(caseyPayment).toBeDisabled();
     await expect(taylorPayment).toBeDisabled();
     await expect(ledger).not.toContainText("of 2 payments done");
-    await ledger.getByRole("button", { name: /See all$/ }).click();
-    await expect(everyone.getByRole("listitem").filter({ hasText: "Status unavailable" })).toHaveCount(2);
+    await expect(opener(payer)).toHaveCount(0);
 
     await payer.screenshot({ path: test.info().outputPath("payment-status-unavailable.png"), fullPage: true });
     failedReaders.delete(payer);
@@ -128,7 +145,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     expect(writesAfterFailure).toBe(0);
     await taylorPayment.click();
     await expect(title(payer)).toHaveText("Down $20");
-    await expect(ledger).toContainText("All 2 payments done");
+    await expect(payer.getByRole("button", { name: "Payments", exact: true })).toBeVisible();
 
     setPhase("recipient failure/resume");
     // Recipient-side refresh failures use the same neutral, non-actionable state.
@@ -140,7 +157,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
     // The host changes the authoritative state while the recipient cannot
     // read it. Recovery must not depend on another Realtime event or a click.
     await expect(title(host)).toHaveText("Up $10");
-    await allPayments(host).getByRole("button", { name: /Edit$/ }).click();
+    await host.getByRole("button", { name: "Payments", exact: true }).click();
     const marked = allPayments(host).getByRole("checkbox", { name: /^Jordan to Taylor/ });
     await expect(marked).toBeChecked();
     await marked.click();

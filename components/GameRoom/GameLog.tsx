@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import ScrollList from "@/components/ScrollList";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import SwipeRow from "@/components/ui/SwipeRow";
@@ -20,10 +21,11 @@ interface GameLogProps {
   onRestored: () => Promise<void>;
   /** Absent where the log sits on the page instead of in a sheet. */
   onClose?: () => void;
+  title?: string;
 }
 
-/** The latest entry under the table and the full log. History is only read here, so bad data stays contained. */
-export default function GameLogPanel({ snapshot, declinedEventIds, open = false, onOpen, inline = false, lineText, linked = true, ...sheet }: Omit<GameLogProps, "gameId" | "entries"> & {
+/** The latest money entry under the table and the full log. History is only read here, so bad data stays contained. */
+export default function GameLogPanel({ snapshot, declinedEventIds, open = false, onOpen, inline = false, lineText, linked = true, playerId, ...sheet }: Omit<GameLogProps, "gameId" | "entries"> & {
   snapshot: GameSnapshot;
   declinedEventIds: ReadonlySet<string>;
   open?: boolean;
@@ -33,18 +35,24 @@ export default function GameLogPanel({ snapshot, declinedEventIds, open = false,
   lineText?: string;
   /** False where "See log" is already offered elsewhere; the line is then only words. */
   linked?: boolean;
+  /** Shows only the sheet, with only this player's buy-ins. */
+  playerId?: string;
 }) {
   const entries = buildGameLog(snapshot, declinedEventIds);
   if (inline) return <GameLog {...sheet} onClose={undefined} gameId={snapshot.game.id} entries={entries} />;
-  const latest = entries.find((entry) => !entry.removed);
+  if (playerId) {
+    const name = snapshot.players.find((player) => player.id === playerId)?.name;
+    return <GameLog {...sheet} title={`${name}’s buy-ins`} gameId={snapshot.game.id} entries={entries.filter((entry) => entry.playerId === playerId)} />;
+  }
+  const latest = entries.find((entry) => entry.money);
   const line = `flex min-h-12 w-full items-center justify-between gap-3 text-left text-[0.96875rem] text-gray-600${lineText ? "" : " border-t border-(--ante-border)"}`;
   return (
     <>
       {linked ? (
         <button type="button" aria-haspopup="dialog" onClick={onOpen}
           className={`${line} focus-visible:outline-2 focus-visible:outline-(--ante-accent)`}>
-          <span className="min-w-0 truncate">{lineText ?? (latest ? `${formatLogTime(latest.at)} ${latest.text}` : "No buy-ins yet")}</span>
-          <u className="shrink-0 font-semibold text-(--ante-accent) underline-offset-3">See log</u>
+          <span className="min-w-0 wrap-anywhere">{lineText ?? (latest ? `${formatLogTime(latest.at)} ${latest.text}` : "No buy-ins yet")}</span>
+          <span className="app-link shrink-0">{sheet.isHost ? "Edit log" : "See log"}</span>
         </button>
       ) : <p className={line}>{lineText}</p>}
       {open ? <GameLog {...sheet} gameId={snapshot.game.id} entries={entries} /> : null}
@@ -53,7 +61,7 @@ export default function GameLogPanel({ snapshot, declinedEventIds, open = false,
 }
 
 /** Every ledger entry, newest first. Only the host gets controls. */
-function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClose }: GameLogProps) {
+function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClose, title }: GameLogProps) {
   const [editing, setEditing] = useState<{ id: string; amount: string; key: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,9 +86,9 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
   }
 
   return (
-    <LogFrame busy={busy} onClose={onClose}>
+    <LogFrame title={title} busy={busy} onClose={onClose}>
       {error && !editing ? <p role="alert" className="py-2 text-sm text-red-700">{error}</p> : null}
-      <ol className="mt-1.5">
+      <ScrollList as="ol" className={`mt-1.5 ${onClose ? "[@media(min-height:30em)]:max-h-[70dvh]" : ""}`}>
         {entries.map((entry) => {
           const { buyIn, restore } = entry;
           if (isHost && buyIn && editing?.id === entry.id) {
@@ -116,10 +124,10 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
           return (
             <li key={entry.id} className="border-t border-(--ante-border)">
             <SwipeRow direction="left" label="Remove" disabled={!isHost || !buyIn || busy} onSwipe={() => { if (buyIn) void run(() => onRemove(buyIn.id)); }}>
-            <div className="flex min-h-[62px] items-center gap-2.5 py-2.5">
+            <div className="flex min-h-[62px] items-center gap-2.5 py-2.5 lg:min-h-[68px]">
               <div className="min-w-0 flex-1">
-                <p className={`wrap-anywhere font-medium${entry.removed ? " text-gray-600 line-through" : ""}`}>{entry.text}</p>
-                <p className="text-sm text-gray-600">
+                <p className={`wrap-anywhere font-medium lg:text-lg${entry.removed ? " text-gray-600 line-through" : ""}`}>{entry.text}</p>
+                <p className="text-sm text-gray-600 lg:text-base">
                   <time dateTime={entry.at}>{formatLogTime(entry.at)}</time>{entry.note ? `, ${entry.note}` : ""}
                 </p>
               </div>
@@ -140,13 +148,13 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
             </li>
           );
         })}
-      </ol>
+      </ScrollList>
       {!entries.length ? <p className="py-6 text-center text-gray-600">No buy-ins yet.</p> : null}
     </LogFrame>
   );
 }
 
-function LogFrame({ busy, onClose, children }: { busy: boolean; onClose?: () => void; children: ReactNode }) {
-  if (onClose) return <Sheet title="Game log" onClose={onClose} busy={busy}>{children}</Sheet>;
+function LogFrame({ title = "Game log", busy, onClose, children }: { title?: string; busy: boolean; onClose?: () => void; children: ReactNode }) {
+  if (onClose) return <Sheet title={title} onClose={onClose} busy={busy}>{children}</Sheet>;
   return <section aria-label="Game log"><h2 className="app-display-title text-xl">Game log</h2>{children}</section>;
 }

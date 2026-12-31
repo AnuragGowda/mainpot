@@ -1,3 +1,4 @@
+import { LOST_CONNECTION, readable } from "@/lib/readable-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clearLocalFinalPayments, getSettlementPaymentStatuses, isEarlyPayment } from "./payments";
 import { isSupabaseConfigured } from "./supabase";
@@ -5,7 +6,7 @@ import { getBrowserSupabase } from "./supabase-browser";
 import { subscribeWithPollingFallback } from "./realtime-subscription";
 import { resolveCurrentPlayer } from "./player-identity";
 import { validateCurrencyAmount } from "./currency-input";
-import { ensureCurrentUser, requireSessionUser, SessionEndedError } from "./auth-client";
+import { ensureCurrentUser, getCurrentUserId, requireSessionUser, SessionEndedError } from "./auth-client";
 import type {
   BuyIn,
   BuyInType,
@@ -28,7 +29,7 @@ import { getSessionId, randomUUID } from "./session";
 import { round2 } from "./format";
 import { productOpsEnabled, trackProductOpsEvent } from "./product-ops";
 import { dispatchGamePush } from "./push-client";
-import { DUPLICATE_LOBBY_NAME_MESSAGE, lobbyNameKey, validateGameName, validatePlayerName } from "./name-validation";
+import { duplicateJoinMessage, duplicateNameMessage, lobbyNameKey, validateGameName, validatePlayerName } from "./name-validation";
 import { withTimeout } from "./request-timeout";
 
 export { isSupabaseConfigured };
@@ -46,6 +47,8 @@ interface GameSubscriptionOptions {
 }
 
 /** True when Supabase env vars are missing and the app runs on localStorage. */
+const EARLIER_GAMES = 20;
+
 export function usingLocalStorage(): boolean {
   return !isSupabaseConfigured;
 }
@@ -80,7 +83,7 @@ async function awaitAbortableMutation<T>(
     return result;
   } catch (error) {
     if (controller.signal.aborted) throw new Error(timeoutMessage);
-    throw error;
+    throw readable(error as Error);
   } finally {
     window.clearTimeout(timeout);
   }
@@ -463,7 +466,7 @@ async function joinGameLocal(
   }
 
   if (store.players.some(player => player.game_id === game.id && lobbyNameKey(player.name) === lobbyNameKey(playerName))) {
-    throw new Error(DUPLICATE_LOBBY_NAME_MESSAGE);
+    throw new Error(duplicateJoinMessage(playerName));
   }
   if (store.players.filter(player => player.game_id === game.id && !player.left_at).length >= 12) {
     throw new Error("This game already has the maximum number of players.");
@@ -548,7 +551,7 @@ async function addHostPlayerLocal(
     return existing;
   }
   if (store.players.some(player => player.game_id === gameId && lobbyNameKey(player.name) === lobbyNameKey(name))) {
-    throw new Error(DUPLICATE_LOBBY_NAME_MESSAGE);
+    throw new Error(duplicateNameMessage(name));
   }
   if (store.players.filter((player) => player.game_id === gameId && !player.left_at).length >= 12) {
     throw new Error("This game already has the maximum number of players.");
@@ -1330,7 +1333,7 @@ async function reopenCountSupabase(gameId: string): Promise<void> {
   const { error } = await awaitAbortableMutation((signal) => client.rpc("reopen_count_guarded", {
     input_game_id: gameId,
   }).abortSignal(signal), "We couldn't confirm whether the count opened again. Reload before retrying.");
-  if (error) throw error;
+  if (error) throw readable(error);
 }
 
 async function markEndedLocal(gameId: string, plan?: FinalSettlementPlan): Promise<void> {
@@ -1403,7 +1406,7 @@ async function currentSupabasePlayerId(
     .from("players")
     .select("id,user_id,session_id")
     .eq("game_id", gameId);
-  if (error) throw error;
+  if (error) throw readable(error);
   return resolveCurrentPlayer(data ?? [], getSessionId(), user.id)?.id ?? null;
 }
 
@@ -1417,7 +1420,7 @@ async function requireSupabaseGameStatus(
     .select("status")
     .eq("id", gameId)
     .maybeSingle();
-  if (error) throw error;
+  if (error) throw readable(error);
   if (!data) throw new Error("Game not found.");
   if ((data as { status: Game["status"] }).status !== status) {
     throw new Error(status === "active"
@@ -1451,7 +1454,7 @@ async function addSupabaseEvent(
   });
   if (error) {
     if (error.code === "PGRST202") throw new Error("Update this game database to finalize safely.");
-    throw error;
+    throw readable(error);
   }
 }
 
@@ -1560,14 +1563,16 @@ async function createGameSupabase(
       request = getGameCreationRequest(signature);
       continue;
     }
-    if (error?.code === "23505") throw new Error(DUPLICATE_LOBBY_NAME_MESSAGE);
+    if (error?.code === "23505") throw new Error(duplicateNameMessage(hostName));
     if (error?.code === "PGRST202") {
       throw new Error("Update this game database to enable safe game creation retries.");
     }
-    throw error ?? new Error("Could not create the game.");
+    throw error ? readable(error) : new Error("Could not create the game.");
   }
   throw new Error("Could not generate a unique room code. Please try again.");
 }
+
+const JOIN_UNCONFIRMED = "We couldn't confirm whether you joined. Retry to safely continue.";
 
 async function joinGameSupabase(
   code: string,
@@ -1587,10 +1592,10 @@ async function joinGameSupabase(
       ...(requestOpeningBuyIn ? {} : { input_request_opening_buy_in: false }),
     })
     .abortSignal(signal)
-    .single(), "We couldn't confirm whether you joined. Retry to safely continue.");
+    .single(), JOIN_UNCONFIRMED);
   if (error) {
     throw new Error(error.code === "23505" && error.message.includes("name")
-      ? DUPLICATE_LOBBY_NAME_MESSAGE : error.message);
+      ? duplicateJoinMessage(playerName) : readable(error).message);
   }
   const row = data as { game_id: string; player_id: string };
   return { gameId: row.game_id, playerId: row.player_id };
@@ -1604,7 +1609,7 @@ async function getGameSupabase(code: string): Promise<Game | null> {
     .maybeSingle();
   if (error) {
     if (error.message.startsWith("Too many requests")) throw new Error(error.message);
-    throw error;
+    throw readable(error);
   }
   if (!data) {
     return null;
@@ -1805,7 +1810,7 @@ async function addBuyInSupabase(
   if (error?.code === "PGRST202") {
     throw new Error("Update this game database to enable safe, retryable buy-ins.");
   }
-  if (error) throw error;
+  if (error) throw readable(error);
   if (!result) throw new Error("Could not create or find the buy-in.");
   // The RPC commits the financial entry and activity record together.
   return toBuyIn(result);
@@ -1823,7 +1828,7 @@ async function applyHostBuyInActionSupabase(
   if (error?.code === "PGRST202") {
     throw new Error("Update this game database to enable safe host entry actions.");
   }
-  if (error) throw error;
+  if (error) throw readable(error);
 }
 
 async function removeBuyInSupabase(buyInId: string): Promise<void> {
@@ -1838,7 +1843,7 @@ async function withdrawBuyInSupabase(buyInId: string): Promise<void> {
   if (error?.code === "PGRST202") {
     throw new Error("Update this game database to enable cancelling requests.");
   }
-  if (error) throw error;
+  if (error) throw readable(error);
 }
 
 async function verifyBuyInSupabase(buyInId: string): Promise<void> {
@@ -1859,7 +1864,7 @@ async function updateBuyInSupabase(
   if (error?.code === "PGRST202") {
     throw new Error("Update this game database to enable safe host corrections.");
   }
-  if (error) throw error;
+  if (error) throw readable(error);
 }
 
 async function markBuyInAdvanceRepaidSupabase(buyInId: string): Promise<void> {
@@ -1873,7 +1878,7 @@ async function removePlayerSupabase(playerId: string): Promise<void> {
     .select("game_id")
     .eq("id", playerId)
     .single();
-  if (lookupError) throw lookupError;
+  if (lookupError) throw readable(lookupError);
   const { error } = await client.rpc("remove_player_guarded", {
     input_game_id: (player as { game_id: string }).game_id,
     input_player_id: playerId,
@@ -1881,7 +1886,7 @@ async function removePlayerSupabase(playerId: string): Promise<void> {
   if (error?.code === "PGRST202") {
     throw new Error("Update this game database to remove players safely.");
   }
-  if (error) throw error;
+  if (error) throw readable(error);
 }
 
 async function leaveGameSupabase(playerId: string): Promise<void> {
@@ -1891,13 +1896,13 @@ async function leaveGameSupabase(playerId: string): Promise<void> {
     .select("game_id")
     .eq("id", playerId)
     .single();
-  if (lookupError) throw lookupError;
+  if (lookupError) throw readable(lookupError);
   const { error } = await client.rpc("leave_game_guarded", {
     input_game_id: (existing as { game_id: string }).game_id,
     input_player_id: playerId,
   });
   if (error?.code === "PGRST202") throw new Error("Update this game database to leave safely.");
-  if (error) throw error;
+  if (error) throw readable(error);
 }
 
 function earlyCashOutMigrationError(error: { code?: string; message?: string }): Error {
@@ -1909,7 +1914,7 @@ function earlyCashOutMigrationError(error: { code?: string; message?: string }):
   ) {
     return new Error("This game database needs the early-cash-out migration before players can use this feature.");
   }
-  return new Error(error.message ?? "Early cash-out could not be updated.");
+  return error.message ? new Error(readable(error).message) : new Error("Early cash-out could not be updated.");
 }
 
 async function requestEarlyCashOutSupabase(
@@ -1961,7 +1966,7 @@ async function transferHostSupabase(gameId: string, targetPlayerId: string): Pro
     target_game_id: gameId,
     target_player_id: targetPlayerId,
   });
-  if (error) throw error;
+  if (error) throw readable(error);
 }
 
 async function saveCashOutSupabase(
@@ -1983,7 +1988,7 @@ async function saveCashOutSupabase(
   if (error?.code === "PGRST202") {
     throw new Error("Update this game database to enable safe, retryable cash-outs.");
   }
-  if (error) throw error;
+  if (error) throw readable(error);
   if (!data) throw new Error("Could not save the cash-out.");
   return toCashOut(data as CashOut);
 }
@@ -1996,7 +2001,7 @@ async function endGameSupabase(gameId: string): Promise<void> {
   if (error?.code === "PGRST202") {
     throw new Error("Update this game database to start cash-outs safely.");
   }
-  if (error) throw error;
+  if (error) throw readable(error);
 }
 
 async function resumeGameSupabase(gameId: string): Promise<void> {
@@ -2005,7 +2010,7 @@ async function resumeGameSupabase(gameId: string): Promise<void> {
   if (error?.code === "PGRST202") {
     throw new Error("Update this game database to go back to the game.");
   }
-  if (error) throw error;
+  if (error) throw readable(error);
 }
 
 async function markEndedSupabase(gameId: string, plan?: FinalSettlementPlan): Promise<void> {
@@ -2025,7 +2030,7 @@ async function markEndedSupabase(gameId: string, plan?: FinalSettlementPlan): Pr
     ) {
       throw new Error("This game database needs the settlement-plan migration before it can lock this game.");
     }
-    throw error;
+    throw readable(error);
   }
 }
 
@@ -2047,7 +2052,7 @@ async function saveDiscrepancyAllocationSupabase(
     ) {
       throw new Error("This game database needs the latest discrepancy-allocation migration before it can save this decision.");
     }
-    throw error;
+    throw readable(error);
   }
 }
 
@@ -2086,16 +2091,16 @@ async function getGameSnapshotSupabase(gameId: string): Promise<GameSnapshot> {
     ]);
 
   if (gameResult.error) {
-    throw gameResult.error;
+    throw readable(gameResult.error);
   }
   if (playersResult.error) {
-    throw playersResult.error;
+    throw readable(playersResult.error);
   }
   if (buyInsResult.error) {
-    throw buyInsResult.error;
+    throw readable(buyInsResult.error);
   }
   if (cashOutsResult.error) {
-    throw cashOutsResult.error;
+    throw readable(cashOutsResult.error);
   }
   const earlyCashOutsMissing = Boolean(
     earlyCashOutsResult.error
@@ -2106,10 +2111,10 @@ async function getGameSnapshotSupabase(gameId: string): Promise<GameSnapshot> {
     )
   );
   if (earlyCashOutsResult.error && !earlyCashOutsMissing) {
-    throw earlyCashOutsResult.error;
+    throw readable(earlyCashOutsResult.error);
   }
   if (eventsResult.error) {
-    throw eventsResult.error;
+    throw readable(eventsResult.error);
   }
   if (!gameResult.data) {
     throw new Error("Game not found.");
@@ -2216,10 +2221,10 @@ export async function submitGameFeedback(
   // The primary key already holds this id: an earlier tap landed, so the score is changed.
   if (error?.code === "23505" && error.message.includes("game_feedback_pkey")) {
     const changed = await assertSupabase().from("game_feedback").update({ score }).eq("id", ratingId);
-    if (changed.error) throw changed.error;
+    if (changed.error) throw readable(changed.error);
     return;
   }
-  if (error) throw error;
+  if (error) throw readable(error);
   trackProductOpsEvent("feedback.submitted", { score, feedback_present: false }, gameId);
 }
 
@@ -2234,8 +2239,20 @@ export async function submitFeedbackComment(ratingId: string, text: string): Pro
     return;
   }
   const { data, error } = await assertSupabase().from("game_feedback").update({ confusing: text }).eq("id", ratingId).select("id");
-  if (error) throw error;
+  if (error) throw readable(error);
   if (!data?.length) throw new Error("That rating was not saved.");
+}
+
+async function findOwnSeat(code: string): Promise<{ gameId: string; playerId: string } | null> {
+  try {
+    const game = await getGame(code);
+    if (!game) return null;
+    const { players } = await getGameSnapshot(game.id);
+    const seat = resolveCurrentPlayer(players, getSessionId(), await getCurrentUserId());
+    return seat ? { gameId: game.id, playerId: seat.id } : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function joinGame(
@@ -2252,7 +2269,12 @@ export async function joinGame(
   const requestOpeningBuyIn = options?.requestOpeningBuyIn ?? true;
   const result = await ledgerWrite(() => localStorageMode
     ? joinGameLocal(code, normalizedPlayerName, userId, requestOpeningBuyIn)
-    : joinGameSupabase(code, normalizedPlayerName, requestOpeningBuyIn));
+    : joinGameSupabase(code, normalizedPlayerName, requestOpeningBuyIn)).catch(async (error: Error) => {
+    // The reply can be lost after the seat was saved, so look once.
+    const seat = error.message === LOST_CONNECTION || error.message === JOIN_UNCONFIRMED ? await findOwnSeat(code) : null;
+    if (!seat) throw error;
+    return seat;
+  });
   if (productOpsEnabled()) {
     void getGameSnapshot(result.gameId).then((snapshot) => {
       if (snapshot.players.length === 2) trackProductOpsEvent("game.second_player_joined", { storage_mode: localStorageMode ? "local_storage" : "supabase" }, result.gameId);
@@ -2272,6 +2294,39 @@ export async function getGame(code: string): Promise<Game | null> {
 export async function openGame(code: string): Promise<Game | null> {
   if (!usingLocalStorage()) await startSession();
   return getGame(code);
+}
+
+/** Names from the earlier games this caller hosted, newest first, to seat them again. */
+export async function getEarlierNames(gameId: string): Promise<string[]> {
+  let names: string[];
+  if (usingLocalStorage()) {
+    const store = loadStore();
+    const me = getSessionId();
+    const hosted = new Set(store.players.filter((player) => player.is_host && player.session_id === me).map((player) => player.game_id));
+    names = store.games
+      .filter((game) => game.id !== gameId && hosted.has(game.id))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, EARLIER_GAMES)
+      .flatMap((game) => store.players.filter((player) => player.game_id === game.id && player.session_id !== me))
+      .map((player) => player.name);
+  } else {
+    const { client, userId } = await ensureSupabaseReady();
+    const { data, error } = await client
+      .from("games")
+      .select("players!players_game_id_fkey(name, user_id)")
+      .eq("host_user_id", userId)
+      .neq("id", gameId)
+      .order("created_at", { ascending: false })
+      .limit(EARLIER_GAMES);
+    if (error) throw readable(error);
+    names = (data as Array<{ players: Array<{ name: string; user_id: string | null }> }>)
+      .flatMap((game) => game.players.filter((player) => player.user_id !== userId))
+      .map((player) => player.name);
+  }
+  // One of each, as the lobby tells names apart.
+  const seen = new Map<string, string>();
+  for (const name of names) if (!seen.has(lobbyNameKey(name))) seen.set(lobbyNameKey(name), name.trim());
+  return [...seen.values()];
 }
 
 /** Adds a seat and its optional opening buy-in atomically, without signing in as that player. */
@@ -2299,7 +2354,7 @@ export async function addHostPlayer(
   if (error) {
     if (error.code === "PGRST202") throw new Error("Update this game database to enable host-added players.");
     throw new Error(error.code === "23505" && error.message.includes("name")
-      ? DUPLICATE_LOBBY_NAME_MESSAGE : error.message);
+      ? duplicateNameMessage(name.trim()) : readable(error).message);
   }
   const player = Array.isArray(data) ? data[0] : data;
   if (!player) throw new Error("Could not add the player. Please try again.");

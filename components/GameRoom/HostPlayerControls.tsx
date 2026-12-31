@@ -5,23 +5,22 @@ import type { FormEvent, ReactNode } from "react";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import Input from "@/components/ui/Input";
-import { addBuyIn, addHostPlayer } from "@/lib/data";
+import { addBuyIn } from "@/lib/data";
 import { copyText } from "@/lib/clipboard";
 import { mintHostManagedSeatClaim, seatClaimUrl } from "@/lib/seat-claim";
-import { formatMoney, round2 } from "@/lib/format";
+import { formatMoney, hostOwes, round2 } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
-import { PLAYER_NAME_MAX_LENGTH } from "@/lib/name-validation";
 import { randomUUID } from "@/lib/session";
 import { calculateEarlyCashOutNet, getEarlyCashOutCarry } from "@/lib/settlement";
 import RoomAmountInput, { moveAmountCaret } from "./RoomAmountInput";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { restorePlayerToTable } from "@/lib/seat-recovery";
-import type { GameSnapshot, Player } from "@/lib/types";
+import type { EarlyCashOut, GameSnapshot, Player } from "@/lib/types";
 import { playerVerifiedInvested } from "@/lib/game";
 
 function FormSheet({ title, description, busy, error, submitLabel, blocked, onSubmit, onClose, children, footer }: {
   title: string;
-  description: string;
+  description?: string;
   busy: boolean;
   error: string;
   submitLabel: string;
@@ -33,7 +32,7 @@ function FormSheet({ title, description, busy, error, submitLabel, blocked, onSu
 }) {
   return (
     <Sheet title={title} onClose={onClose} busy={busy}>
-      <p className="mt-1 text-gray-600">{description}</p>
+      {description ? <p className="mt-1 text-gray-600">{description}</p> : null}
       <form onSubmit={onSubmit} className="mt-4 space-y-4" noValidate>
         {children}
         {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
@@ -42,41 +41,6 @@ function FormSheet({ title, description, busy, error, submitLabel, blocked, onSu
       {footer}
     </Sheet>
   );
-}
-
-export function AddPlayerSheet({ snapshot, onSaved, onClose }: { snapshot: GameSnapshot; onSaved: () => Promise<void>; onClose: () => void }) {
-  const [name, setName] = useState("");
-  const [amount, setAmount] = useState(String(snapshot.game.buy_in_amount));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const request = useRef<{ signature: string; key: string } | null>(null);
-  const inFlight = useRef(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (inFlight.current) return;
-    if (!amount.trim()) { setError("Enter an opening buy-in, or 0 to add it later."); return; }
-    const amountError = validateCurrencyAmount(amount);
-    if (amountError) { setError(amountError); return; }
-    inFlight.current = true;
-    setBusy(true);
-    setError("");
-    const signature = JSON.stringify([name.trim(), round2(Number(amount))]);
-    if (request.current?.signature !== signature) request.current = { signature, key: randomUUID() };
-    try {
-      await addHostPlayer(snapshot.game.id, name, Number(amount), request.current.key);
-      // A refresh failure must not offer to submit an already-committed player again.
-      onClose();
-      await onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add the player. Try again.");
-    } finally { inFlight.current = false; setBusy(false); }
-  }
-  return <FormSheet title="Add a player" description="You’ll manage their entries. They don’t need a phone or account."
-    busy={busy} error={error} submitLabel="Add player" onSubmit={submit} onClose={onClose}>
-    <Input label="Player name" data-autofocus value={name} onChange={(event) => setName(event.target.value)} maxLength={PLAYER_NAME_MAX_LENGTH} autoComplete="off" disabled={busy} />
-    <RoomAmountInput label="Opening buy-in" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} disabled={busy} />
-    <p className="text-sm text-gray-600">Recorded as host-confirmed. Enter 0 if they haven’t bought in yet.</p>
-  </FormSheet>;
 }
 
 export function ReturnToTableButton({ snapshot, player, onSaved }: { snapshot: GameSnapshot; player: Player; onSaved: () => Promise<void> }) {
@@ -126,13 +90,16 @@ export function canCashOut(snapshot: GameSnapshot, player: Player) {
     && !snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status !== "cancelled");
 }
 
-export function CashOutSheet({ snapshot, player, onCashOut, onClose }: {
+/** The host's number for a player's chips, to cash them out or to correct what they sent. */
+export function CashOutSheet({ snapshot, player, request, onCashOut, onClose }: {
   snapshot: GameSnapshot;
   player: Player;
+  /** The leave request being corrected. */
+  request?: EarlyCashOut;
   onCashOut: (player: Player, chips: number) => Promise<void>;
   onClose: () => void;
 }) {
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(request ? String(request.cash_out_amount) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
@@ -158,15 +125,13 @@ export function CashOutSheet({ snapshot, player, onCashOut, onClose }: {
     finally { inFlight.current = false; setBusy(false); }
   }
 
-  return <FormSheet title={`Cash out ${player.name}`} description="Enter their chips. You two settle up now."
-    busy={busy} error={error} submitLabel="Cash out" blocked={waiting} onSubmit={submit} onClose={onClose}>
+  return <FormSheet title={request ? `${player.name}’s chips` : `Cash out ${player.name}`} description={request ? undefined : "Enter their chips. You two settle up now."}
+    busy={busy} error={error} submitLabel={request ? "Save" : "Cash out"} blocked={waiting} onSubmit={submit} onClose={onClose}>
     <RoomAmountInput label="Chips" data-autofocus inputMode="decimal" value={amount} disabled={busy}
       onChange={(event) => { setAmount(event.target.value); setError(""); }} />
     {waiting ? <p role="alert" className="text-sm text-amber-800">Answer {player.name}’s request first.</p> : null}
     {net != null ? (
-      <p className="font-semibold">
-        {net > 0 ? `You pay ${player.name} ${formatMoney(net)}` : net < 0 ? `${player.name} pays you ${formatMoney(-net)}` : "Nobody owes anything"}
-      </p>
+      <p className="font-semibold">{hostOwes(player.name, net)}</p>
     ) : null}
   </FormSheet>;
 }
@@ -225,11 +190,13 @@ function MoveToPhone({ gameId, gameCode, player }: { gameId: string; gameCode: s
 }
 
 /** Everything the host does for one seat, opened from the player's name. */
-export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMakeHost, onSaved, onRemovePlayer, onMarkRepaid, onClose }: {
+export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onFix, onMakeHost, onSaved, onRemovePlayer, onMarkRepaid, onClose }: {
   snapshot: GameSnapshot;
   player: Player;
   currentPlayerId: string;
   onCashOut: () => void;
+  /** Opens the log on this player's entries. */
+  onFix: () => void;
   onMakeHost: (player: Player) => void;
   onSaved: () => Promise<void>;
   onRemovePlayer: (playerId: string) => Promise<void>;
@@ -250,9 +217,8 @@ export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMa
   const lenders = snapshot.players.filter((item) => item.id !== player.id && !item.left_at);
   const advances = snapshot.buyIns.filter((item) => item.player_id === player.id && item.fronted_by_player_id);
   const pendingCashOut = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "requested");
-  const locked = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "locked");
   const hasBuyIn = snapshot.buyIns.some((item) => item.player_id === player.id);
-  const closed = locked || Boolean(player.left_at);
+  const closed = Boolean(player.left_at);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -327,11 +293,12 @@ export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMa
   return (
     <Sheet title={player.name} onClose={onClose}>
       <p className="mt-1 mb-3 text-gray-600">
-        {locked ? "This player has cashed out." : player.left_at ? "This player has left the table." : `In for ${formatMoney(playerVerifiedInvested(snapshot, player.id))}`}
+        {player.left_at ? "This player has left the table." : `In for ${formatMoney(playerVerifiedInvested(snapshot, player.id))}`}
       </p>
       {canCashOut(snapshot, player) ? <MenuRow label="Cash out" hint="They’re leaving now" onClick={onCashOut} /> : null}
-      {pendingCashOut ? <p className="border-t border-(--ante-border) py-3 text-gray-600">An early cash-out is already waiting for review.</p> : null}
+      {pendingCashOut ? <p className="border-t border-(--ante-border) py-3 text-gray-600">They’re already asking to leave.</p> : null}
       {closed ? null : <MenuRow label="Add a different amount" onClick={() => setView("amount")} />}
+      {snapshot.buyIns.some((item) => item.player_id === player.id && item.verified) ? <MenuRow label="Fix a buy-in" hint="Change or remove one" onClick={onFix} /> : null}
       {!closed && !player.is_host && player.session_id ? <MenuRow label="Make host" onClick={() => setView("host")} /> : null}
       {advances.map((entry) => (
         <MenuRow key={entry.id} label={`Mark ${formatMoney(entry.amount)} to ${snapshot.players.find((item) => item.id === entry.fronted_by_player_id)?.name} repaid`}

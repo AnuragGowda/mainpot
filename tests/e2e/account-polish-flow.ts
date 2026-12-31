@@ -1,4 +1,4 @@
-import { allPayments, fillBuyIn } from "./room-helpers";
+import { fillBuyIn, openAddPlayer, players, addTyped } from "./room-helpers";
 import { expect, test, type Browser } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { captureCopyAudit } from "./copy-audit";
@@ -41,39 +41,46 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Account polish game", exact: true })).toBeVisible({ timeout: 15_000 });
 
+    // A game of one is not kept in Past games, so someone else is in this one.
+    const add = await openAddPlayer(page);
+    await add.getByRole("searchbox", { name: "Player name" }).fill("Jordan");
+    await addTyped(add, "Jordan");
+    await expect(players(page).getByRole("listitem").filter({ hasText: "Jordan" })).toHaveCount(1);
+
     await page.getByRole("button", { name: "End game", exact: true }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Start cash-outs", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Count chips", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Account Casey" });
     await cashOut.fill("20");
     await cashOut.blur();
+    const jordanCashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Jordan" });
+    await jordanCashOut.fill("20");
+    await jordanCashOut.blur();
     await expect(page.getByText(/^All \$[\d,.]+ counted\.$/)).toBeVisible();
     await page.getByRole("button", { name: "See who pays", exact: true }).click();
     await page.getByRole("button", { name: "Looks right" }).click();
-    await expect(allPayments(page)).toContainText("Nobody owes anything.", { timeout: 15_000 });
+    await expect(page.getByRole("list", { name: "Results" })).toBeVisible({ timeout: 15_000 });
 
     await page.goto("/dashboard");
     const gameTitle = page.getByRole("region", { name: "Past games" }).getByRole("link", { name: /Account polish game/ });
     await expect(gameTitle).toBeVisible();
     // A past game shows how you did.
     await expect(gameTitle).toContainText("$0");
+    await expect(gameTitle).toContainText("2 players");
     const originalViewport = page.viewportSize();
     await page.setViewportSize({ width: 320, height: 568 });
     const textSize = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     expect(await gameTitle.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
-    const edit = page.getByRole("button", { name: "Edit", exact: true });
-    await edit.click();
-    await expect(page.locator("#profile-display-name")).toBeFocused();
+    await page.getByRole("link", { name: "Settings" }).click();
     await page.locator("#profile-display-name").fill("Aleksandra Wiśniewska-Kowalczyk");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     await page.getByRole("button", { name: "Save", exact: true }).click({ trial: true });
     const signOut = page.getByRole("button", { name: "Sign out", exact: true });
     await signOut.scrollIntoViewIfNeeded();
     await expect(signOut).toBeInViewport();
-    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
-    await expect(edit).toBeFocused();
+    await page.getByRole("link", { name: "Back to you" }).click();
     await expect(gameTitle).toBeVisible();
     await textSize.evaluate((node) => node.parentNode?.removeChild(node));
     if (originalViewport) await page.setViewportSize(originalViewport);
@@ -81,10 +88,9 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.screenshot({ path: `docs/audits/2026-09-26/evidence/account-payments-${test.info().project.name}.png`, fullPage: true });
     await gameTitle.click();
     await expect(page).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/);
-    await expect(allPayments(page)).toContainText("Nobody owes anything.");
+    await expect(page.getByRole("list", { name: "Results" })).toBeVisible();
 
-    await page.goto("/dashboard");
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.goto("/dashboard/settings");
     await page.getByRole("button", { name: "Delete account", exact: true }).click();
     await captureCopyAudit(page, "account-data");
     await page.getByRole("button", { name: "Request deletion", exact: true }).click();
@@ -94,7 +100,6 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("button", { name: "Request deletion", exact: true }).click();
     await expect(page.getByText(/Your deletion request is/)).toContainText("pending");
     await page.reload();
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByRole("button", { name: "Delete account", exact: true }).click();
     await expect(page.getByText(/Your deletion request is/)).toContainText("pending");
 

@@ -52,7 +52,7 @@ test("a refresh leaves the host's choice of who covers the difference alone", as
   await page.goto("/game/ABC234");
   await page.getByRole("button", { name: /^Split the \$/ }).click({ timeout: 60_000 });
   await page.getByRole("button", { name: "Choose who instead" }).click();
-  const choice = page.getByRole("radio", { name: /Choose affected players/ });
+  const choice = page.getByRole("radio", { name: /Just some of them/ });
   await choice.check();
   const seen = calls.reads;
   await expect.poll(() => calls.reads).toBeGreaterThan(seen + 1);
@@ -65,8 +65,9 @@ for (const guest of [false, true]) {
     await page.goto("/game/ABC234");
     await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible({ timeout: 60_000 });
     await context.clearCookies();
-    await expect(page.getByRole("heading", { name: guest ? "Your guest session ended" : "Sign in again to get your seat back" })).toBeVisible();
-    await expect(page.getByRole(guest ? "button" : "link", { name: guest ? "Join again" : "Sign in", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: guest ? "You were signed out of your seat" : "Sign in again to get your seat back" })).toBeVisible();
+    // The game is being counted, so a guest has no seat left to join.
+    await expect(page.getByRole("link", { name: guest ? "Back home" : "Sign in", exact: true })).toBeVisible();
     expect(calls.signups).toBe(0);
   });
 }
@@ -75,6 +76,6 @@ test("a first visit starts one guest and is not told a session ended", async ({ 
   const calls = await openCount(context, baseURL!, true, true);
   await page.goto("/game/ABC234");
   await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("heading", { name: "Your guest session ended" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "You were signed out of your seat" })).toHaveCount(0);
   expect(calls.signups).toBe(1);
 });

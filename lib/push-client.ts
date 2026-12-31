@@ -1,3 +1,4 @@
+import { readable } from "@/lib/readable-error";
 export const POST_GAME_ENTRY_KEY = "mainpot_post_game_entry";
 export const PWA_INSTALL_SNOOZE_KEY = "mainpot_pwa_install_snoozed_until";
 
@@ -118,7 +119,7 @@ export async function subscribeToPush(publicKey: string): Promise<PushSubscripti
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(serialized),
-  });
+  }).catch((error) => { throw readable(error); });
   if (!response.ok) {
     const result = await response.json().catch(() => null) as { error?: string } | null;
     throw new Error(result?.error ?? "Mainpot could not save this notification subscription.");
@@ -132,7 +133,7 @@ export async function unsubscribeFromPush(subscription: PushSubscription): Promi
     method: "DELETE",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ endpoint }),
-  });
+  }).catch((error) => { throw readable(error); });
   if (!response.ok) {
     throw new Error("Mainpot could not turn off notifications.");
   }

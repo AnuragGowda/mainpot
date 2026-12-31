@@ -1,11 +1,13 @@
 "use client";
 
+import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import ScrollList from "@/components/ScrollList";
 import { useToast } from "@/components/ui/Toast";
 import { addCashOut, markEnded, resumeGame, saveDiscrepancyAllocation, usingLocalStorage } from "@/lib/data";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatMoney } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
@@ -324,88 +326,86 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-md px-[20px] pt-4 pb-16 [overflow-wrap:anywhere] focus:outline-none">
-      <header>
+    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
+      <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-(--ante-room) pb-[calc(var(--ante-room)/2)]">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h1 ref={setStageHeadingRef} tabIndex={-1} className="app-display-title min-w-0 flex-1 basis-48 scroll-mt-6 text-[1.75rem] focus:outline-none">Resolve the {formatCurrency(Math.abs(difference))} difference</h1>
-          <Button variant="secondary" onClick={() => setMode("entry")}>Back to cash-outs</Button>
+          <h1 ref={setStageHeadingRef} tabIndex={-1} className="app-display-title min-w-0 flex-1 basis-48 scroll-mt-6 text-[1.75rem] focus:outline-none">Who covers the {formatMoney(Math.abs(difference))}?</h1>
+          <Button variant="secondary" onClick={() => setMode("entry")}>Back</Button>
         </div>
-        <p className="mt-1 text-gray-600">
-          {difference < 0 ? "Cash-outs exceed buy-ins." : "Cash-outs are short of buy-ins."} Recheck the entries or agree with the table on an adjustment.
-        </p>
       </header>
 
-      <fieldset className="mt-5 min-w-0">
-        <legend className="mb-2 font-semibold text-gray-900">How should the difference be split?</legend>
-        <label className="flex cursor-pointer gap-3 border-t border-(--ante-border) py-3">
-          <input type="radio" name="allocation-method" checked={allocationMethod === "proportional"} onChange={() => setAllocationMethod("proportional")} className="mt-0.5 size-4 shrink-0 accent-gray-950 max-[359px]:size-[20px]" />
-          <span className="min-w-0"><span className="block text-sm font-semibold text-gray-900">Adjust all {difference < 0 ? "winners" : "losing players"} proportionally</span><span className="mt-1 block text-sm text-gray-600">{difference < 0 ? "Larger wins are reduced more. Losing results stay unchanged." : "Larger losses receive more of the adjustment. Winning results stay unchanged."}</span></span>
-        </label>
-        <label className="flex cursor-pointer gap-3 border-t border-(--ante-border) py-3">
-          <input type="radio" name="allocation-method" checked={allocationMethod === "selected"} onChange={() => setAllocationMethod("selected")} className="mt-0.5 size-4 shrink-0 accent-gray-950 max-[359px]:size-[20px]" />
-          <span className="min-w-0"><span className="block text-sm font-semibold text-gray-900">Choose affected players</span><span className="mt-1 block text-sm text-gray-600">Split it proportionally between the players you select.</span></span>
-        </label>
-        <label className="flex cursor-pointer gap-3 border-t border-(--ante-border) py-3">
-          <input type="radio" name="allocation-method" checked={allocationMethod === "custom"} onChange={() => setAllocationMethod("custom")} className="mt-0.5 size-4 shrink-0 accent-gray-950 max-[359px]:size-[20px]" />
-          <span className="min-w-0"><span className="block text-sm font-semibold text-gray-900">Enter exact amounts</span><span className="mt-1 block text-sm text-gray-600">Set each eligible player&apos;s share.</span></span>
-        </label>
-      </fieldset>
-
-      {allocationMethod === "selected" ? (
-        <fieldset className="mt-4">
-          <legend className="mb-2 font-semibold text-gray-900">Players sharing the adjustment</legend>
-          {allocationEligible.map((player) => {
-            const checked = selectedPlayerIds.includes(player.playerId);
-            return <label key={player.playerId} className="flex min-h-[62px] items-center justify-between gap-3 border-t border-(--ante-border) py-2 text-gray-800"><span>{player.name} <span className="text-gray-500">({formatCurrency(Math.abs(player.net))})</span></span><input type="checkbox" checked={checked} onChange={() => setSelectedPlayerIds((current) => checked ? current.filter((id) => id !== player.playerId) : [...current, player.playerId])} className="size-5 shrink-0 accent-gray-950" /></label>;
-          })}
-          {!allocationValid ? <p className="text-sm text-red-700">Select players with at least {formatCurrency(Math.abs(difference))} in eligible results.</p> : null}
+      <ScrollList data-room-scroll className="relative min-h-0 flex-1 px-5 pb-4 lg:flex-[0_1_auto]">
+        <fieldset aria-label="Who covers it" className="mt-3 min-w-0">
+          {([
+            ["proportional", difference < 0 ? "Everyone who won" : "Everyone who lost"],
+            ["selected", "Just some of them"],
+            ["custom", "I’ll type the amounts"],
+          ] as const).map(([method, label]) => (
+            <label key={method} className="flex min-h-(--ante-row) cursor-pointer items-center gap-3 border-t border-(--ante-border) py-2">
+              <input type="radio" name="allocation-method" checked={allocationMethod === method} onChange={() => setAllocationMethod(method)} className="size-5 shrink-0 accent-(--ante-accent)" />
+              <span className="min-w-0 font-semibold">{label}</span>
+            </label>
+          ))}
         </fieldset>
-      ) : null}
 
-      {allocationMethod === "custom" ? (
-        <fieldset className="mt-4 min-w-0 space-y-3">
-          <legend className="font-semibold text-gray-900">Exact adjustment by player</legend>
-          <p className="text-sm leading-6 text-gray-600">
-            Amounts must add up to <ExactAllocationAmount value={formatCurrency(Math.abs(difference))} />. No player can be adjusted past even.
-          </p>
-          <div>
-            {allocationEligible.map((player) => (
-              <div key={player.playerId} className={`${styles.cashOutRow} gap-3 border-t border-(--ante-border) py-3`}>
-                <div className="min-w-0 flex-1 basis-[10em]">
-                  <p className="text-sm font-medium text-gray-900">{player.name}</p>
-                  <p className="mt-0.5 text-sm text-gray-600">Up to <ExactAllocationAmount value={formatCurrency(Math.abs(player.net))} /></p>
+        {allocationMethod === "selected" ? (
+          <fieldset className="mt-4">
+            <legend className="mb-2 font-semibold text-gray-900">Who?</legend>
+            {allocationEligible.map((player) => {
+              const checked = selectedPlayerIds.includes(player.playerId);
+              return <label key={player.playerId} className="flex min-h-(--ante-row) items-center justify-between gap-3 border-t border-(--ante-border) py-2 text-gray-800"><span>{player.name} <span className="text-gray-500">({formatCurrency(Math.abs(player.net))})</span></span><input type="checkbox" checked={checked} onChange={() => setSelectedPlayerIds((current) => checked ? current.filter((id) => id !== player.playerId) : [...current, player.playerId])} className="size-5 shrink-0 accent-gray-950" /></label>;
+            })}
+            {!allocationValid ? <p className="text-sm text-red-700">Pick players who {difference < 0 ? "won" : "lost"} at least {formatMoney(Math.abs(difference))} between them.</p> : null}
+          </fieldset>
+        ) : null}
+
+        {allocationMethod === "custom" ? (
+          <fieldset className="mt-4 min-w-0 space-y-3">
+            <legend className="font-semibold text-gray-900">How much each?</legend>
+            <p className="text-sm leading-6 text-gray-600">
+              They must add up to <ExactAllocationAmount value={formatCurrency(Math.abs(difference))} />. Nobody goes past even.
+            </p>
+            <div>
+              {allocationEligible.map((player) => (
+                <div key={player.playerId} className={`${styles.cashOutRow} gap-3 border-t border-(--ante-border) py-3`}>
+                  <div className="min-w-0 flex-1 basis-[10em]">
+                    <p className="text-sm font-medium text-gray-900">{player.name}</p>
+                    <p className="mt-0.5 text-sm text-gray-600">Up to <ExactAllocationAmount value={formatCurrency(Math.abs(player.net))} /></p>
+                  </div>
+                  <ExactAllocationField
+                    name={player.name}
+                    limit={Math.abs(player.net)}
+                    value={customAmounts[player.playerId] ?? ""}
+                    onChange={(value) => setCustomAmounts((current) => ({
+                      ...current,
+                      [player.playerId]: value,
+                    }))}
+                  />
                 </div>
-                <ExactAllocationField
-                  name={player.name}
-                  limit={Math.abs(player.net)}
-                  value={customAmounts[player.playerId] ?? ""}
-                  onChange={(value) => setCustomAmounts((current) => ({
-                    ...current,
-                    [player.playerId]: value,
-                  }))}
-                />
-              </div>
-            ))}
-          </div>
-          <p className={allocationValid ? "text-sm text-emerald-700" : "text-sm text-red-700"}>
-            Assigned <ExactAllocationAmount value={formatCurrency(customAllocatedTotal)} />
-            {" of "}<ExactAllocationAmount value={formatCurrency(Math.abs(difference))} />
-            {customHasInvalidAmount ? ". Use at most two decimal places and stay within each player’s result." : "."}
-          </p>
-        </fieldset>
-      ) : null}
+              ))}
+            </div>
+            <p className={allocationValid ? "text-sm text-emerald-700" : "text-sm text-red-700"}>
+              Assigned <ExactAllocationAmount value={formatCurrency(customAllocatedTotal)} />
+              {" of "}<ExactAllocationAmount value={formatCurrency(Math.abs(difference))} />
+              {customHasInvalidAmount ? ". Use at most two decimal places and stay within each player’s result." : "."}
+            </p>
+          </fieldset>
+        ) : null}
 
-      {allocation && allocationValid ? (
-        <DiscrepancyImpact
-          amount={Math.abs(difference)}
-          allocation={allocation}
-          beforeNets={rawNets}
-          finalNets={fullNightNets}
-        />
-      ) : null}
+        {allocation && allocationValid ? (
+          <DiscrepancyImpact
+            beforeNets={rawNets}
+            finalNets={fullNightNets}
+          />
+        ) : null}
+        {guestExpiryNotice ? <div className="mt-4">{guestExpiryNotice}</div> : null}
+      </ScrollList>
 
-      <Button fullWidth className="mt-6 h-auto! min-h-[54px] py-2" onClick={handleAllocationContinue} disabled={!allocationValid} loading={allocationSaving}>Review adjusted settlement</Button>
-      {guestExpiryNotice ? <div className="mt-4">{guestExpiryNotice}</div> : null}
+      <SyncNoticeSlot />
+
+      <div className="shrink-0 px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+        <Button fullWidth className="h-auto! min-h-[54px] py-2" onClick={handleAllocationContinue} disabled={!allocationValid} loading={allocationSaving}>Check who pays</Button>
+      </div>
     </main>
   );
 }

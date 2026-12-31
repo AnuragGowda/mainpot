@@ -34,9 +34,12 @@ export default function JoinPrompt({
   const nameEdited = useRef(false);
 
   useEffect(() => {
+    // Someone quick can type before this runs; what they typed stays.
     const used = getPlayerName();
-    setName(used ?? "");
-    if (used) return;
+    if (used) {
+      if (!nameEdited.current) setName(used);
+      return;
+    }
     void getAccountName().then((accountName) => {
       if (accountName && !nameEdited.current) setName(accountName);
     }).catch(() => undefined);
@@ -91,9 +94,9 @@ export default function JoinPrompt({
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 wrap-anywhere focus:outline-none">
-      <header className="flex items-start justify-between gap-3 pt-4">
-        <div className="min-w-0">
-          <h1 id="active-table-heading" className="app-display-title text-[1.6875rem]">Join <bdi>{game.name}</bdi></h1>
+      <header className="flex flex-wrap items-start justify-end gap-x-3 pt-4">
+        <div className="min-w-0 flex-[1_1_7em]">
+          <h1 id="active-table-heading" className="app-display-title text-[1.75rem]">Join <bdi>{game.name}</bdi></h1>
           <p className="text-gray-600"><bdi>{game.host_name}</bdi> is hosting, {playerCount} {playerCount === 1 ? "player" : "players"}</p>
         </div>
         <Link href="/" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
@@ -115,7 +118,7 @@ export default function JoinPrompt({
         </div>
         <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <Button type="submit" fullWidth loading={loading} className="h-auto! min-h-[54px] py-2 tabular-nums">Join for {formatMoney(game.buy_in_amount)}</Button>
-          <button type="button" disabled={loading} onClick={() => void handleJoin(false)} className="mt-1 min-h-11 w-full text-gray-600 underline underline-offset-4">
+          <button type="button" disabled={loading} onClick={() => void handleJoin(false)} className="app-link mt-1 min-h-11 w-full">
             Join without a buy-in
           </button>
         </div>

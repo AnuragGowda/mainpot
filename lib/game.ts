@@ -1,4 +1,5 @@
 import type { BuyIn, CashOut, GameSnapshot } from "./types";
+import { round2 } from "./format";
 
 /** All buy-ins (initial + rebuys) recorded for a player, in created order. */
 export function getPlayerBuyIns<T extends Pick<BuyIn, "player_id">>(
@@ -36,6 +37,14 @@ export function verifiedPot(snapshot: GameSnapshot): number {
   return snapshot.buyIns
     .filter((buyIn) => buyIn.verified)
     .reduce((sum, buyIn) => sum + buyIn.amount, 0);
+}
+
+/** What is on the table: approved money, less the chips of those who have left. For display only. */
+export function chipsInPlay(snapshot: GameSnapshot): number {
+  const taken = snapshot.earlyCashOuts
+    .filter((item) => item.status === "locked")
+    .reduce((sum, item) => sum + item.cash_out_amount, 0);
+  return Math.max(0, round2(verifiedPot(snapshot) - taken));
 }
 
 /** The player's cash-out record, if any (one per player). */

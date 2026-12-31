@@ -1,4 +1,4 @@
-import { expectEntries, openAddPlayer, ownTotal, players, requests, seat, fillBuyIn } from "./room-helpers";
+import { expectEntries, openAddPlayer, ownTotal, players, requests, seat, fillBuyIn, addTyped } from "./room-helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 
@@ -45,10 +45,9 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
   try {
     await createGame(host);
     const addPlayer = await openAddPlayer(host);
-    await addPlayer.getByRole("textbox", { name: "Player name" }).fill("Jordan");
+    await addPlayer.getByRole("searchbox", { name: "Player name" }).fill("Jordan");
     await addPlayer.getByRole("textbox", { name: "Opening buy-in" }).fill("20");
-    await addPlayer.getByRole("button", { name: "Add player", exact: true }).click();
-    await expect(addPlayer).toHaveCount(0);
+    await addTyped(addPlayer, "Jordan");
 
     const jordanOnHost = playerCard(host, "Jordan");
     await expect(jordanOnHost).toContainText("$20");
@@ -87,7 +86,7 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
     await guest.getByRole("button", { name: "Leave", exact: true }).click();
     await guest.getByRole("dialog", { name: "Leave the game?" })
       .getByRole("button", { name: "Leave now, count me at the end", exact: true }).click();
-    await expect(guest.getByText("You left this game. Ask Casey to return your existing seat to the table.", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(guest.getByText("You left. Casey can add you back.", { exact: true })).toBeVisible({ timeout: 15_000 });
 
     await expect(jordanOnHost).toContainText("Left", { timeout: 15_000 });
     await jordanOnHost.getByRole("button", { name: "Return Jordan to table", exact: true }).click();
@@ -98,7 +97,7 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
     await expect(requests(host)).toHaveCount(0);
     await expect(pot(host)).toContainText("$40");
 
-    await expect(guest.getByText("You left this game. Ask Casey to return your existing seat to the table.", { exact: true })).toHaveCount(0, { timeout: 15_000 });
+    await expect(guest.getByText("You left. Casey can add you back.", { exact: true })).toHaveCount(0, { timeout: 15_000 });
     await expectEntries(guest, "Jordan", 1);
     await expect(guest.getByRole("button", { name: "Rebuy", exact: true })).toBeVisible();
     await expect(guest.getByRole("button", { name: "Leave", exact: true })).toBeVisible();

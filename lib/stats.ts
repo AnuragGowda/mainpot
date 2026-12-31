@@ -1,6 +1,7 @@
+import { readable } from "@/lib/readable-error";
 import { getBrowserSupabase } from "./supabase-browser";
 import { round2 } from "./format";
-import type { FriendStats, GameHistory, Game, UserStats } from "./types";
+import type { GameHistory, Game, UserStats } from "./types";
 
 /** Account-wide recovery works even when this browser has no saved room code. */
 export async function getUnfinishedGames(userId: string): Promise<Game[]> {
@@ -11,8 +12,8 @@ export async function getUnfinishedGames(userId: string): Promise<Game[]> {
     supabase.from("players").select("games!players_game_id_fkey!inner(*)").eq("user_id", userId).is("left_at", null)
       .in("games.status", ["active", "settling"]),
   ]);
-  if (hosted.error) throw new Error(`Could not load hosted tables: ${hosted.error.message}`);
-  if (seats.error) throw new Error(`Could not load joined tables: ${seats.error.message}`);
+  if (hosted.error) throw readable(hosted.error, "Could not load hosted tables");
+  if (seats.error) throw readable(seats.error, "Could not load joined tables");
   const joined = (seats.data ?? []) as unknown as Array<{ games: Game }>;
   const games = [...(hosted.data ?? []) as Game[], ...joined.map((seat) => seat.games)];
   return [...new Map(games.map((game) => [game.id, game])).values()]
@@ -27,7 +28,7 @@ export async function getUnfinishedGames(userId: string): Promise<Game[]> {
 
 /** Longer than this and the host most likely ended the game the next day. */
 const LONGEST_GAME_MS = 16 * 60 * 60 * 1000;
-/** Time and hourly figures wait for this many games with believable times. */
+/** Time played waits for this many games with believable times. */
 const TIMED_GAMES_NEEDED = 3;
 
 export interface PlayedGame {
@@ -38,25 +39,27 @@ export interface PlayedGame {
   endedAt: string | null;
 }
 
-/** The figures on the You page. */
+/** The figures on the You and stats pages. */
 export function computeUserStats(games: PlayedGame[]): UserStats {
   const total = (values: number[]) => round2(values.reduce((sum, value) => sum + value, 0));
   const timed = games
-    .map(({ net, startedAt, endedAt }) => ({ net, ms: endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : 0 }))
-    .filter(({ ms }) => ms > 0 && ms <= LONGEST_GAME_MS);
-  const hours = total(timed.map(({ ms }) => ms)) / 3_600_000;
+    .map(({ startedAt, endedAt }) => endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : 0)
+    .filter((ms) => ms > 0 && ms <= LONGEST_GAME_MS);
+  const hours = Math.round(total(timed) / 3_600_000);
   let sum = 0;
+  const running = [...games].sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    .map(({ net, startedAt }) => ({ at: startedAt, net, total: (sum = round2(sum + net)) }));
+  const night = (better: (a: number, b: number) => boolean) => running.reduce<{ net: number; at: string } | null>(
+    (found, { net, at }) => better(net, found?.net ?? 0) ? { net, at } : found, null);
   return {
-    running: [...games].sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-      .map(({ net, startedAt }) => ({ at: startedAt, total: (sum = round2(sum + net)) })),
+    running,
     gamesPlayed: games.length,
     totalPL: total(games.map(({ net }) => net)),
     moneyIn: games.some(({ moneyIn }) => moneyIn === null) ? null : total(games.map(({ moneyIn }) => moneyIn!)),
     winningNights: games.filter(({ net }) => net > 0).length,
-    bestNight: Math.max(0, ...games.map(({ net }) => net)),
-    timed: timed.length >= TIMED_GAMES_NEEDED && Math.round(hours) > 0
-      ? { hours: Math.round(hours), perHour: round2(total(timed.map(({ net }) => net)) / hours) }
-      : null,
+    bestNight: night((net, best) => net > best),
+    worstNight: night((net, worst) => net < worst),
+    hours: timed.length >= TIMED_GAMES_NEEDED && hours > 0 ? hours : null,
   };
 }
 
@@ -64,7 +67,18 @@ export function computeUserStats(games: PlayedGame[]): UserStats {
 // Data functions (Supabase-backed; empty/zeroed when unconfigured)
 // ---------------------------------------------------------------------------
 
-/** Every finished game of the account, with what the player put in. Throws rather than total a partial list. */
+/** Players in each game, read a few games at a time to stay under the row and URL limits. */
+async function countPlayers(supabase: NonNullable<ReturnType<typeof getBrowserSupabase>>, gameIds: string[]) {
+  const batches = Array.from({ length: Math.ceil(gameIds.length / 50) }, (_, i) => gameIds.slice(i * 50, i * 50 + 50));
+  const counts = new Map<string, number>();
+  for (const { data, error } of await Promise.all(batches.map((ids) => supabase.from("players").select("game_id").in("game_id", ids)))) {
+    if (error) throw readable(error, "Failed to load player counts");
+    for (const { game_id } of (data ?? []) as Array<{ game_id: string }>) counts.set(game_id, (counts.get(game_id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Every finished game of the account that anyone else was in, with what the player put in. Throws rather than total a partial list. */
 export async function getPlayedGames(userId: string): Promise<PlayedGame[]> {
   const supabase = getBrowserSupabase();
   if (!supabase) return [];
@@ -76,7 +90,7 @@ export async function getPlayedGames(userId: string): Promise<PlayedGame[]> {
       .eq("user_id", userId),
     supabase.rpc("get_my_money_in"),
   ]);
-  if (error) throw new Error(`Failed to load results: ${error.message}`);
+  if (error) throw readable(error, "Failed to load results");
   const rows = (data ?? []) as unknown as Array<{
     net_result: number | string | null;
     game_id: string;
@@ -87,7 +101,8 @@ export async function getPlayedGames(userId: string): Promise<PlayedGame[]> {
   }
   const paidIn = new Map(((money.error ? [] : money.data ?? []) as { game_id: string; money_in: number | string }[])
     .map((row) => [row.game_id, Number(row.money_in)]));
-  return rows.map(({ game_id, net_result, games }) => ({
+  const players = await countPlayers(supabase, rows.map((row) => row.game_id));
+  return rows.filter((row) => players.get(row.game_id) !== 1).map(({ game_id, net_result, games }) => ({
     net: Number(net_result),
     moneyIn: paidIn.get(game_id) ?? null,
     startedAt: games!.created_at,
@@ -110,8 +125,9 @@ interface ParticipantWithGameRow {
 
 /**
  * Fetches the user's game history (most recent first), each with the game's
- * name, buy-in, net result, and player count. Applies `limit`/`offset` after
- * sorting by date descending. Returns [] when Supabase is unconfigured.
+ * name, buy-in, net result, and player count. Leaves out games nobody else was
+ * in, then applies `limit`/`offset` after sorting by date descending. Returns []
+ * when Supabase is unconfigured.
  */
 export async function getUserGames(
   userId: string,
@@ -132,37 +148,16 @@ export async function getUserGames(
     .order("created_at", { ascending: false });
 
   if (error) {
-    throw new Error(`Failed to load game history: ${error.message}`);
+    throw readable(error, "Failed to load game history");
   }
 
   // PostgREST returns `games` as a single to-one object at runtime, though
   // supabase-js statically types embedded resources as arrays.
-  const rows = ((participants ?? []) as unknown as ParticipantWithGameRow[])
+  const all = ((participants ?? []) as unknown as ParticipantWithGameRow[])
     .filter((row): row is ParticipantWithGameRow & { games: NonNullable<ParticipantWithGameRow["games"]> } => !!row.games)
-    .sort((a, b) => Date.parse(b.games.ended_at ?? b.games.created_at) - Date.parse(a.games.ended_at ?? a.games.created_at))
-    .slice(offset, offset + limit);
-  if (rows.length === 0) {
-    return [];
-  }
-
-  const uniqueGameIds = Array.from(
-    new Set(rows.map((row) => row.game_id))
-  );
-
-  // Count players a few games at a time, so a long history stays under the row and URL limits.
-  const playerCounts = new Map<string, number>();
-  for (let from = 0; from < uniqueGameIds.length; from += 50) {
-    const { data: playerRows, error: playerCountError } = await supabase
-      .from("players")
-      .select("game_id")
-      .in("game_id", uniqueGameIds.slice(from, from + 50));
-    if (playerCountError) {
-      throw new Error(`Failed to load player counts: ${playerCountError.message}`);
-    }
-    for (const row of (playerRows ?? []) as Array<{ game_id: string }>) {
-      playerCounts.set(row.game_id, (playerCounts.get(row.game_id) ?? 0) + 1);
-    }
-  }
+    .sort((a, b) => Date.parse(b.games.ended_at ?? b.games.created_at) - Date.parse(a.games.ended_at ?? a.games.created_at));
+  const playerCounts = await countPlayers(supabase, all.map((row) => row.game_id));
+  const rows = all.filter((row) => playerCounts.get(row.game_id) !== 1).slice(offset, offset + limit);
 
   return rows.map(({ game_id, games: game, net_result }) => ({
     gameId: game_id,
@@ -175,95 +170,18 @@ export async function getUserGames(
   }));
 }
 
-/**
- * Fetches aggregate stats for the user's accepted friends, sorted by totalPL
- * descending. Returns [] when Supabase is unconfigured.
- */
-export async function getFriendsStats(userId: string): Promise<FriendStats[]> {
+/** A friend's finished games: when each ended and their result, all that a friend may see. */
+export async function getFriendResults(friendId: string): Promise<PlayedGame[]> {
   const supabase = getBrowserSupabase();
-  if (!supabase) {
-    return [];
-  }
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc("get_friend_results", { input_friend_id: friendId });
+  if (error) throw readable(error, "Failed to load friend stats");
+  return ((data ?? []) as { ended_at: string; net_result: number | string }[])
+    .map((row) => ({ net: Number(row.net_result), moneyIn: null, startedAt: row.ended_at, endedAt: null }));
+}
 
-  const { data: friendships, error } = await supabase
-    .from("friendships")
-    .select("requester_id, addressee_id")
-    .eq("status", "accepted")
-    .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
-
-  if (error) {
-    throw new Error(`Failed to load friends: ${error.message}`);
-  }
-
-  const friendIds = new Set<string>();
-  for (const row of (friendships ?? []) as Array<{
-    requester_id: string;
-    addressee_id: string;
-  }>) {
-    friendIds.add(
-      row.requester_id === userId ? row.addressee_id : row.requester_id
-    );
-  }
-  if (friendIds.size === 0) {
-    return [];
-  }
-
-  const friendIdList = Array.from(friendIds);
-
-  const [profilesResult, participantsResult] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, username, display_name, avatar_url")
-      .in("id", friendIdList),
-    supabase
-      .from("game_participants")
-      .select("user_id, net_result")
-      .in("user_id", friendIdList),
-  ]);
-
-  if (profilesResult.error) {
-    throw new Error(
-      `Failed to load friend profiles: ${profilesResult.error.message}`
-    );
-  }
-  if (participantsResult.error) {
-    throw new Error(
-      `Failed to load friend stats: ${participantsResult.error.message}`
-    );
-  }
-
-  const profiles = new Map(
-    ((profilesResult.data ?? []) as Array<{
-      id: string;
-      username: string | null;
-      display_name: string | null;
-      avatar_url: string | null;
-    }>).map((profile) => [profile.id, profile])
-  );
-
-  const totals = new Map<string, { totalPL: number; gamesPlayed: number }>();
-  for (const row of (participantsResult.data ?? []) as Array<{
-    user_id: string;
-    net_result: number | string | null;
-  }>) {
-    const entry = totals.get(row.user_id) ?? { totalPL: 0, gamesPlayed: 0 };
-    entry.totalPL += Number(row.net_result ?? 0);
-    entry.gamesPlayed += 1;
-    totals.set(row.user_id, entry);
-  }
-
-  return friendIdList
-    .map((friendId) => {
-      const profile = profiles.get(friendId);
-      const aggregate = totals.get(friendId) ?? { totalPL: 0, gamesPlayed: 0 };
-      return {
-        userId: friendId,
-        username: profile?.username ?? null,
-        displayName: profile?.display_name ?? null,
-        avatarUrl: profile?.avatar_url ?? null,
-        totalPL: round2(aggregate.totalPL),
-        gamesPlayed: aggregate.gamesPlayed,
-      };
-    })
-    .sort((a, b) => b.totalPL - a.totalPL);
+/** Each friend's total by id, summed from the same nights their own page shows. */
+export async function getFriendsStats(friendIds: string[]): Promise<Record<string, number>> {
+  return Object.fromEntries(await Promise.all(friendIds.map(async (id) =>
+    [id, computeUserStats(await getFriendResults(id)).totalPL] as const)));
 }
