@@ -135,16 +135,16 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
       <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
-          <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none">Count chips</h1>
+          <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[1.75rem] focus:outline-none lg:text-[2rem]">Count chips</h1>
           {isHost ? <Button variant="secondary" className="h-auto! min-h-11 py-1" loading={keepingPlaying} onClick={onKeepPlaying}>Keep playing</Button> : null}
         </div>
         <p className="text-gray-600">What does everyone have left?</p>
       </header>
 
-      <div ref={list} data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+      <div ref={list} data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 lg:flex-[0_1_auto]">
         <CashOutEntry ref={entryRef} snapshot={snapshot} currentPlayerId={currentPlayerId} isHost={isHost} onSaveCashOut={onSaveCashOut} />
         <div className="flex flex-wrap items-center gap-x-4 border-t border-(--ante-border)">
           <div className="min-w-0 flex-1 basis-60">

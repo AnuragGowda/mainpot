@@ -38,20 +38,20 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
   const choice = (active: boolean) => `min-h-11 min-w-0 flex-[1_0_9rem] rounded-[10px] px-3 py-2 font-semibold focus-visible:outline-2 ${active ? "bg-(--ante-accent) text-white" : "bg-(--ante-soft)"}`;
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
       <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
-          <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[min(1.75rem,7.5vw)] focus:outline-none">Who pays who</h1>
+          <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[min(1.75rem,7.5vw)] focus:outline-none lg:text-[2rem]">Who pays who</h1>
           <Button variant="secondary" className="h-auto! min-h-11 py-1" disabled={locking} onClick={onFix}>Fix a count</Button>
         </div>
         <p className="text-gray-600">Check it before everyone sees it.</p>
       </header>
 
-      <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+      <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 lg:flex-[0_1_auto]">
         {transfers.length ? (
           <ul aria-label="Payments">
             {transfers.map((transfer) => (
-              <li key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`} className="flex min-h-[62px] flex-wrap items-center justify-between gap-x-4 border-t border-(--ante-border) py-2 text-lg">
+              <li key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`} className="flex min-h-[62px] flex-wrap items-center justify-between gap-x-4 border-t border-(--ante-border) py-2 text-lg lg:min-h-[68px] lg:text-xl">
                 <span className="min-w-0"><bdi>{transfer.from}</bdi> pays <bdi>{transfer.to}</bdi></span>
                 <span className="font-semibold tabular-nums">{formatMoney(transfer.amount)}</span>
               </li>

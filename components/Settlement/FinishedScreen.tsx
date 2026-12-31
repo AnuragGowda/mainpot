@@ -54,14 +54,14 @@ function CheckRow({ payment, label, checked, disabled, saving, onToggle }: {
     <li className="border-t border-(--ante-border)">
       <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
         <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
-          className="flex min-h-[62px] w-full flex-wrap items-center gap-x-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
+          className="flex min-h-[62px] w-full flex-wrap items-center gap-x-3 py-2 lg:min-h-[68px] text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
-          <span className="min-w-0 flex-1 basis-40 text-lg wrap-anywhere">
+          <span className="min-w-0 flex-1 basis-40 text-lg wrap-anywhere lg:text-xl">
             <bdi>{label}</bdi>
           </span>
-          <span className="ml-auto text-lg font-semibold tabular-nums">{formatMoney(payment.transfer.amount)}</span>
+          <span className="ml-auto text-lg font-semibold tabular-nums lg:text-xl">{formatMoney(payment.transfer.amount)}</span>
         </button>
       </SwipeRow>
     </li>
@@ -305,8 +305,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
 
   const playedOn = new Date(game.ended_at ?? game.created_at);
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
-      <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
+      <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 lg:flex-[0_1_auto]">
         <PageHeader title={game.name} back="/" backLabel="Back" onBack={backToOrigin}
           detail={playedOn.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(playedOn.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })} />
         {!status.canMutate && !closed ? <div className="my-3"><PaymentStatusNotice status={status} /></div> : null}
@@ -317,7 +317,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             {/* He stands on the line under the result. */}
             <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-(--ante-border) pt-2">
               <div className="min-w-min flex-1 pb-3">
-                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.75rem,11.25vw)] leading-tight whitespace-nowrap tabular-nums">
+                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.75rem,11.25vw)] leading-tight whitespace-nowrap tabular-nums lg:text-6xl">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
                 </h1>
                 {played ? <p className="text-gray-600">{totals}, finished with {formatMoney(finishedWith)}.</p> : null}
@@ -337,7 +337,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : (
           <>
             {/* He peeks up from behind the line under what is owed. */}
-            <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,11vw)] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
+            <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,11vw)] leading-tight tabular-nums lg:text-5xl">{known ? heading : "Your payments"}</h1>
             <div className="flex items-end gap-3 border-b border-(--ante-border)">
               <div className="min-w-0 flex-1 pb-3">
                 {toPay.length && toGet.length ? <p className="font-semibold">You’re also getting {formatMoney(sum(toGet))}.</p> : null}
@@ -361,7 +361,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           // The line under the result is already the first row's.
           <ul aria-label="Results" className={me ? "[&>li:first-child]:border-t-0" : "mt-4"}>
             {results.map((item) => (
-              <li key={item.playerId} className="flex justify-between gap-3 border-t border-(--ante-border) py-3">
+              <li key={item.playerId} className="flex justify-between gap-3 border-t border-(--ante-border) py-3 lg:py-4 lg:text-xl">
                 <span className="min-w-0"><bdi>{item.name}</bdi>{item.playerId === me?.id ? " (you)" : ""}</span>
                 <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{signed(item.net)}</span>
               </li>

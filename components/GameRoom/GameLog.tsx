@@ -119,10 +119,10 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
           return (
             <li key={entry.id} className="border-t border-(--ante-border)">
             <SwipeRow direction="left" label="Remove" disabled={!isHost || !buyIn || busy} onSwipe={() => { if (buyIn) void run(() => onRemove(buyIn.id)); }}>
-            <div className="flex min-h-[62px] items-center gap-2.5 py-2.5">
+            <div className="flex min-h-[62px] items-center gap-2.5 py-2.5 lg:min-h-[68px]">
               <div className="min-w-0 flex-1">
-                <p className={`wrap-anywhere font-medium${entry.removed ? " text-gray-600 line-through" : ""}`}>{entry.text}</p>
-                <p className="text-sm text-gray-600">
+                <p className={`wrap-anywhere font-medium lg:text-lg${entry.removed ? " text-gray-600 line-through" : ""}`}>{entry.text}</p>
+                <p className="text-sm text-gray-600 lg:text-base">
                   <time dateTime={entry.at}>{formatLogTime(entry.at)}</time>{entry.note ? `, ${entry.note}` : ""}
                 </p>
               </div>

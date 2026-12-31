@@ -439,3 +439,31 @@ test("unreadable history takes down only the log, not the table", async ({ page 
   await expect(page.getByRole("button", { name: "Add $20 for Casey" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
 });
+
+test("on a wide window keeps End game under a short list, still through a buy-in and its Undo", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openRoom(page, { early: false, guestOpening: false });
+  const end = page.getByRole("button", { name: "End game" });
+  const list = page.getByRole("list", { name: "Players" });
+  const spot = (await end.boundingBox())!;
+  const gap = spot.y - (await list.boundingBox())!.y - (await list.boundingBox())!.height;
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(48);
+
+  await list.getByRole("button", { name: /^Add \$/ }).first().click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  expect((await end.boundingBox())!.y).toBeCloseTo(spot.y, 0);
+});
+
+test("on a wide window gives the count one column with the button after it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openRoom(page, { early: false, guestOpening: false });
+  await page.getByRole("button", { name: "End game" }).click();
+  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible();
+  const column = (await page.getByRole("main").boundingBox())!;
+  expect(column.width).toBeCloseTo(512, 0);
+  // Well clear of the foot of the window.
+  const foot = (await page.getByRole("button", { name: "See who pays" }).boundingBox())!;
+  expect(foot.y + foot.height).toBeLessThan(700);
+});
