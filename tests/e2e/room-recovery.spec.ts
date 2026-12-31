@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext } from "@playwright/test";
 
 /** A room being counted against the fake Supabase of the password config: $10 more chips than money. */
-const api = "https://auth-test.invalid";
+const api = "http://127.0.0.1:3198";
 const userId = "aeeec311-9e36-4896-a87c-1ea14bb20db1";
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
@@ -11,7 +11,7 @@ async function openCount(context: BrowserContext, baseURL: string, guest = false
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const session = { access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: userId, exp })}.c3ln`, token_type: "bearer", refresh_token: "fixture", expires_in: 3600, expires_at: exp, user };
   if (!newcomer) await context.addCookies([{
-    name: "sb-auth-test-auth-token",
+    name: "sb-127-auth-token",
     value: `base64-${encode(session)}`,
     url: baseURL,
   }]);
@@ -31,7 +31,7 @@ async function openCount(context: BrowserContext, baseURL: string, guest = false
   };
   const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
   // Live updates stay silent, so the two-second polling is what refreshes the room.
-  await context.routeWebSocket(/auth-test\.invalid/, () => {});
+  await context.routeWebSocket(/127\.0\.0\.1:3198/, () => {});
   await context.route(`${api}/**`, async (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(route.request().url()).pathname.replace("/rest/v1/", "");

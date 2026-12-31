@@ -27,6 +27,7 @@ test("signs up and back in by emailed code, keeping the guest game", async ({ pa
   await expect(page).toHaveURL(gameUrl);
   await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
   await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(homepageUrl);
   await page.waitForLoadState("networkidle");
@@ -66,10 +67,11 @@ test("signs this device out even when the server cannot confirm it", async ({ pa
       body: JSON.stringify({ code: "unexpected_failure", msg: "Controlled sign-out failure" }),
     });
   });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(homepageUrl);
   expect(failedLogoutRequests).toBeGreaterThan(0);
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/signin\?next=\/dashboard$/);
 });
