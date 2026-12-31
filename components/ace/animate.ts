@@ -54,11 +54,9 @@ export const acePaths = (pose: AcePose) => ALL[pose].map((shape, i) => pathData(
 /** Draws into an empty `<svg>` and moves it. `visible` pauses the blinking when off screen. */
 export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => boolean) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  svg.innerHTML = `<g class="ace-bounce"><g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 || i === 5 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g></g>`;
-  const group = svg.firstElementChild!.firstElementChild!;
+  svg.innerHTML = `<g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 || i === 5 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g>`;
+  const group = svg.firstElementChild!;
   const paths = [...group.children];
-  // Copies start their idle bounce at different moments, so they never move in step.
-  svg.style.setProperty("--ace-delay", `${(Math.random() * 1.5).toFixed(2)}s`);
   let current = ALL[pose].map((shape) => [...shape]);
   let x = 0, y = 0, r = 0, job = 0;
   let resting: AcePose = pose;
@@ -67,11 +65,8 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
     paths.forEach((path, i) => path.setAttribute("d", pathData(SHAPES[i], current[i])));
     group.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(2)} 195 378)`);
   };
-  // Every motion belongs to a job; starting another one abandons it and the idle bounce (globals.css).
-  const begin = () => {
-    svg.removeAttribute("data-idle");
-    return ++job;
-  };
+  // Every motion belongs to a job; starting another one abandons it.
+  const begin = () => ++job;
   const alive = (mine: number) => mine === job && svg.isConnected;
   const to = (target: string | Frame, ms: number, move: Move = {}) => new Promise<void>((done) => {
     const mine = job;
@@ -109,18 +104,35 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
     await to(blink(open), 70);
     await to(open, 110);
   };
+  // What he does now and then while idle: each moves a few pixels and ends where it began.
+  const side = () => (Math.random() < 0.5 ? -1 : 1);
+  const small: Record<string, () => Promise<void>> = {
+    blink: wink,
+    lean: async () => {
+      await to(current, 450, { r: 1.5 * side() });
+      await wait(500);
+      await to(current, 450, { r: 0 });
+    },
+    glance: async () => {
+      const ahead = current;
+      await to(look(ahead, 12 * side(), 0), 180);
+      await wait(800);
+      await to(ahead, 180);
+    },
+    hop: async () => {
+      await to(current, 150, { y: -8, ease: out });
+      await to(current, 150, { y: 0, ease: into });
+    },
+  };
+  /** Still, then one small thing every 4 to 8 seconds, never the same twice in a row. */
   const idle = async () => {
-    svg.setAttribute("data-idle", resting);
+    let last = "";
     for (;;) {
-      await wait(2600 + Math.random() * 2600);
+      await wait(4000 + Math.random() * 4000);
       if (!visible() || resting === "sleep") continue;
-      // While waiting he sometimes glances the other way.
-      if (resting !== "wait" || Math.random() < 0.5) await wink();
-      else {
-        await to(look(ALL.wait, -14, 0), 180);
-        await wait(900);
-        await to("wait", 180);
-      }
+      const names = Object.keys(small).filter((name) => name !== last);
+      last = names[Math.floor(Math.random() * names.length)];
+      await small[last]();
     }
   };
   const hop = async (name: string, height: number, up = 230) => {
