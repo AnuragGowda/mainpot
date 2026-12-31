@@ -22,12 +22,10 @@ import { formatMoney, formatSignedMoney } from "@/lib/format";
 import { getProfileById, isUsernameTaken, updateProfile } from "@/lib/friends";
 import { friendLabel, getIncomingGameInvites, respondToGameInvite, type IncomingGameInviteMetadata } from "@/lib/invites";
 import {
-  normalizeZelleContact,
   PLAYER_NAME_MAX_LENGTH,
   USERNAME_MAX_LENGTH,
   validateDisplayName,
   validateUsername,
-  validateZelleContact,
 } from "@/lib/name-validation";
 import { SUPPORT_EMAIL } from "@/lib/product";
 import { withTimeout } from "@/lib/request-timeout";
@@ -173,10 +171,8 @@ function AccountSheet({ userId, profile, unknown, signingOut, onSaved, onOpen, o
   const [form, setForm] = useState({
     display_name: profile?.display_name ?? "",
     username: profile?.username ?? "",
-    venmo_handle: profile?.venmo_handle ?? "",
-    zelle_handle: profile?.zelle_handle ?? "",
   });
-  const [errors, setErrors] = useState<{ displayName?: string; username?: string; zelle?: string; save?: string }>({});
+  const [errors, setErrors] = useState<{ displayName?: string; username?: string; save?: string }>({});
   const [saving, setSaving] = useState(false);
 
   async function save(event: FormEvent) {
@@ -190,8 +186,6 @@ function AccountSheet({ userId, profile, unknown, signingOut, onSaved, onOpen, o
     if (displayName) return fail({ displayName }, "profile-display-name");
     const usernameError = validateUsername(username);
     if (usernameError) return fail({ username: usernameError }, "profile-username");
-    const zelle = validateZelleContact(form.zelle_handle);
-    if (zelle) return fail({ zelle }, "profile-zelle");
     setErrors({});
     setSaving(true);
     try {
@@ -199,8 +193,6 @@ function AccountSheet({ userId, profile, unknown, signingOut, onSaved, onOpen, o
       onSaved(await updateProfile(userId, {
         display_name: form.display_name.trim(),
         username: username || null,
-        venmo_handle: form.venmo_handle.trim(),
-        zelle_handle: normalizeZelleContact(form.zelle_handle),
       }));
     } catch (error) {
       setErrors({ save: error instanceof Error ? error.message : "Could not save your profile." });
@@ -215,12 +207,6 @@ function AccountSheet({ userId, profile, unknown, signingOut, onSaved, onOpen, o
       <form onSubmit={save} noValidate className="mt-2 space-y-4">
         <Input id="profile-display-name" data-autofocus label="Name" autoComplete="name" value={form.display_name} error={errors.displayName} maxLength={PLAYER_NAME_MAX_LENGTH} onChange={(event) => setForm({ ...form, display_name: event.target.value })} />
         <Input id="profile-username" label="Username" prefix="@" value={form.username} error={errors.username} hint="So friends can find you" maxLength={USERNAME_MAX_LENGTH} autoCapitalize="none" spellCheck={false} onChange={(event) => setForm({ ...form, username: event.target.value.replace(/^@/, "") })} />
-        <div className="pt-2">
-          <h3 className="font-semibold">How people pay you</h3>
-          <p className="text-sm text-gray-600">Shown to people who owe you</p>
-        </div>
-        <Input label="Venmo" prefix="@" value={form.venmo_handle} autoCapitalize="none" spellCheck={false} onChange={(event) => setForm({ ...form, venmo_handle: event.target.value.replace(/^@/, "") })} />
-        <Input id="profile-zelle" label="Zelle" placeholder="Email or U.S. mobile number" value={form.zelle_handle} error={errors.zelle} autoCapitalize="none" spellCheck={false} onChange={(event) => setForm({ ...form, zelle_handle: event.target.value })} />
         {errors.save ? <p role="alert" className="text-sm text-red-700">{errors.save}</p> : null}
         <Button type="submit" fullWidth loading={saving} className="h-auto! min-h-[54px] py-2">Save</Button>
       </form>

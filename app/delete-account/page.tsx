@@ -43,7 +43,7 @@ export default function DeleteAccountPage() {
       <LegalSection title="What we delete with an account">
         <ul className={list}>
           <li>Your email address and sign-in details, including anything Google sent us.</li>
-          <li>Your profile: username, display name, picture, bio, Venmo and Zelle.</li>
+          <li>Your profile: username, display name, picture and bio, and any Venmo or Zelle details saved earlier.</li>
           <li>Saved games and player lists, friends, invitations and game alerts.</li>
           <li>Your personal game history and results.</li>
           <li>Your rating comments.</li>

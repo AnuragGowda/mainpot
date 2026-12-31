@@ -10,7 +10,6 @@ import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import SwipeRow from "@/components/ui/SwipeRow";
 import { useToast } from "@/components/ui/Toast";
-import { useInAndroidApp } from "@/lib/android-app";
 import { getCurrentUser } from "@/lib/auth-client";
 import { copyText } from "@/lib/clipboard";
 import { reopenCount, usingLocalStorage } from "@/lib/data";
@@ -18,7 +17,6 @@ import { formatMoney, formatSignedMoney as signed, formatSignedNet, round2 } fro
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
 import { closedByTime, closesAt, closingDay, gameOpenState } from "@/lib/game-open";
 import { navigateToFreshAppPage } from "@/lib/navigation";
-import { buildVenmoPaymentUrl, getPlayerPaymentHandles, type PlayerPaymentHandles } from "@/lib/payment-links";
 import { settlementPaymentKey } from "@/lib/payments";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
 import { trackProductOpsEvent } from "@/lib/product-ops";
@@ -41,7 +39,7 @@ const END_SCREEN_DELAY_MS = 750;
 const keyOf = ({ mode, transfer }: SettlementPaymentTransfer) => settlementPaymentKey(mode, transfer);
 const sum = (payments: SettlementPaymentTransfer[]) => round2(payments.reduce((total, item) => total + item.transfer.amount, 0));
 
-function CheckRow({ payment, label, checked, disabled, saving, note, onToggle, children }: {
+function CheckRow({ payment, label, checked, disabled, saving, note, onToggle }: {
   payment: SettlementPaymentTransfer;
   label: React.ReactNode;
   checked: boolean;
@@ -50,7 +48,6 @@ function CheckRow({ payment, label, checked, disabled, saving, note, onToggle, c
   saving: boolean;
   note?: string;
   onToggle: () => void;
-  children?: React.ReactNode;
 }) {
   return (
     <li className="border-t border-(--ante-border)">
@@ -67,7 +64,6 @@ function CheckRow({ payment, label, checked, disabled, saving, note, onToggle, c
           <span className="ml-auto text-lg font-semibold tabular-nums">{formatMoney(payment.transfer.amount)}</span>
         </button>
       </SwipeRow>
-      {children}
     </li>
   );
 }
@@ -92,7 +88,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const isHost = me?.is_host === true;
   const plan = buildSettlementPlan(snapshot);
   const status = useSettlementPaymentStatus(game.id);
-  const inApp = useInAndroidApp();
   // What this screen just saved, shown before the next status read lands.
   const [written, setWritten] = useState<ReadonlyMap<string, boolean>>(new Map());
   // That read replaces it, so a change made on another screen is not hidden.
@@ -100,7 +95,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const { current: undoable, offer, undo } = useUndo();
   const [expanded, setExpanded] = useState(false);
   const [ended, setEnded] = useState<boolean | null>(null);
-  const [handles, setHandles] = useState<ReadonlyMap<string, PlayerPaymentHandles>>(new Map());
   const [guest, setGuest] = useState(false);
   const [saveStats, setSaveStats] = useState(false);
   const [reopening, setReopening] = useState(false);
@@ -147,16 +141,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
     void getCurrentUser().then((user) => { if (active) setGuest(Boolean(user?.is_anonymous)); }).catch(() => undefined);
     return () => { active = false; };
   }, []);
-
-  const recipients = [...new Set(mine.filter(({ transfer }) => transfer.fromPlayerId === me?.id).map(({ transfer }) => transfer.toPlayerId ?? ""))].join(",");
-  useEffect(() => {
-    let active = true;
-    void getPlayerPaymentHandles(recipients ? recipients.split(",") : [])
-      .then((found) => { if (active) setHandles(found); })
-      // The shortcut is optional; the payment can still be made and marked.
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [recipients]);
 
   const { saving, save } = useMarkPayments(game.id, (payment, marked) => {
     setWritten((current) => new Map(current).set(keyOf(payment), marked));
@@ -374,26 +358,9 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             <ul aria-label="Your payments" className="mt-3">
               {mine.map((payment) => {
                 const paying = payment.transfer.fromPlayerId === me?.id;
-                const contact = handles.get(payment.transfer.toPlayerId ?? "");
-                const venmo = contact?.venmo ? buildVenmoPaymentUrl(contact.venmo, payment.transfer.amount) : null;
-                const zelle = contact?.zelle;
                 return (
                   <CheckRow key={keyOf(payment)} payment={payment} label={paying ? `Pay ${payment.transfer.to}` : `From ${payment.transfer.from}`}
-                    checked={isMarked(payment)} disabled={!known} saving={saving} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)}>
-                    {!inApp && paying && !isMarked(payment) && (venmo || zelle) ? (
-                      <p className="-mt-2 ml-10 flex flex-wrap gap-x-4 text-sm font-semibold text-gray-600">
-                        {venmo ? (
-                          <a href={venmo} target="_blank" rel="noreferrer" aria-label={`Pay on Venmo, ${payment.transfer.to}`} className="inline-flex min-h-11 items-center underline underline-offset-4">Pay on Venmo</a>
-                        ) : null}
-                        {zelle ? (
-                          <button type="button" aria-label={`Copy Zelle for ${payment.transfer.to}`} className="min-h-11 underline underline-offset-4"
-                            onClick={() => void copyText(zelle).then(() => toast("Zelle contact copied", "success")).catch(() => toast("Could not copy the Zelle contact", "error"))}>
-                            Copy Zelle
-                          </button>
-                        ) : null}
-                      </p>
-                    ) : null}
-                  </CheckRow>
+                    checked={isMarked(payment)} disabled={!known} saving={saving} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)} />
                 );
               })}
             </ul>

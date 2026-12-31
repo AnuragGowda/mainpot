@@ -76,7 +76,7 @@ test("reaches the last game by keyboard, and scrolls the whole page with large t
 });
 
 test("leaves a game still being paid to Home", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!, { games: 2, recent: true, owes: { venmo: null, zelle: null } });
+  await signInWithFixture(context, baseURL!, { games: 2, recent: true, owes: true });
   await page.goto("/dashboard");
   const past = page.getByRole("region", { name: "Past games" }).getByRole("listitem");
   await expect(past).toHaveCount(1);
@@ -118,7 +118,7 @@ test("shows nothing of the account after signing out", async ({ page, context, b
 });
 
 test("opens a game closed by time on its result, with nothing to pay", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!, { owes: { venmo: "riley-pays", zelle: null }, closed: true });
+  await signInWithFixture(context, baseURL!, { owes: true, closed: true });
   await page.goto("/game/OWE234");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Down $20");
   await expect(page.getByRole("button", { name: /^I paid/ })).toHaveCount(0);
@@ -142,19 +142,17 @@ test("keeps the profile and the account actions in one sheet and leaves the save
   await edit.click();
   const sheet = page.getByRole("dialog", { name: "Account" });
   await expect(sheet.getByLabel("Name", { exact: true })).toBeFocused();
-  await expect(sheet.getByText("Shown to people who owe you")).toBeVisible();
   for (const name of ["Export my data", "Delete account", "Sign out"]) await expect(sheet.getByRole("button", { name })).toBeVisible();
   await expect(sheet.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
-  await sheet.getByLabel("Zelle").fill("nonsense");
-  await sheet.getByRole("button", { name: "Save" }).click();
-  await expect(sheet.getByRole("alert")).toBeVisible();
-  await sheet.getByLabel("Zelle").fill("maya@example.invalid");
-  await sheet.getByLabel("Venmo").fill("maya-pays");
+  await sheet.getByLabel("Name", { exact: true }).fill("Maya R");
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(edit).toBeFocused();
   const saved = writes.find((write) => write.method === "PATCH")!.body as Record<string, unknown>;
-  expect(saved).toMatchObject({ venmo_handle: "maya-pays", zelle_handle: "maya@example.invalid" });
+  expect(saved).toMatchObject({ display_name: "Maya R" });
+  // Values saved before are left as they are.
+  expect(saved).not.toHaveProperty("venmo_handle");
+  expect(saved).not.toHaveProperty("zelle_handle");
   expect(saved).not.toHaveProperty("bio");
 });
 
@@ -207,56 +205,27 @@ test("shows on home a game the account hosts that this browser never saved", asy
   await expect(page.getByRole("region", { name: "Open games" })).toContainText("Elsewhere game");
 });
 
-test("puts one small line under a payment when the person owed saved Venmo or Zelle", async ({ page, context, baseURL }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await signInWithFixture(context, baseURL!, { owes: { venmo: "riley-pays", zelle: "riley@example.invalid" } });
+test("marks a payment paid and takes it back", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { owes: true });
   await page.goto("/game/OWE234");
-  const venmo = page.getByRole("link", { name: "Pay on Venmo, Riley" });
-  await expect(venmo).toHaveAttribute("href", /^https:\/\/venmo\.com\/riley-pays\?.*amount=20\.00/);
-  await page.getByRole("button", { name: "Copy Zelle for Riley" }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("riley@example.invalid");
-  await expect(page.getByRole("button", { name: "Payment details" })).toHaveCount(0);
+  const row = page.getByRole("list", { name: "Your payments" }).getByRole("checkbox", { name: /^Pay Riley/ });
+  await row.click();
+  await expect(page.getByText("Paid Riley $20")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row).not.toBeChecked();
 });
 
-test("shows no payment shortcut inside the Android app", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!, { owes: { venmo: "riley-pays", zelle: null } });
-  await page.goto("/game/OWE234?source=play");
-  await expect(page.getByRole("checkbox", { name: /^Pay Riley/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Pay on Venmo, Riley" })).toHaveCount(0);
-});
-
-test("leaves the return out when the money in cannot be read", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!, { games: 3, noMoneyIn: true });
-  await page.goto("/dashboard");
-  await expect(page.getByRole("region", { name: "Your results" })).toContainText("You’re up");
-  await expect(page.getByText(/return on/)).toHaveCount(0);
-});
-
-test("fills in the account's name when joining, on a phone that has used none", async ({ page, context, baseURL }) => {
+test("has Ace on the signed-in home, with or without an open game", async ({ page, context, baseURL }) => {
+  const ace = page.locator("[data-account-home] .ace");
+  await signInWithFixture(context, baseURL!, { games: 2 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Last games" })).toBeVisible();
+  await expect(ace).toHaveCount(1);
+  await expect(ace).toBeVisible();
+  await context.unrouteAll();
   await signInWithFixture(context, baseURL!, { open: "Friday game" });
-  await page.goto("/game/OPN234");
-  await expect(page.getByLabel("Your name")).toHaveValue("Maya");
-  await page.getByLabel("Your name").fill("May");
-  await expect(page.getByLabel("Your name")).toHaveValue("May");
-});
-
-test("keeps what was typed when the account's name arrives late", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!, { open: "Friday game" });
-  let release = () => {};
-  const held = new Promise<void>((resolve) => { release = resolve; });
-  await context.route("**/rest/v1/rpc/get_my_profile**", async (route) => { await held; await route.fallback(); });
-  await page.goto("/game/OPN234");
-  await page.getByLabel("Your name").fill("Jo");
-  const answered = page.waitForResponse("**/rest/v1/rpc/get_my_profile**");
-  release();
-  await answered;
-  await expect(page.getByLabel("Your name")).toHaveValue("Jo");
-});
-
-test("keeps the name this phone already used", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!, { open: "Friday game" });
-  await context.addInitScript(() => localStorage.setItem("ante_player_name", "Em"));
-  await page.goto("/game/OPN234");
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByLabel("Your name")).toHaveValue("Em");
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Open games" })).toBeVisible();
+  await expect(ace).toHaveCount(1);
+  await expect(ace).toBeVisible();
 });

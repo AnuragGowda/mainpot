@@ -1,11 +1,8 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/format";
-import { getPlayerPaymentHandles } from "@/lib/payment-links";
-import type { PlayerPaymentHandles } from "@/lib/payment-links";
 import { settlementPaymentKey } from "@/lib/payments";
 import type { SettlementMode } from "@/lib/payments";
 import { isPlayerInTransfer } from "@/lib/settlement";
@@ -14,8 +11,6 @@ import type { EarlyCashOut } from "@/lib/types";
 import { useMarkPayments } from "@/lib/use-mark-payments";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
-import PaymentDetailsDialog from "./PaymentDetailsDialog";
-import { useInAndroidApp } from "@/lib/android-app";
 import { paymentRecordStatus } from "./PaymentStatusNotice";
 
 export interface TransferListProps {
@@ -47,7 +42,6 @@ export default function TransferList({
   earlyCashOut,
   paymentStatus,
 }: TransferListProps) {
-  const inApp = useInAndroidApp();
   const { toast } = useToast();
   // Standalone early-cash-out cards still need a reader. Finalized settlement
   // views receive their one shared source from SettlementScreen instead.
@@ -55,31 +49,6 @@ export default function TransferList({
   const activePaymentStatus = paymentStatus ?? ownPaymentStatus;
   const settledKeys = activePaymentStatus.settledKeys;
   const { saving, save } = useMarkPayments(gameId, () => activePaymentStatus.retry());
-  const [paymentHandles, setPaymentHandles] = useState<Map<string, PlayerPaymentHandles>>(new Map());
-  const [paymentDetails, setPaymentDetails] = useState<{ recipient: string; amount: number; handles: PlayerPaymentHandles } | null>(null);
-
-  // Snapshot refreshes produce new transfer arrays; use recipient identity
-  // rather than that array reference so confirmed details are not re-fetched
-  // on every realtime or payment-status render.
-  const recipientKey = Array.from(new Set(transfers
-    .filter(transfer => isHost || transfer.fromPlayerId === currentPlayerId)
-    .map(transfer => transfer.toPlayerId)
-    .filter((id): id is string => Boolean(id)))).sort().join(",");
-  const canLoadPaymentHandles = actionsEnabled && activePaymentStatus.canMutate;
-  useEffect(() => {
-    if (!canLoadPaymentHandles) {
-      setPaymentHandles(new Map());
-      return;
-    }
-    let cancelled = false;
-    void getPlayerPaymentHandles(recipientKey ? recipientKey.split(",") : [])
-      .then((handles) => {
-        if (!cancelled) setPaymentHandles(handles);
-      })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [canLoadPaymentHandles, recipientKey]);
-
   async function toggle(transfer: Transfer, settled: boolean) {
     if (mode === "early_exit" && !earlyCashOut) return toast("This early cash-out cannot be identified.", "error");
     if ((await save([{ mode, transfer, earlyCashOut }], !settled)).length) {
@@ -97,15 +66,7 @@ export default function TransferList({
           const settled = settledKeys.has(key);
           const involvesPlayer = isPlayerInTransfer(transfer, currentPlayerId);
           const canManage = actionsEnabled && activePaymentStatus.canMutate && (isHost || involvesPlayer);
-          const sender = transfer.fromPlayerId === currentPlayerId;
-          const canUsePaymentShortcut = actionsEnabled && activePaymentStatus.canMutate && (isHost || sender);
-          const handles = transfer.toPlayerId ? paymentHandles.get(transfer.toPlayerId) : undefined;
           const statusLabel = "Mark sent";
-          const shortcuts = !inApp && canUsePaymentShortcut && (handles?.venmo || handles?.zelle) ? (
-            <button type="button" aria-label={`Payment details for ${transfer.to}, ${formatCurrency(transfer.amount)}`} onClick={() => setPaymentDetails({ recipient: transfer.to, amount: transfer.amount, handles })} className={quietAction}>
-              Payment details
-            </button>
-          ) : null;
 
           return (
             <li key={key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
@@ -129,12 +90,10 @@ export default function TransferList({
                   <span className="font-medium">{paymentRecordStatus(activePaymentStatus, key)}</span>
                 </span>
               ) : null}
-              {shortcuts}
             </li>
           );
         })}
       </ul>
-      {paymentDetails ? <PaymentDetailsDialog {...paymentDetails} onClose={() => setPaymentDetails(null)} /> : null}
     </>
   );
 }
