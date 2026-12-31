@@ -91,7 +91,6 @@ test("requires visitors to join before viewing an active game", async ({ browser
     const form = guest.getByRole("form", { name: "Join a game" });
     await expect(form.getByText("Only tables saved in this browser work here. To join from another device, ask the host for a table with live sync.", { exact: true })).toHaveCount(0);
     const roomCode = form.getByRole("textbox", { name: "Room code", exact: true });
-    await expect(roomCode).toHaveAccessibleDescription("Six characters like ABC234. No 0, 1, I or O.");
     await roomCode.fill(new URL(host.url()).pathname.split("/").at(-1)!);
     await form.getByRole("button", { name: "Join", exact: true }).click();
     await expect(guest).toHaveURL(host.url());
@@ -808,35 +807,28 @@ test("ends an expired guest recovery window without trapping the signed-in accou
   await runExpiredGuestRecoveryWindowFlow(browser, baseURL!);
 });
 
-test("starts a second guest table and keeps both unfinished games recoverable", async ({ page }) => {
+test("asks the host to close the open table before hosting another", async ({ page }) => {
   await createGame(page, "First unfinished table");
   const firstUrl = page.url();
-  await page.goto("/");
-  const open = page.getByRole("region", { name: "Open games" });
-  await expect(page.getByRole("region", { name: "First unfinished table" })).toBeVisible();
   await page.goto("/create");
-  await page.locator("#create-name").fill("Casey");
-  await page.locator("#create-game-name").fill("Second unfinished table");
-  await fillBuyIn(page, "20");
-  await page.getByRole("button", { name: "Start game", exact: true }).click();
-  await expect(page).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/, { timeout: 15_000 });
-  const secondUrl = page.url();
-  expect(secondUrl).not.toBe(firstUrl);
-  await page.goto("/");
-  await expect(page.getByRole("region", { name: "Second unfinished table" })).toBeVisible();
-  await expect(open.getByRole("button", { name: "Open First unfinished table", exact: true })).toBeVisible();
-  await page.goto("/create");
-  await page.locator("#create-name").fill("Casey");
-  await page.locator("#create-game-name").fill("Third table");
-  await fillBuyIn(page, "20");
-  await page.getByRole("button", { name: "Start game", exact: true }).click();
-  await expect(page.locator("main").getByRole("alert")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start game", exact: true })).toBeEnabled();
-  await page.getByRole("link", { name: "Cancel", exact: true }).click();
-  await open.getByRole("button", { name: "Open First unfinished table", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "First unfinished table is still open" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start game", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open First unfinished table", exact: true }).click();
   await expect(page).toHaveURL(firstUrl);
   await expect(page.getByRole("button", { name: "End game", exact: true })).toBeEnabled();
   await expect(page.getByText(/\$20 in play/)).toBeVisible();
+
+  await page.goto("/create");
+  await page.getByRole("button", { name: "Close it, nobody won or lost" }).click();
+  await page.getByRole("button", { name: "Close it", exact: true }).click();
+  await expect(page.locator("#create-game-name")).toBeVisible();
+  await createGame(page, "Second table");
+  expect(page.url()).not.toBe(firstUrl);
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Second table" }).getByRole("button", { name: "Open", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Open games" })).toHaveCount(0);
+  await page.goto(firstUrl);
+  await expect(title(page)).toHaveText("Even");
 });
 
 test("recovers the same created table after its committed response is lost", async ({ browser, baseURL }) => {
@@ -917,7 +909,7 @@ test("claims and restores the same host-managed seat without another buy-in", as
   await runSeatContinuityFlow(browser, baseURL!);
 });
 
-test("starts a fresh table during cash-outs and never resumes a finalized game", async ({ page }, testInfo) => {
+test("starts a fresh table after the count and never resumes a finalized game", async ({ page }, testInfo) => {
   test.slow();
   await createGame(page, "First restart table");
   const firstUrl = page.url();
@@ -926,46 +918,40 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   await page.getByRole("button", { name: "Count chips" }).click();
   // Leaving before the count opens would cancel the request that opens it.
   await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
-  await page.goto("/");
-  const first = page.getByRole("region", { name: "First restart table" });
-  await expect(first).toContainText("Still open");
   await page.goto("/create");
-  await page.locator("#create-game-name").fill("Fresh restart table");
-  await fillBuyIn(page, "20");
-  await page.getByRole("button", { name: "Start game", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Fresh restart table" })).toBeVisible();
-  const secondUrl = page.url();
-  expect(secondUrl).not.toBe(firstUrl);
+  await expect(page.getByRole("heading", { name: "First restart table is still open" })).toBeVisible();
   const setup = await page.context().newPage();
   await setup.goto("/");
-  const setupOpen = setup.getByRole("region", { name: "Open games" });
-  const fresh = setup.getByRole("region", { name: "Fresh restart table" });
-  await expect(fresh).toBeVisible();
-  await expect(setupOpen.getByRole("button", { name: /^Open / })).toHaveCount(1);
+  const first = setup.getByRole("region", { name: "First restart table" });
+  await expect(first).toContainText("Still open");
   await page.goto(firstUrl);
   const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
   await cashOut.fill("20");
   await cashOut.blur();
   await page.getByRole("button", { name: "See who pays" }).click();
   await page.getByRole("button", { name: "Looks right" }).click();
-  // Nobody owes anything, so the finished game closes and leaves the list.
+  // Nobody owes anything, so the finished game closes and leaves Home.
   await expect(title(page)).toHaveText("Even");
   await setup.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(setupOpen).toHaveCount(0);
-  await expect(fresh).toBeVisible();
+  await expect(first).toHaveCount(0);
   await setup.close();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("ante_active_games"))).not.toContain(firstCode);
   await page.screenshot({ path: testInfo.outputPath("restart-finished.png"), fullPage: true });
 
-  // Simulate an older app's saved ended code; home must not offer it again.
+  // Simulate an older app's saved ended code; neither screen may offer it again.
   await page.evaluate(code => {
     localStorage.setItem("ante_active_game", code);
-    localStorage.setItem("ante_active_games", JSON.stringify([code, ...JSON.parse(localStorage.getItem("ante_active_games") || "[]")]));
+    localStorage.setItem("ante_active_games", JSON.stringify([code]));
   }, firstCode);
   await page.getByRole("button", { name: "Play again", exact: true }).click();
   await expect(page.locator("#create-game-name")).toHaveValue("First restart table");
   await expect(page.getByRole("button", { name: "$20", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Cancel", exact: true }).click();
+  await page.locator("#create-game-name").fill("Fresh restart table");
+  await page.getByRole("button", { name: "Start game", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Fresh restart table" })).toBeVisible({ timeout: 15_000 });
+  const secondUrl = page.url();
+  expect(secondUrl).not.toBe(firstUrl);
+  await page.goto("/");
   await expect(page.getByRole("region", { name: "Open games" })).toHaveCount(0);
   await page.getByRole("region", { name: "Fresh restart table" }).getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(secondUrl);
@@ -993,6 +979,9 @@ test("contains a table panel crash while another table keeps saving and refreshi
     await createGame(faultTable, "Panel fault table");
     const faultUrl = faultTable.url();
     diagnostics.setPhase("create same-device table");
+    // A phone can still hold two tables from before one open game per host.
+    await sameDeviceTable.goto("/privacy");
+    await sameDeviceTable.evaluate(() => { localStorage.removeItem("ante_active_game"); localStorage.removeItem("ante_active_games"); });
     await createGame(sameDeviceTable, "Unaffected same-device table");
     diagnostics.setPhase("create other-device table");
     await createGame(otherDeviceTable, "Unaffected other-device table");

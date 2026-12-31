@@ -124,8 +124,8 @@ export async function runBankPlanFlow(browser: Browser, baseURL: string, evidenc
     await host.getByRole("button", { name: "Looks right" }).click();
 
     phase = "verify bank plan";
-    await expect(title(banker)).toHaveText("You owe $40");
-    await expect(banker.getByText("Casey also owes you $20", { exact: true })).toBeVisible();
+    await expect(title(banker)).toHaveText("Collect $20");
+    await expect(banker.getByText("Then pay out $40", { exact: true })).toBeVisible();
     await expect(title(winner)).toHaveText("You’re getting $20");
     const collection = yourPayment(banker, "From Casey");
     const jordanPayment = yourPayment(banker, "Pay Jordan");

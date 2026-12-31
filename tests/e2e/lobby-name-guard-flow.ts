@@ -37,7 +37,7 @@ async function expectDuplicateJoin(page: Page, gameUrl: string, name: string, na
 }
 
 /**
- * Exercises the UI against the database name guard with three independent
+ * Exercises the UI against the database name guard with four independent
  * browser identities. Call from an existing database-backed Playwright spec.
  */
 export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
@@ -45,10 +45,11 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     createDeviceContext(browser, { baseURL, reducedMotion: "reduce" }),
     createDeviceContext(browser, { baseURL, reducedMotion: "reduce" }),
     createDeviceContext(browser, { baseURL, reducedMotion: "reduce" }),
+    createDeviceContext(browser, { baseURL, reducedMotion: "reduce" }),
   ]);
-  const [host, firstGuest, secondGuest] = await Promise.all(contexts.map((context) => context.newPage()));
+  const [host, firstGuest, secondGuest, raceHost] = await Promise.all(contexts.map((context) => context.newPage()));
 
-  const diagnostics = failureDiagnostics([host, firstGuest, secondGuest]);
+  const diagnostics = failureDiagnostics([host, firstGuest, secondGuest, raceHost]);
   await diagnostics.ready;
   const { runtimeErrors, setPhase, navigate } = diagnostics;
 
@@ -91,8 +92,8 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
       fullPage: true,
     });
 
-    await createGame(host, "Lobby name race", "Morgan", navigate);
-    const raceGameUrl = host.url();
+    await createGame(raceHost, "Lobby name race", "Morgan", navigate);
+    const raceGameUrl = raceHost.url();
     await Promise.all([
       navigate(firstGuest, "race guest navigation", () => firstGuest.goto(raceGameUrl)),
       navigate(secondGuest, "race guest navigation", () => secondGuest.goto(raceGameUrl)),
@@ -125,17 +126,17 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     const rejected = firstPromptCount === 0 ? secondGuest : firstGuest;
     await expect(rejected.getByRole("main").getByRole("alert")).toContainText(/There’s already a casey here\. If that’s you, ask the host\./i);
 
-    await expect(requests(host)).toContainText(/casey wants to buy in for \$20/i, { timeout: 15_000 });
-    await expect(requests(host)).not.toContainText("1 of");
-    await expect(playerList(host)).toHaveCount(2);
-    await expect(pot(host)).toContainText("$20");
+    await expect(requests(raceHost)).toContainText(/casey wants to buy in for \$20/i, { timeout: 15_000 });
+    await expect(requests(raceHost)).not.toContainText("1 of");
+    await expect(playerList(raceHost)).toHaveCount(2);
+    await expect(pot(raceHost)).toContainText("$20");
 
     await navigate(winner, "winner reload", () => winner.reload());
     setPhase("winner reload assertions");
     await expect(winner.locator("#join-prompt-name")).toHaveCount(0, { timeout: 15_000 });
     await expect(winner.getByRole("heading", { name: "Waiting for Morgan" })).toBeVisible();
-    await expect(requests(host)).not.toContainText("1 of");
-    await host.screenshot({
+    await expect(requests(raceHost)).not.toContainText("1 of");
+    await raceHost.screenshot({
       path: test.info().outputPath("lobby-name-guard-race.png"),
       fullPage: true,
     });
