@@ -99,7 +99,15 @@ const sleep: Body = {
   face: [features[0], flatMouth, shut(DRAWINGS.glad[3]), shut(DRAWINGS.glad[4]), features[4]],
 };
 
+/** Tipped the other way, giving whatever is on his left more room. */
+const aside: Body = {
+  tilt: 8, bend: 16, move: [6, 0],
+  left: { x: 166 },
+  right: { x: 242 },
+};
+
 export const POSES = {
+  aside: pose(aside, [{ tilt: 4, bend: 8 }], [{ right: { ...aside.right, lift: 14, turn: 6 } }, { right: aside.right }]),
   // His one move is the breath in.
   sleep: pose(sleep, [{ move: [0, 5] }]),
   lean: pose(lean,

@@ -77,16 +77,15 @@ test("returning home offers the named saved game after host and join", async ({ 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  const resume = page.getByRole("button", { name: `Open ${name}` });
+  const resume = page.getByRole("region", { name }).getByRole("button", { name: "Open", exact: true });
   await expect(resume).toBeVisible();
   await expectContentFits(resume);
-  const host = page.getByRole("link", { name: "Host a game" });
   await resume.focus();
   await page.keyboard.press("Tab");
-  await expect(host).toBeFocused();
-  await expect(host).toBeInViewport();
+  // The close button shows once the game has been read.
+  const close = page.getByRole("button", { name: "Close it, nobody won or lost" });
+  if (await close.evaluate((button) => button === document.activeElement)) await page.keyboard.press("Tab");
   const code = page.getByLabel("Room code");
-  await page.keyboard.press("Tab");
   await expect(code).toBeFocused();
   await code.fill("K7Q");
   await code.press("Enter");

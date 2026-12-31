@@ -179,3 +179,88 @@ test("Start checks once more", async ({ page }) => {
   await expect(heading(page, "Friday Night is still open")).toBeVisible();
   expect((await stored(page)).games).toHaveLength(1);
 });
+
+const panel = (page: Page, name: string) => page.getByRole("region", { name });
+
+test("Home shows the game you host in place of Host a game, and closing it brings that back", async ({ page }) => {
+  await seed(page, [running]);
+  await page.goto("/");
+  const own = panel(page, "Friday Night");
+  await expect(own).toContainText("Still open");
+  await expect(button(page, "Start")).toHaveCount(0);
+  await expect(panel(page, "Open games")).toHaveCount(0);
+  await button(page, "Close it, nobody won or lost").click();
+  await expect(page.getByRole("dialog")).toContainText("Everyone gets back what they put in.");
+  await button(page, "Keep it open").click();
+  await button(page, "Close it, nobody won or lost").click();
+  await button(page, "Close it").click();
+  await expect(button(page, "Start")).toBeVisible();
+  await expect(own).toHaveCount(0);
+});
+
+test("Home marks what is left paid and closes", async ({ page }) => {
+  await seed(page, [friday]);
+  await page.goto("/");
+  await expect(panel(page, "Friday Night")).toContainText("Still open, 2 payments left");
+  await button(page, "Mark all paid and close").click();
+  await expect(button(page, "Start")).toBeVisible();
+});
+
+test("a game you only joined leaves Home's Start, which makes one game under this device's name", async ({ page }) => {
+  await seed(page, [running], 1);
+  await page.addInitScript(() => localStorage.setItem("ante_player_name", "Sam"));
+  await page.goto("/");
+  await expect(panel(page, "Open games")).toContainText("Friday Night");
+  await button(page, "$50").click();
+  await button(page, "Start").dblclick();
+  await expect(page).toHaveURL(/\/game\/(?!RUN234)[A-Z0-9]{6}$/);
+  const { games, players } = await stored(page);
+  expect(games).toHaveLength(2);
+  expect(games[1].buy_in_amount).toBe(50);
+  expect(players.at(-1).name).toBe("Sam");
+});
+
+test("Home's Start with no name yet goes to /create with the buy-in", async ({ page }) => {
+  await seed(page, [running], 1);
+  await page.goto("/");
+  await button(page, "$10").click();
+  await button(page, "Start").click();
+  await expect(page).toHaveURL(/\/create\?buyin=10$/);
+  await expect(button(page, "$10")).toHaveAttribute("aria-pressed", "true");
+});
+
+const marksKey = "ante_settlement_payments_FRI234";
+const earlier = `min:FRI234-1:FRI234-0:20.00`;
+const marks = (page: Page) => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? "[]") as { key: string; settled: boolean }[])
+  .filter((mark) => mark.settled).map((mark) => mark.key), marksKey);
+
+for (const [where, path] of [["/create", "/create"], ["Home", "/"]]) {
+  test(`on ${where}, Undo after Mark all paid and close unmarks only what that tap marked`, async ({ page }) => {
+    await page.addInitScript(({ key, mark }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify([{ key: mark, settled: true }]));
+    }, { key: marksKey, mark: earlier });
+    await seed(page, [friday]);
+    await page.goto(path);
+    await button(page, "Mark all paid and close").click();
+    await expect(page.getByText("Friday Night closed, 1 payment marked paid")).toBeVisible();
+    const next = where === "Home" ? button(page, "Start") : button(page, "Start game");
+    // The bar stays, and covers neither the button nor the next step.
+    await page.waitForTimeout(7_000);
+    await next.click({ trial: true });
+    await button(page, "Undo").click();
+    await expect(where === "Home" ? panel(page, "Friday Night") : heading(page, "Friday Night is still open")).toContainText(where === "Home" ? "Still open, 1 payment left" : "Friday Night");
+    expect(await marks(page)).toEqual([earlier]);
+    expect(await page.evaluate(() => localStorage.getItem("ante_active_games"))).toContain("FRI234");
+    await expect(button(page, "Undo")).toHaveCount(0);
+  });
+}
+
+for (const [chips, offered] of [[[0], 1], [[10], 0]] as const) {
+  test(`with a count of ${chips[0]} in, the quick close is offered ${offered} times`, async ({ page }) => {
+    await seed(page, [{ ...running, status: "settling", chips: [...chips] }]);
+    await page.goto("/create");
+    await expect(page.getByRole("link", { name: "Open Friday Night" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(button(page, "Close it, nobody won or lost")).toHaveCount(offered);
+  });
+}

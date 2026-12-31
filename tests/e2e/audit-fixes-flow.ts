@@ -78,11 +78,11 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await signInByCode(resumed, email, messages);
     await expect(resumed).toHaveURL(/dashboard/);
     await resumed.goto("/");
-    const unfinished = resumed.getByRole("region", { name: "Open games" });
+    const unfinished = resumed.getByRole("region", { name: "Recovery regression" });
     await expect(unfinished).toContainText("Recovery regression");
     expect(await resumed.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(resumed.viewportSize()!.width);
     await resumed.screenshot({ path: `docs/audits/2026-09-26/evidence/dashboard-resume-${resumed.viewportSize()!.width}.png`, fullPage: true });
-    await unfinished.getByRole("button", { name: "Open Recovery regression", exact: true }).click();
+    await unfinished.getByRole("button", { name: "Open", exact: true }).click();
     await expect(resumed).toHaveURL(gameUrl);
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toBeVisible();
     await expect(resumed.locator("#join-prompt-name")).toHaveCount(0);
@@ -101,7 +101,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await expect(title(resumed)).toHaveText("Even");
     await expect(allPayments(resumed)).toHaveCount(0);
     await resumed.goto("/");
-    await expect(resumed.getByRole("link", { name: "Host a game" })).toBeVisible();
+    await expect(resumed.getByRole("region", { name: "Host a game" })).toBeVisible();
     await expect(resumed.getByRole("region", { name: "Open games" })).toHaveCount(0);
     await resumed.goto("/dashboard");
     // An optional endpoint failure must not hide history or the user's profile.
