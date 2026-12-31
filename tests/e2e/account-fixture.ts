@@ -22,6 +22,8 @@ export interface Fixture {
   /** A second one of the same name, started a day earlier. */
   twin?: boolean;
   openCount?: number;
+  /** The open games are someone else's: this account only joined them. */
+  joined?: boolean;
   profile?: Record<string, string | null>;
   /** The database does not answer for the account's money in. */
   noMoneyIn?: boolean;
@@ -69,7 +71,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (fixture.recent && i === 0) return { id: "owed", code: "OWE234", name: "Owed game", buy_in_amount: 20, created_at: new Date().toISOString(), ended_at: new Date().toISOString() };
     return { id: `g${i}`, code: "ABC234", name: i === 1 ? "The Extraordinarily Long Thursday Night Home Game Regulars" : `Friday game ${count - i}`, buy_in_amount: 20, created_at: new Date(started).toISOString(), ended_at: new Date(started + 4 * 3_600_000).toISOString() };
   };
-  const openGames = fixture.open ? ["OPN234", "OPN345", "OPN456"].slice(0, fixture.openCount ?? (fixture.twin ? 2 : 1)).map((code, i) => ({ id: code, code, name: fixture.open!, status: "active", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, created_at: new Date(Date.now() - i * 86_400_000).toISOString(), ended_at: null, expires_at: null })) : [];
+  const openGames = fixture.open ? ["OPN234", "OPN345", "OPN456", "OPN567"].slice(0, fixture.openCount ?? (fixture.twin ? 2 : 1)).map((code, i) => ({ id: code, code, name: fixture.open!, status: "active", buy_in_amount: 20, host_name: fixture.joined ? "Riley" : "Maya", host_user_id: fixture.joined ? "other" : userId, created_at: new Date(Date.now() - i * 86_400_000).toISOString(), ended_at: null, expires_at: null })) : [];
 
   const exp = Math.floor(Date.now() / 1000) + 3600;
   await context.addCookies([{
@@ -96,6 +98,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       const { input_game_id, input_name } = request.postDataJSON();
       return reply({ id: "added", game_id: input_game_id, name: input_name, is_host: false, user_id: null, session_id: null, left_at: null, joined_at: new Date().toISOString() });
     }
+    if (path === "rpc/create_game_idempotent") return reply({ code: "NEW234", game_id: "new" });
     if (fixture.owes) {
       const at = new Date(Date.now() - (fixture.closed ? 30 * 86_400_000 : 0)).toISOString();
       const game = { id: "owed", code: "OWE234", name: "Owed game", status: fixture.status ?? "ended", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, settlement_mode: "min", created_at: at, ended_at: fixture.status ? null : at, expires_at: null };

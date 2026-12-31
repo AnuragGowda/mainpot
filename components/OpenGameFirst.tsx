@@ -12,16 +12,16 @@ import { buildSettlementPlan } from "@/lib/settlement-plan";
 import { useMarkPayments } from "@/lib/use-mark-payments";
 import type { ResumableGame } from "@/lib/use-resumable-games";
 
-/** Asks the host to close the game still open before hosting another. */
-export default function OpenGameFirst({ game, onClosed }: { game: ResumableGame; onClosed: () => Promise<unknown> }) {
+export const closeQuestion = "Everyone gets back what they put in.";
+
+/** The two ways to close an open game without going into it. */
+export function useCloseGame(game: ResumableGame, onClosed: () => unknown) {
   const { toast } = useToast();
   const { save } = useMarkPayments(game.id, () => {});
   const [even, setEven] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const finished = game.status === "ended";
-  const primary = `${styles.primary} disabled:opacity-60`;
-  const quiet = `${styles.secondary} disabled:opacity-60`;
 
   useEffect(() => {
     if (finished) return;
@@ -52,15 +52,28 @@ export default function OpenGameFirst({ game, onClosed }: { game: ResumableGame;
       .filter(({ mode, transfer }) => !marked.has(settlementPaymentKey(mode, transfer))), true);
   }
 
+  return {
+    finished, even, asking, setAsking, busy,
+    closeEven: () => close(() => closeEven(game.id)),
+    markAllPaidAndClose: () => close(markAllPaid),
+  };
+}
+
+/** Asks the host to close the game still open before hosting another. */
+export default function OpenGameFirst({ game, onClosed }: { game: ResumableGame; onClosed: () => Promise<unknown> }) {
+  const { finished, even, asking, setAsking, busy, closeEven, markAllPaidAndClose } = useCloseGame(game, onClosed);
+  const primary = `${styles.primary} disabled:opacity-60`;
+  const quiet = `${styles.secondary} disabled:opacity-60`;
+
   if (asking) {
     return (
       <PlainScreen title={`Close ${game.name}?`} actions={(
         <>
-          <button type="button" className={primary} disabled={busy} onClick={() => void close(() => closeEven(game.id))}>Close it</button>
+          <button type="button" className={primary} disabled={busy} onClick={() => void closeEven()}>Close it</button>
           <button type="button" className={quiet} disabled={busy} onClick={() => setAsking(false)}>Keep it open</button>
         </>
       )}>
-        Everyone gets back what they put in.
+        {closeQuestion}
       </PlainScreen>
     );
   }
@@ -69,7 +82,7 @@ export default function OpenGameFirst({ game, onClosed }: { game: ResumableGame;
   return (
     <PlainScreen title={`${game.name} is still open`} actions={finished ? (
       <>
-        <button type="button" className={primary} disabled={busy} onClick={() => void close(markAllPaid)}>Mark all paid and close</button>
+        <button type="button" className={primary} disabled={busy} onClick={() => void markAllPaidAndClose()}>Mark all paid and close</button>
         {open}
       </>
     ) : (

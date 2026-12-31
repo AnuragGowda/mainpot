@@ -16,6 +16,8 @@ export interface ResumableGame {
   code: string;
   /** This person is the host now, not one who handed it on. */
   hosted: boolean;
+  /** Who is signed in could not be read, so `hosted` is a guess. */
+  unsure?: boolean;
   name: string;
   status: GameStatus;
   createdAt: string;
@@ -38,10 +40,11 @@ async function readOpenGame(code: string): Promise<ResumableGame | null> {
   const game = await withTimeout(getGame(code), "Could not refresh this saved table.", 10_000);
   if (!game) return null;
   // Not knowing who is signed in must not hide the game.
-  const hosted = game.host_user_id
-    ? game.host_user_id === await withTimeout(getCurrentUserId(), "Could not refresh this saved table.", 10_000).catch(() => null)
-    : game.host_session_id === getSessionId();
-  const table = { id: game.id, code: game.code, name: game.name, createdAt: game.created_at, hosted };
+  const me = game.host_user_id
+    ? await withTimeout(getCurrentUserId(), "Could not refresh this saved table.", 10_000).catch(() => null)
+    : null;
+  const hosted = game.host_user_id ? game.host_user_id === me : game.host_session_id === getSessionId();
+  const table = { id: game.id, code: game.code, name: game.name, createdAt: game.created_at, hosted, unsure: Boolean(game.host_user_id) && !me };
   if (game.status !== "ended") return { ...table, status: game.status, left: 0 };
   const [snapshot, statuses] = await withTimeout(
     Promise.all([getGameSnapshot(game.id), getSettlementPaymentStatuses(game.id)]),
@@ -96,19 +99,25 @@ export async function findHostedGames() {
 /**
  * Games still open: being played, being counted, or recently finished with
  * unmarked payments. Looks at the tables saved on this device, the account's
- * unfinished ones and `recent`.
+ * unfinished ones and `recent`. `read` turns true once all of those have been looked at.
  */
-export function useResumableGames(recent: readonly string[] = []): ResumableGame[] {
+export function useResumableGames(recent: readonly string[] = []) {
   const [games, setGames] = useState(() => recall<ResumableGame[]>("open") ?? []);
   const [held, setHeld] = useState(() => recall<string[]>("held") ?? []);
   useEffect(() => keep("open", games), [games, held]);
+  const [asked, setAsked] = useState(false);
+  const [readFor, setReadFor] = useState<string | null>(null);
   // An account's tables are open even on a phone that never saved them.
   useEffect(() => {
     let active = true;
     void accountCodes()
-      .then((account) => { if (account && active) setHeld(account.codes); })
+      .then((account) => {
+        if (!active) return;
+        if (account) setHeld(account.codes);
+        setAsked(true);
+      })
       // The saved tables still show.
-      .catch(() => undefined);
+      .catch(() => { if (active) setAsked(true); });
     return () => { active = false; };
   }, []);
   const extra = [...new Set([...held, ...recent])].join(",");
@@ -118,7 +127,10 @@ export function useResumableGames(recent: readonly string[] = []): ResumableGame
     async function refresh() {
       const currentRevision = ++revision;
       const open = await readOpenGames(extra ? extra.split(",") : []);
-      if (!disposed && currentRevision === revision) setGames(open);
+      if (disposed || currentRevision !== revision) return;
+      // A weak signal must not turn your own game into someone else's.
+      setGames((before) => open.map((game) => game.unsure ? { ...game, hosted: before.some((old) => old.id === game.id && old.hosted) } : game));
+      setReadFor(extra);
     }
     const onReturn = () => { if (document.visibilityState === "visible") void refresh(); };
     const onStorage = (event: StorageEvent) => {
@@ -142,5 +154,5 @@ export function useResumableGames(recent: readonly string[] = []): ResumableGame
       window.removeEventListener(ACTIVE_GAMES_CHANGED, onReturn);
     };
   }, [extra]);
-  return games;
+  return { games, read: asked && readFor === extra };
 }

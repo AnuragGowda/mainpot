@@ -108,7 +108,7 @@ test("leaves a game still being paid to Home", async ({ page, context, baseURL }
   const past = page.getByRole("region", { name: "Past games" }).getByRole("listitem");
   await expect(past).toHaveCount(1);
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Open games" })).toContainText("Owed game");
+  await expect(page.getByRole("region", { name: "Owed game" })).toBeVisible();
 });
 
 test("moving between Home and You shows no stand-in while the account is slow", async ({ page, context, baseURL }) => {
@@ -116,26 +116,26 @@ test("moving between Home and You shows no stand-in while the account is slow", 
   await watchForStandIns(context);
   await slow(context);
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Host a game" })).toBeVisible();
   await page.getByRole("link", { name: "You", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maya");
   await page.getByRole("link", { name: "Home", exact: true }).click();
   // There at once, before the slow refresh answers.
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeVisible({ timeout: 500 });
+  await expect(page.getByRole("region", { name: "Host a game" })).toBeVisible({ timeout: 500 });
   await page.getByRole("link", { name: "You", exact: true }).click();
   await expect(page.getByRole("region", { name: "Past games" })).toBeVisible({ timeout: 500 });
   await page.reload();
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Host a game" })).toBeVisible();
   expect(await standIns(page)).toEqual([]);
 });
 
 test("keeps the open game on Home when a refresh fails", async ({ page, context, baseURL }) => {
   await signInWithFixture(context, baseURL!, { open: "Friday game" });
   await page.goto("/");
-  const open = page.getByRole("region", { name: "Open games" });
+  const open = page.getByRole("region", { name: "Friday game" });
   await expect(open).toBeVisible();
   await page.getByRole("link", { name: "You", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maya");
@@ -394,7 +394,7 @@ test("sends a signed-out visitor of a friend link through sign-in and back", asy
 test("shows on home a game the account hosts that this browser never saved", async ({ page, context, baseURL }) => {
   await signInWithFixture(context, baseURL!, { open: "Elsewhere game" });
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Open games" })).toContainText("Elsewhere game");
+  await expect(page.getByRole("region", { name: "Elsewhere game" })).toContainText("Still open");
 });
 
 test("marks a payment paid and takes it back", async ({ page, context, baseURL }) => {
@@ -408,7 +408,7 @@ test("marks a payment paid and takes it back", async ({ page, context, baseURL }
 });
 
 test("tells two open games of one name apart", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!, { open: "Friday game", twin: true });
+  await signInWithFixture(context, baseURL!, { open: "Friday game", openCount: 3 });
   await page.goto("/");
   const rows = page.getByRole("region", { name: "Open games" }).getByRole("button");
   await expect(rows).toHaveText([/Still open, started \w{3} \d+, \d+:\d\d [AP]MOpen$/, /Still open, started \w{3} \d+, \d+:\d\d [AP]MOpen$/]);
@@ -418,7 +418,7 @@ test("tells two open games of one name apart", async ({ page, context, baseURL }
 test("keeps a finished game with a payment left on Home, on a device that never saved it", async ({ page, context, baseURL }) => {
   await signInWithFixture(context, baseURL!, { games: 2, owes: true, recent: true });
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Open games" })).toContainText("Still open, 1 payment left");
+  await expect(page.getByRole("region", { name: "Owed game" })).toContainText("Still open, 1 payment left");
 });
 
 test("has Ace on the signed-in home, with or without an open game", async ({ page, context, baseURL }) => {
@@ -430,7 +430,7 @@ test("has Ace on the signed-in home, with or without an open game", async ({ pag
   await context.unrouteAll();
   await signInWithFixture(context, baseURL!, { open: "Friday game" });
   await page.reload();
-  await expect(page.getByRole("region", { name: "Open games" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Friday game" })).toBeVisible();
   await expect(ace).toHaveCount(1);
   await expect(ace).toBeVisible();
 });
@@ -538,18 +538,15 @@ test("keeps the games box short enough on a phone to scroll past it", async ({ p
   }
 });
 
-test("pushes the panels down for a game that arrives late, and turns Host gray", async ({ page, context, baseURL }) => {
+test("holds the panel until a late game is known, then shows it there", async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 660 });
   await signInWithFixture(context, baseURL!, { open: "Friday game" });
   await slow(context);
   await page.goto("/");
-  const host = page.getByRole("link", { name: "Host a game" });
-  await expect(host).toHaveClass(/app-primary-action/);
-  const open = page.getByRole("region", { name: "Open games" });
-  await expect(open).toBeVisible();
-  await expect(host).not.toHaveClass(/app-primary-action/);
-  await expect(open).toBeInViewport({ ratio: 1 });
-  await expect(open.getByText("Open", { exact: true })).toHaveClass(/app-primary-action/);
+  const join = page.getByRole("region", { name: "Join with a code" });
+  const before = (await join.boundingBox())!.y;
+  await expect(page.getByRole("region", { name: "Friday game" })).toBeVisible();
+  expect((await join.boundingBox())!.y).toBe(before);
 });
 
 test("says in one plain sentence that a change did not reach the server", async ({ page, context, baseURL }) => {
@@ -666,7 +663,7 @@ test("has no footer on a signed-in phone, and keeps Feedback in Settings", async
   await page.setViewportSize({ width: 390, height: 664 });
   await signInWithFixture(context, baseURL!, { games: 2 });
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Host a game" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Host a game" })).toBeVisible();
   await expect(page.getByRole("contentinfo")).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByRole("contentinfo")).toBeVisible();

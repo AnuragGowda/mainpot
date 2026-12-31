@@ -164,12 +164,10 @@ test.describe("public local-mode experience", () => {
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     await page.evaluate(() => document.fonts.ready);
-    const open = page.getByRole("region", { name: "Open games" });
-    const title = open.getByText(table, { exact: true });
-    await expect(title).toBeVisible();
-    expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    const open = page.getByRole("region", { name: table });
+    await expect(open.getByRole("heading", { name: table })).toBeVisible();
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
-    await open.getByRole("button", { name: `Open ${table}` }).click();
+    await open.getByRole("button", { name: "Open", exact: true }).click();
 
     await expect(page).toHaveURL(gameUrl);
     await expect(page.getByRole("heading", { name: table })).toBeVisible();

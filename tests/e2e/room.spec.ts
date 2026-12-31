@@ -474,7 +474,7 @@ test("the live game has a way home that leaves the game open", async ({ page }) 
   expect((await invite.boundingBox())!.y).toBeLessThan(80);
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Open MidsummerChampionshipInvitationalXXVIII" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "MidsummerChampionshipInvitationalXXVIII" }).getByRole("button", { name: "Open", exact: true })).toBeVisible();
 });
 
 test("unreadable history takes down only the log, not the table", async ({ page }) => {

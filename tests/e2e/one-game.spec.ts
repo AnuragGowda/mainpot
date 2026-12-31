@@ -179,3 +179,52 @@ test("Start checks once more", async ({ page }) => {
   await expect(heading(page, "Friday Night is still open")).toBeVisible();
   expect((await stored(page)).games).toHaveLength(1);
 });
+
+const panel = (page: Page, name: string) => page.getByRole("region", { name });
+
+test("Home shows the game you host in place of Host a game, and closing it brings that back", async ({ page }) => {
+  await seed(page, [running]);
+  await page.goto("/");
+  const own = panel(page, "Friday Night");
+  await expect(own).toContainText("Still open");
+  await expect(button(page, "Start")).toHaveCount(0);
+  await expect(panel(page, "Open games")).toHaveCount(0);
+  await button(page, "Close it, nobody won or lost").click();
+  await expect(page.getByRole("dialog")).toContainText("Everyone gets back what they put in.");
+  await button(page, "Keep it open").click();
+  await button(page, "Close it, nobody won or lost").click();
+  await button(page, "Close it").click();
+  await expect(button(page, "Start")).toBeVisible();
+  await expect(own).toHaveCount(0);
+});
+
+test("Home marks what is left paid and closes", async ({ page }) => {
+  await seed(page, [friday]);
+  await page.goto("/");
+  await expect(panel(page, "Friday Night")).toContainText("Still open, 2 payments left");
+  await button(page, "Mark all paid and close").click();
+  await expect(button(page, "Start")).toBeVisible();
+});
+
+test("a game you only joined leaves Home's Start, which makes one game under this device's name", async ({ page }) => {
+  await seed(page, [running], 1);
+  await page.addInitScript(() => localStorage.setItem("ante_player_name", "Sam"));
+  await page.goto("/");
+  await expect(panel(page, "Open games")).toContainText("Friday Night");
+  await button(page, "$50").click();
+  await button(page, "Start").dblclick();
+  await expect(page).toHaveURL(/\/game\/(?!RUN234)[A-Z0-9]{6}$/);
+  const { games, players } = await stored(page);
+  expect(games).toHaveLength(2);
+  expect(games[1].buy_in_amount).toBe(50);
+  expect(players.at(-1).name).toBe("Sam");
+});
+
+test("Home's Start with no name yet goes to /create with the buy-in", async ({ page }) => {
+  await seed(page, [running], 1);
+  await page.goto("/");
+  await button(page, "$10").click();
+  await button(page, "Start").click();
+  await expect(page).toHaveURL(/\/create\?buyin=10$/);
+  await expect(button(page, "$10")).toHaveAttribute("aria-pressed", "true");
+});

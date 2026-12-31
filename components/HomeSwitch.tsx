@@ -1,24 +1,41 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { User } from "lucide-react";
 import Ace from "@/components/Ace";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import CodeBoxes, { NO_CODE, readCodeEntry, type CodeEntry } from "@/components/CodeBoxes";
+import { closeQuestion, useCloseGame } from "@/components/OpenGameFirst";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import Sheet from "@/components/ui/Sheet";
+import { useToast } from "@/components/ui/Toast";
 import { forgetAccount, keep, keepFor, recall } from "@/lib/account-memory";
 import { getCurrentUser } from "@/lib/auth-client";
+import { validateCurrencyAmount } from "@/lib/currency-input";
+import { formatMoney } from "@/lib/format";
+import { getAccountName } from "@/lib/friends";
+import { validatePlayerName } from "@/lib/name-validation";
 import { navigateToFreshAppPage } from "@/lib/navigation";
+import { withTimeout } from "@/lib/request-timeout";
+import { onPageRestored } from "@/lib/restore";
 import { ROOM_CODE_LENGTH } from "@/lib/roomcode";
+import { ACTIVE_GAMES_CHANGED, getLastBuyIn, getPlayerName } from "@/lib/session";
+import { buyInRow, defaultGameName, findOpenGames, PRESETS, startFailure, startGame } from "@/lib/start-game";
 import { getUserGames } from "@/lib/stats";
 import { MAY_STILL_BE_OPEN_MS, useResumableGames, type ResumableGame } from "@/lib/use-resumable-games";
+
+/** The longest the panel waits to hear whether a game is open. */
+const OPEN_CHECK_MS = 1_500;
 
 /**
  * `account` starts from the server's answer, so nobody signed in is shown the landing page.
  * `recent` holds the account's newest games, which may still be open for payments.
  */
 function useAccount(account: boolean) {
-  const [state, setState] = useState(() => ({ signedIn: account, recent: recall<string[]>("home") ?? [] }));
+  const [state, setState] = useState(() => ({ signedIn: account, recent: recall<string[]>("home") ?? [], loaded: !account }));
+  const [name, setName] = useState(() => recall<string>("name") ?? "");
   useEffect(() => {
     if (!account) return;
     let active = true;
@@ -27,21 +44,25 @@ function useAccount(account: boolean) {
         // The session has gone since the server saw it.
         if (!user || user.is_anonymous) {
           forgetAccount();
-          if (active) setState({ signedIn: false, recent: [] });
+          if (active) setState({ signedIn: false, recent: [], loaded: true });
           return;
         }
         keepFor(user.id);
+        void getAccountName().then((found) => {
+          keep("name", found ?? "");
+          if (active) setName(found ?? "");
+        }).catch(() => undefined);
         const recent = (await getUserGames(user.id, 20))
           .filter((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS)
           .map((game) => game.gameCode);
         keep("home", recent);
-        if (active) setState({ signedIn: true, recent });
+        if (active) setState({ signedIn: true, recent, loaded: true });
       })
       // What was remembered stays; the You page reports the failure.
-      .catch(() => undefined);
+      .catch(() => { if (active) setState((current) => ({ ...current, loaded: true })); });
     return () => { active = false; };
   }, [account]);
-  return state;
+  return { ...state, name };
 }
 
 function openDetail({ status, left }: ResumableGame) {
@@ -49,22 +70,145 @@ function openDetail({ status, left }: ResumableGame) {
 }
 
 const panel = "rounded-[20px] p-5";
+const titleSize = "text-[2.75rem] leading-[1.05] font-bold [@media(max-width:359px)]:text-[2.25rem] [@media(min-height:750px)]:text-[3.25rem]";
+/** The width "a game" takes at each of those sizes, with the air beside it. */
+const titleRoom = "[--title:11.5rem] [@media(max-width:359px)]:[--title:10.25rem] [@media(min-height:750px)]:[--title:13.25rem]";
+const solid = "h-[54px] w-full rounded-xl bg-white text-lg font-bold text-(--ante-brand) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60";
 
-/** The whole panel is the one link. Ace is behind its bottom edge, which cuts him above the legs. */
-function HostPanel({ quiet }: { quiet: boolean }) {
+/** The plum panel: a title, Ace standing behind the lower part, and what there is to do. */
+function Panel({ title, ace, waiting, children }: { title: ReactNode; ace: { room: string; box: string; width: string }; waiting?: boolean; children: ReactNode }) {
   return (
-    <Link href="/create" aria-labelledby="home-host" aria-describedby="home-host-line"
-      className={`${panel} flex min-w-0 flex-1 flex-col overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent) lg:col-start-1 lg:row-span-2 lg:row-start-1 ${quiet ? "bg-(--ante-soft)" : "app-primary-action"}`}>
-      <h2 id="home-host" className="text-[1.875rem] leading-tight font-bold">Host a game</h2>
-      <p id="home-host-line">Friends scan a code to join.</p>
-      <span className="mt-3 flex min-h-24 flex-1 items-end gap-3">
-        <span aria-hidden="true" className="inline-flex h-[50px] shrink-0 items-center rounded-xl bg-white px-6 font-semibold whitespace-nowrap text-gray-950">Start</span>
-        {/* Ace takes what the button leaves, up to his size for this height of phone. */}
-        <span className="relative -mr-5 min-w-0 flex-1 self-stretch [container-type:size]">
-          <Ace className={`ace-host absolute right-0 -bottom-5 aspect-[330/378] h-auto translate-y-[32%] ${quiet ? "w-[min(26.4dvh,205px,100cqw,(100cqh+1.25rem)*1.27)]" : "w-[min(30dvh,230px,100cqw,(100cqh+1.25rem)*1.27)]"}`} />
-        </span>
-      </span>
-    </Link>
+    <section aria-labelledby="home-host" aria-busy={waiting || undefined}
+      className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-(--ante-brand) text-white lg:col-start-1 lg:row-span-2 lg:row-start-1">
+      <div className={`relative flex flex-1 flex-col px-5 pt-5 ${ace.room}`}>
+        <div className={waiting ? "invisible" : ""}>{title}</div>
+        <div className={`pointer-events-none ${ace.box}`}>
+          <div className="absolute inset-0 [container-type:size]">
+            <Ace pose="aside" className={`ace-host absolute right-1 bottom-0 aspect-[330/378] h-auto translate-y-[32%] ${ace.width}`} />
+          </div>
+        </div>
+      </div>
+      <div className={`relative bg-[#4b2159] p-4 [@media(max-height:600px)]:py-3 ${waiting ? "invisible" : ""}`}>{children}</div>
+    </section>
+  );
+}
+
+/** Start makes the game at once, under the account's name. */
+function HostPanel({ signedIn, waiting }: { signedIn: boolean; waiting: boolean }) {
+  const { toast } = useToast();
+  const [buyIn, setBuyIn] = useState("20");
+  const [buyIns, setBuyIns] = useState(PRESETS);
+  const [other, setOther] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const inFlight = useRef(false);
+
+  useEffect(() => {
+    const last = Number(getLastBuyIn());
+    if (validateCurrencyAmount(last, { allowZero: false })) return;
+    setBuyIn(String(last));
+    setBuyIns(buyInRow(String(last)));
+  }, []);
+  useEffect(() => onPageRestored(() => {
+    inFlight.current = false;
+    setStarting(false);
+  }), []);
+
+  function choose(amount: string | null) {
+    setOther(amount === null);
+    setBuyIn(amount ?? "");
+    setError(null);
+  }
+
+  async function start() {
+    if (inFlight.current) return;
+    const amount = Number(buyIn);
+    const invalid = buyIn.trim() ? validateCurrencyAmount(buyIn, { allowZero: false }) : "Enter the buy-in.";
+    if (invalid) return setError(invalid);
+    inFlight.current = true;
+    setStarting(true);
+    try {
+      const name = (signedIn
+        ? await withTimeout(getAccountName(), "Could not read your name.", 4_000).catch(() => null)
+        : getPlayerName())?.trim();
+      if (!name || validatePlayerName(name)) return navigateToFreshAppPage(`/create?buyin=${amount}`);
+      // Another tab or device may have hosted since. /create says what to do about it.
+      if ((await findOpenGames()).length) return navigateToFreshAppPage("/create");
+      const code = await startGame(defaultGameName(), name, amount);
+      toast("Game created!", "success");
+      navigateToFreshAppPage(`/game/${code}`);
+    } catch (failure) {
+      toast(startFailure(failure), "error");
+      inFlight.current = false;
+      setStarting(false);
+    }
+  }
+
+  return (
+    // Ace stands beside the title, or below it where the panel is tall enough for him to be bigger.
+    <Panel waiting={waiting} ace={{ room: `min-h-36 ${titleRoom}`, box: "absolute inset-0", width: "w-[min(260px,max((100cqw_-_var(--title))*1.1,min(75cqw,(100cqh_-_10rem)*1.25)),100cqh*1.15)]" }}
+      title={<h2 id="home-host" className={titleSize}>Host <br />a game</h2>}>
+      <fieldset disabled={starting} className="min-w-0">
+        <legend className="mb-1.5 text-sm font-semibold">Buy-in</legend>
+        <div className="grid grid-cols-4 gap-2">
+          {[...buyIns, null].map((amount) => {
+            const pressed = amount === null ? other : !other && buyIn === amount;
+            return (
+              <button key={amount ?? "other"} type="button" aria-pressed={pressed} onClick={() => choose(amount)}
+                className={`min-h-12 min-w-0 rounded-[10px] font-semibold focus-visible:outline-2 focus-visible:outline-white ${pressed ? "bg-[#d9b8e8] text-(--ante-brand)" : "bg-white/15"}`}>
+                {amount ? formatMoney(Number(amount)) : "Other"}
+              </button>
+            );
+          })}
+        </div>
+        {other ? (
+          <div className="mt-2">
+            <Input aria-label="Buy-in amount" aria-invalid={error ? true : undefined} type="text" inputMode="decimal" prefix="$" autoFocus
+              className="h-12!" value={buyIn} onChange={(event) => { setBuyIn(event.target.value); setError(null); }}
+              onKeyDown={(event) => { if (event.key === "Enter") void start(); }} />
+          </div>
+        ) : null}
+      </fieldset>
+      {error ? <p role="alert" className="mt-1.5 text-sm">{error}</p> : null}
+      <button type="button" disabled={starting} onClick={() => void start()} className={`mt-3 ${solid}`}>{starting ? "Starting…" : "Start"}</button>
+    </Panel>
+  );
+}
+
+/** The game this person hosts, with its way back in and, where one is safe, its way out. */
+function OpenPanel({ game, onClosed }: { game: ResumableGame; onClosed: () => void }) {
+  const { finished, even, asking, setAsking, busy, closeEven, markAllPaidAndClose } =
+    useCloseGame(game, () => {
+      onClosed();
+      window.dispatchEvent(new Event(ACTIVE_GAMES_CHANGED));
+    });
+  const quiet = "mt-1 min-h-11 w-full rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60";
+
+  return (
+    <>
+      {/* Under the title, however long the name. */}
+      <Panel ace={{ room: "min-h-36 [@media(max-width:359px)]:min-h-60", box: "relative min-h-0 flex-1", width: "w-[min(240px,70cqw,92cqh)]" }}
+        title={(
+          <>
+            <h2 id="home-host" className={`line-clamp-2 wrap-anywhere ${game.name.length > 14 ? "text-[2rem] leading-tight font-bold" : titleSize}`}>{game.name}</h2>
+            <p className="mt-1">{openDetail(game)}</p>
+          </>
+        )}>
+        <button type="button" onClick={() => navigateToFreshAppPage(`/game/${game.code}`)} className={solid}>Open</button>
+        {finished ? (
+          <button type="button" disabled={busy} onClick={() => void markAllPaidAndClose()} className={quiet}>Mark all paid and close</button>
+        ) : even ? (
+          <button type="button" onClick={() => setAsking(true)} className={quiet}>Close it, nobody won or lost</button>
+        ) : null}
+      </Panel>
+      {asking ? (
+        <Sheet title={`Close ${game.name}?`} busy={busy} onClose={() => setAsking(false)}>
+          <p className="mt-1 mb-4 text-gray-600">{closeQuestion}</p>
+          <Button fullWidth className="h-[54px]!" loading={busy} onClick={() => void closeEven()}>Close it</Button>
+          <Button variant="ghost" fullWidth className="mt-1" disabled={busy} onClick={() => setAsking(false)}>Keep it open</Button>
+        </Sheet>
+      ) : null}
+    </>
   );
 }
 
@@ -94,19 +238,29 @@ function JoinPanel() {
 
 /** First visits see the landing page. Anyone signed in or with a game to return to gets Host and Join. */
 export default function HomeSwitch({ account, children }: { account: boolean; children: ReactNode }) {
-  const { signedIn, recent } = useAccount(account);
-  const openGames = useResumableGames(recent);
+  const { signedIn, recent, loaded, name } = useAccount(account);
+  const { games: openGames, read } = useResumableGames(recent);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWaited(true), OPEN_CHECK_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   // A remembered game is simply there; one found later opens its room.
   const [late] = useState(() => !openGames.length);
-  if (!signedIn && !openGames.length) return children;
+  // Closing a game here leaves Home in place, also for someone signed out.
+  const [closed, setClosed] = useState(false);
+  if (!signedIn && !openGames.length && !closed) return children;
   const twins = (name: string) => openGames.filter((game) => game.name === name).length > 1;
 
-  // With a game open, going back to the newest one is the thing to do.
-  const newest = openGames.reduce<ResumableGame | undefined>((latest, game) => !latest || game.createdAt > latest.createdAt ? game : latest, undefined);
+  const newestFirst = [...openGames].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const hosted = newestFirst.find((game) => game.hosted);
+  const others = newestFirst.filter((game) => game !== hosted);
+  // With nothing of their own open, going back to the newest game they joined is the thing to do.
+  const newest = hosted ? undefined : others[0];
 
-  const openList = openGames.length ? (
-    <section aria-label="Open games" className={`divide-y divide-(--ante-border) rounded-2xl bg-(--ante-soft) px-4 wrap-anywhere ${openGames.length > 2 ? "[@media(min-height:30em)]:max-h-[9.25rem] [@media(min-height:30em)]:overflow-y-auto" : ""}`}>
-      {openGames.map((game) => (
+  const openList = others.length ? (
+    <section aria-label="Open games" className={`divide-y divide-(--ante-border) rounded-2xl bg-(--ante-soft) px-4 wrap-anywhere ${others.length > 2 ? "[@media(min-height:30em)]:max-h-[9.25rem] [@media(min-height:30em)]:overflow-y-auto" : ""}`}>
+      {others.map((game) => (
         <button key={game.code} type="button" aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}
           className="flex min-h-[62px] w-full items-center justify-between gap-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)">
           <span className="min-w-0 flex-1">
@@ -127,8 +281,8 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
       <header className="flex min-h-[60px] flex-wrap items-center justify-between">
         <BrandHomeLink />
         {signedIn ? (
-          <Link href="/dashboard" aria-label="You" className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-(--ante-soft) focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
-            <User aria-hidden className="size-5" />
+          <Link href="/dashboard" aria-label="You" className="inline-flex size-[42px] shrink-0 items-center justify-center rounded-full bg-[#d9b8e8] text-lg font-bold text-(--ante-brand) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
+            {name ? <span aria-hidden="true">{[...name][0].toUpperCase()}</span> : <User aria-hidden className="size-5" />}
           </Link>
         ) : (
           <Link href="/signin" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[10px] px-2 -mr-2 font-semibold text-gray-600">Sign in</Link>
@@ -140,7 +294,9 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
           {openList ? (
             <div className={`lg:col-start-2 ${late ? "home-open-late" : ""}`}><div className="pb-3">{openList}</div></div>
           ) : null}
-          <HostPanel quiet={openGames.length > 0} />
+          {hosted
+            ? <OpenPanel key={hosted.code + hosted.status} game={hosted} onClosed={() => setClosed(true)} />
+            : <HostPanel signedIn={signedIn} waiting={!waited && !(loaded && read)} />}
           <JoinPanel />
         </div>
       </div>

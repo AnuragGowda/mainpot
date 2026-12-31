@@ -10,12 +10,11 @@ import AceScene from "@/components/AceScene";
 import OpenGameFirst from "@/components/OpenGameFirst";
 import { focusEntryField } from "@/components/focus-entry-field";
 import { useToast } from "@/components/ui/Toast";
-import { createGame, getGame, recordGameEvent, usingLocalStorage } from "@/lib/data";
+import { getGame, recordGameEvent } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
 import { getAccountName } from "@/lib/friends";
-import { classifyProductOpsFailure, trackProductOpsEvent } from "@/lib/product-ops";
-import { getActiveGames, getLastBuyIn, getPlayerName, getSessionId, setActiveGame, setLastBuyIn, setPlayerName, setTabHint } from "@/lib/session";
-import { markPostGameEntry } from "@/lib/push-client";
+import { trackProductOpsEvent } from "@/lib/product-ops";
+import { getActiveGames, getLastBuyIn, getPlayerName, getSessionId } from "@/lib/session";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { onPageRestored } from "@/lib/restore";
 import {
@@ -26,21 +25,9 @@ import {
 
 import { withTimeout } from "@/lib/request-timeout";
 import { validateCurrencyAmount } from "@/lib/currency-input";
-import { findHostedGames, rememberedHostedGames } from "@/lib/use-resumable-games";
+import { rememberedHostedGames } from "@/lib/use-resumable-games";
+import { buyInRow, defaultGameName, findOpenGames, PRESETS, startFailure, startGame } from "@/lib/start-game";
 import { formatMoney } from "@/lib/format";
-
-const PRESETS = ["10", "20", "50"];
-
-/** A check that fails or drags never stands in the way of hosting. */
-const findOpenGames = () => withTimeout(findHostedGames(), "Could not check for open games.", 4_000).catch(() => []);
-
-/** The presets, with the nearest one giving its place to another amount, so the row stays in order. */
-function buyInRow(amount: string) {
-  if (PRESETS.includes(amount)) return PRESETS;
-  const distance = (preset: string) => Math.abs(Number(preset) - Number(amount));
-  const nearest = PRESETS.reduce((best, preset) => (distance(preset) < distance(best) ? preset : best));
-  return PRESETS.map((preset) => (preset === nearest ? amount : preset));
-}
 
 function singleLineGameName(value: string) {
   return value.replace(/(?:\r\n|\r|\n)+/g, " ");
@@ -109,7 +96,7 @@ export default function CreateGamePage() {
     const params = new URLSearchParams(window.location.search);
     const suggestedName = singleLineGameName(params.get("name") ?? "").trim();
     const suggestedBuyIn = Number(params.get("buyin") ?? getLastBuyIn());
-    setGameName((current) => current || suggestedName || `${new Date().toLocaleDateString("en-US", { weekday: "long" })} Night`);
+    setGameName((current) => current || suggestedName || defaultGameName());
     if (!validateCurrencyAmount(suggestedBuyIn, { allowZero: false })) {
       setBuyIn(String(suggestedBuyIn));
       setBuyIns(buyInRow(String(suggestedBuyIn)));
@@ -156,32 +143,13 @@ export default function CreateGamePage() {
         creationInFlight.current = false;
         return;
       }
-      setPlayerName(trimmedName);
-      const userId = await withTimeout(getCurrentUserId(), "Could not confirm your session. Check your connection and try again.");
-      const { code } = await createGame(trimmedGameName, trimmedName, parsedBuyIn, userId);
-      setActiveGame(code, { notify: false });
-      setLastBuyIn(parsedBuyIn);
-      markPostGameEntry(code);
-      setTabHint("ante_post_create_source_game", code);
+      const code = await startGame(trimmedGameName, trimmedName, parsedBuyIn);
       toast("Game created!", "success");
       // A document navigation avoids carrying a stale Next.js client across a
       // deployment and gives the new room a clean service-worker/app shell.
       navigateToFreshAppPage(`/game/${code}`);
     } catch (err) {
-      trackProductOpsEvent("game.create_failed", {
-        reason: classifyProductOpsFailure(err),
-        storage_mode: usingLocalStorage() ? "local_storage" : "supabase",
-      });
-      const failureMessage =
-        err instanceof Error
-          ? err.message
-          : err && typeof err === "object" && "message" in err && typeof err.message === "string"
-            ? err.message
-            : "Something went wrong. Please try again.";
-      const message = failureMessage === "Finish your active guest game before starting another."
-        ? "Guest accounts can keep two unfinished tables. Resume or finish one before starting another."
-        : failureMessage;
-      setCreationError(message);
+      setCreationError(startFailure(err));
       window.requestAnimationFrame(() => document.getElementById("creation-error")?.focus());
       setLoading(false);
       creationInFlight.current = false;

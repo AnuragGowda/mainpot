@@ -506,10 +506,9 @@ test("a room that crashes offers to try again, then to update the app, and both 
   expect(page.url().startsWith(`${room}?recovery=`)).toBe(true);
 });
 
-test("with a game open, going back to it is the one purple action on Home", async ({ page }) => {
+test("with two games hosted, the newest fills the panel and the older one keeps a plain card", async ({ page }) => {
   const fill = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
   const chip = (game: string) => page.getByRole("button", { name: `Open ${game}` }).getByText("Open", { exact: true });
-  const host = page.getByRole("link", { name: "Host a game" });
   const plum = "rgb(90, 42, 107)";
   for (const game of ["Older night", "Newer night"]) {
     await page.goto("/create");
@@ -521,8 +520,8 @@ test("with a game open, going back to it is the one purple action on Home", asyn
     await page.evaluate(() => localStorage.removeItem("ante_session_id"));
   }
   await page.goto("/");
+  // Signed out, the device hosted both under different seats, so both are joined games here.
   await expect(page.getByRole("button", { name: /^Open / })).toHaveCount(2);
   await expect.poll(() => fill(chip("Newer night"))).toBe(plum);
   expect(await fill(chip("Older night"))).not.toBe(plum);
-  expect(await fill(host)).not.toBe(plum);
 });
