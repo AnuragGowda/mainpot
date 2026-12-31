@@ -37,3 +37,17 @@ it("requires a read method and a successful new-document payment read for paymen
   expect(isHandledNavigationReadError(error, "/rest/v1/settlement_payments", paymentLifecycle.map(event => ({ ...event, method: "POST" })))).toBe(false);
   expect(isHandledNavigationReadError(error, "/rest/v1/settlement_payments", paymentLifecycle.slice(0, 3))).toBe(false);
 });
+
+it.each(["games", "players", "buy_ins", "cash_outs", "early_cash_outs", "game_events"])("accepts a cut-off room refresh of %s only once the next page has read it", table => {
+  const path = `/rest/v1/${table}`;
+  const refresh = lifecycle.map(event => ({ ...event, path: event.path ? path : undefined }));
+  expect(isHandledNavigationReadError(error, path, refresh)).toBe(true);
+  expect(isHandledNavigationReadError(error, path, refresh.slice(0, 3))).toBe(false);
+  expect(isHandledNavigationReadError(error, path, [...refresh, { device: 1, at: 105, event: "unhandled-rejection", document: 10 }])).toBe(false);
+});
+
+it("does not excuse a write or an unknown read", () => {
+  for (const path of ["/rest/v1/rpc/create_buy_in_idempotent", "/rest/v1/profiles"]) {
+    expect(isHandledNavigationReadError(error, path, lifecycle.map(event => ({ ...event, path: event.path ? path : undefined })))).toBe(false);
+  }
+});
