@@ -301,7 +301,7 @@ export default function Friends({ userId, profile, total, onProfile }: {
             {ace}
           </div>
           {/* Requests scroll in a box of their own, so they never push the page past one phone screen. */}
-          <ScrollList className="max-lg:[@media(min-height:40em)]:max-h-[6.5rem]">
+          <ScrollList className="max-lg:[@media(min-height:40em)]:max-h-[7rem]">
           {incoming.length ? (
             <ul aria-label="Friend requests">
               {incoming.map(({ friendship, profile: other }) => (

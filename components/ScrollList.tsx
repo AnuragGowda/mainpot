@@ -38,7 +38,7 @@ export default function ScrollList({ as: Tag = "div", ref, className = "", child
       if (typeof ref === "function") ref(element);
       else if (ref) ref.current = element;
     }}
-      className={`scroll-pb-12 overscroll-contain [@media(min-height:30em)]:overflow-y-auto ${more ? "[mask-image:linear-gradient(to_bottom,black_calc(100%-var(--under,0px)-3rem),transparent_calc(100%-var(--under,0px)),black_0)]" : ""} ${className}`}>
+      className={`scroll-pb-16 overscroll-contain [@media(min-height:30em)]:overflow-y-auto ${more ? "[mask-image:linear-gradient(to_bottom,black_calc(100%-var(--under,0px)-4rem),transparent_calc(100%-var(--under,0px)),black_0)]" : ""} ${className}`}>
       {children}
       <Foot ref={(element: HTMLElement | null) => { foot.current = element; }} aria-hidden="true" className="-mt-px h-px" />
     </Tag>
