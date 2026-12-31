@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import ScrollList from "@/components/ScrollList";
 import Input from "@/components/ui/Input";
 
 export interface PickRow {
@@ -46,9 +47,9 @@ export default function PickList<Row extends PickRow>({ search, rows, onPick, ch
         </div>
       ) : null}
       {/* Gives up height to fit the sheet, down to two rows. */}
-      <ul className={`divide-y divide-gray-100 [@media(min-height:30em)]:max-h-[17.75rem] [@media(min-height:30em)]:overflow-y-auto ${rows.length > 1 ? "min-h-[6.125rem]" : "shrink-0"}`}>
+      <ScrollList as="ul" className={`[@media(min-height:30em)]:max-h-[17.75rem] ${rows.length > 1 ? "min-h-[6.125rem]" : "shrink-0"}`}>
         {rows.map((row) => (
-          <li key={row.key}>
+          <li key={row.key} className="border-gray-100 not-first:border-t">
             <button type="button" aria-label={row.label} aria-disabled={row.inert} onClick={() => onPick(row)}
               className="flex min-h-12 w-full items-center justify-between gap-3 py-1 text-left wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)">
               <span className="min-w-0 font-medium">
@@ -59,7 +60,7 @@ export default function PickList<Row extends PickRow>({ search, rows, onPick, ch
             </button>
           </li>
         ))}
-      </ul>
+      </ScrollList>
       {children}
     </div>
   );

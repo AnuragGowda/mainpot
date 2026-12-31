@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import ScrollList from "@/components/ScrollList";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import SwipeRow from "@/components/ui/SwipeRow";
@@ -87,7 +88,7 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
   return (
     <LogFrame title={title} busy={busy} onClose={onClose}>
       {error && !editing ? <p role="alert" className="py-2 text-sm text-red-700">{error}</p> : null}
-      <ol className="mt-1.5">
+      <ScrollList as="ol" className={`mt-1.5 ${onClose ? "[@media(min-height:30em)]:max-h-[70dvh]" : ""}`}>
         {entries.map((entry) => {
           const { buyIn, restore } = entry;
           if (isHost && buyIn && editing?.id === entry.id) {
@@ -147,7 +148,7 @@ function GameLog({ gameId, entries, isHost, onEdit, onRemove, onRestored, onClos
             </li>
           );
         })}
-      </ol>
+      </ScrollList>
       {!entries.length ? <p className="py-6 text-center text-gray-600">No buy-ins yet.</p> : null}
     </LogFrame>
   );

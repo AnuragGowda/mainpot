@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useUndo } from "@/components/GameRoom/use-undo";
+import ScrollList from "@/components/ScrollList";
 import UndoBar from "@/components/UndoBar";
 import Button from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
@@ -78,7 +79,7 @@ export default function Leaderboard({ userId, you }: { userId: string; you: { na
         <section aria-labelledby="friends-heading" className="mt-3 [@media(min-height:40em)]:flex [@media(min-height:40em)]:flex-1 [@media(min-height:40em)]:basis-0 [@media(min-height:40em)]:flex-col [@media(min-height:40em)]:min-h-[8.5rem]">
           <h2 id="friends-heading" className="border-b border-(--ante-border) pb-1 font-semibold">Friends</h2>
           {totals ? null : <p className="mt-2 text-sm text-gray-600">Friends’ totals could not load.</p>}
-          <ol aria-label="Leaderboard" className="[@media(min-height:40em)]:min-h-[6.875rem] [@media(min-height:40em)]:flex-1 [@media(min-height:40em)]:basis-0 [@media(min-height:40em)]:overflow-y-auto">
+          <ScrollList as="ol" aria-label="Leaderboard" className="[@media(min-height:40em)]:min-h-[6.875rem] [@media(min-height:40em)]:flex-1 [@media(min-height:40em)]:basis-0">
             {rows.map((row) => {
               const cells = (
                 <>
@@ -96,7 +97,7 @@ export default function Leaderboard({ userId, you }: { userId: string; you: { na
                 </li>
               );
             })}
-          </ol>
+          </ScrollList>
         </section>
       ) : !board && loadFailed ? (
         <div className="mt-4">

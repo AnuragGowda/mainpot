@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
+import ScrollList from "@/components/ScrollList";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import PageHeader from "@/components/PageHeader";
 import { SyncNotice } from "@/components/SyncNotice";
@@ -84,7 +85,7 @@ function LoadingScreen() {
 
 function NotFoundScreen() {
   return (
-    <PlainScreen title="Game not found" actions={<Link href="/join" className={publicStyles.primary}>Join a game</Link>}>
+    <PlainScreen title="Game not found" pose="around" actions={<Link href="/join" className={publicStyles.primary}>Join a game</Link>}>
       <p>Check the code, or ask the host for a new link.</p>
     </PlainScreen>
   );
@@ -93,7 +94,7 @@ function NotFoundScreen() {
 function ClosedRoomScreen({ game, onRetry }: { game: Game; onRetry: () => void }) {
   const localMode = usingLocalStorage();
   return (
-    <PlainScreen title="This table is closed" actions={<>
+    <PlainScreen title="This table is closed" pose="sleep" actions={<>
       {!localMode ? (
         <Link href={`/signin?next=${encodeURIComponent(`/game/${game.code}`)}`} className={publicStyles.primary}>Sign in</Link>
       ) : null}
@@ -107,7 +108,7 @@ function ClosedRoomScreen({ game, onRetry }: { game: Game; onRetry: () => void }
 
 function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <PlainScreen title="Couldn’t load this game" actions={<>
+    <PlainScreen title="Couldn’t load this game" pose="worry" actions={<>
       <button type="button" className={publicStyles.primary} onClick={onRetry}>Try again</button>
       <button type="button" className={publicStyles.secondary} onClick={() => navigateToFreshAppPage("/create")}>Back to game setup</button>
     </>}>
@@ -961,7 +962,7 @@ function GameRoom({ code }: { code: string }) {
             {localMode && isHost ? <p className="text-sm text-gray-600 lg:text-base">Saved on this device. Live sync is off.</p> : null}
           </header>
 
-          <div data-room-scroll className={`relative min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-[min(3rem,25%)] px-[20px] lg:pb-4 ${wide ? "" : "[container-type:size]"} ${nobodyYet ? "flex flex-col" : "lg:flex-[0_1_auto]"}`}>
+          <ScrollList data-room-scroll className={`relative min-h-0 flex-1 px-[20px] lg:pb-4 ${wide ? "" : "[container-type:size] [--under:3rem]"} ${nobodyYet ? "flex flex-col" : "lg:flex-[0_1_auto]"}`}>
             {shortcutMissing && (
               <p role="status" className="mb-3 text-sm text-gray-700">
                 This browser couldn’t save a shortcut. Bookmark this page to reopen the table here.
@@ -991,7 +992,7 @@ function GameRoom({ code }: { code: string }) {
             ) : null}
 
             {wide ? null : <div className="not-empty:pb-4">{extras}</div>}
-          </div>
+          </ScrollList>
 
           {/* On a wide window the button follows the list, so the notice goes under it and does not move it. */}
           <div className="lg:order-last">{notice}</div>
