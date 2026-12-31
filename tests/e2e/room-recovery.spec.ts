@@ -5,13 +5,14 @@ const api = "https://auth-test.invalid";
 const userId = "aeeec311-9e36-4896-a87c-1ea14bb20db1";
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-async function openCount(context: BrowserContext, baseURL: string, guest = false) {
+async function openCount(context: BrowserContext, baseURL: string, guest = false, newcomer = false) {
   const at = new Date().toISOString();
   const user = { id: userId, email: "maya@example.invalid", is_anonymous: guest, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: at };
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  await context.addCookies([{
+  const session = { access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: userId, exp })}.c3ln`, token_type: "bearer", refresh_token: "fixture", expires_in: 3600, expires_at: exp, user };
+  if (!newcomer) await context.addCookies([{
     name: "sb-auth-test-auth-token",
-    value: `base64-${encode({ access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: userId, exp })}.c3ln`, token_type: "bearer", refresh_token: "fixture", expires_in: 3600, expires_at: exp, user })}`,
+    value: `base64-${encode(session)}`,
     url: baseURL,
   }]);
   const game = {
@@ -34,7 +35,10 @@ async function openCount(context: BrowserContext, baseURL: string, guest = false
   await context.route(`${api}/**`, async (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(route.request().url()).pathname.replace("/rest/v1/", "");
-    if (path === "/auth/v1/signup") calls.signups++;
+    if (path === "/auth/v1/signup") {
+      calls.signups++;
+      return route.fulfill({ headers: cors, json: session });
+    }
     if (path === "players") calls.reads++;
     const row = path === "games" ? game : rows[path] ?? [];
     return route.fulfill({ headers: cors, json: path === "/auth/v1/user" ? user : row });
@@ -66,3 +70,11 @@ for (const guest of [false, true]) {
     expect(calls.signups).toBe(0);
   });
 }
+
+test("a first visit starts one guest and is not told a session ended", async ({ page, context, baseURL }) => {
+  const calls = await openCount(context, baseURL!, true, true);
+  await page.goto("/game/ABC234");
+  await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Your guest session ended" })).toHaveCount(0);
+  expect(calls.signups).toBe(1);
+});
