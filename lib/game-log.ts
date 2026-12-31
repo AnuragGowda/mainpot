@@ -105,7 +105,10 @@ export function buildGameLog(snapshot: GameSnapshot, declinedEventIds: ReadonlyS
       return;
     }
     const text = noteText(event, actorName(event));
-    if (text) entries.push({ id: event.id, at: event.created_at, text, order, ...(event.event_type === "early_cash_out_locked" ? { money: true } : {}) });
+    // Taking back a confirmed leave changes the money too, so it replaces that line under the table.
+    const money = event.event_type === "early_cash_out_locked" || (event.event_type === "early_cash_out_cancelled"
+      && events.slice(0, order).some((item) => item.event_type === "early_cash_out_locked" && item.subject_player_id === event.subject_player_id));
+    if (text) entries.push({ id: event.id, at: event.created_at, text, order, ...(money ? { money } : {}) });
   });
 
   for (const [id, history] of byBuyIn) {

@@ -70,6 +70,8 @@ describe("taking back an early leave on this device", () => {
     expect(buildGameLog(snapshot).map((entry) => entry.text)).toContain("Alex returned to the table");
     const log = buildGameLog(await getGameSnapshot(gameId)).map((entry) => entry.text);
     expect(log).toContain("Sam cancelled Alex’s early cash-out");
+    // The line under the table no longer says who pays Alex.
+    expect(buildGameLog(snapshot).find((entry) => entry.money)!.text).toBe("Sam cancelled Alex’s early cash-out");
     // A retry after a lost reply.
     await undoEarlyCashOut(exit.id, exit.updated_at);
     expect((await getGameSnapshot(gameId)).events).toEqual(snapshot.events);
