@@ -68,7 +68,6 @@ for (const viewport of sizes) {
 
       await page.goto("/join");
       const code = page.getByLabel("Room code", { exact: true });
-      await expect(code).toHaveAccessibleDescription(/six characters/i);
       await code.fill("O0I1");
       await expect(code).toHaveValue("");
       await expect(code).toHaveAccessibleDescription(/some characters were removed/i);

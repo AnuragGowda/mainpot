@@ -21,6 +21,7 @@ export interface Fixture {
   open?: string;
   /** A second one of the same name, started a day earlier. */
   twin?: boolean;
+  openCount?: number;
   profile?: Record<string, string | null>;
   /** The database does not answer for the account's money in. */
   noMoneyIn?: boolean;
@@ -68,7 +69,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (fixture.recent && i === 0) return { id: "owed", code: "OWE234", name: "Owed game", buy_in_amount: 20, created_at: new Date().toISOString(), ended_at: new Date().toISOString() };
     return { id: `g${i}`, code: "ABC234", name: i === 1 ? "The Extraordinarily Long Thursday Night Home Game Regulars" : `Friday game ${count - i}`, buy_in_amount: 20, created_at: new Date(started).toISOString(), ended_at: new Date(started + 4 * 3_600_000).toISOString() };
   };
-  const openGames = fixture.open ? (fixture.twin ? ["OPN234", "OPN345"] : ["OPN234"]).map((code, i) => ({ id: code, code, name: fixture.open!, status: "active", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, created_at: new Date(Date.now() - i * 86_400_000).toISOString(), ended_at: null, expires_at: null })) : [];
+  const openGames = fixture.open ? ["OPN234", "OPN345", "OPN456"].slice(0, fixture.openCount ?? (fixture.twin ? 2 : 1)).map((code, i) => ({ id: code, code, name: fixture.open!, status: "active", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, created_at: new Date(Date.now() - i * 86_400_000).toISOString(), ended_at: null, expires_at: null })) : [];
 
   const exp = Math.floor(Date.now() / 1000) + 3600;
   await context.addCookies([{

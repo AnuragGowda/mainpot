@@ -68,7 +68,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await host.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(host.getByRole("button", { name: "End game", exact: true })).toBeVisible();
     const gameUrl = host.url();
-    // A game of one is not kept in Last games or Past games.
+    // A game of one is not kept in Past games.
     const add = await openAddPlayer(host);
     await add.getByRole("searchbox", { name: "Player name" }).fill("Jordan");
     await addTyped(add, "Jordan");
@@ -101,7 +101,7 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await expect(title(resumed)).toHaveText("Even");
     await expect(allPayments(resumed)).toHaveCount(0);
     await resumed.goto("/");
-    await expect(resumed.getByRole("heading", { name: "Last games" })).toBeVisible();
+    await expect(resumed.getByRole("link", { name: "Host a game" })).toBeVisible();
     await expect(resumed.getByRole("region", { name: "Open games" })).toHaveCount(0);
     await resumed.goto("/dashboard");
     // An optional endpoint failure must not hide history or the user's profile.
