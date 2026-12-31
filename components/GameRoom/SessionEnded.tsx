@@ -5,7 +5,7 @@ import styles from "@/components/public-paper.module.css";
 /** Shown in place of the table once this browser's session is gone. A game that is over takes no new seat. */
 export default function SessionEnded({ code, guest, over, onRejoin }: { code: string; guest: boolean; over: boolean; onRejoin: () => void }) {
   return (
-    <PlainScreen title={guest ? "You were signed out of your seat" : "Sign in again to get your seat back"} actions={guest ? (
+    <PlainScreen title={guest ? "You were signed out of your seat" : "Sign in again to get your seat back"} pose="worry" actions={guest ? (
       over ? <Link href="/" className={styles.primary}>Back home</Link>
         : <button type="button" className={styles.primary} onClick={onRejoin}>Join again</button>
     ) : (

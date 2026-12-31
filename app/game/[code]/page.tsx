@@ -85,7 +85,7 @@ function LoadingScreen() {
 
 function NotFoundScreen() {
   return (
-    <PlainScreen title="Game not found" actions={<Link href="/join" className={publicStyles.primary}>Join a game</Link>}>
+    <PlainScreen title="Game not found" pose="around" actions={<Link href="/join" className={publicStyles.primary}>Join a game</Link>}>
       <p>Check the code, or ask the host for a new link.</p>
     </PlainScreen>
   );
@@ -94,7 +94,7 @@ function NotFoundScreen() {
 function ClosedRoomScreen({ game, onRetry }: { game: Game; onRetry: () => void }) {
   const localMode = usingLocalStorage();
   return (
-    <PlainScreen title="This table is closed" actions={<>
+    <PlainScreen title="This table is closed" pose="sleep" actions={<>
       {!localMode ? (
         <Link href={`/signin?next=${encodeURIComponent(`/game/${game.code}`)}`} className={publicStyles.primary}>Sign in</Link>
       ) : null}
@@ -108,7 +108,7 @@ function ClosedRoomScreen({ game, onRetry }: { game: Game; onRetry: () => void }
 
 function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <PlainScreen title="Couldn’t load this game" actions={<>
+    <PlainScreen title="Couldn’t load this game" pose="worry" actions={<>
       <button type="button" className={publicStyles.primary} onClick={onRetry}>Try again</button>
       <button type="button" className={publicStyles.secondary} onClick={() => navigateToFreshAppPage("/create")}>Back to game setup</button>
     </>}>
