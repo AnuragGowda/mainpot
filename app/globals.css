@@ -204,6 +204,18 @@ body {
   }
 }
 
+/* Rows and the room round titles grow with the screen's height, never with how many rows there are. */
+:root {
+  --ante-row: 62px;
+  --ante-room: 1rem;
+}
+@media (min-height: 750px) {
+  :root {
+    --ante-row: 70px;
+    --ante-room: 1.5rem;
+  }
+}
+
 /* The card character (components/Ace.tsx). */
 .ace {
   --ace-body: #d9b8e8;
@@ -264,6 +276,12 @@ body {
   right: max(2rem, calc(50% - 11rem));
   bottom: 14px;
   width: 96px;
+}
+/* A third bigger on a tall phone. */
+@media (min-height: 750px) {
+  .ace-scene .ace {
+    width: min(8rem, (100cqh - 22px) * 0.87);
+  }
 }
 /* A wide screen has room for more of him, by the right edge of the form column. Never taller than the room there is. */
 @media (min-width: 1280px) {
