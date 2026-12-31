@@ -54,7 +54,7 @@ export default function OpenGameFirst({ game, onClosed }: { game: ResumableGame;
 
   if (asking) {
     return (
-      <PlainScreen title={`Close ${game.name}?`} actions={(
+      <PlainScreen pose="worry" title={`Close ${game.name}?`} actions={(
         <>
           <button type="button" className={primary} disabled={busy} onClick={() => void close(() => closeEven(game.id))}>Close it</button>
           <button type="button" className={quiet} disabled={busy} onClick={() => setAsking(false)}>Keep it open</button>
@@ -67,7 +67,7 @@ export default function OpenGameFirst({ game, onClosed }: { game: ResumableGame;
 
   const open = <Link href={`/game/${game.code}`} className={finished ? styles.secondary : styles.primary}>Open {game.name}</Link>;
   return (
-    <PlainScreen title={`${game.name} is still open`} actions={finished ? (
+    <PlainScreen pose="worry" title={`${game.name} is still open`} actions={finished ? (
       <>
         <button type="button" className={primary} disabled={busy} onClick={() => void close(markAllPaid)}>Mark all paid and close</button>
         {open}
