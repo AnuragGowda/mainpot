@@ -70,8 +70,8 @@ export async function runHostPlayerFlow(page: Page) {
   await expect(cashOut.getByText("Taylor pays you $5")).toBeVisible();
   await cashOut.getByRole("button", { name: "Cash out", exact: true }).click();
   await expect(cashOut).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Early cash-outs" })).toContainText("Taylor");
-  await expect(taylor).toContainText("Cashed out");
+  // The cash-out is sent once its Undo has passed.
+  await expect(taylor).toContainText("Taylor, left with $5", { timeout: 10_000 });
   await expect(taylor.getByRole("button", { name: /^Add / })).toHaveCount(0);
 
   await page.getByRole("button", { name: "End game", exact: true }).click();

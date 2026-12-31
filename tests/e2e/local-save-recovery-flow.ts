@@ -12,7 +12,7 @@ export async function runLocalSaveRecoveryFlow(page: Page) {
   await dialog.getByRole("textbox", { name: "Player name" }).fill("casey");
   await dialog.getByRole("textbox", { name: "Opening buy-in" }).fill("7");
   await dialog.getByRole("button", { name: "Add player", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("already used at this table");
+  await expect(dialog.getByRole("alert")).toContainText("There’s already a casey here.");
   await expect(table.getByRole("listitem")).toHaveCount(1);
   await dialog.getByRole("textbox", { name: "Player name" }).fill("Jordan");
   await page.evaluate(() => {

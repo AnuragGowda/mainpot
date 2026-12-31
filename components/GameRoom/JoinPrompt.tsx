@@ -34,9 +34,12 @@ export default function JoinPrompt({
   const nameEdited = useRef(false);
 
   useEffect(() => {
+    // Someone quick can type before this runs; what they typed stays.
     const used = getPlayerName();
-    setName(used ?? "");
-    if (used) return;
+    if (used) {
+      if (!nameEdited.current) setName(used);
+      return;
+    }
     void getAccountName().then((accountName) => {
       if (accountName && !nameEdited.current) setName(accountName);
     }).catch(() => undefined);

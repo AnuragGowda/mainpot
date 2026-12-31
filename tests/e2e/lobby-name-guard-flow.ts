@@ -32,7 +32,7 @@ async function expectDuplicateJoin(page: Page, gameUrl: string, name: string, na
   await expect(input).toBeVisible({ timeout: 15_000 });
   await input.fill(name);
   await page.getByRole("button", { name: /^Join for / }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(/already used at this table/i);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(/There’s already a .+ here\. If that’s you, ask the host\./);
   await expect(input).toBeVisible();
 }
 
@@ -84,7 +84,7 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     await openAddPlayer(host);
     await addPlayer.getByRole("textbox", { name: "Player name" }).fill("CASEY");
     await addPlayer.getByRole("button", { name: "Add player", exact: true }).click();
-    await expect(addPlayer.getByRole("alert")).toContainText(/already used at this table/i);
+    await expect(addPlayer.getByRole("alert")).toContainText("There’s already a CASEY here.");
     await expect(playerList(host)).toHaveCount(2);
     await expect(pot(host)).toContainText("$40");
     await host.screenshot({
@@ -124,7 +124,7 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     ]);
     const winner = firstPromptCount === 0 ? firstGuest : secondGuest;
     const rejected = firstPromptCount === 0 ? secondGuest : firstGuest;
-    await expect(rejected.getByRole("main").getByRole("alert")).toContainText(/already used at this table/i);
+    await expect(rejected.getByRole("main").getByRole("alert")).toContainText(/There’s already a casey here\. If that’s you, ask the host\./i);
 
     await expect(requests(host)).toContainText(/casey wants to buy in for \$20/i, { timeout: 15_000 });
     await expect(requests(host)).not.toContainText("1 of");
