@@ -1,9 +1,16 @@
 import { expect, type Page } from "@playwright/test";
 
-/** The host adds a phone-free seat from the invite sheet. */
+/** The host's way to invite, which is in the middle of the table until someone joins. */
+export function inviteButton(page: Page) {
+  return page.getByRole("button", { name: /^(On this device|Invite|Invite friends)$/ });
+}
+
+/** The host adds a phone-free seat, from the invite sheet once there is one to go through. */
 export async function openAddPlayer(page: Page) {
-  await page.getByRole("button", { name: /^(On this device|Invite)$/ }).click();
-  await page.getByRole("button", { name: /^(Add player|Add by name)$/ }).click();
+  const add = page.getByRole("button", { name: /^(Add player|Add by name)$/ });
+  await expect(inviteButton(page).or(add)).toBeVisible();
+  if (await inviteButton(page).count()) await inviteButton(page).click();
+  await add.click();
   const dialog = page.getByRole("dialog", { name: "Add a player" });
   await expect(dialog.getByRole("textbox", { name: "Player name" })).toBeFocused();
   return dialog;

@@ -242,10 +242,7 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByRole("heading", { name: "Friday test game" })).toBeVisible();
     await expect(page.getByText(roomCode, { exact: true })).toHaveCount(0);
     await expect(page.getByText("Room code", { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "On this device" }).click();
-    const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
-    await expect(inviteDialog).toContainText("Use this device to play.");
-    await inviteDialog.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText("Nobody’s here yet")).toBeVisible();
     await expect(page.getByText("Saved on this device. Live sync is off.")).toBeVisible();
 
     await expect(page.getByText("$20 in play")).toBeVisible();
@@ -382,21 +379,9 @@ test.describe("public local-mode experience", () => {
     await fillBuyIn(page, "20");
     await page.getByRole("button", { name: "Start game" }).click();
 
-    const invite = page.getByRole("button", { name: "On this device" });
+    const invite = page.getByRole("button", { name: "Add player" });
     await expect(invite).toBeInViewport();
-    await invite.click();
-    const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
-    await expect(inviteDialog).toBeVisible();
-    await expect(inviteDialog.getByRole("button", { name: "Close" })).toBeFocused();
-    await expect(inviteDialog).toContainText("Player seats and the ledger are saved here. Use this device to play.");
-    await expect(inviteDialog.getByRole("button", { name: "Copy code" })).toHaveCount(0);
-    await expect(inviteDialog.getByRole("button", { name: "Share invite" })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(invite).toBeFocused();
-
     await invite.press("Enter");
-    await inviteDialog.getByRole("button", { name: "Add player", exact: true }).press("Enter");
-    await expect(inviteDialog).toHaveCount(0);
     const addPlayer = page.getByRole("dialog", { name: "Add a player" });
     await expect(addPlayer.getByRole("textbox", { name: "Player name" })).toBeFocused();
     await addPlayer.getByRole("button", { name: "Close", exact: true }).press("Enter");

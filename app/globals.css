@@ -336,7 +336,7 @@ body {
   :has(> [data-room-scroll]) {
     overflow-y: auto;
     & > * { flex-shrink: 0; max-height: none; }
-    & > [data-room-scroll] { flex-basis: auto; overflow: visible; }
+    & > [data-room-scroll] { flex-basis: auto; overflow: visible; container-type: normal; }
   }
 }
 

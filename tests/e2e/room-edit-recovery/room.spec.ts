@@ -34,7 +34,7 @@ async function openTable(page: Page, requestBuyIn: boolean) {
   await page.locator("#create-game-name").fill("Room edit recovery");
   await fillBuyIn(page, "20");
   await button(page, "Start game").click();
-  await expect(button(page, "On this device")).toBeVisible();
+  await page.waitForURL(/\/game\/[A-Z0-9]{6}$/);
   const url = page.url();
   const hostSession = await page.evaluate(() => localStorage.getItem("ante_session_id")!);
   const guestSession = await page.evaluate(() => {

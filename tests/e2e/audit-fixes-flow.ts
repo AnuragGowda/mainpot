@@ -196,7 +196,7 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
       await friendsGate;
       await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ message: "Injected friend-list failure" }) });
     });
-    await host.getByRole("button", { name: "Invite", exact: true }).click();
+    await host.getByRole("button", { name: "Invite friends" }).click();
     const inviteDialog = host.getByRole("dialog");
     try {
       await expect(inviteDialog.getByRole("status").filter({ hasText: "Loading saved friends" })).toBeVisible();
