@@ -390,3 +390,22 @@ async function readLocalLedger(page: import("@playwright/test").Page, code: stri
     };
   }, code);
 }
+
+test("the table edge with Ace takes only spare room, under everything else", async ({ page }) => {
+  const scene = page.locator(".ace-scene");
+  const ace = scene.locator(".ace");
+  const start = page.getByRole("button", { name: "Start game", exact: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/create");
+  await expect(ace).toBeVisible();
+  await expect(page.locator("svg.ace")).toHaveCount(1);
+  const below = (await start.boundingBox())!;
+  expect((await ace.boundingBox())!.y).toBeGreaterThan(below.y + below.height);
+  // It adds no scrolling of its own.
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([390, 844]);
+
+  for (const height of [568, 330]) {
+    await page.setViewportSize({ width: 320, height });
+    await expect(ace).toBeHidden();
+  }
+});

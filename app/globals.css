@@ -257,6 +257,41 @@ body {
 .ace-spot.ace-lean .ace {
   rotate: 11deg;
 }
+/* The bottom of a quiet screen (components/AceScene.tsx). */
+.ace-scene {
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
+}
+.ace-scene > div {
+  display: none;
+}
+@container (min-height: 160px) {
+  .ace-scene > div {
+    display: block;
+    position: relative;
+    height: 100cqh;
+  }
+}
+.ace-scene > div::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 14px;
+  background: repeating-linear-gradient(90deg, var(--ante-brand) 0 26px, #d9b8e8 26px 46px);
+}
+.ace-scene .ace {
+  position: absolute;
+  right: max(2rem, calc(50% - 11rem));
+  bottom: 14px;
+  width: 96px;
+}
+/* An on-screen keyboard is up. */
+@media (pointer: coarse) {
+  :root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace-scene {
+    visibility: hidden;
+  }
+}
 /* The circles behind Ace on the signed-in home, each going round its own slow path. */
 .home-circles i {
   position: absolute;

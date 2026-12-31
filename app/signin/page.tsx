@@ -1,11 +1,12 @@
 import Link from "next/link";
 import SignInForm from "@/components/SignInForm";
 import SiteNav from "@/components/SiteNav";
+import AceScene from "@/components/AceScene";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 export default function SignInPage() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="flex min-h-[calc(100dvh-var(--safe-area-top))] flex-col bg-white">
       <SiteNav />
       <main tabIndex={-1} id="main-content" className="mx-auto w-full max-w-md px-5 py-6 wrap-anywhere sm:py-12">
         {isSupabaseConfigured ? <SignInForm /> : (
@@ -20,6 +21,7 @@ export default function SignInPage() {
           </div>
         )}
       </main>
+      <AceScene pose="lean" />
     </div>
   );
 }

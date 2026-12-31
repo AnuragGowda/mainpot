@@ -6,6 +6,7 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import WrappingTextField from "@/components/WrappingTextField";
+import AceScene from "@/components/AceScene";
 import { focusEntryField } from "@/components/focus-entry-field";
 import { useToast } from "@/components/ui/Toast";
 import { createGame, getGame, recordGameEvent, usingLocalStorage } from "@/lib/data";
@@ -173,82 +174,85 @@ export default function CreateGamePage() {
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 wrap-anywhere focus:outline-none">
-      <header className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-3 pt-2">
-        <h1 className="app-display-title text-[1.6875rem]">New game</h1>
-        <Link href="/" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
-      </header>
-      <form id="create-game" aria-label="Game details" onSubmit={handleSubmit} noValidate className="min-w-0">
-        <div className="mt-3 space-y-4">
-          <WrappingTextField
-            disabled={!ready || loading}
-            id="create-game-name"
-            label="Name"
-            value={gameName}
-            onChange={changeGameName}
-            onPaste={(event) => {
-              const text = event.clipboardData.getData("text/plain");
-              const line = singleLineGameName(text);
-              if (line === text) return;
-              event.preventDefault();
-              const field = event.currentTarget;
-              field.setRangeText(line, field.selectionStart, field.selectionEnd, "end");
-              changeGameName(field.value);
-            }}
-            error={errors.gameName}
-          />
-          <fieldset disabled={!ready || loading} className="min-w-0">
-            <legend className="mb-1.5 text-sm font-medium text-gray-700">Buy-in</legend>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">
-              {[...buyIns, null].map((amount) => {
-                const pressed = amount === null ? otherBuyIn : !otherBuyIn && buyIn === amount;
-                return (
-                  <button key={amount ?? "other"} type="button" aria-pressed={pressed} onClick={() => chooseBuyIn(amount)}
-                    className={`min-h-[50px] rounded-[10px] font-semibold ${pressed ? "bg-(--ante-accent) text-white" : "bg-(--ante-soft)"}`}>
-                    {amount ? formatMoney(Number(amount)) : "Other"}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-          {otherBuyIn ? (
+    <div className="flex min-h-[calc(100dvh-var(--safe-area-top))] flex-col">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-md px-5 wrap-anywhere focus:outline-none">
+        <header className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-3 pt-2">
+          <h1 className="app-display-title text-[1.6875rem]">New game</h1>
+          <Link href="/" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
+        </header>
+        <form id="create-game" aria-label="Game details" onSubmit={handleSubmit} noValidate className="min-w-0">
+          <div className="mt-3 space-y-4">
+            <WrappingTextField
+              disabled={!ready || loading}
+              id="create-game-name"
+              label="Name"
+              value={gameName}
+              onChange={changeGameName}
+              onPaste={(event) => {
+                const text = event.clipboardData.getData("text/plain");
+                const line = singleLineGameName(text);
+                if (line === text) return;
+                event.preventDefault();
+                const field = event.currentTarget;
+                field.setRangeText(line, field.selectionStart, field.selectionEnd, "end");
+                changeGameName(field.value);
+              }}
+              error={errors.gameName}
+            />
+            <fieldset disabled={!ready || loading} className="min-w-0">
+              <legend className="mb-1.5 text-sm font-medium text-gray-700">Buy-in</legend>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">
+                {[...buyIns, null].map((amount) => {
+                  const pressed = amount === null ? otherBuyIn : !otherBuyIn && buyIn === amount;
+                  return (
+                    <button key={amount ?? "other"} type="button" aria-pressed={pressed} onClick={() => chooseBuyIn(amount)}
+                      className={`min-h-[50px] rounded-[10px] font-semibold ${pressed ? "bg-(--ante-accent) text-white" : "bg-(--ante-soft)"}`}>
+                      {amount ? formatMoney(Number(amount)) : "Other"}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+            {otherBuyIn ? (
+              <Input
+                disabled={!ready || loading}
+                id="create-buy-in"
+                label="Buy-in amount"
+                type="text"
+                inputMode="decimal"
+                prefix="$"
+                autoFocus
+                className="h-[54px]!"
+                value={buyIn}
+                onChange={(event) => { setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
+                required
+                error={errors.buyIn}
+              />
+            ) : null}
             <Input
               disabled={!ready || loading}
-              id="create-buy-in"
-              label="Buy-in amount"
-              type="text"
-              inputMode="decimal"
-              prefix="$"
-              autoFocus
-              className="h-[54px]!"
-              value={buyIn}
-              onChange={(event) => { setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
+              id="create-name"
+              label="Your name"
+              value={name}
+              onChange={(event) => { nameEdited.current = true; setName(event.target.value); setErrors({ ...errors, name: undefined }); }}
               required
-              error={errors.buyIn}
+              autoComplete="name"
+              className="h-[54px]!"
+              maxLength={PLAYER_NAME_MAX_LENGTH}
+              error={errors.name}
             />
-          ) : null}
-          <Input
-            disabled={!ready || loading}
-            id="create-name"
-            label="Your name"
-            value={name}
-            onChange={(event) => { nameEdited.current = true; setName(event.target.value); setErrors({ ...errors, name: undefined }); }}
-            required
-            autoComplete="name"
-            className="h-[54px]!"
-            maxLength={PLAYER_NAME_MAX_LENGTH}
-            error={errors.name}
-          />
-          <p className="text-gray-600">Everyone else joins with a code.</p>
-        </div>
-      </form>
+            <p className="text-gray-600">Everyone else joins with a code.</p>
+          </div>
+        </form>
 
-      {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-      <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        <Button type="submit" form="create-game" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-[54px] py-2">
-          {ready ? "Start game" : "Loading game setup…"}
-        </Button>
-      </div>
-    </main>
+        {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
+        <div data-focus-obstacle="bottom" className="sticky bottom-0 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <Button type="submit" form="create-game" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-[54px] py-2">
+            {ready ? "Start game" : "Loading game setup…"}
+          </Button>
+        </div>
+      </main>
+      <AceScene pose="stroll" />
+    </div>
   );
 }
