@@ -1603,7 +1603,8 @@ async function getGameSupabase(code: string): Promise<Game | null> {
     .rpc("get_game_by_code", { input_code: normalized })
     .maybeSingle();
   if (error) {
-    throw new Error(error.message);
+    if (error.message.startsWith("Too many requests")) throw new Error(error.message);
+    throw error;
   }
   if (!data) {
     return null;

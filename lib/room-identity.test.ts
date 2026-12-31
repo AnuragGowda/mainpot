@@ -62,6 +62,17 @@ it("refuses a ledger write or a saved-table lookup without a session", async () 
   expect(auth.signInAnonymously).not.toHaveBeenCalled();
 });
 
+it("explains the lookup limit and leaves other failures to the page", async () => {
+  auth.getSession.mockResolvedValue(session("host"));
+  const failing = (message: string) => {
+    rpc.mockReturnValue({ maybeSingle: async () => ({ data: null, error: { message } }) });
+    return getGame("ABC234").catch((error: unknown) => error);
+  };
+  expect(await failing("Too many requests. Please wait and try again.")).toEqual(new Error("Too many requests. Please wait and try again."));
+  // Pages print an Error's message and use their own words for anything else.
+  expect(await failing("TypeError: Failed to fetch")).not.toBeInstanceOf(Error);
+});
+
 it("starts a guest when a game is opened or created", async () => {
   await openGame("ABC234");
   expect(auth.signInAnonymously).toHaveBeenCalledOnce();
