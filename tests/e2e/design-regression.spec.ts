@@ -82,7 +82,8 @@ for (const viewport of sizes) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
 
       await page.goto("/");
-      await expect(page.getByRole("link", { name: "Host a game" })).toBeInViewport();
+      // The hero's own; a phone has another under the example.
+      await expect(page.getByRole("link", { name: "Host a game" }).first()).toBeInViewport();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
     } finally {
       await context.close();
@@ -97,7 +98,7 @@ test("public home keeps its hero controls within the screen at 200% text", async
   await page.addStyleTag({ content: "html { font-size: 200%; }" });
   await expect(page.locator("html")).toHaveCSS("font-size", "32px");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
-  for (const control of [page.getByRole("link", { name: "Host a game" }), page.getByRole("link", { name: "Join a game" }), page.getByRole("group", { name: "Example" })]) {
+  for (const control of [page.getByRole("link", { name: "Host a game" }).first(), page.getByRole("link", { name: "Join a game" }), page.getByRole("group", { name: "Example" })]) {
     await control.scrollIntoViewIfNeeded();
     const bounds = (await control.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);

@@ -11,6 +11,8 @@ export default function HomeStory() {
   useEffect(() => startStory(root.current!), []);
   return (
     <div ref={root}>
+      {/* "See an example" puts focus here. */}
+      <h2 id="example-heading" className="sr-only" tabIndex={-1}>An example night</h2>
       <p className="sr-only">
         An example game. Without Mainpot, everyone pays the host, rebuys arrive by text and the host ends up $20 short.
         With Mainpot, friends scan a code, rebuys take one tap, a wrong count shows before anyone pays, and everyone sees who pays whom.

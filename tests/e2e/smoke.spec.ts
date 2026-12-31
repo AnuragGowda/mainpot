@@ -90,7 +90,8 @@ test.describe("public local-mode experience", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: "Enjoy poker night. We’ll keep track." })).toBeVisible();
     await expect(page).toHaveTitle(/home poker buy-in tracker/i);
-    const hostLink = page.getByRole("link", { name: "Host a game", exact: true });
+    // The hero's own; a phone has another under the example.
+    const hostLink = page.getByRole("link", { name: "Host a game", exact: true }).first();
     await expect(hostLink).toHaveAttribute("href", "/create");
     await expect(page.getByRole("link", { name: "Join a game", exact: true })).toHaveAttribute("href", "/join");
     await hostLink.press("Enter");
