@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
-import AcePeek from "@/components/AcePeek";
+import Friends from "@/components/Friends";
 import PageHeader from "@/components/PageHeader";
 import ProfitLine from "@/components/ProfitLine";
 import Button from "@/components/ui/Button";
@@ -29,9 +29,9 @@ import {
 } from "@/lib/name-validation";
 import { SUPPORT_EMAIL } from "@/lib/product";
 import { withTimeout } from "@/lib/request-timeout";
-import { computeUserStats, getFriendsStats, getPlayedGames } from "@/lib/stats";
+import { computeUserStats, getPlayedGames } from "@/lib/stats";
 import { getPastGames } from "@/lib/use-resumable-games";
-import type { FriendStats, GameHistory, Profile, UserStats } from "@/lib/types";
+import type { GameHistory, Profile, UserStats } from "@/lib/types";
 
 /** Past games render this many at a time as the list is scrolled. */
 const GAMES_STEP = 10;
@@ -46,8 +46,7 @@ function ResultCard({ stats, onOpen }: { stats: UserStats; onOpen: () => void })
   const { totalPL, moneyIn, gamesPlayed } = stats;
   const percent = moneyIn ? Math.round((totalPL / moneyIn) * 100) : null;
   return (
-    <section aria-label="Your results" className="flex flex-col">
-      <AcePeek spot="bottom" pose={totalPL > 0 ? "glad" : totalPL < 0 ? "worry" : "neutral"} className="mr-5 self-end" />
+    <section aria-label="Your results" className="mt-3 flex flex-col">
       <button type="button" aria-haspopup="dialog" onClick={onOpen}
         className="flex w-full items-center gap-3 rounded-2xl bg-(--ante-accent) py-3 pr-3 pl-4 text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
         <span className="min-w-0 flex-1">
@@ -85,30 +84,6 @@ function StatsSheet({ stats, onClose }: { stats: UserStats; onClose: () => void 
         ))}
       </dl>
     </Sheet>
-  );
-}
-
-function Leaderboard({ you, friends }: { you: { name: string; totalPL: number; gamesPlayed: number }; friends: FriendStats[] }) {
-  const rows = [
-    { id: "you", name: you.name, you: true, totalPL: you.totalPL, gamesPlayed: you.gamesPlayed },
-    ...friends.map((friend) => ({ id: friend.userId, name: friend.displayName || friend.username || "Player", you: false, totalPL: friend.totalPL, gamesPlayed: friend.gamesPlayed })),
-  ].sort((a, b) => b.totalPL - a.totalPL);
-  const own = rows.find((row) => row.you)!;
-  const top = rows.slice(0, 4);
-  return (
-    <ol>
-      {(top.includes(own) ? top : [...rows.slice(0, 3), own]).map((row) => (
-        <li key={row.id} className="flex min-h-[52px] items-center gap-3 border-t border-(--ante-border) py-1">
-          {/* Equal totals share a place. */}
-          <span className="w-6 shrink-0 text-gray-600 tabular-nums">{1 + rows.filter((other) => other.totalPL > row.totalPL).length}</span>
-          <span className="min-w-0 flex-1">
-            <strong className="block leading-tight font-semibold"><bdi>{row.name}</bdi>{row.you ? " (you)" : ""}</strong>
-            <span className="block text-sm text-gray-600">{games(row.gamesPlayed)}</span>
-          </span>
-          <span className="shrink-0 font-semibold tabular-nums">{formatSignedMoney(row.totalPL)}</span>
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -153,27 +128,6 @@ function PastGames({ history }: { history: GameHistory[] }) {
         {history.slice(0, shown).map((game) => <PastGame key={game.gameId} game={game} />)}
         {shown < history.length ? <li ref={end} aria-hidden className="h-px" /> : null}
       </ul>
-    </section>
-  );
-}
-
-/** Your place among friends, or one line and one button before there are any. */
-function Friends({ you, friends }: { you: { name: string; totalPL: number; gamesPlayed: number } | null; friends: FriendStats[] }) {
-  if (!friends.length) {
-    return (
-      <section aria-label="Friends" className="mt-8">
-        <p className="text-gray-600">See how you compare with friends.</p>
-        <Link href="/friends" className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-(--ante-soft) px-4 font-semibold hover:bg-gray-200">Add friends</Link>
-      </section>
-    );
-  }
-  return (
-    <section aria-labelledby="friends-title" className="mt-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="friends-title" className="font-semibold">Friends</h2>
-        <Link href="/friends" aria-label="Add friends" className={`${quiet} -mr-2 inline-flex items-center`}>Add</Link>
-      </div>
-      {you ? <Leaderboard you={you} friends={friends} /> : null}
     </section>
   );
 }
@@ -316,7 +270,6 @@ interface Loaded {
   profile: Profile | null;
   stats: UserStats | null;
   history: GameHistory[];
-  friends: FriendStats[];
   invites: IncomingGameInviteMetadata[];
   deletion: AccountDeletionRequest | null;
   failed: string[];
@@ -353,10 +306,10 @@ export default function DashboardPage() {
       const missing: string[] = [];
       await withTimeout(linkSessionToUser(currentUser.id), "Account linking is taking too long.")
         .catch(() => { missing.push("Games from this device"); });
-      const sections = ["Profile", "Results", "Past games", "Friends", "Invitations", "Deletion request"];
+      const sections = ["Profile", "Results", "Past games", "Invitations", "Deletion request"];
       const results = await Promise.allSettled([
         getProfileById(currentUser.id), getPlayedGames(currentUser.id), getPastGames(currentUser.id),
-        getFriendsStats(currentUser.id), getIncomingGameInvites(), getAccountDeletionRequest(),
+        getIncomingGameInvites(), getAccountDeletionRequest(),
       ].map((work, index) => withTimeout<unknown>(work, `${sections[index]} took too long.`)));
       if (generation !== loadGeneration.current) return;
       // A part that fails keeps what was shown before.
@@ -370,16 +323,14 @@ export default function DashboardPage() {
       const fresh = {
         profile: read<Profile | null | undefined>(0, undefined),
         history: read<GameHistory[] | undefined>(2, undefined),
-        friends: read<FriendStats[] | undefined>(3, undefined),
-        invites: read<IncomingGameInviteMetadata[] | undefined>(4, undefined),
-        deletion: read<AccountDeletionRequest | null | undefined>(5, undefined),
+        invites: read<IncomingGameInviteMetadata[] | undefined>(3, undefined),
+        deletion: read<AccountDeletionRequest | null | undefined>(4, undefined),
       };
       setData((before) => ({
         user: currentUser,
         profile: fresh.profile === undefined ? before?.profile ?? null : fresh.profile,
         stats: played ? computeUserStats(played) : before?.stats ?? null,
         history: fresh.history ?? before?.history ?? [],
-        friends: fresh.friends ?? before?.friends ?? [],
         invites: fresh.invites ?? before?.invites ?? [],
         deletion: fresh.deletion === undefined ? before?.deletion ?? null : fresh.deletion,
         failed: missing,
@@ -439,7 +390,7 @@ export default function DashboardPage() {
     );
   }
 
-  const { user, profile, stats, history, friends, invites, deletion, failed } = data;
+  const { user, profile, stats, history, invites, deletion, failed } = data;
   const name = profile?.display_name || user.email?.split("@")[0] || "Player";
   const noGames = stats?.gamesPlayed === 0 && !history.length;
 
@@ -475,17 +426,13 @@ export default function DashboardPage() {
       ) : null}
 
       {noGames ? (
-        <div className="mt-4 border-b border-(--ante-border)">
-          <p className="text-gray-600">No games yet. Finished games land here.</p>
-          <AcePeek spot="bottom" pose="sleep" className="ace-lean mr-6 ml-auto" />
-        </div>
+        <p className="mt-4 text-gray-600">No games yet. Finished games land here.</p>
       ) : stats && stats.gamesPlayed ? <ResultCard stats={stats} onOpen={() => setSheet("stats")} /> : null}
 
       {history.length ? <PastGames history={history} /> : null}
 
-      {failed.includes("Friends") ? null : (
-        <Friends you={stats ? { name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed } : null} friends={friends} />
-      )}
+      <Friends userId={user.id} profile={profile} you={stats ? { name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed } : null}
+        onProfile={(next) => setData((before) => before && { ...before, profile: next })} />
 
       <ul aria-label="Account" className="mt-10 text-gray-600">
         {/* The app stores require a way to the privacy policy from inside the app. */}

@@ -65,7 +65,7 @@ export default function FriendInviteList({ gameId, isHost }: FriendInviteListPro
   if (!friends.length) {
     return (
       <div className="text-center">
-        <Link href="/friends" className="inline-flex min-h-11 items-center px-2 text-xs text-gray-600 underline underline-offset-2 hover:text-gray-950">Add friends</Link>
+        <Link href="/dashboard#add-friends" className="inline-flex min-h-11 items-center px-2 text-xs text-gray-600 underline underline-offset-2 hover:text-gray-950">Add friends</Link>
       </div>
     );
   }
