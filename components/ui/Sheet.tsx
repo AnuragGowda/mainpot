@@ -7,8 +7,10 @@ const FOCUSABLE = "button:not([disabled]), a[href], input:not([disabled]), selec
 const DRAG_TO_CLOSE = 90;
 
 /** A modal bottom sheet. Closes on Close, Escape, a tap outside or a downward drag, then returns focus. */
-export default function Sheet({ title, onClose, busy = false, describedBy, children }: {
+export default function Sheet({ title, onClose, busy = false, full = false, describedBy, children }: {
   title: string;
+  /** The whole height of a phone. */
+  full?: boolean;
   onClose: () => void;
   busy?: boolean;
   /** Makes it a question that must be answered: the id of the text that explains it. */
@@ -72,7 +74,7 @@ export default function Sheet({ title, onClose, busy = false, describedBy, child
           (event.shiftKey ? last : first)?.focus();
         }
       }}
-      className="fixed inset-x-0 top-auto bottom-0 mx-auto my-0 max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[18px] bg-white px-[20px] pb-[calc(1.375rem+env(safe-area-inset-bottom))] text-gray-950 wrap-anywhere backdrop:bg-gray-950/40"
+      className={`fixed inset-x-0 top-auto bottom-0 mx-auto my-0 max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[18px] bg-white px-[20px] pb-[calc(1.375rem+env(safe-area-inset-bottom))] text-gray-950 wrap-anywhere backdrop:bg-gray-950/40 ${full ? "max-md:h-[calc(100dvh-1rem)]" : ""}`}
     >
       <div
         className="cursor-grab touch-none pt-2.5"

@@ -45,7 +45,7 @@ describe("human-facing name validation", () => {
   it("allows an empty optional display name but still validates its contents", () => {
     expect(validateDisplayName("  ")).toBeNull();
     expect(validateDisplayName("A".repeat(PLAYER_NAME_MAX_LENGTH + 1))).toBe(
-      "Display name must be 32 characters or fewer.",
+      "Name must be 32 characters or fewer.",
     );
   });
 });

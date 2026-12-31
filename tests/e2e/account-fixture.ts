@@ -15,6 +15,8 @@ export interface Fixture {
   profile?: Record<string, string | null>;
   /** The database does not answer for the account's money in. */
   noMoneyIn?: boolean;
+  /** This many of the newest games had nobody else in them. */
+  solo?: number;
   /** Every night lost. */
   losing?: boolean;
   /** The newest game is the one in `owes`, finished just now. */
@@ -92,7 +94,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       const rows = nets.map((net, i) => ({ game_id: `g${i}`, net_result: net, games: gameAt(i) }));
       return reply(rows, { "content-range": `0-${Math.max(0, count - 1)}/${count}` });
     }
-    if (path === "players") return reply(Array.from({ length: count }, (_, i) => ["a", "b", "c", "d"].map(() => ({ game_id: `g${i}` }))).flat());
+    if (path === "players") return reply(Array.from({ length: count }, (_, i) => (i < (fixture.solo ?? 0) ? ["a"] : ["a", "b", "c", "d"]).map(() => ({ game_id: `g${i}` }))).flat());
     if (path === "friendships") {
       if (method !== "GET") return reply([]);
       if (url.searchParams.get("status") !== "eq.accepted") return reply([]);

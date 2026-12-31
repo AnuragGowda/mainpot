@@ -64,7 +64,18 @@ export function computeUserStats(games: PlayedGame[]): UserStats {
 // Data functions (Supabase-backed; empty/zeroed when unconfigured)
 // ---------------------------------------------------------------------------
 
-/** Every finished game of the account, with what the player put in. Throws rather than total a partial list. */
+/** Players in each game, read a few games at a time to stay under the row and URL limits. */
+async function countPlayers(supabase: NonNullable<ReturnType<typeof getBrowserSupabase>>, gameIds: string[]) {
+  const batches = Array.from({ length: Math.ceil(gameIds.length / 50) }, (_, i) => gameIds.slice(i * 50, i * 50 + 50));
+  const counts = new Map<string, number>();
+  for (const { data, error } of await Promise.all(batches.map((ids) => supabase.from("players").select("game_id").in("game_id", ids)))) {
+    if (error) throw new Error(`Failed to load player counts: ${error.message}`);
+    for (const { game_id } of (data ?? []) as Array<{ game_id: string }>) counts.set(game_id, (counts.get(game_id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Every finished game of the account that anyone else was in, with what the player put in. Throws rather than total a partial list. */
 export async function getPlayedGames(userId: string): Promise<PlayedGame[]> {
   const supabase = getBrowserSupabase();
   if (!supabase) return [];
@@ -87,7 +98,8 @@ export async function getPlayedGames(userId: string): Promise<PlayedGame[]> {
   }
   const paidIn = new Map(((money.error ? [] : money.data ?? []) as { game_id: string; money_in: number | string }[])
     .map((row) => [row.game_id, Number(row.money_in)]));
-  return rows.map(({ game_id, net_result, games }) => ({
+  const players = await countPlayers(supabase, rows.map((row) => row.game_id));
+  return rows.filter((row) => players.get(row.game_id) !== 1).map(({ game_id, net_result, games }) => ({
     net: Number(net_result),
     moneyIn: paidIn.get(game_id) ?? null,
     startedAt: games!.created_at,
@@ -110,8 +122,9 @@ interface ParticipantWithGameRow {
 
 /**
  * Fetches the user's game history (most recent first), each with the game's
- * name, buy-in, net result, and player count. Applies `limit`/`offset` after
- * sorting by date descending. Returns [] when Supabase is unconfigured.
+ * name, buy-in, net result, and player count. Leaves out games nobody else was
+ * in, then applies `limit`/`offset` after sorting by date descending. Returns []
+ * when Supabase is unconfigured.
  */
 export async function getUserGames(
   userId: string,
@@ -137,32 +150,11 @@ export async function getUserGames(
 
   // PostgREST returns `games` as a single to-one object at runtime, though
   // supabase-js statically types embedded resources as arrays.
-  const rows = ((participants ?? []) as unknown as ParticipantWithGameRow[])
+  const all = ((participants ?? []) as unknown as ParticipantWithGameRow[])
     .filter((row): row is ParticipantWithGameRow & { games: NonNullable<ParticipantWithGameRow["games"]> } => !!row.games)
-    .sort((a, b) => Date.parse(b.games.ended_at ?? b.games.created_at) - Date.parse(a.games.ended_at ?? a.games.created_at))
-    .slice(offset, offset + limit);
-  if (rows.length === 0) {
-    return [];
-  }
-
-  const uniqueGameIds = Array.from(
-    new Set(rows.map((row) => row.game_id))
-  );
-
-  // Count players a few games at a time, so a long history stays under the row and URL limits.
-  const playerCounts = new Map<string, number>();
-  for (let from = 0; from < uniqueGameIds.length; from += 50) {
-    const { data: playerRows, error: playerCountError } = await supabase
-      .from("players")
-      .select("game_id")
-      .in("game_id", uniqueGameIds.slice(from, from + 50));
-    if (playerCountError) {
-      throw new Error(`Failed to load player counts: ${playerCountError.message}`);
-    }
-    for (const row of (playerRows ?? []) as Array<{ game_id: string }>) {
-      playerCounts.set(row.game_id, (playerCounts.get(row.game_id) ?? 0) + 1);
-    }
-  }
+    .sort((a, b) => Date.parse(b.games.ended_at ?? b.games.created_at) - Date.parse(a.games.ended_at ?? a.games.created_at));
+  const playerCounts = await countPlayers(supabase, all.map((row) => row.game_id));
+  const rows = all.filter((row) => playerCounts.get(row.game_id) !== 1).slice(offset, offset + limit);
 
   return rows.map(({ game_id, games: game, net_result }) => ({
     gameId: game_id,

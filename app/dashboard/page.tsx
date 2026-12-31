@@ -29,7 +29,6 @@ import {
 } from "@/lib/name-validation";
 import { SUPPORT_EMAIL } from "@/lib/product";
 import { withTimeout } from "@/lib/request-timeout";
-import { useScreenRoom } from "@/lib/use-screen-room";
 import { computeUserStats, getFriendsStats, getPlayedGames } from "@/lib/stats";
 import { getPastGames } from "@/lib/use-resumable-games";
 import type { FriendStats, GameHistory, Profile, UserStats } from "@/lib/types";
@@ -52,10 +51,8 @@ function ResultCard({ stats, onOpen }: { stats: UserStats; onOpen: () => void })
       <button type="button" aria-haspopup="dialog" onClick={onOpen}
         className="flex w-full items-center gap-3 rounded-2xl bg-(--ante-accent) py-3 pr-3 pl-4 text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <span>{totalPL > 0 ? "You’re up" : totalPL < 0 ? "You’re down" : "You’re even"}</span>
-            <strong className="text-[min(2.125rem,11vw)] whitespace-nowrap leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(Math.abs(totalPL))}</strong>
-          </span>
+          <span className="block text-sm text-white/85">Your total</span>
+          <strong className="block text-[min(2.125rem,11vw)] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums">{formatSignedMoney(totalPL)}</strong>
           <span className="block text-sm text-white/85">
             {games(gamesPlayed)}{percent === null || moneyIn === null ? null : `, ${percent < 0 ? "−" : ""}${Math.abs(percent)}% return on ${formatMoney(moneyIn)} in`}
           </span>
@@ -77,7 +74,7 @@ function StatsSheet({ stats, onClose }: { stats: UserStats; onClose: () => void 
     ] : []),
   ];
   return (
-    <Sheet title="Your stats" onClose={onClose}>
+    <Sheet title="Your stats" full onClose={onClose}>
       {stats.running.length > 1 ? <ProfitLine points={stats.running} /> : null}
       <dl className="mt-3">
         {rows.map(([label, value]) => (
@@ -120,7 +117,8 @@ function PastGame({ game }: { game: GameHistory }) {
     <li>
       <Link href={`/game/${game.gameCode}`} className={`${row} min-h-[62px]!`}>
         <span className="min-w-0">
-          <strong className="block text-lg font-semibold">{game.gameName}</strong>
+          {/* One line in the box, so every row is as tall and the last shows by half. */}
+          <strong className="block text-lg font-semibold [@media(min-height:30em)]:truncate">{game.gameName}</strong>
           <span className="block text-sm text-gray-600">
             {game.date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(game.date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}, {game.playerCount} {game.playerCount === 1 ? "player" : "players"}
           </span>
@@ -131,25 +129,26 @@ function PastGame({ game }: { game: GameHistory }) {
   );
 }
 
-/** `boxed`: the list scrolls by itself and the page stays put. */
-function PastGames({ history, boxed }: { history: GameHistory[]; boxed: boolean }) {
+/** About five games tall, the rest behind a scroll. A short screen, or large text, shows them all. */
+function PastGames({ history }: { history: GameHistory[] }) {
   const [shown, setShown] = useState(GAMES_STEP);
   const list = useRef<HTMLUListElement>(null);
   const end = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (!end.current) return;
+    const boxed = getComputedStyle(list.current!).overflowY === "auto";
     // Watching again after each step loads on while the end is still in sight.
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) setShown((count) => count + GAMES_STEP);
     }, { root: boxed ? list.current : null, rootMargin: "0px 0px 200px" });
     observer.observe(end.current);
     return () => observer.disconnect();
-  }, [boxed, shown, history.length]);
+  }, [shown, history.length]);
   return (
-    <section aria-labelledby="history-title" className={`mt-3 ${boxed ? "flex min-h-0 flex-1 flex-col" : ""}`}>
-      <h2 id="history-title" className="mb-1 font-semibold">Past games</h2>
+    <section aria-labelledby="history-title" className="mt-4">
+      <h2 id="history-title" className="border-b border-(--ante-border) pb-1 font-semibold">Past games</h2>
       {/* Tabbing onto the last row drawn draws the next ones before the key is pressed again. */}
-      <ul ref={list} className={boxed ? "min-h-0 flex-1 overflow-y-auto overscroll-contain" : ""}
+      <ul ref={list} className="border-b border-(--ante-border) [&>li:first-child>a]:border-t-0 [@media(min-height:30em)]:max-h-[22.25rem] [@media(min-height:30em)]:overflow-y-auto"
         onFocus={(event) => { if (event.target.parentElement?.nextElementSibling === end.current) setShown((count) => count + GAMES_STEP); }}>
         {history.slice(0, shown).map((game) => <PastGame key={game.gameId} game={game} />)}
         {shown < history.length ? <li ref={end} aria-hidden className="h-px" /> : null}
@@ -158,14 +157,32 @@ function PastGames({ history, boxed }: { history: GameHistory[]; boxed: boolean 
   );
 }
 
-function AccountSheet({ userId, profile, unknown, signingOut, onSaved, onOpen, onSignOut, onClose }: {
+/** Your place among friends, or one line and one button before there are any. */
+function Friends({ you, friends }: { you: { name: string; totalPL: number; gamesPlayed: number } | null; friends: FriendStats[] }) {
+  if (!friends.length) {
+    return (
+      <section aria-label="Friends" className="mt-8">
+        <p className="text-gray-600">See how you compare with friends.</p>
+        <Link href="/friends" className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-(--ante-soft) px-4 font-semibold hover:bg-gray-200">Add friends</Link>
+      </section>
+    );
+  }
+  return (
+    <section aria-labelledby="friends-title" className="mt-6">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="friends-title" className="font-semibold">Friends</h2>
+        <Link href="/friends" aria-label="Add friends" className={`${quiet} -mr-2 inline-flex items-center`}>Add</Link>
+      </div>
+      {you ? <Leaderboard you={you} friends={friends} /> : null}
+    </section>
+  );
+}
+
+function AccountSheet({ userId, profile, unknown, onSaved, onClose }: {
   userId: string;
   profile: Profile | null;
   unknown: boolean;
-  signingOut: boolean;
   onSaved: (profile: Profile | null) => void;
-  onOpen: (sheet: "export" | "delete") => void;
-  onSignOut: () => void;
   onClose: () => void;
 }) {
   const [form, setForm] = useState({
@@ -203,21 +220,14 @@ function AccountSheet({ userId, profile, unknown, signingOut, onSaved, onOpen, o
 
   return (
     <Sheet title="Account" busy={saving} onClose={onClose}>
-      {unknown ? <p className="mt-1 text-gray-600">Your profile could not load. Close this and retry.</p> : (
-      <form onSubmit={save} noValidate className="mt-2 space-y-4">
-        <Input id="profile-display-name" data-autofocus label="Name" autoComplete="name" value={form.display_name} error={errors.displayName} maxLength={PLAYER_NAME_MAX_LENGTH} onChange={(event) => setForm({ ...form, display_name: event.target.value })} />
-        <Input id="profile-username" label="Username" prefix="@" value={form.username} error={errors.username} hint="So friends can find you" maxLength={USERNAME_MAX_LENGTH} autoCapitalize="none" spellCheck={false} onChange={(event) => setForm({ ...form, username: event.target.value.replace(/^@/, "") })} />
+      {unknown ? <p className="mt-3 text-gray-600">Your profile could not load. Close this and retry.</p> : (
+      <form onSubmit={save} noValidate className="mt-3 space-y-4">
+        <Input id="profile-display-name" data-autofocus label="Name" hint="What people see at the table." autoComplete="name" value={form.display_name} error={errors.displayName} maxLength={PLAYER_NAME_MAX_LENGTH} onChange={(event) => setForm({ ...form, display_name: event.target.value })} />
+        <Input id="profile-username" label="Username" prefix="@" value={form.username} error={errors.username} hint="Friends use this to add you." maxLength={USERNAME_MAX_LENGTH} autoCapitalize="none" spellCheck={false} onChange={(event) => setForm({ ...form, username: event.target.value.replace(/^@/, "") })} />
         {errors.save ? <p role="alert" className="text-sm text-red-700">{errors.save}</p> : null}
-        <Button type="submit" fullWidth loading={saving} className="h-auto! min-h-[54px] py-2">Save</Button>
+        <Button type="submit" fullWidth loading={saving} className="mt-1! h-auto! min-h-[54px] py-2">Save</Button>
       </form>
       )}
-      <ul className="mt-6 font-semibold">
-        <li><button type="button" className={row} onClick={() => onOpen("export")}>Export my data</button></li>
-        <li><button type="button" className={row} onClick={() => onOpen("delete")}>Delete account</button></li>
-        {/* The app stores require a way to the privacy policy from inside the app. */}
-        <li><Link href="/privacy" className={row}>Privacy</Link></li>
-        <li><button type="button" className={row} disabled={signingOut} onClick={onSignOut}>{signingOut ? "Signing out…" : "Sign out"}</button></li>
-      </ul>
     </Sheet>
   );
 }
@@ -247,9 +257,9 @@ function ExportSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet title="Export my data" busy={exporting} onClose={onClose}>
-      <p className="mt-1 text-gray-600">A file with your profile, hosted games, results, friends, invitations and feedback.</p>
-      <p className="mt-2 text-gray-600">Buy-in, cash-out and payment records are not in it. It holds personal details, so keep it private.</p>
-      <Button fullWidth loading={exporting} onClick={() => void download()} className="mt-4 h-auto! min-h-[54px] py-2">Download</Button>
+      <p className="mt-3 text-gray-600">A file with your profile, hosted games, results, friends, invitations and feedback.</p>
+      <p className="mt-3 text-gray-600">Buy-in, cash-out and payment records are not in it. It holds personal details, so keep it private.</p>
+      <Button fullWidth loading={exporting} onClick={() => void download()} className="mt-5 h-auto! min-h-[54px] py-2">Download</Button>
     </Sheet>
   );
 }
@@ -278,20 +288,20 @@ function DeleteSheet({ request, unknown, onChange, onClose }: {
 
   return (
     <Sheet title="Delete account" busy={busy} onClose={onClose}>
-      {unknown ? <p className="mt-1 text-gray-600">Your deletion request could not load. Close this and retry.</p> : (
+      {unknown ? <p className="mt-3 text-gray-600">Your deletion request could not load. Close this and retry.</p> : (
         <>
-          <p className="mt-1 text-gray-600">A person deletes your account within 30 days and emails you. Until then you can cancel here.</p>
+          <p className="mt-3 text-gray-600">A person deletes your account within 30 days and emails you. Until then you can cancel here.</p>
           {request ? (
             <p role="status" className="mt-3">
               Your deletion request is <strong>{request.status}</strong>, made on {new Date(request.requested_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.
             </p>
           ) : null}
           {request?.status === "pending" ? (
-            <Button variant="secondary" fullWidth loading={busy} className="mt-4 h-auto! min-h-[54px] py-2"
+            <Button variant="secondary" fullWidth loading={busy} className="mt-5 h-auto! min-h-[54px] py-2"
               onClick={() => void run(cancelAccountDeletion, "Could not cancel deletion.")}>Cancel deletion request</Button>
           ) : null}
           {!open && request?.status !== "completed" ? (
-            <Button variant="danger" fullWidth loading={busy} className="mt-4 h-auto! min-h-[54px] py-2"
+            <Button variant="danger" fullWidth loading={busy} className="mt-5 h-auto! min-h-[54px] py-2"
               onClick={() => void run(requestAccountDeletion, "Couldn't request deletion.")}>Request deletion</Button>
           ) : null}
         </>
@@ -322,7 +332,6 @@ export default function DashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [sheet, setSheet] = useState<"account" | "stats" | "export" | "delete" | null>(null);
-  const [above, roomForList] = useScreenRoom(7);
   const [inviteBusyId, setInviteBusyId] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const loadGeneration = useRef(0);
@@ -413,7 +422,7 @@ export default function DashboardPage() {
     }
   }
 
-  const shell = "mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 wrap-anywhere focus:outline-none";
+  const shell = "mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] wrap-anywhere focus:outline-none";
 
   if (!data) {
     return (
@@ -434,11 +443,8 @@ export default function DashboardPage() {
   const name = profile?.display_name || user.email?.split("@")[0] || "Player";
   const noGames = stats?.gamesPlayed === 0 && !history.length;
 
-  const boxed = roomForList && history.length > 0;
-
   return (
-    <main id="main-content" tabIndex={-1} className={`${shell} ${boxed ? "h-[calc(100dvh-var(--safe-area-top))]" : ""}`}>
-      <div ref={above} className="shrink-0">
+    <main id="main-content" tabIndex={-1} className={shell}>
       <PageHeader title={name} back="/" backLabel="Home" action={(
         <button type="button" className={quiet} onClick={() => setSheet("account")}>Edit</button>
       )} />
@@ -475,29 +481,27 @@ export default function DashboardPage() {
         </div>
       ) : stats && stats.gamesPlayed ? <ResultCard stats={stats} onOpen={() => setSheet("stats")} /> : null}
 
+      {history.length ? <PastGames history={history} /> : null}
+
       {failed.includes("Friends") ? null : (
-        <section aria-labelledby="friends-title" className="mt-3">
-          <h2 id="friends-title" className="mb-1 font-semibold">Friends</h2>
-          {friends.length && stats ? <Leaderboard you={{ name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed }} friends={friends} /> : null}
-          <Link href="/friends" className={`${row} font-semibold`}>
-            {friends.length ? "All friends" : "Add friends"}
-            <ChevronRight aria-hidden className="size-5 text-gray-600" />
-          </Link>
-        </section>
+        <Friends you={stats ? { name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed } : null} friends={friends} />
       )}
 
-      </div>
+      <ul aria-label="Account" className="mt-10 text-gray-600">
+        {/* The app stores require a way to the privacy policy from inside the app. */}
+        <li><Link href="/privacy" className={row}>Privacy</Link></li>
+        <li><button type="button" className={row} onClick={() => setSheet("export")}>Export my data</button></li>
+        <li><button type="button" className={row} onClick={() => setSheet("delete")}>Delete account</button></li>
+        <li><button type="button" className={row} disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out…" : "Sign out"}</button></li>
+      </ul>
 
-      {history.length ? <PastGames history={history} boxed={boxed} /> : null}
-      <div className="shrink-0 pb-[env(safe-area-inset-bottom)]" />
-
-      {sheet === "account" ? (        <AccountSheet userId={user.id} profile={profile} unknown={failed.includes("Profile")} signingOut={signingOut} onClose={() => setSheet(null)}
-          onOpen={setSheet} onSignOut={() => void signOut()}
+      {sheet === "account" ? (
+        <AccountSheet userId={user.id} profile={profile} unknown={failed.includes("Profile")} onClose={() => setSheet(null)}
           onSaved={(next) => { setData((before) => before && { ...before, profile: next }); setSheet(null); toast("Profile saved", "success"); }} />
       ) : null}
       {sheet === "stats" && stats ? <StatsSheet stats={stats} onClose={() => setSheet(null)} /> : null}
-      {sheet === "export" ? <ExportSheet onClose={() => setSheet("account")} /> : null}
-      {sheet === "delete" ? <DeleteSheet request={deletion} unknown={failed.includes("Deletion request")} onChange={(next) => setData((before) => before && { ...before, deletion: next })} onClose={() => setSheet("account")} /> : null}
+      {sheet === "export" ? <ExportSheet onClose={() => setSheet(null)} /> : null}
+      {sheet === "delete" ? <DeleteSheet request={deletion} unknown={failed.includes("Deletion request")} onChange={(next) => setData((before) => before && { ...before, deletion: next })} onClose={() => setSheet(null)} /> : null}
     </main>
   );
 }

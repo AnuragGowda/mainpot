@@ -59,8 +59,16 @@ function fakeSupabase(answer: (url: URL) => Response) {
 describe("getPlayedGames", () => {
   const row = { game_id: "g1", net_result: "-10.00", games: { created_at: "2026-03-06T19:00:00Z", ended_at: null } };
   const older = { ...row, game_id: "g2" };
-  const answer = (rows: unknown[], money: Response, range = `0-0/${rows.length}`) => fakeSupabase((url) =>
-    url.pathname.endsWith("/get_my_money_in") ? money.clone() : Response.json(rows, { headers: { "content-range": range } }));
+  /** Two players in each game, but one in `solo`. */
+  const answer = (rows: unknown[], money: Response, range = `0-0/${rows.length}`, solo = "") => fakeSupabase((url) => {
+    if (url.pathname.endsWith("/players")) return Response.json(["g1", "g2", "g1", "g2"].filter((id, i) => id !== solo || i < 2).map((game_id) => ({ game_id })));
+    return url.pathname.endsWith("/get_my_money_in") ? money.clone() : Response.json(rows, { headers: { "content-range": range } });
+  });
+
+  it("leaves out a game nobody else was in", async () => {
+    answer([row, older], Response.json([{ game_id: "g2", money_in: 40 }]), undefined, "g1");
+    expect(computeUserStats(await getPlayedGames("user"))).toMatchObject({ gamesPlayed: 1, moneyIn: 40, totalPL: -10 });
+  });
 
   it("takes money in from the account's own totals, whatever rooms it can open", async () => {
     answer([row, older], Response.json([{ game_id: "g1", money_in: "32.50" }, { game_id: "g2", money_in: "40.00" }]));
@@ -96,11 +104,12 @@ describe("getUserGames", () => {
       }
       const ids = url.searchParams.get("game_id")!.slice(4, -1).split(",");
       asked.push(ids.length);
-      return Response.json(ids.map((game_id) => ({ game_id })));
+      return Response.json(ids.flatMap((game_id) => (game_id === "g0" ? [{ game_id }] : [{ game_id }, { game_id }])));
     });
     const games = await getUserGames("user", 1000);
-    expect(games).toHaveLength(120);
-    expect(games.every((item) => item.playerCount === 1)).toBe(true);
+    // g0 had one player.
+    expect(games).toHaveLength(119);
+    expect(games.every((item) => item.playerCount === 2)).toBe(true);
     expect(asked).toEqual([50, 50, 20]);
   });
 });

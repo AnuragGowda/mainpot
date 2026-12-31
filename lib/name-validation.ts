@@ -17,7 +17,7 @@ export function lobbyNameKey(value: string): string {
 export const DUPLICATE_LOBBY_NAME_MESSAGE = "That name is already used at this table. Choose a different name. If the host already added you, ask them before creating another seat.";
 
 interface HumanNameOptions {
-  label: "Game name" | "Player name" | "Display name" | "Template name" | "Saved game name";
+  label: "Game name" | "Player name" | "Name" | "Template name" | "Saved game name";
   maxLength: number;
   requiredMessage?: string;
   optional?: boolean;
@@ -66,7 +66,7 @@ export function validatePlayerName(
 
 export function validateDisplayName(value: string): string | null {
   return validateHumanName(value, {
-    label: "Display name",
+    label: "Name",
     maxLength: PLAYER_NAME_MAX_LENGTH,
     optional: true,
   });
