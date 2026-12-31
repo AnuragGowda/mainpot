@@ -21,7 +21,7 @@ async function answer(host: Page, verb: "Approve" | "No to", name: string, kind 
 
 async function endGame(host: Page) {
   await host.getByRole("button", { name: "End game", exact: true }).click();
-  await host.getByRole("button", { name: "Start cash-outs" }).click();
+  await host.getByRole("button", { name: "Count chips" }).click();
   await expect(host.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible(slow);
 }
 
@@ -160,8 +160,8 @@ export async function runWholeNightFlow(host: Page, jordan: Page, taylor: Page, 
     await expect(allPayments(phone).getByRole("listitem")).toHaveCount(2);
   }
   for (const guest of guests) {
-    await expect(allPayments(guest)).toContainText("Sam pays Jordan $20");
-    await expect(allPayments(guest)).toContainText("Taylor pays Casey $5");
+    await expect(allPayments(guest)).toContainText(/Sam pays Jordan\s*\$20/);
+    await expect(allPayments(guest)).toContainText(/Taylor pays Casey\s*\$5/);
   }
   await expect(title(jordan)).toHaveText("You’re getting $20");
   await expect(title(sam)).toHaveText("You owe $20");

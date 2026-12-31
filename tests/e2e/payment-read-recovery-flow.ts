@@ -59,7 +59,7 @@ export async function runPaymentReadRecoveryFlow(browser: Browser, baseURL: stri
 
     setPhase("finalize");
     await host.getByRole("button", { name: "End game", exact: true }).click();
-    await host.getByRole("button", { name: "Start cash-outs" }).click();
+    await host.getByRole("button", { name: "Count chips" }).click();
     for (const [name, amount] of [["Casey", "30"], ["Jordan", "0"], ["Taylor", "30"]] as const) {
       const input = host.getByRole("spinbutton", { name: `Cash-out amount for ${name}` });
       await input.fill(amount);

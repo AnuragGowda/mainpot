@@ -328,7 +328,7 @@ test("entering settlement clears the previous phase's success toast", async ({ p
   const toast = page.locator(".app-toast").getByText("Early cash-out locked — payment is ready");
   await expect(toast).toBeVisible();
   await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await page.getByRole("button", { name: "Count chips" }).click();
   await expect(page.getByRole("list", { name: "Cash-outs", exact: true })).toBeVisible();
   await expect(toast).toHaveCount(0, { timeout: 500 });
 });
@@ -468,7 +468,7 @@ test("on a wide window gives the count one column with the button after it", asy
   await page.setViewportSize({ width: 1280, height: 800 });
   await openRoom(page, { early: false, guestOpening: false });
   await page.getByRole("button", { name: "End game" }).click();
-  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await page.getByRole("button", { name: "Count chips" }).click();
   await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible();
   const column = (await page.getByRole("main").boundingBox())!;
   expect(column.width).toBeCloseTo(512, 0);

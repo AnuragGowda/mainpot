@@ -371,11 +371,11 @@ test("shows on home a game the account hosts that this browser never saved", asy
 test("marks a payment paid and takes it back", async ({ page, context, baseURL }) => {
   await signInWithFixture(context, baseURL!, { owes: true });
   await page.goto("/game/OWE234");
-  const row = page.getByRole("list", { name: "Your payments" }).getByRole("checkbox", { name: /^Pay Riley/ });
-  await row.click();
-  await expect(page.getByText("Paid Riley $20")).toBeVisible();
+  const paid = page.getByRole("button", { name: "I paid Riley $20" });
+  await paid.click();
+  await expect(page.getByText("Paid Riley $20", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(row).not.toBeChecked();
+  await expect(paid).toBeVisible();
 });
 
 test("greets by first name, with the actions and the games on a short phone's first screen", async ({ page, context, baseURL }) => {

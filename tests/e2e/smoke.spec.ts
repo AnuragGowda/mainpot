@@ -267,7 +267,7 @@ test.describe("public local-mode experience", () => {
     await expect(endGameDialog).toHaveCount(0);
     await expect(endGameButton).toBeFocused();
     await endGameButton.click();
-    await page.getByRole("button", { name: "Start cash-outs" }).click();
+    await page.getByRole("button", { name: "Count chips" }).click();
     await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     await expect(page.getByText(roomCode, { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "$0 of $20 counted, Casey is left" })).toBeVisible();
@@ -283,7 +283,8 @@ test.describe("public local-mode experience", () => {
 
     const finalizeButton = page.getByRole("button", { name: "Looks right" });
     const editCashOutsButton = page.getByRole("button", { name: "Fix a count" });
-    await expect(page.getByText("You can still fix a count until a payment is marked.")).toBeVisible();
+    // Nothing to say while the counts stand: the note is for a changed one.
+    await expect(page.getByText(/A count changed|still fix a count/)).toHaveCount(0);
     await expect(page.getByText("Nobody owes anything.")).toBeVisible();
 
     await editCashOutsButton.click();
@@ -338,7 +339,7 @@ test.describe("public local-mode experience", () => {
     await page.getByRole("button", { name: "Start game" }).click();
 
     await page.getByRole("button", { name: "End game" }).click();
-    await page.getByRole("button", { name: "Start cash-outs" }).click();
+    await page.getByRole("button", { name: "Count chips" }).click();
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
     await cashOut.fill("19");
     await cashOut.blur();
@@ -417,14 +418,14 @@ test.describe("public local-mode experience", () => {
     const endGameDialogBox = await endGameDialog.boundingBox();
     expect(endGameDialogBox).not.toBeNull();
     expect(endGameDialogBox!.y + endGameDialogBox!.height).toBeLessThanOrEqual(569);
-    const startCashOutsButton = page.getByRole("button", { name: "Start cash-outs" });
-    await expect(startCashOutsButton).toBeVisible();
-    const startCashOutsBox = await startCashOutsButton.boundingBox();
-    expect(startCashOutsBox).not.toBeNull();
+    const countChipsButton = page.getByRole("button", { name: "Count chips" });
+    await expect(countChipsButton).toBeVisible();
+    const countChipsBox = await countChipsButton.boundingBox();
+    expect(countChipsBox).not.toBeNull();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);
-    await startCashOutsButton.click();
+    await countChipsButton.click();
 
     const cashOut = page.getByRole("spinbutton", {
       name: "Cash-out amount for Casey With A Long Name",

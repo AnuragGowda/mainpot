@@ -67,32 +67,36 @@ const everyone = (page: Page) => page.getByRole("list", { name: "Everyone’s pa
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!));
 
 for (const { as, owes, next, row, result } of [
-  { as: "Jordan", owes: "You owe $20", next: "I paid Maya $20", row: /^Pay Maya/, result: "Down $20" },
-  { as: "Sam", owes: "You’re getting $10", next: "I got $10 from Riley", row: /^From Riley/, result: "Up $10" },
+  { as: "Jordan", owes: "You owe $20", next: "I paid Maya $20", row: /^Jordan pays Maya/, result: "Down $20" },
+  { as: "Sam", owes: "You’re getting $10", next: "I got $10 from Riley", row: /^Riley pays Sam/, result: "Up $10" },
 ]) {
-  test(`${as} marks, undoes and unticks a payment before the result shows`, async ({ page }) => {
+  test(`${as} marks one payment with one button, and can take it back at once or after a reload`, async ({ page }) => {
     await openNight(page, { as });
     await expect(title(page)).toHaveText(owes);
     await expect(page.getByRole("region", { name: "Feedback" })).toHaveCount(0);
-    const box = mine(page).getByRole("checkbox", { name: row });
+    // One payment of your own: the button, with no row or instruction repeating it.
+    await expect(mine(page)).toHaveCount(0);
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await expect(page.getByText(/^Mark it/)).toHaveCount(0);
+    const button = page.getByRole("button", { name: next });
 
-    await page.getByRole("button", { name: next }).click();
-    await expect(box).toBeChecked();
+    await button.click();
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(box).not.toBeChecked();
-
-    await box.click();
-    await expect(box).toBeChecked();
-    // Unticked before the end screen takes over.
-    await box.click();
-    await expect(box).not.toBeChecked();
+    await expect(button).toBeVisible();
     await expect(page.getByText("0 of 2 payments done")).toBeVisible();
 
-    await page.getByRole("button", { name: next }).click();
+    await button.click();
     await expect(title(page)).toHaveText(result);
     await expect(page.getByText("1 of 2 payments done")).toBeVisible();
     await page.reload();
     await expect(title(page)).toHaveText(result);
+
+    await page.getByRole("button", { name: /See all$/ }).click();
+    const own = everyone(page).getByRole("checkbox", { name: row });
+    await expect(everyone(page).getByRole("checkbox")).toHaveCount(1);
+    await own.click();
+    await expect(title(page)).toHaveText(owes);
+    await expect(button).toBeVisible();
   });
 }
 
@@ -478,7 +482,7 @@ test("the host takes a locked result back to fix a count, while nothing is paid"
   await page.getByRole("button", { name: "I got $20 from Jordan" }).click();
   await expect(page.getByText("To fix a count, unmark the paid payments first.")).toBeVisible();
   await expect(fix).toHaveCount(0);
-  await mine(page).getByRole("checkbox", { name: /^From Jordan/ }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
 
   await fix.click();
   await expect(page.getByRole("heading", { name: "Count chips" })).toBeVisible();

@@ -134,7 +134,7 @@ test("keyboard focus clears the room and cash-out docks at 390px", async ({ brow
     }
 
     await page.getByRole("button", { name: "End game", exact: true }).click();
-    await page.getByRole("button", { name: "Start cash-outs", exact: true }).click();
+    await page.getByRole("button", { name: "Count chips", exact: true }).click();
     await expect(page.locator(".app-toast")).not.toContainText(/game ended/i);
     await page.getByRole("spinbutton", { name: "Cash-out amount for Casey" }).focus();
     for (const name of ["Jordan", "Taylor", "Morgan", "Ari", "Riley", "Sasha"]) {

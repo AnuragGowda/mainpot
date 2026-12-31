@@ -1,4 +1,4 @@
-import { formatSignedNet } from "@/lib/format";
+import { formatSignedMoney, formatSignedNet } from "@/lib/format";
 import { getPlayerNetChanges } from "@/lib/settlement";
 import type { PlayerNet } from "@/lib/settlement";
 
@@ -31,12 +31,7 @@ export default function DiscrepancyImpact({
               className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-(--ante-border) py-3"
             >
               <span className="font-medium text-gray-900">{player.name}</span>
-              <span aria-hidden className="flex max-w-full flex-wrap items-baseline gap-x-3 tabular-nums text-gray-600">
-                <span className="whitespace-nowrap">{before}</span>
-                <span className="whitespace-nowrap font-semibold text-gray-950">{adjustment}</span>
-                <span>=</span>
-                <span className="whitespace-nowrap font-semibold text-gray-950">{final}</span>
-              </span>
+              <span aria-hidden className="whitespace-nowrap font-semibold tabular-nums text-gray-950">{formatSignedMoney(player.adjustment)}</span>
             </li>
           );
         })}

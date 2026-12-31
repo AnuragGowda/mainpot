@@ -75,7 +75,7 @@ export async function runHostPlayerFlow(page: Page) {
   await expect(taylor.getByRole("button", { name: /^Add / })).toHaveCount(0);
 
   await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await page.getByRole("button", { name: "Count chips" }).click();
   await page.getByRole("spinbutton", { name: "Cash-out amount for Casey" }).fill("30");
   await page.getByRole("spinbutton", { name: "Cash-out amount for Casey" }).blur();
   await page.getByRole("spinbutton", { name: "Cash-out amount for Jordan" }).fill("20.50");

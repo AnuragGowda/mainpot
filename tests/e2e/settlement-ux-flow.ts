@@ -19,7 +19,7 @@ export async function runSettlementUxFlow(page: Page) {
     await expect(players(page).getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
   }
   await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Start cash-outs" }).click();
+  await page.getByRole("button", { name: "Count chips" }).click();
   for (const [name, amount] of [["Casey", "0"], ["Jordan", "30"], ["Taylor", "30"]]) {
     const input = page.getByRole("spinbutton", { name: `Cash-out amount for ${name}` });
     await input.fill(amount);
