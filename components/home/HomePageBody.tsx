@@ -9,7 +9,7 @@ import { HOME_DESCRIPTION as description, SITE_URL } from "@/lib/site";
 import "@/components/home/home.css";
 
 const facts = [
-  { title: "No app needed", text: "Friends scan a code and they’re in." },
+  { title: "Scan to join", text: "Friends scan a code and they’re in." },
   { title: "Pay at the end", text: "Each other, or all through the host." },
   { title: "Pay how you like", text: "Venmo, Zelle or cash." },
 ];

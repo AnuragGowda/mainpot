@@ -121,13 +121,52 @@ test("the host ticks and unticks anyone’s payment, then ticks all", async ({ p
   await expect(page.getByText("Paid up", { exact: true })).toBeVisible();
 });
 
+test("payments already shown at the top are not listed again, and Mark all still ticks them", async ({ page }) => {
+  await openNight(page, { chips: { Maya: 45, Sam: 30, Jordan: 0, Riley: 5 } });
+  await expect(mine(page).getByRole("checkbox")).toHaveCount(2);
+  await expect(page.getByText("0 of 3 payments done")).toBeVisible();
+  await page.getByRole("button", { name: /See all$/ }).click();
+  await expect(everyone(page).getByRole("checkbox")).toHaveText([/^Riley to Sam/]);
+  await page.getByRole("button", { name: "Mark all" }).click();
+  await expect(page.getByText("Paid up", { exact: true })).toBeVisible();
+});
+
+test("with only your own payments there is no second list to open", async ({ page }) => {
+  await openNight(page, { chips: { Maya: 60, Sam: 20, Jordan: 0, Riley: 0 } });
+  await expect(page.getByText("0 of 2 payments done")).toBeVisible();
+  await expect(page.getByRole("button", { name: /(See all|Hide)$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Mark all" }).click();
+  await expect(title(page)).toHaveText("Up $40");
+});
+
+test("a wide window keeps the logo and You over a finished game", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openNight(page);
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
+});
+
+test("a player is asked about their own chips", async ({ page }) => {
+  await openNight(page, { status: "settling", as: "Sam" });
+  await expect(page.getByText("How much do you have left?")).toBeVisible();
+});
+
+test("who covers keeps its button at the bottom of a phone", async ({ page }) => {
+  await openNight(page, { status: "settling", chips: { Maya: 40, Sam: 20, Jordan: 0, Riley: 0 } });
+  await page.getByRole("button", { name: /^Split the \$/ }).click();
+  await page.getByRole("button", { name: "Choose who instead" }).click();
+  const button = await page.getByRole("button", { name: "Check who pays" }).boundingBox();
+  expect(844 - (button!.y + button!.height)).toBeLessThan(30);
+});
+
 test("each name in the host’s payment list keeps its own direction", async ({ page }) => {
   const arabic = "عبد الرحمن";
-  await openNight(page, { chips: { Maya: 40, Sam: 30, [arabic]: 0, Riley: 10 } });
+  await openNight(page, { chips: { Maya: 20, Sam: 40, [arabic]: 0, Riley: 20 } });
   await page.getByRole("button", { name: /(See all|Hide)$/ }).click();
   // Left to one run of text, a right-to-left first name pulls "to" beside the wrong player.
   await expect(everyone(page).getByRole("checkbox", { name: new RegExp(`^${arabic} to `) }).locator("bdi bdi"))
-    .toHaveText([arabic, "Maya"]);
+    .toHaveText([arabic, "Sam"]);
 });
 
 test("a payment that could not be saved is not announced as paid", async ({ page }) => {

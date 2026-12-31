@@ -259,38 +259,39 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
 
   // Straight under the line Ace stands on, which is then its top line too.
   const underAce = !result && mine.length <= 1;
+  // Nothing is listed twice: your own stay out while the top list or the button has them.
+  const listed = !result && (mine.length > 1 || next) ? plan.payments.filter((payment) => !mine.includes(payment)) : plan.payments;
+  const count = !known ? "Payments" : marked === plan.payments.length ? "Paid up"
+    : `${marked} of ${plan.payments.length} ${plan.payments.length === 1 ? "payment" : "payments"} done`;
+  const countRow = `flex min-h-12 w-full items-center justify-between gap-3 text-left text-gray-600 ${underAce ? "" : "border-t border-(--ante-border)"}`;
+  // It marks every payment, your own too, so with nothing to open it needs no See all.
+  const markAll = isHost && known && left > 0 && (listed.length ? expanded : unmarkedMine.length > 1);
   const paymentsSection = (
     <section id="payment-ledger" aria-label="All payments" className={underAce ? "" : "mt-4"}>
-      {plan.payments.length ? (
+      {!plan.payments.length ? null : listed.length ? (
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
-          className={`flex min-h-12 w-full items-center justify-between gap-3 text-left text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent) ${underAce ? "" : "border-t border-(--ante-border)"}`}>
-          <span>
-            {!known ? "Payments" : marked === plan.payments.length ? "Paid up"
-              : `${marked} of ${plan.payments.length} ${plan.payments.length === 1 ? "payment" : "payments"} done`}
-          </span>
+          className={`${countRow} focus-visible:outline-2 focus-visible:outline-(--ante-accent)`}>
+          <span>{count}</span>
           <span className="app-link shrink-0">{expanded ? "Hide" : "See all"}</span>
         </button>
-      ) : null}
+      ) : <p className={countRow}>{count}</p>}
       {known && open && left > 0 && closing ? (
         <p className="text-sm text-gray-600">The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
       ) : null}
       {canFix && fixBlocked ? <p className="mt-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p> : null}
-      {expanded ? isHost ? (
+      {expanded && listed.length ? isHost ? (
         <>
           <p className="mt-3 mb-1 text-sm text-gray-600">You’re the host, so you can mark anyone’s.</p>
           <ul aria-label="Everyone’s payments">
-            {plan.payments.map((payment) => (
+            {listed.map((payment) => (
               <CheckRow key={keyOf(payment)} payment={payment} label={<><bdi>{payment.transfer.from}</bdi> to <bdi>{payment.transfer.to}</bdi></>}
                 checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
             ))}
           </ul>
-          {known && left > 0 ? (
-            <Button variant="secondary" fullWidth className="mt-2" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Mark all</Button>
-          ) : null}
         </>
       ) : (
         <ul aria-label="Everyone’s payments">
-          {plan.payments.map((payment) => mine.includes(payment) ? (
+          {listed.map((payment) => mine.includes(payment) ? (
             // Your own stays yours to take back, also after a reload.
             <CheckRow key={keyOf(payment)} payment={payment} label={<><bdi>{payment.transfer.from}</bdi> pays <bdi>{payment.transfer.to}</bdi></>}
               checked={isMarked(payment)} disabled={!known} saving={saving} onToggle={() => toggle(payment)} />
@@ -303,6 +304,9 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             </li>
           ))}
         </ul>
+      ) : null}
+      {markAll ? (
+        <Button variant="secondary" fullWidth className="mt-2" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Mark all</Button>
       ) : null}
       {missingDetails ? <p className="mt-2 text-sm text-amber-900">{missingEarlyPaymentDetails}</p> : null}
     </section>

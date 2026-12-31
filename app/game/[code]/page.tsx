@@ -13,7 +13,7 @@ import PlainScreen from "@/components/PlainScreen";
 import { backToOrigin } from "@/lib/came-from";
 import publicStyles from "@/components/public-paper.module.css";
 import AceWait from "@/components/AceWait";
-import BrandHomeLink from "@/components/BrandHomeLink";
+import DesktopTop from "@/components/GameRoom/DesktopTop";
 import { useToast } from "@/components/ui/Toast";
 import PlayerList from "@/components/GameRoom/PlayerList";
 import RequestDeck from "@/components/GameRoom/RequestDeck";
@@ -82,7 +82,7 @@ function LoadingScreen() {
 function NotFoundScreen() {
   return (
     <PlainScreen title="Game not found" actions={<Link href="/join" className={publicStyles.primary}>Find a game</Link>}>
-      <p>Check the code or ask the host for the current link. This room may have expired.</p>
+      <p>Check the code, or ask the host for a new link.</p>
     </PlainScreen>
   );
 }
@@ -92,12 +92,12 @@ function ClosedRoomScreen({ game, onRetry }: { game: Game; onRetry: () => void }
   return (
     <PlainScreen title="This table is closed" actions={<>
       {!localMode ? (
-        <Link href={`/signin?next=${encodeURIComponent(`/game/${game.code}`)}`} className={publicStyles.primary}>Sign in to your seat</Link>
+        <Link href={`/signin?next=${encodeURIComponent(`/game/${game.code}`)}`} className={publicStyles.primary}>Sign in</Link>
       ) : null}
-      <button type="button" className={localMode ? publicStyles.primary : publicStyles.secondary} onClick={onRetry}>Retry this room</button>
+      {/* The way back for a seated guest whose sign-in check failed on poor signal. */}
+      <button type="button" className={localMode ? publicStyles.primary : publicStyles.secondary} onClick={onRetry}>Try again</button>
     </>}>
-      <p>{game.name} is {game.status === "ended" ? "finished" : "settling"}. Return in the browser you played in{localMode ? "." : " or sign in with the account you used at this table."}</p>
-      <p className="mt-2">Ask {game.host_name} for the payment record if you still need the results.</p>
+      <p>{game.name} has ended.{localMode ? null : " Sign in if you played with an account."}</p>
     </PlainScreen>
   );
 }
@@ -105,11 +105,11 @@ function ClosedRoomScreen({ game, onRetry }: { game: Game; onRetry: () => void }
 function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <PlainScreen title="Couldn’t load this game" actions={<>
-      <button type="button" className={publicStyles.primary} onClick={onRetry}>Retry this room</button>
+      <button type="button" className={publicStyles.primary} onClick={onRetry}>Try again</button>
       <button type="button" className={publicStyles.secondary} onClick={() => navigateToFreshAppPage("/create")}>Back to game setup</button>
     </>}>
       {message ? <p>{message}</p> : null}
-      <p className="mt-2">Check your connection, then retry in this browser to keep your seat.</p>
+      <p className="mt-2">Check your connection, then try again.</p>
     </PlainScreen>
   );
 }
@@ -226,7 +226,7 @@ function GameRoom({ code }: { code: string }) {
     async function load() {
       let journeyId: string | undefined;
       try {
-        const game = await withTimeout(openGame(code), "The room lookup took too long.");
+        const game = await withTimeout(openGame(code), "The game took too long to load.");
         if (cancelled) {
           return;
         }
@@ -246,7 +246,7 @@ function GameRoom({ code }: { code: string }) {
           await claimHostManagedSeat(game.id, seatToken);
           if (cancelled) return;
         }
-        const gameSnapshot = await withTimeout(getGameSnapshot(game.id), "The table took too long to load.");
+        const gameSnapshot = await withTimeout(getGameSnapshot(game.id), "The game took too long to load.");
         if (seatToken && !cancelled) {
           clearSeatClaimFragment();
           toast("Your recorded seat is ready.", "success");
@@ -823,7 +823,7 @@ function GameRoom({ code }: { code: string }) {
 
   // `guest` is known only once a session was seen, so a failed check on poor signal is not an ended one.
   if (!usingLocalStorage() && (syncStatus === "signed-out" || (resolved && !userId && guest !== undefined))) {
-    return <SessionEnded code={snapshot.game.code} guest={guest === true} onRejoin={retryRoom} />;
+    return <SessionEnded code={snapshot.game.code} guest={guest === true} over={snapshot.game.status !== "active"} onRejoin={retryRoom} />;
   }
 
   if (!currentPlayer) {
@@ -844,9 +844,13 @@ function GameRoom({ code }: { code: string }) {
   if (snapshot.game.status !== "active") {
     return (
       <SyncNotice value={notice}>
-        {snapshot.game.status === "ended"
-          ? <FinishedScreen key={snapshot.game.id} snapshot={snapshot} />
-          : <SettlementScreen snapshot={snapshot} onRefresh={refreshGameSnapshot} />}
+        {/* Phones see the screen alone; a wide window puts the logo and You over it. */}
+        <div className="contents lg:flex lg:h-[calc(100dvh-var(--safe-area-top))] lg:flex-col lg:[&>main]:min-h-0 lg:[&>main]:flex-1 lg:[&>main]:pt-4">
+          {wide ? <DesktopTop userId={userId} /> : null}
+          {snapshot.game.status === "ended"
+            ? <FinishedScreen key={snapshot.game.id} snapshot={snapshot} />
+            : <SettlementScreen snapshot={snapshot} onRefresh={refreshGameSnapshot} />}
+        </div>
       </SyncNotice>
     );
   }
@@ -903,14 +907,7 @@ function GameRoom({ code }: { code: string }) {
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col focus:outline-none lg:max-w-[1120px]">
-      {wide ? (
-        <div className="flex shrink-0 items-center justify-between px-5 py-2">
-          <BrandHomeLink />
-          <Link href={userId ? "/dashboard" : "/signin"} className="inline-flex min-h-11 items-center rounded-lg px-3 -mr-3 font-semibold text-gray-600">
-            {userId ? "You" : "Sign in"}
-          </Link>
-        </div>
-      ) : null}
+      {wide ? <DesktopTop userId={userId} /> : null}
       <div className="flex min-h-0 flex-1 gap-10 lg:gap-16 lg:pt-4">
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}

@@ -305,13 +305,14 @@ test.describe("early payment review", () => {
     await expect(finals(page)).toHaveText([/Player 5 .*pays Aleksandra .*\$7\.13/, /Aleksandra .*pays Player 6 .*\$7\.13/]);
     await lockSettlement(page);
     await expect(page.getByText("1 of 4 payments done")).toBeVisible();
-    await page.getByRole("button", { name: /(See all|Hide)$/ }).click();
-    const rows = page.getByRole("list", { name: "Everyone’s payments" }).getByRole("checkbox");
+    // All four involve the host, so they are the list at the top and there is nothing else to open.
+    await expect(page.getByRole("button", { name: /(See all|Hide)$/ })).toHaveCount(0);
+    const rows = page.getByRole("list", { name: "Your payments" }).getByRole("checkbox");
     await expect(rows).toHaveText([
-      /Player 2 OberhauserWettsten to .*\$15\.25/,
-      new RegExp(`${hostName} to Player 3 OberhauserWettsten.*\\$5\\.50`),
-      /Player 5 OberhauserWettsten to .*\$7\.13/,
-      new RegExp(`${hostName} to Player 6 OberhauserWettsten.*\\$7\\.13`),
+      /From Player 2 OberhauserWettsten.*\$15\.25/,
+      /Pay Player 3 OberhauserWettsten.*\$5\.50/,
+      /From Player 5 OberhauserWettsten.*\$7\.13/,
+      /Pay Player 6 OberhauserWettsten.*\$7\.13/,
     ]);
     await expect(rows.nth(1)).toBeChecked();
     await expect(rows.nth(0)).not.toBeChecked();

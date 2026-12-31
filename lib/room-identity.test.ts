@@ -90,9 +90,11 @@ it("does not ask the auth server who the player is on every read", async () => {
 });
 
 it("tells a guest something true and an account holder to sign in", () => {
-  const screen = (guest: boolean) => renderToStaticMarkup(createElement(SessionEnded, { code: "ABC234", guest, onRejoin: vi.fn() }));
+  const screen = (guest: boolean, over = false) => renderToStaticMarkup(createElement(SessionEnded, { code: "ABC234", guest, over, onRejoin: vi.fn() }));
   expect(screen(false)).toContain("Sign in again to get your seat back");
   expect(screen(false)).toContain("/signin?next=%2Fgame%2FABC234");
   expect(screen(true)).toContain("Join again");
   expect(screen(true)).not.toContain("Sign in");
+  // A game that is over takes no new seat.
+  expect(screen(true, true)).not.toContain("Join again");
 });
