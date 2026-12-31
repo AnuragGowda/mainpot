@@ -335,8 +335,9 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : showEnd ? (
           <>
             {fixCount}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-min flex-1">
+            {/* He stands on the line under the result. */}
+            <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-(--ante-border)">
+              <div className="min-w-min flex-1 pb-3">
                 <p className="text-gray-600">{game.name}</p>
                 <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.75rem] leading-tight whitespace-nowrap tabular-nums max-[359px]:text-[2.25rem]">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
@@ -366,7 +367,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
                 {next ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
               </div>
-              <AcePeek spot="right" pose={mineDone ? "glad" : "neutral"} className="-mr-5 max-[359px]:hidden" />
+              <AcePeek spot="right" pose={mineDone ? "glad" : "neutral"} className="-mr-5" />
             </div>
             <ul aria-label="Your payments" className="mt-3">
               {mine.map((payment) => {
