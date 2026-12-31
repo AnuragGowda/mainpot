@@ -4,7 +4,7 @@ import Ace from "@/components/Ace";
 export default function AceWait({ label, className = "" }: { label: string; className?: string }) {
   return (
     <div role="status" aria-label={label} className={`ace-wait flex justify-center ${className}`}>
-      <Ace pose="think" className="w-20" />
+      <Ace pose="around" className="w-20" />
       <span className="sr-only">{label}…</span>
     </div>
   );

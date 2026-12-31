@@ -1,8 +1,7 @@
 import { COORDINATES_PER_COMMAND, DRAWINGS, SHAPES } from "./drawing";
+import { POSES, type Frame } from "./poses";
 
-export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think" | "wait" | "sleep";
-
-type Frame = number[][];
+export type AcePose = "neutral" | "won" | "lost" | "worry" | "glad" | "think" | "wait" | "sleep" | "around" | keyof typeof POSES;
 interface Move { x?: number; y?: number; r?: number; ease?: (t: number) => number }
 
 const inOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -20,6 +19,7 @@ const ALL: Record<string, Frame> = {
   tall: squash("neutral", 1.07, 0.95),
   land: squash("won", 0.88, 1.06),
   dip: squash("lost", 0.93, 1.04),
+  ...Object.fromEntries(Object.entries(POSES).map(([name, pose]) => [name, pose.rest])),
 };
 
 /** The same face with the two eyes moved. */
@@ -38,6 +38,7 @@ const blink = (frame: Frame) => frame.map((shape, i) => {
 });
 
 ALL.sleep = blink(DRAWINGS.neutral);
+ALL.around = DRAWINGS.neutral;
 
 const pathData = (commands: string, values: number[]) => {
   let i = 0, path = "";
@@ -124,15 +125,32 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
       await to(current, 150, { y: 0, ease: into });
     },
   };
+  const peek = (dx: number) => async () => {
+    await to(look(ALL.around, dx, 0), 220);
+    await wait(500);
+  };
+  /** Looking about while something loads: one side, then the other. */
+  const around = { left: peek(-14), right: peek(14) };
+  /** A blink, a glance, or one of the pose's own moves. None of them lifts him off what he rests on. */
+  const posed = (name: keyof typeof POSES): Record<string, () => Promise<void>> => ({
+    blink: wink,
+    glance: small.glance,
+    ...Object.fromEntries(POSES[name].moves.map((steps, i) => [i, async () => {
+      for (const step of steps) await to(step, 320);
+      await wait(300);
+      await to(name, 420);
+    }])),
+  });
   /** Still, then one small thing every 4 to 8 seconds, never the same twice in a row. */
   const idle = async () => {
     let last = "";
     for (;;) {
-      await wait(4000 + Math.random() * 4000);
+      await wait(resting === "around" ? 250 : 4000 + Math.random() * 4000);
       if (!visible() || resting === "sleep") continue;
-      const names = Object.keys(small).filter((name) => name !== last);
+      const moves: typeof small = resting === "around" ? around : resting in POSES ? posed(resting as keyof typeof POSES) : small;
+      const names = Object.keys(moves).filter((name) => name !== last);
       last = names[Math.floor(Math.random() * names.length)];
-      await small[last]();
+      await moves[last]();
     }
   };
   const hop = async (name: string, height: number, up = 230) => {
