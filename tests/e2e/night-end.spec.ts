@@ -152,6 +152,17 @@ test("a player is asked about their own chips", async ({ page }) => {
   await expect(page.getByText("How much do you have left?")).toBeVisible();
 });
 
+test("the last player to count is told it is them", async ({ page }) => {
+  await openNight(page, { status: "settling", as: "Sam" });
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    store.cashOuts = store.cashOuts.filter((item: { player_id: string }) => item.player_id !== "1");
+    localStorage.setItem("ante_store", JSON.stringify(store));
+  });
+  await page.reload();
+  await expect(page.getByText("$50 of $80 counted, just you left")).toBeVisible();
+});
+
 test("who covers keeps its button at the bottom of a phone", async ({ page }) => {
   await openNight(page, { status: "settling", chips: { Maya: 40, Sam: 20, Jordan: 0, Riley: 0 } });
   await page.getByRole("button", { name: /^Split the \$/ }).click();

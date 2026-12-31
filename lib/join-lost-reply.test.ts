@@ -45,9 +45,9 @@ it("goes on into the seat when only the reply to a join was lost", async () => {
   await expect(joinGame("ABC234", "Jo")).resolves.toEqual({ gameId: "g", playerId: "seat" });
 });
 
-it("says the join did not go through when no seat was saved", async () => {
+it("says it is not sure when no seat is found", async () => {
   joinReply.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
-  await expect(joinGame("ABC234", "Jo")).rejects.toThrow("That didn’t go through");
+  await expect(joinGame("ABC234", "Jo")).rejects.toThrow("Not sure that went through");
 });
 
 it("tells someone whose name is taken how to get their seat", async () => {

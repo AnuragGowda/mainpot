@@ -55,7 +55,7 @@ import {
   verifyBuyIn,
 } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
-import { playerVerifiedInvested, verifiedPot } from "@/lib/game";
+import { chipsInPlay, playerVerifiedInvested } from "@/lib/game";
 import { useWideScreen } from "@/lib/use-wide-screen";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
@@ -83,7 +83,7 @@ function LoadingScreen() {
 
 function NotFoundScreen() {
   return (
-    <PlainScreen title="Game not found" actions={<Link href="/join" className={publicStyles.primary}>Find a game</Link>}>
+    <PlainScreen title="Game not found" actions={<Link href="/join" className={publicStyles.primary}>Join a game</Link>}>
       <p>Check the code, or ask the host for a new link.</p>
     </PlainScreen>
   );
@@ -498,6 +498,8 @@ function GameRoom({ code }: { code: string }) {
     }
     const { key, type } = held;
     setAdding((current) => new Set(current).add(player.id));
+    // Offline before the tap, so nothing can have been sent.
+    const offline = !navigator.onLine;
     try {
       const entry = await addBuyIn(gameId, player.id, amount, type, null, key).catch(async (error) => {
         const latest = await getGameSnapshot(gameId).catch(() => null);
@@ -511,7 +513,7 @@ function GameRoom({ code }: { code: string }) {
       offerUndo({ message: `Added ${formatMoney(amount)} for ${player.name}`, undo: () => undoEntry(entry.id) });
       await quietRefresh();
     } catch (err) {
-      toast(!navigator.onLine ? "No signal. Nothing was added." : err instanceof Error ? err.message : "Failed to add the buy-in.", "error");
+      toast(offline ? "No signal. Nothing was added." : err instanceof Error ? err.message : "Failed to add the buy-in.", "error");
     } finally {
       setAdding((current) => new Set([...current].filter((id) => id !== player.id)));
     }
@@ -584,12 +586,15 @@ function GameRoom({ code }: { code: string }) {
     if (!snapshot) return;
     // A held answer is still waiting in the ledger until it is sent.
     await flushUndo();
+    const theirs = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "requested");
     await requestEarlyCashOut(snapshot.game.id, player.id, chips);
     const latest = await getGameSnapshot(snapshot.game.id);
     setSnapshot(latest);
     const request = latest.earlyCashOuts.find((item) => item.player_id === player.id && item.status === "requested");
     // Reviewed against what the host's sheet showed, not the fresh read.
-    if (request) sayYesToLeaving(request, getEarlyCashOutReview(snapshot, request));
+    // Undo takes back the request made here, but not one the player sent.
+    if (request) sayYesToLeaving(request, getEarlyCashOutReview(snapshot, request),
+      theirs ? undefined : () => handleCancelEarlyCashOut(request).finally(() => showRequest(requestKey(request))));
   }
 
   async function handleMakeHost(player: Player) {
@@ -620,13 +625,13 @@ function GameRoom({ code }: { code: string }) {
   const showRequest = (key: string) => setHeld((current) => new Set([...current].filter((item) => item !== key)));
 
   /** A confirmed leave cannot be taken back, so it is sent only once Undo has passed. */
-  function sayYesToLeaving(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>) {
+  function sayYesToLeaving(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>, takeBack?: () => Promise<void>) {
     const name = snapshot?.players.find((player) => player.id === request.player_id)?.name ?? "A player";
     const key = requestKey(request);
     holdRequest(key);
     offerUndo({
       message: `${name} left with ${formatMoney(request.cash_out_amount)}`,
-      undo: () => showRequest(key),
+      undo: takeBack ?? (() => showRequest(key)),
       // One call, so it gets out even as the app closes. The server refuses it if anything has changed.
       commit: async () => {
         try {
@@ -943,11 +948,11 @@ function GameRoom({ code }: { code: string }) {
               ) : null}
             </div>
             {isHost ? (
-              <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(verifiedPot(snapshot))}</strong> in play</p>
+              <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(chipsInPlay(snapshot))}</strong> in play</p>
             ) : (
               <>
                 <p className="text-gray-600"><strong className={bigMoney}>{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong> you put in</p>
-                <p className="wrap-anywhere text-gray-600">{game.host_name} is hosting, {formatMoney(verifiedPot(snapshot))} in play</p>
+                <p className="wrap-anywhere text-gray-600">{game.host_name} is hosting, {formatMoney(chipsInPlay(snapshot))} in play</p>
               </>
             )}
             {localMode && isHost ? <p className="text-sm text-gray-600 lg:text-base">Saved on this device. Live sync is off.</p> : null}

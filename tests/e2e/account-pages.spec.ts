@@ -600,11 +600,11 @@ test("says in one plain sentence that a change did not reach the server", async 
   await expect(accept).toBeVisible();
   await context.route("http://127.0.0.1:3198/**", (route) => route.abort("internetdisconnected"));
   await accept.click();
-  await expect(page.getByText("That didn’t go through. Check your connection.", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Not sure that went through. Check your connection.", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/TypeError|Failed to/)).toHaveCount(0);
   await page.getByRole("button", { name: "Add friends" }).click();
   const sheet = page.getByRole("dialog", { name: "Add friends" });
   await sheet.getByLabel("Or find by username").fill("riley");
   await sheet.getByRole("button", { name: "Search" }).click();
-  await expect(sheet.getByRole("status")).toHaveText("That didn’t go through. Check your connection.");
+  await expect(sheet.getByRole("status")).toHaveText("Not sure that went through. Check your connection.");
 });

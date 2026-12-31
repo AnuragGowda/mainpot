@@ -270,7 +270,7 @@ test.describe("public local-mode experience", () => {
     await page.getByRole("button", { name: "Count chips" }).click();
     await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     await expect(page.getByText(roomCode, { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "$0 of $20 counted, Casey is left" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "$0 of $20 counted, just you left" })).toBeVisible();
     await expect(page.getByRole("button", { name: "See who pays" })).toBeDisabled();
 
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Casey" });

@@ -71,7 +71,7 @@ it("explains the lookup limit and leaves other failures to the page", async () =
   expect(await failing("Too many requests. Please wait and try again.")).toEqual(new Error("Too many requests. Please wait and try again."));
   // Pages print an Error's message and use their own words for anything else.
   expect(await failing("permission denied")).not.toBeInstanceOf(Error);
-  expect(await failing("TypeError: Failed to fetch")).toEqual(new Error("That didn’t go through. Check your connection."));
+  expect(await failing("TypeError: Failed to fetch")).toEqual(new Error("Not sure that went through. Check your connection."));
 });
 
 it("starts a guest when a game is opened or created", async () => {
