@@ -12,6 +12,7 @@ import { formatMoney } from "@/lib/format";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { normalizeRoomCode, ROOM_CODE_LENGTH } from "@/lib/roomcode";
 import { getUserGames } from "@/lib/stats";
+import { useScreenRoom } from "@/lib/use-screen-room";
 import type { GameHistory } from "@/lib/types";
 import { MAY_STILL_BE_OPEN_MS, useResumableGames, type ResumableGame } from "@/lib/use-resumable-games";
 
@@ -92,6 +93,8 @@ function JoinByCode() {
 export default function HomeSwitch({ account, children }: { account: boolean; children: ReactNode }) {
   const { signedIn, games: history, recent } = useAccount(account);
   const openGames = useResumableGames(recent);
+  // The join block stays at the bottom only where the list still shows above it.
+  const [joinBlock, pinJoin] = useScreenRoom(16, true);
   const open = new Set(openGames.map((game) => game.code));
   const finished = history.filter((game) => !open.has(game.gameCode));
   if (!signedIn && !openGames.length) return children;
@@ -106,17 +109,17 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
       </header>
       <h1 className="sr-only">Your games</h1>
       {openGames.length ? (
-        <div className="relative mt-2">
+        <div className="@container relative mt-2">
         {/* He peeks from behind a card; with no card there is no edge to stand behind. */}
-        <div className="ace-peek right-[92px] bottom-full h-[62px] w-20"><Ace /></div>
+        <div className="ace-peek right-[92px] bottom-full h-[50px] w-16 @max-[20rem]:hidden"><Ace /></div>
         <section aria-label="Open games" className="space-y-2">
           {openGames.map((game) => (
             <div key={game.code} className="flex items-center justify-between gap-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5 wrap-anywhere">
-              <p className="min-w-0">
+              <p className="min-w-0 flex-1">
                 <strong className="block text-lg font-semibold">{game.name}</strong>
                 <span className="block text-sm text-gray-600">{openDetail(game)}</span>
               </p>
-              <Button aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>Open</Button>
+              <Button className="shrink-0 whitespace-nowrap" aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>Open</Button>
             </div>
           ))}
         </section>
@@ -133,12 +136,12 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
                   {game.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, {game.playerCount} {game.playerCount === 1 ? "player" : "players"}
                 </span>
               </span>
-              <span className="font-semibold tabular-nums">{netLabel(game.netResult)}</span>
+              <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{netLabel(game.netResult)}</span>
             </Link>
           ))}
         </>
       ) : null}
-      <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto space-y-3 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div ref={joinBlock} data-focus-obstacle={pinJoin ? "bottom" : undefined} className={`${pinJoin ? "sticky bottom-0" : ""} mt-auto space-y-3 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]`}>
         <JoinByCode />
         <Link href="/create" className="app-primary-action flex min-h-[54px] items-center justify-center rounded-xl font-semibold">Host a game</Link>
       </div>

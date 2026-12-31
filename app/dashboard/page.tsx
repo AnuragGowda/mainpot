@@ -31,6 +31,7 @@ import {
 } from "@/lib/name-validation";
 import { SUPPORT_EMAIL } from "@/lib/product";
 import { withTimeout } from "@/lib/request-timeout";
+import { useScreenRoom } from "@/lib/use-screen-room";
 import { computeUserStats, getFriendsStats, getPlayedGames } from "@/lib/stats";
 import { getPastGames } from "@/lib/use-resumable-games";
 import type { FriendStats, GameHistory, Profile, UserStats } from "@/lib/types";
@@ -325,21 +326,6 @@ interface Loaded {
   failed: string[];
 }
 
-/** True while the screen has room for the games list to scroll on its own. Not with large text or a short screen. */
-function useRoomForList() {
-  const [above, setAbove] = useState<HTMLDivElement | null>(null);
-  const [boxed, setBoxed] = useState(false);
-  useEffect(() => {
-    if (!above) return;
-    const measure = () => setBoxed(window.innerHeight - above.offsetHeight >= 7 * parseFloat(getComputedStyle(document.documentElement).fontSize));
-    const observer = new ResizeObserver(measure);
-    observer.observe(above);
-    window.addEventListener("resize", measure);
-    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
-  }, [above]);
-  return [setAbove, boxed] as const;
-}
-
 /** The "You" page: your results, your friends and your past games. */
 export default function DashboardPage() {
   const router = useRouter();
@@ -350,7 +336,7 @@ export default function DashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [sheet, setSheet] = useState<"account" | "stats" | "export" | "delete" | null>(null);
-  const [above, roomForList] = useRoomForList();
+  const [above, roomForList] = useScreenRoom(7);
   const [inviteBusyId, setInviteBusyId] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const loadGeneration = useRef(0);
@@ -497,9 +483,9 @@ export default function DashboardPage() {
       ) : null}
 
       {noGames ? (
-        <div className="mt-4 text-center">
+        <div className="mt-4 border-b border-(--ante-border)">
           <p className="text-gray-600">No games yet. Finished games land here.</p>
-          <AcePeek spot="lie" pose="sleep" className="mx-auto mt-3" />
+          <AcePeek spot="bottom" pose="sleep" className="ace-lean mr-6 ml-auto" />
         </div>
       ) : stats && stats.gamesPlayed ? <ResultCard stats={stats} onOpen={() => setSheet("stats")} /> : null}
 

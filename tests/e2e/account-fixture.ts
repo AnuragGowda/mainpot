@@ -15,6 +15,8 @@ export interface Fixture {
   profile?: Record<string, string | null>;
   /** The database does not answer for the account's money in. */
   noMoneyIn?: boolean;
+  /** Every night lost. */
+  losing?: boolean;
   /** The newest game is the one in `owes`, finished just now. */
   recent?: boolean;
   /** The game in `owes` closed long ago. */
@@ -30,7 +32,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
   let profile: Record<string, string | null> = { id: userId, username: "maya", display_name: fixture.name ?? "Maya", venmo_handle: null, zelle_handle: null, bio: "Kept bio", ...fixture.profile };
   let deletion: { status: string; requested_at: string } | null = null;
   // Nights of four hours, two wins in three, newest first.
-  const nets = Array.from({ length: count }, (_, i) => (i % 3 === 2 ? -20 : i === 0 ? 145 : 10));
+  const nets = Array.from({ length: count }, (_, i) => (fixture.losing || i % 3 === 2 ? -20 : i === 0 ? 145 : 10));
   const gameAt = (i: number) => {
     const started = Date.parse("2026-03-06T19:00:00Z") - i * 7 * 86_400_000;
     if (fixture.recent && i === 0) return { id: "owed", code: "OWE234", name: "Owed game", buy_in_amount: 20, created_at: new Date().toISOString(), ended_at: new Date().toISOString() };
@@ -61,7 +63,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       const game = { id: "owed", code: "OWE234", name: "Owed game", status: "ended", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, settlement_mode: "min", created_at: at, ended_at: at, expires_at: null };
       const seats = [["p1", "Maya", userId, true, 0], ["p2", "Riley", "other", false, 40]] as const;
       if (path === "rpc/get_game_by_code" || path === "games") return reply([game]);
-      if (path === "players") return reply(seats.map(([id, name, user_id, is_host]) => ({ id, game_id: game.id, name, user_id, is_host, left_at: null, joined_at: at })));
+      if (path === "players" && !url.searchParams.get("game_id")?.startsWith("in.")) return reply(seats.map(([id, name, user_id, is_host]) => ({ id, game_id: game.id, name, user_id, is_host, left_at: null, joined_at: at })));
       if (path === "buy_ins") return reply(seats.map(([id]) => ({ id: `b${id}`, game_id: game.id, player_id: id, amount: 20, type: "buy_in", verified: true, created_at: at })));
       if (path === "cash_outs") return reply(seats.map(([id, , , , amount]) => ({ id: `c${id}`, game_id: game.id, player_id: id, amount, created_at: at })));
       if (path === "rpc/get_player_payment_handles") return reply([{ player_id: "p2", venmo_handle: fixture.owes.venmo, zelle_handle: fixture.owes.zelle }]);
