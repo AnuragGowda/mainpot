@@ -28,6 +28,7 @@ export interface DiscrepancyAllocationRecord {
   rounding_version?: 1 | 2;
   player_ids: string[];
   amount: number;
+  basis?: "proportional" | "selected";
   player_allocations?: Array<{
     player_id: string;
     amount: number;
@@ -119,6 +120,7 @@ export type GameEventType =
   | "early_cash_out_locked"
   | "cash_out_updated"
   | "game_settling"
+  | "game_resumed"
   | "game_finalized"
   | "discrepancy_allocated"
   | "host_returned_to_create";
@@ -178,15 +180,6 @@ export interface Friendship {
   responded_at: string | null;
 }
 
-export interface GameParticipant {
-  id: string;
-  game_id: string;
-  user_id: string;
-  player_id: string;
-  net_result: number;
-  created_at: string;
-}
-
 export interface GameHistory {
   gameId: string;
   gameCode: string;
@@ -195,17 +188,19 @@ export interface GameHistory {
   netResult: number;
   buyInAmount: number;
   playerCount: number;
-  /** Null means payment progress could not be read, never a confirmed zero. */
-  paymentProgress?: { total: number; markedSent: number } | null;
 }
 
 export interface UserStats {
   gamesPlayed: number;
   totalPL: number;
-  avgPL: number;
-  biggestWin: number;
-  biggestLoss: number;
-  winRate: number;
+  /** Total profit after each game, oldest first. */
+  running: { at: string; total: number }[];
+  /** Null when it could not be read in full. */
+  moneyIn: number | null;
+  winningNights: number;
+  bestNight: number;
+  /** Null when too few games have believable start and end times. */
+  timed: { hours: number; perHour: number } | null;
 }
 
 export interface FriendStats {

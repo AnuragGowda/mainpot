@@ -1,82 +1,50 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { RotateCcw, UserPlus } from "lucide-react";
 import Button from "@/components/ui/Button";
+import Sheet from "@/components/ui/Sheet";
 import Input from "@/components/ui/Input";
-import { addBuyIn, addHostPlayer, requestEarlyCashOut } from "@/lib/data";
-import { formatCurrency, round2 } from "@/lib/format";
-import { playerVerifiedInvested } from "@/lib/game";
+import { addBuyIn, addHostPlayer } from "@/lib/data";
+import { copyText } from "@/lib/clipboard";
+import { mintHostManagedSeatClaim, seatClaimUrl } from "@/lib/seat-claim";
+import { formatMoney, round2 } from "@/lib/format";
+import { validateCurrencyAmount } from "@/lib/currency-input";
 import { PLAYER_NAME_MAX_LENGTH } from "@/lib/name-validation";
 import { randomUUID } from "@/lib/session";
-import { calculateEarlyCashOutNet } from "@/lib/settlement";
-import HostManagedSeatClaimLink from "./HostManagedSeatClaimLink";
+import { calculateEarlyCashOutNet, getEarlyCashOutCarry } from "@/lib/settlement";
+import RoomAmountInput, { moveAmountCaret } from "./RoomAmountInput";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { restorePlayerToTable } from "@/lib/seat-recovery";
 import type { GameSnapshot, Player } from "@/lib/types";
+import { playerVerifiedInvested } from "@/lib/game";
 
-function numericAmount(value: string) {
-  const [whole, ...fraction] = value.replace(/[^0-9.]/g, "").split(".");
-  return fraction.length ? `${whole}.${fraction.join("")}` : whole;
-}
-
-function PlayerSheet({ title, description, busy, error, submitLabel, onSubmit, onClose, children }: {
+function FormSheet({ title, description, busy, error, submitLabel, blocked, onSubmit, onClose, children, footer }: {
   title: string;
   description: string;
   busy: boolean;
   error: string;
   submitLabel: string;
+  blocked?: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const descriptionId = useId();
-  useEffect(() => {
-    const element = dialog.current;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    element?.showModal();
-    element?.querySelector("input")?.focus();
-    return () => {
-      element?.close();
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
-    };
-  }, []);
-  return createPortal(
-    <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId}
-      onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-gray-950 shadow-2xl backdrop:bg-gray-950/45 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:max-w-sm sm:rounded-2xl sm:p-6">
-      <h2 id={titleId} className="text-xl font-semibold tracking-tight">{title}</h2>
-      <p id={descriptionId} className="mt-2 text-sm leading-6 text-gray-600">{description}</p>
-      <form onSubmit={onSubmit} className="mt-5 space-y-4" noValidate>
+  return (
+    <Sheet title={title} onClose={onClose} busy={busy}>
+      <p className="mt-1 text-gray-600">{description}</p>
+      <form onSubmit={onSubmit} className="mt-4 space-y-4" noValidate>
         {children}
         {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
-        <div className="grid gap-2 pt-2 sm:grid-cols-2">
-          <Button type="submit" fullWidth loading={busy} className="sm:order-2">{submitLabel}</Button>
-          <Button type="button" variant="secondary" fullWidth disabled={busy} onClick={onClose} className="sm:order-1">Cancel</Button>
-        </div>
+        <Button type="submit" fullWidth className="h-12!" loading={busy} disabled={blocked}>{submitLabel}</Button>
       </form>
-    </dialog>, document.body,
+      {footer}
+    </Sheet>
   );
 }
 
-export function AddHostPlayerButton({ snapshot, onSaved }: { snapshot: GameSnapshot; onSaved: () => Promise<void> }) {
-  const [open, setOpen] = useState(false);
-  return <>
-    <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" onClick={(event) => { event.currentTarget.focus(); setOpen(true); }} aria-haspopup="dialog" aria-expanded={open}>
-      <UserPlus aria-hidden="true" className="mr-1.5 h-4 w-4" />Add player
-    </Button>
-    {open ? <AddPlayerForm snapshot={snapshot} onSaved={onSaved} onClose={() => setOpen(false)} /> : null}
-  </>;
-}
-
-function AddPlayerForm({ snapshot, onSaved, onClose }: { snapshot: GameSnapshot; onSaved: () => Promise<void>; onClose: () => void }) {
+export function AddPlayerSheet({ snapshot, onSaved, onClose }: { snapshot: GameSnapshot; onSaved: () => Promise<void>; onClose: () => void }) {
   const [name, setName] = useState("");
   const [amount, setAmount] = useState(String(snapshot.game.buy_in_amount));
   const [busy, setBusy] = useState(false);
@@ -87,6 +55,8 @@ function AddPlayerForm({ snapshot, onSaved, onClose }: { snapshot: GameSnapshot;
     event.preventDefault();
     if (inFlight.current) return;
     if (!amount.trim()) { setError("Enter an opening buy-in, or 0 to add it later."); return; }
+    const amountError = validateCurrencyAmount(amount);
+    if (amountError) { setError(amountError); return; }
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -101,24 +71,12 @@ function AddPlayerForm({ snapshot, onSaved, onClose }: { snapshot: GameSnapshot;
       setError(err instanceof Error ? err.message : "Could not add the player. Try again.");
     } finally { inFlight.current = false; setBusy(false); }
   }
-  return <PlayerSheet title="Add a player" description="You’ll manage their entries. They don’t need a phone or account."
+  return <FormSheet title="Add a player" description="You’ll manage their entries. They don’t need a phone or account."
     busy={busy} error={error} submitLabel="Add player" onSubmit={submit} onClose={onClose}>
-    <Input label="Player name" value={name} onChange={(event) => setName(event.target.value)} maxLength={PLAYER_NAME_MAX_LENGTH} autoComplete="off" disabled={busy} />
-    <Input label="Opening buy-in" prefix="$" inputMode="decimal" value={amount} onChange={(event) => setAmount(numericAmount(event.target.value))} disabled={busy} />
-    <p className="text-xs leading-5 text-gray-500">Recorded as host-confirmed. Enter 0 if they haven’t bought in yet.</p>
-  </PlayerSheet>;
-}
-
-export function HostPlayerActions({ snapshot, player, onSaved }: { snapshot: GameSnapshot; player: Player; onSaved: () => Promise<void> }) {
-  const [open, setOpen] = useState(false);
-  if (player.left_at) return <ReturnToTableButton snapshot={snapshot} player={player} onSaved={onSaved} />;
-  return <>
-    <button type="button" aria-label={`Manage ${player.name}`} aria-haspopup="dialog" aria-expanded={open}
-      onClick={(event) => { event.currentTarget.focus(); setOpen(true); }} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950">
-      Manage
-    </button>
-    {open ? <ManagePlayerForm snapshot={snapshot} player={player} onSaved={onSaved} onClose={() => setOpen(false)} /> : null}
-  </>;
+    <Input label="Player name" data-autofocus value={name} onChange={(event) => setName(event.target.value)} maxLength={PLAYER_NAME_MAX_LENGTH} autoComplete="off" disabled={busy} />
+    <RoomAmountInput label="Opening buy-in" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} disabled={busy} />
+    <p className="text-sm text-gray-600">Recorded as host-confirmed. Enter 0 if they haven’t bought in yet.</p>
+  </FormSheet>;
 }
 
 export function ReturnToTableButton({ snapshot, player, onSaved }: { snapshot: GameSnapshot; player: Player; onSaved: () => Promise<void> }) {
@@ -155,80 +113,234 @@ export function ReturnToTableButton({ snapshot, player, onSaved }: { snapshot: G
   return <div className="flex shrink-0 flex-col items-end gap-1">
     <Button type="button" variant="secondary" size="sm" loading={busy} onClick={restore}
       aria-label={`Return ${player.name} to table`} className="whitespace-nowrap">
-      <RotateCcw aria-hidden="true" className="mr-1.5 h-4 w-4" />Return to table
+      Return to table
     </Button>
     {error ? <p role="alert" className="max-w-44 text-right text-xs leading-4 text-red-700">{error}</p> : null}
   </div>;
 }
 
-function ManagePlayerForm({ snapshot, player, onSaved, onClose }: { snapshot: GameSnapshot; player: Player; onSaved: () => Promise<void>; onClose: () => void }) {
-  const [mode, setMode] = useState<"buy-in" | "cash-out">("buy-in");
+/** An early cash-out is for a seated player with money in; the host hands over first. */
+export function canCashOut(snapshot: GameSnapshot, player: Player) {
+  return !player.is_host && !player.left_at
+    && snapshot.buyIns.some((entry) => entry.player_id === player.id)
+    && !snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status !== "cancelled");
+}
+
+export function CashOutSheet({ snapshot, player, onCashOut, onClose }: {
+  snapshot: GameSnapshot;
+  player: Player;
+  onCashOut: (player: Player, chips: number) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const inFlight = useRef(false);
+  const waiting = snapshot.buyIns.some((entry) => !entry.verified
+    && (entry.player_id === player.id || entry.fronted_by_player_id === player.id));
+  const net = amount && !validateCurrencyAmount(amount)
+    ? round2(calculateEarlyCashOutNet(snapshot.buyIns, player.id, Number(amount))
+        + getEarlyCashOutCarry(snapshot.earlyCashOuts, player.id))
+    : null;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlight.current || waiting) return;
+    const invalid = validateCurrencyAmount(amount);
+    if (invalid) { setError(invalid); return; }
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await onCashOut(player, round2(Number(amount)));
+      onClose();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not cash out. Try again."); }
+    finally { inFlight.current = false; setBusy(false); }
+  }
+
+  return <FormSheet title={`Cash out ${player.name}`} description="Enter their chips. You two settle up now."
+    busy={busy} error={error} submitLabel="Cash out" blocked={waiting} onSubmit={submit} onClose={onClose}>
+    <RoomAmountInput label="Chips" data-autofocus inputMode="decimal" value={amount} disabled={busy}
+      onChange={(event) => { setAmount(event.target.value); setError(""); }} />
+    {waiting ? <p role="alert" className="text-sm text-amber-800">Answer {player.name}’s request first.</p> : null}
+    {net != null ? (
+      <p className="font-semibold">
+        {net > 0 ? `You pay ${player.name} ${formatMoney(net)}` : net < 0 ? `${player.name} pays you ${formatMoney(-net)}` : "Nobody owes anything"}
+      </p>
+    ) : null}
+  </FormSheet>;
+}
+
+function MenuRow({ label, hint, danger = false, onClick }: { label: string; hint?: string; danger?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={`flex min-h-[62px] w-full flex-col justify-center border-t border-(--ante-border) py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) ${danger ? "text-red-700" : ""}`}>
+      <span className="text-lg font-semibold">{label}</span>
+      {hint ? <span className="text-sm text-gray-600">{hint}</span> : null}
+    </button>
+  );
+}
+
+/** Hands a player the host added by name their seat, by a private link that works once. */
+function MoveToPhone({ gameId, gameCode, player }: { gameId: string; gameCode: string; player: Player }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function send() {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      let url = link;
+      if (!url) {
+        url = seatClaimUrl(gameCode, (await mintHostManagedSeatClaim(gameId, player.id)).token);
+        setLink(url);
+      }
+      if (navigator.share) {
+        await navigator.share({ title: `Mainpot seat for ${player.name}`, url });
+        setMessage("The link works for 15 minutes.");
+      } else {
+        await copyText(url);
+        setMessage("Link copied. It works for 15 minutes.");
+      }
+      setRefused(false);
+    } catch (error) {
+      const name = (error as { name?: string }).name;
+      // iPhones refuse a share that starts too long after the tap; the next tap has the link ready.
+      if (name === "NotAllowedError") setRefused(true);
+      else if (name !== "AbortError") setMessage(error instanceof Error ? error.message : "Could not make the link. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <MenuRow label={refused ? "Share link" : "Move to their phone"} hint="They keep their buy-ins" onClick={() => void send()} />
+      <p role="status" className={message ? "pb-2 text-sm text-gray-600" : "sr-only"}>{message}</p>
+    </>
+  );
+}
+
+/** Everything the host does for one seat, opened from the player's name. */
+export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onMakeHost, onSaved, onRemovePlayer, onMarkRepaid, onClose }: {
+  snapshot: GameSnapshot;
+  player: Player;
+  currentPlayerId: string;
+  onCashOut: () => void;
+  onMakeHost: (player: Player) => void;
+  onSaved: () => Promise<void>;
+  onRemovePlayer: (playerId: string) => Promise<void>;
+  onMarkRepaid: (buyInId: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [view, setView] = useState<"menu" | "amount" | "remove" | "host">("menu");
+  const [someoneElse, setSomeoneElse] = useState(false);
+  const [lender, setLender] = useState("");
   const [amount, setAmount] = useState(String(snapshot.game.buy_in_amount));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [amountError, setAmountError] = useState("");
   const request = useRef<{ signature: string; key: string; type: "buy_in" | "rebuy" } | null>(null);
   const inFlight = useRef(false);
   const amountInput = useRef<HTMLInputElement>(null);
+  const self = player.id === currentPlayerId;
+  const lenders = snapshot.players.filter((item) => item.id !== player.id && !item.left_at);
+  const advances = snapshot.buyIns.filter((item) => item.player_id === player.id && item.fronted_by_player_id);
   const pendingCashOut = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "requested");
   const locked = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "locked");
   const hasBuyIn = snapshot.buyIns.some((item) => item.player_id === player.id);
-  const previewFinalStack = Number(amount);
-  const hasCashOutPreview = mode === "cash-out"
-    && amount.trim() !== ""
-    && Number.isFinite(previewFinalStack)
-    && previewFinalStack >= 0;
-  const verifiedInvested = playerVerifiedInvested(snapshot, player.id);
-  const previewNet = hasCashOutPreview
-    ? calculateEarlyCashOutNet(snapshot.buyIns, player.id, round2(previewFinalStack))
-    : null;
+  const closed = locked || Boolean(player.left_at);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (inFlight.current) return;
     // The native input holds the latest keystroke even if a submit immediately
     // follows it before React has committed the controlled-state update.
-    const submittedAmount = amountInput.current?.value ?? amount;
-    const parsed = Number(submittedAmount);
-    if (!submittedAmount.trim() || !Number.isFinite(parsed) || parsed < 0 || parsed > 99999999.99 || (mode === "buy-in" && round2(parsed) <= 0)) {
-      setError(mode === "buy-in" ? "Enter a buy-in greater than 0." : "Enter a cash-out of 0 or greater.");
+    const submitted = amountInput.current?.value ?? amount;
+    const invalid = validateCurrencyAmount(submitted, { allowZero: false });
+    if (invalid) {
+      setAmountError(invalid);
+      amountInput.current?.focus({ preventScroll: true });
+      amountInput.current?.scrollIntoView({ block: "center", behavior: "instant" });
       return;
     }
-    if (locked || player.left_at || (mode === "cash-out" && pendingCashOut)) { setError("This player already has a cash-out. Review it at the table."); return; }
+    const frontedBy = someoneElse ? lender : null;
+    if (someoneElse && !lender) { setError("Choose who paid."); return; }
     inFlight.current = true;
     setBusy(true);
     setError("");
     try {
-      if (mode === "buy-in") {
-        const signature = JSON.stringify([mode, round2(parsed)]);
-        if (request.current?.signature !== signature) request.current = { signature, key: randomUUID(), type: hasBuyIn ? "rebuy" : "buy_in" };
-        await addBuyIn(snapshot.game.id, player.id, round2(parsed), request.current.type, null, request.current.key);
-      } else {
-        await requestEarlyCashOut(snapshot.game.id, player.id, round2(parsed));
-      }
+      const parsed = round2(Number(submitted));
+      const signature = JSON.stringify([parsed, frontedBy]);
+      if (request.current?.signature !== signature) request.current = { signature, key: randomUUID(), type: hasBuyIn ? "rebuy" : "buy_in" };
+      await addBuyIn(snapshot.game.id, player.id, parsed, request.current.type, frontedBy, request.current.key);
       onClose();
       await onSaved();
     } catch (err) { setError(err instanceof Error ? err.message : "Could not save this entry. Try again."); }
     finally { inFlight.current = false; setBusy(false); }
   }
-  return <PlayerSheet title={`Manage ${player.name}`} description={mode === "buy-in" ? "Record their buy-in on their behalf. It’s host-confirmed immediately." : "Enter their final stack, then review and confirm the early cash-out at the table."}
-    busy={busy} error={error} submitLabel={mode === "buy-in" ? "Record buy-in" : "Review cash-out"} onSubmit={submit} onClose={onClose}>
-    <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1" role="group" aria-label="Entry type">
-      {(["buy-in", "cash-out"] as const).map((value) => <button key={value} type="button" aria-pressed={mode === value} disabled={busy || (value === "cash-out" && pendingCashOut)}
-        onClick={() => { setMode(value); setAmount(value === "buy-in" ? String(snapshot.game.buy_in_amount) : ""); setError(""); }}
-        className={`min-h-10 rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 disabled:opacity-50 ${mode === value ? "bg-white text-gray-950 shadow-sm" : "text-gray-600"}`}>
-        {value === "buy-in" ? "Buy-in" : "Cash-out"}
-      </button>)}
-    </div>
-    <Input ref={amountInput} label={mode === "buy-in" ? "Buy-in amount" : "Final stack"} prefix="$" inputMode="decimal" value={amount} onChange={(event) => setAmount(numericAmount(event.target.value))} disabled={busy} />
-    {mode === "buy-in" ? <p className="text-xs text-gray-500">Table buy-in: {formatCurrency(snapshot.game.buy_in_amount)}</p> : null}
-    {mode === "cash-out" ? (
-      <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
-        <div className="flex justify-between gap-4 text-gray-600"><span>Host-confirmed invested</span><span className="font-medium tabular-nums text-gray-900">{formatCurrency(verifiedInvested)}</span></div>
-        <div className="mt-2 flex justify-between gap-4"><span className="text-gray-600">Final chips</span><span className="font-medium tabular-nums text-gray-900">{hasCashOutPreview ? formatCurrency(round2(previewFinalStack)) : "Enter final chips"}</span></div>
-        {previewNet != null ? <div className="mt-2 flex justify-between gap-4 border-t border-gray-200 pt-2"><span className="font-medium text-gray-900">Expected net</span><span className="font-semibold tabular-nums text-gray-950">{previewNet > 0 ? "+" : previewNet < 0 ? "−" : ""}{formatCurrency(Math.abs(previewNet))}</span></div> : null}
-        <p className="mt-2 text-xs leading-5 text-gray-500">This sends a review request. The separate Confirm &amp; lock step records the final obligation.</p>
-      </div>
-    ) : null}
-    {isSupabaseConfigured && !pendingCashOut && !locked ? <HostManagedSeatClaimLink gameId={snapshot.game.id} gameCode={snapshot.game.code} player={player} /> : null}
-    {pendingCashOut ? <p className="text-xs text-gray-500">An early cash-out is already waiting for review.</p> : null}
-  </PlayerSheet>;
+
+  if (view === "amount" && !closed) {
+    return <FormSheet title={player.name} description="Added straight to the ledger."
+      busy={busy} error={error} submitLabel="Add" onSubmit={submit} onClose={onClose}>
+      <RoomAmountInput ref={amountInput} label="Amount" data-autofocus inputMode="decimal" onKeyDown={moveAmountCaret} value={amount}
+        error={amountError} disabled={busy} onChange={(event) => { setAmount(event.target.value); setAmountError(""); setError(""); }} />
+      {lenders.length ? (
+        <div className="space-y-2">
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" className="size-5 shrink-0 accent-(--ante-accent)" checked={someoneElse} disabled={busy}
+              onChange={(event) => { setSomeoneElse(event.target.checked); setLender(""); setError(""); }} />
+            <span>Someone else paid and {self ? "I still owe" : `${player.name} still owes`} them</span>
+          </label>
+          {someoneElse ? (
+            <select aria-label="Who paid?" value={lender} disabled={busy} onChange={(event) => { setLender(event.target.value); setError(""); }}
+              className="h-12 w-full rounded-lg border border-(--ante-field-border) bg-white px-3">
+              <option value="">Choose a player</option>
+              {lenders.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          ) : null}
+        </div>
+      ) : null}
+    </FormSheet>;
+  }
+
+  if (view === "remove") {
+    // Keyed so it opens afresh, with Cancel focused.
+    return <Sheet key="remove" title={`Remove ${player.name}?`} onClose={onClose}>
+      <p className="mt-1 text-gray-600">Their buy-ins and cash-out will be removed from this game.</p>
+      <Button variant="secondary" fullWidth className="mt-4 h-12! text-red-700!" onClick={() => { onClose(); void onRemovePlayer(player.id); }}>Remove</Button>
+      <Button variant="ghost" fullWidth className="mt-1" data-autofocus onClick={() => setView("menu")}>Cancel</Button>
+    </Sheet>;
+  }
+
+  if (view === "host") {
+    return <Sheet key="host" title={`Make ${player.name} the host?`} onClose={onClose}>
+      <p className="mt-1 text-gray-600">They take over the table. Only they can give it back.</p>
+      <Button fullWidth className="mt-4 h-12!" onClick={() => { onClose(); onMakeHost(player); }}>Make {player.name} host</Button>
+      <Button variant="ghost" fullWidth className="mt-1" data-autofocus onClick={() => setView("menu")}>Cancel</Button>
+    </Sheet>;
+  }
+
+  return (
+    <Sheet title={player.name} onClose={onClose}>
+      <p className="mt-1 mb-3 text-gray-600">
+        {locked ? "This player has cashed out." : player.left_at ? "This player has left the table." : `In for ${formatMoney(playerVerifiedInvested(snapshot, player.id))}`}
+      </p>
+      {canCashOut(snapshot, player) ? <MenuRow label="Cash out" hint="They’re leaving now" onClick={onCashOut} /> : null}
+      {pendingCashOut ? <p className="border-t border-(--ante-border) py-3 text-gray-600">An early cash-out is already waiting for review.</p> : null}
+      {closed ? null : <MenuRow label="Add a different amount" onClick={() => setView("amount")} />}
+      {!closed && !player.is_host && player.session_id ? <MenuRow label="Make host" onClick={() => setView("host")} /> : null}
+      {advances.map((entry) => (
+        <MenuRow key={entry.id} label={`Mark ${formatMoney(entry.amount)} to ${snapshot.players.find((item) => item.id === entry.fronted_by_player_id)?.name} repaid`}
+          onClick={() => void onMarkRepaid(entry.id)} />
+      ))}
+      {isSupabaseConfigured && !pendingCashOut && !closed && !player.is_host && !player.left_at && !player.user_id && !player.session_id ? (
+        <MoveToPhone key={player.id} gameId={snapshot.game.id} gameCode={snapshot.game.code} player={player} />
+      ) : null}
+      {!player.is_host && !player.left_at ? <MenuRow label="Remove from game" danger onClick={() => setView("remove")} /> : null}
+    </Sheet>
+  );
 }

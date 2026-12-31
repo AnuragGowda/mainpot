@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { isHandledNavigationReadError, type ReadLifecycleEvent } from "./navigation-fetch-errors";
+import { isHandledNavigationReadError, REPEATED_READS, type ReadLifecycleEvent } from "./navigation-fetch-errors";
 
 export function failureDiagnostics(pages: Page[]) {
   type Request = import("@playwright/test").Request;
@@ -101,7 +101,7 @@ export function failureDiagnostics(pages: Page[]) {
         changed(page);
       }
     });
-    await page.addInitScript(() => {
+    await page.addInitScript((repeatedReads) => {
     if (window !== window.top) return;
     const documentId = performance.timeOrigin;
     const documentReady = (window as unknown as {
@@ -121,14 +121,14 @@ export function failureDiagnostics(pages: Page[]) {
       try {
         await documentReady;
         const response = await originalFetch(input, init);
-        if (path === "/auth/v1/user" || path === "/rest/v1/settlement_payments") log("fetch-completed", { path, method, status: response.status });
+        if (repeatedReads.includes(path)) log("fetch-completed", { path, method, status: response.status });
         return response;
       } catch (error) {
         log("fetch-rejected", { path, method, name: error instanceof Error ? error.name : "unknown" });
         throw error;
       }
     };
-    });
+    }, REPEATED_READS);
   }));
   const setPhase = (value: string) => { phase = value; transitions.push({ at: at(), phase }); };
   pages.forEach((page, device) => {

@@ -1,8 +1,245 @@
 import { expect, test } from "@playwright/test";
+import { seat, fillBuyIn } from "./room-helpers";
+import { readFileSync } from "node:fs";
 import { createDeviceContext } from "./device-context";
+import type { BuyIn, Game, GameEvent, Player } from "../../lib/types";
 
-test.describe("entry and calculator safeguards", () => {
+test.describe("entry safeguards", () => {
   test.use({ serviceWorkers: "block" });
+
+  test("a failed ledger write allows retry, a missing shortcut never creates a second table", async ({ page }) => {
+    await page.addInitScript(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (["ante_active_game", "ante_active_games", "ante_post_create_source_game"].includes(key)
+          || (key === "ante_store" && !sessionStorage.getItem("retry"))) {
+          throw new DOMException("Storage full", "QuotaExceededError");
+        }
+        write.call(this, key, value);
+      };
+    });
+    await page.goto("/create");
+    const create = page.getByRole("button", { name: "Start game", exact: true });
+    await page.getByLabel("Your name").fill("Casey");
+    await page.locator("#create-game-name").fill("Friday");
+    await fillBuyIn(page, "20");
+    await create.click();
+    await expect(page.getByRole("alert").filter({ hasText: /not saved/ })).toBeFocused();
+    await expect(page).toHaveURL(/\/create$/);
+    await page.evaluate(() => sessionStorage.setItem("retry", "true"));
+    await create.click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    await expect(page.getByText(/Bookmark this page/)).toBeVisible();
+    await page.reload();
+    await expect(seat(page, "Casey")).toContainText("$20");
+    const store = await page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!));
+    expect(store.games).toHaveLength(1);
+    expect(store.buyIns).toMatchObject([{ amount: 20 }]);
+  });
+
+  test("shows the two funding results in the isolated settlement example", async ({ page }) => {
+    await page.setContent(readFileSync("docs/design/settlement-funding-example.html", "utf8"));
+    const payments = page.getByRole("listitem");
+    await expect(payments).toHaveText(["Jordan pays Alex $10.00"]);
+    await page.getByRole("button", { name: "Host collected buy-ins" }).click();
+    await expect(payments).toHaveText(["Host pays Alex $30.00", "Host pays Jordan $10.00"]);
+    await expect(page.getByRole("row", { name: "Alex $20.00 $30.00 $10.00" })).toBeVisible();
+    await expect(page.getByRole("row", { name: "Jordan $20.00 $10.00 -$10.00" })).toBeVisible();
+    await page.getByRole("button", { name: "Pay after play" }).click();
+    await expect(payments).toHaveText(["Jordan pays Alex $10.00"]);
+  });
+
+  test("pasting a private seat link keeps its claim on the game route", async ({ page }) => {
+    await page.goto("/join");
+    const origin = new URL(page.url()).origin;
+    const token = "A".repeat(43);
+    await page.getByLabel("Room code").fill(`${origin}/game/ABC234#seat=${token}`);
+    await page.getByRole("button", { name: "Open private seat link" }).click();
+    await expect(page).toHaveURL(`${origin}/game/ABC234#seat=${token}`);
+    await page.goto("/join");
+    const room = page.getByLabel("Room code");
+    await room.fill(`https://example.invalid/game/ABC234#seat=${token}`);
+    await expect(room).toHaveAccessibleDescription(/This seat link is invalid here/);
+    await room.press("Enter");
+    await expect(room).toBeFocused();
+    await expect(room).toHaveAccessibleDescription(/This seat link is invalid here/);
+    await expect(page.getByRole("button", { name: "Open private seat link" })).toHaveCount(0);
+  });
+
+  test("accepts a bare-host invite without looking up a fabricated room code", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/join");
+    await expect(page.getByRole("button", { name: "Join", exact: true })).toBeEnabled();
+
+    const code = "HTTP27";
+    const title = "Invite regression table";
+    const local = await page.getByText(/Only tables saved in this browser/).isVisible();
+    const lookups: string[] = [];
+    if (local) {
+      await page.goto("/create");
+      await page.getByLabel("Your name", { exact: true }).fill("Casey");
+      await page.getByLabel("Name", { exact: true }).fill(title);
+      await fillBuyIn(page, "20");
+      await page.getByRole("button", { name: "Start game", exact: true }).click();
+      await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+      await page.evaluate((roomCode) => {
+        const store = JSON.parse(localStorage.getItem("ante_store")!) as { games: Game[] };
+        store.games[0].code = roomCode;
+        localStorage.setItem("ante_store", JSON.stringify(store));
+      }, code);
+      await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
+      await page.goto("/join");
+    } else {
+      const user = {
+        id: "aeeec311-9e36-4896-a87c-1ea14bb20db1",
+        is_anonymous: true,
+        aud: "authenticated",
+        role: "authenticated",
+        app_metadata: {},
+        user_metadata: {},
+        created_at: "2026-01-01T00:00:00Z",
+      };
+      const exp = Math.floor(Date.now() / 1000) + 3600;
+      const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+      await page.route("**/auth/v1/signup", (route) => route.fulfill({ json: {
+        access_token: `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: user.id, role: user.role, exp })}.c3ludGhldGlj`,
+        token_type: "bearer",
+        refresh_token: "fixture",
+        expires_in: 3600,
+        expires_at: exp,
+        user,
+      } }));
+      await page.route("**/auth/v1/user", (route) => route.fulfill({ json: user }));
+      await page.route("**/rest/v1/rpc/get_game_by_code", async (route) => {
+        if (route.request().method() !== "POST") {
+          await route.continue();
+          return;
+        }
+        const { input_code: roomCode } = route.request().postDataJSON();
+        lookups.push(roomCode);
+        await route.fulfill({
+          json: roomCode === code ? { code, name: title, status: "active", host_name: "Casey", buy_in_amount: 20 } : null,
+        });
+      });
+    }
+
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const room = page.getByRole("textbox", { name: "Room code", exact: true });
+    await room.focus();
+    await page.keyboard.insertText(`${new URL(page.url()).origin}/01`);
+    await expect(room).toHaveValue("");
+    await expect(room).toBeFocused();
+    await expect(room).toHaveAttribute("aria-invalid", "true");
+    await expect(room).toHaveAccessibleDescription(/That link has no room code/);
+    await room.press("Enter");
+    await expect(room).toBeFocused();
+    await expect(room).toHaveAccessibleDescription(/Paste the full invite link/);
+    expect(lookups).toEqual([]);
+
+    await room.pressSequentially(code.toLowerCase());
+    await expect(room).toHaveValue(code);
+    await room.press("Enter");
+    await expect(page.getByRole("heading", { name: `Join ${title}` })).toBeVisible();
+
+    await page.goto("/join");
+    await room.focus();
+    await page.keyboard.insertText(`mainpot.app/game/${code}/?from=fixture`);
+    await expect(room).toBeFocused();
+    await expect(room).not.toHaveAttribute("aria-invalid", "true");
+    await expect(room).toHaveValue(code);
+    await room.press("Enter");
+    await expect(page.getByRole("heading", { name: `Join ${title}` })).toBeVisible();
+  });
+
+  test("starts with the last buy-in this phone used, unless the link names one", async ({ page }) => {
+    const chosen = (name: string) => expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.goto("/create");
+    await chosen("$40");
+    await page.locator("#create-name").fill("Casey");
+    await fillBuyIn(page, "25");
+    await page.getByRole("button", { name: "Start game" }).click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+
+    await page.goto("/create");
+    await chosen("Other");
+    const amount = page.getByLabel("Buy-in amount");
+    await expect(amount).toHaveValue("25");
+    await expect(amount).not.toBeFocused();
+
+    await page.goto("/create?name=Again&buyin=60");
+    await chosen("$60");
+  });
+
+  test("shows and submits the full setup game name at large text", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const longName = "Thursday at Morgan’s East Village Table";
+    const overlongName = "i".repeat(80);
+    await page.goto(`/create?buyin=20&name=${overlongName}`);
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const host = page.getByRole("textbox", { name: "Your name", exact: true });
+    const game = page.getByRole("textbox", { name: "Name", exact: true });
+    await expect(host).toHaveAttribute("autocomplete", "name");
+    await expect(game).toHaveValue(overlongName);
+    await host.fill("Morgan");
+    await game.focus();
+    await game.press("Enter");
+    await expect(game).toHaveAccessibleDescription("Game name must be 40 characters or fewer.");
+    await expect(game).toHaveValue(overlongName);
+
+    await game.fill(longName);
+    await game.press("Tab");
+    await expect.poll(() => game.evaluate((field) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
+    await expect(game).toHaveValue(longName);
+    await game.press("Enter");
+    await expect(page.getByRole("heading", { name: longName, exact: true })).toBeVisible();
+  });
+
+  test("allows direct and code guests to join before a buy-in, with only one later request", async ({ page }) => {
+    await page.goto("/create");
+    await page.locator("#create-name").fill("Casey");
+    await page.locator("#create-game-name").fill("Seat first");
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game" }).click();
+    await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
+    const code = page.url().split("/").at(-1)!;
+    await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
+    await page.goto(`/game/${code}`);
+    await page.getByLabel("Your name").fill("CASEY");
+    await page.getByRole("button", { name: "Join without a buy-in" }).click();
+    await expect(page.getByText(/that name is already used/i)).toBeVisible();
+    await page.getByLabel("Your name").fill("Taylor");
+    await page.getByRole("button", { name: "Join without a buy-in" }).click();
+    await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
+    // Only the host's own opening entry.
+    expect((await readLocalLedger(page, code)).buyIns).toHaveLength(1);
+
+    await page.goto("/join");
+    await page.getByLabel("Room code").fill(code);
+    await page.getByRole("button", { name: "Join", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
+    // Only the host's own opening entry.
+    expect((await readLocalLedger(page, code)).buyIns).toHaveLength(1);
+
+    await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
+    await page.goto("/join");
+    await page.getByLabel("Room code").fill(code);
+    await page.getByRole("button", { name: "Join", exact: true }).click();
+    await page.getByLabel("Your name").fill("Sam");
+    await page.getByRole("button", { name: "Join without a buy-in" }).click();
+    await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
+    // Only the host's own opening entry.
+    expect((await readLocalLedger(page, code)).buyIns).toHaveLength(1);
+    await page.getByRole("button", { name: "Buy in for $20" }).click();
+    await page.getByRole("button", { name: "Ask Casey to approve" }).click();
+    await expect(page.getByText("Waiting for Casey to approve $20")).toBeVisible();
+    const ledger = await readLocalLedger(page, code);
+    expect(ledger.players.map((player) => player.name).sort()).toEqual(["Casey", "Sam", "Taylor"]);
+    expect(ledger.buyIns).toMatchObject([
+      { verified: true },
+      { player_id: ledger.players.find((player) => player.name === "Sam")?.id, amount: 20, verified: false },
+    ]);
+    expect(ledger.events.filter((event) => event.event_type === "buy_in_added")).toHaveLength(2);
+  });
 
   test("keeps local-only failures actionable without discarding a typed join request", async ({ browser, baseURL }) => {
     const hostContext = await createDeviceContext(browser, { baseURL });
@@ -13,18 +250,22 @@ test.describe("entry and calculator safeguards", () => {
       await host.goto("/create");
       await host.locator("#create-name").fill("Casey");
       await host.locator("#create-game-name").fill("Host browser only");
-      await host.locator("#create-buy-in").fill("20");
-      await host.getByRole("button", { name: "Create game" }).click();
+      await fillBuyIn(host, "20");
+      await host.getByRole("button", { name: "Start game" }).click();
       await expect(host).toHaveURL(/\/game\/[A-Z0-9]+$/);
       const code = host.url().split("/").at(-1)!;
 
       await guest.goto("/join");
-      await guest.locator("#join-name").fill("Jordan");
       await guest.locator("#join-code").fill(code);
-      await expect(guest.getByText("This setup saves games in one browser.")).toBeVisible();
-      await guest.getByRole("button", { name: "View table details" }).click();
+      const localScope = guest.getByRole("form", { name: "Join a game" }).getByText(
+        "Only tables saved in this browser work here. To join from another device, ask the host for a table with live sync.",
+        { exact: true },
+      );
+      await expect(localScope).toBeVisible();
+      expect(await localScope.evaluate((notice) => notice.nextElementSibling?.textContent)).toBe("Join");
+      await guest.getByRole("button", { name: "Join", exact: true }).click();
       await expect(guest.getByRole("alert").filter({ hasText: "Game not found" })).toContainText("Game not found. Check the code and try again.");
-      await expect(guest.locator("#join-name")).toHaveValue("Jordan");
+      await expect(guest.locator("#join-code")).toBeFocused();
       await expect(guest.locator("#join-code")).toHaveValue(code);
     } finally {
       await guestContext.close();
@@ -32,59 +273,100 @@ test.describe("entry and calculator safeguards", () => {
     }
   });
 
-  test("requires a table preview before recording a pending opening buy-in", async ({ page }) => {
+  test("requires a table preview before recording a pending opening buy-in", async ({ page }, testInfo) => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Preview required");
-    await page.locator("#create-buy-in").fill("37");
-    await page.getByRole("button", { name: "Create game" }).click();
+    await fillBuyIn(page, "37");
+    await page.getByRole("button", { name: "Start game" }).click();
     await expect(page).toHaveURL(/\/game\/[A-Z0-9]+$/);
     const code = page.url().split("/").at(-1)!;
 
     await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
     await page.goto("/join");
-    await page.locator("#join-name").fill("Jordan");
     await page.locator("#join-code").fill(code);
-    await expect(page.getByText("This setup saves games in one browser.")).toBeVisible();
-    await page.getByRole("button", { name: "View table details" }).click();
+    await page.getByRole("button", { name: "Join", exact: true }).click();
 
-    const preview = page.getByRole("region", { name: "Confirm table details" });
-    await expect(preview).toContainText("Preview required");
-    await expect(preview).toContainText("Casey");
-    await expect(preview).toContainText("$37.00");
-    await expect(preview).toContainText("pending host approval");
-    await expect(page).toHaveURL(/\/join$/);
-    await page.screenshot({ path: `docs/audits/2026-09-26/evidence/join-preview-${test.info().project.name}.png`, fullPage: true });
+    await expect(page.getByRole("heading", { name: "Join Preview required" })).toBeVisible();
+    await expect(page.getByText("Casey is hosting, 1 player")).toBeVisible();
+    await expect(page.getByText("Buy-in is $37. Casey approves it on their phone.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Join without a buy-in" })).toBeEnabled();
+    await page.getByLabel("Your name").press("Enter");
+    expect((await readLocalLedger(page, code)).players.map((player) => player.name)).toEqual(["Casey"]);
+    await page.screenshot({ path: testInfo.outputPath("join-preview.png"), fullPage: true });
 
-    await page.locator("#join-code").fill("DEF234");
-    await expect(preview).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "View table details" })).toBeVisible();
-
-    await page.locator("#join-code").fill(code);
-    await page.getByRole("button", { name: "View table details" }).click();
-    await page.getByRole("button", { name: "Join and record $37.00 buy-in" }).click();
+    await page.getByLabel("Your name").fill("Jordan");
+    await page.getByRole("button", { name: "Join for $37" }).click();
     await expect(page).toHaveURL(new RegExp(`/game/${code}$`));
-    const pending = page.getByRole("region", { name: "At the table" }).getByRole("listitem").filter({ hasText: "Jordan" });
-    await expect(pending).toContainText("Jordan");
-    await expect(pending).toContainText("$37.00 awaiting host confirmation");
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
+    await expect(page.getByText("They got your request on their phone.")).toBeVisible();
+    await expect(page.locator('[data-ace="wait"]')).toBeVisible();
+
+    // The host's answer, written the way another phone would leave it.
+    const answer = async (verified: boolean | null) => {
+      await page.evaluate((approve) => {
+        const store = JSON.parse(localStorage.getItem("ante_store")!);
+        store.buyIns = approve === null ? [] : store.buyIns.map((entry: BuyIn) => ({ ...entry, verified: approve }));
+        localStorage.setItem("ante_store", JSON.stringify(store));
+      }, verified);
+      await page.reload();
+    };
+    await answer(null);
+    await expect(page.getByRole("heading", { name: "Casey said no" })).toBeVisible();
+    await page.getByRole("button", { name: "Ask again for $37" }).click();
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name: "Buy in for $37" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Preview required" })).toBeFocused();
+    const ledger = await readLocalLedger(page, code);
+    expect(ledger.buyIns).toEqual([]);
+    expect(ledger.events.at(-1)).toMatchObject({ event_type: "buy_in_removed", metadata: { withdrawn: true } });
+
+    // Once at the table, a later request is answered there.
+    await page.getByRole("button", { name: "Buy in for $37" }).click();
+    await page.getByRole("dialog", { name: "Buy in" }).getByRole("button", { name: "Ask Casey to approve" }).click();
+    await expect(page.getByText("Waiting for Casey to approve $37")).toBeVisible();
+    await answer(true);
+    await expect(page.getByRole("button", { name: "Rebuy" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toHaveCount(0);
+
+    // An approval the host takes back leaves them waiting again, not refused.
+    await page.evaluate(() => localStorage.setItem("ante_session_id", crypto.randomUUID()));
+    await page.goto(`/game/${code}`);
+    await page.getByLabel("Your name").fill("Robin");
+    await page.getByRole("button", { name: "Join for $37" }).click();
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
+    const approve = async (approved: boolean) => {
+      await page.evaluate((verified) => {
+        const store = JSON.parse(localStorage.getItem("ante_store")!);
+        const entry = store.buyIns.at(-1);
+        entry.verified = verified;
+        store.events = store.events.filter((event: GameEvent) => event.event_type !== "buy_in_verified");
+        if (verified) store.events.push({ id: "approval", game_id: entry.game_id, event_type: "buy_in_verified", actor_player_id: null,
+          subject_player_id: entry.player_id, amount: entry.amount, metadata: { buy_in_id: entry.id }, created_at: new Date().toISOString() });
+        localStorage.setItem("ante_store", JSON.stringify(store));
+      }, approved);
+      await page.reload();
+    };
+    await approve(true);
+    await expect(page.getByRole("button", { name: "Rebuy" })).toBeVisible();
+    await approve(false);
+    await expect(page.getByRole("heading", { name: "Waiting for Casey" })).toBeVisible();
   });
 
-  test("does not create payment-ready results until every amount is explicit", async ({ page }) => {
-    await page.goto("/poker-settlement-calculator");
-    await page.getByRole("button", { name: "Clear example" }).click();
-    const results = page.locator("#calculator-results");
-
-    await page.getByLabel("Money in for player 1", { exact: true }).fill("20");
-    await page.getByLabel("Final stack for player 1", { exact: true }).fill("40");
-    await page.getByLabel("Money in for player 2", { exact: true }).fill("20");
-    await expect(results).toContainText("Enter money in and a final stack for every player.");
-    await expect(results).not.toContainText("Totals match");
-    await expect(results).not.toContainText("Payment list");
-    await page.screenshot({ path: `docs/audits/2026-09-26/evidence/calculator-incomplete-${test.info().project.name}.png`, fullPage: true });
-
-    await page.getByLabel("Final stack for player 2", { exact: true }).fill("0");
-    await expect(results).toContainText("Totals match");
-    await expect(results).toContainText("Player 2");
-    await expect(results).toContainText("$20.00");
-  });
 });
+
+async function readLocalLedger(page: import("@playwright/test").Page, code: string) {
+  return page.evaluate((gameCode) => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!) as {
+      games: Game[]; players: Player[]; buyIns: BuyIn[]; events: GameEvent[];
+    };
+    const gameId = store.games.find((game) => game.code === gameCode)?.id;
+    return {
+      players: store.players.filter((player) => player.game_id === gameId),
+      buyIns: store.buyIns.filter((buyIn) => buyIn.game_id === gameId),
+      events: store.events.filter((event) => event.game_id === gameId),
+    };
+  }, code);
+}

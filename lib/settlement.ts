@@ -1,4 +1,4 @@
-import type { BuyIn, EarlyCashOut, Player } from "./types";
+import type { BuyIn, EarlyCashOut, GameSnapshot, Player } from "./types";
 import type { SettlementMode } from "./payments";
 
 export interface Transfer {
@@ -9,22 +9,12 @@ export interface Transfer {
   toPlayerId: string | null;
 }
 
-export interface PlayerTransfers {
-  outgoing: Transfer[];
-  incoming: Transfer[];
-}
-
 /** A payment paired with the ledger mode that identifies its completion state. */
 export interface SettlementPaymentTransfer {
   transfer: Transfer;
   mode: SettlementMode;
   /** Needed to update the immutable early-exit payment record. */
   earlyCashOut?: EarlyCashOut;
-}
-
-export interface PlayerPaymentTransfers {
-  outgoing: SettlementPaymentTransfer[];
-  incoming: SettlementPaymentTransfer[];
 }
 
 export interface PlayerNet {
@@ -56,6 +46,8 @@ export interface DiscrepancyAllocation {
   playerIds: string[];
   /** Exact positive amounts used by the advanced custom method. */
   playerAllocations?: PlayerDiscrepancyAllocation[];
+  /** The proportional choice that whole-dollar exact amounts came from. */
+  basis?: "proportional" | "selected";
 }
 
 /** The signed funding credit/debt that follows a player into settlement. */
@@ -71,22 +63,48 @@ export function getPlayerFundingAdjustment(
   }, 0));
 }
 
+function verifiedBuyInTotal(buyIns: BuyIn[], playerId: string): number {
+  return buyIns
+    .filter((buyIn) => buyIn.verified && buyIn.player_id === playerId)
+    .reduce((total, buyIn) => total + buyIn.amount, 0);
+}
+
 /** Calculates the amount a departing player settles with the table host. */
 export function calculateEarlyCashOutNet(
   buyIns: BuyIn[],
   playerId: string,
   cashOutAmount: number
 ): number {
-  const invested = buyIns
-    .filter((buyIn) => buyIn.verified && buyIn.player_id === playerId)
-    .reduce((total, buyIn) => total + buyIn.amount, 0);
+  const invested = verifiedBuyInTotal(buyIns, playerId);
   return round2(cashOutAmount - invested + getPlayerFundingAdjustment(buyIns, playerId));
+}
+
+/** Prior early payments roll forward when their former host also leaves. */
+export function getEarlyCashOutCarry(earlyCashOuts: EarlyCashOut[], playerId: string): number {
+  return round2(earlyCashOuts.reduce((carry, item) => item.status === "locked" && item.bank_player_id === playerId
+    ? carry + (item.net_amount ?? 0) : carry, 0));
+}
+
+export function getEarlyCashOutReview(snapshot: GameSnapshot, request: EarlyCashOut) {
+  const playerId = request.player_id;
+  const buyInAmount = round2(verifiedBuyInTotal(snapshot.buyIns, playerId));
+  const fundingAdjustment = getPlayerFundingAdjustment(snapshot.buyIns, playerId);
+  const priorCarry = getEarlyCashOutCarry(snapshot.earlyCashOuts, playerId);
+  return {
+    hostId: snapshot.players.find((player) => player.is_host && !player.left_at)?.id,
+    buyInAmount,
+    fundingAdjustment,
+    priorCarry,
+    net: round2(request.cash_out_amount - buyInAmount + fundingAdjustment + priorCarry),
+    pendingCount: snapshot.buyIns.filter((buyIn) => !buyIn.verified
+      && (buyIn.player_id === playerId || buyIn.fronted_by_player_id === playerId)).length,
+  };
 }
 
 /** Returns the one fixed host/player payment for a locked early cash-out. */
 export function getEarlyCashOutTransfer(
-  earlyCashOut: EarlyCashOut,
-  players: Player[]
+  earlyCashOut: Pick<EarlyCashOut, "player_id" | "bank_player_id" | "status" | "net_amount">,
+  players: Pick<Player, "id" | "name">[]
 ): Transfer | null {
   const net = earlyCashOut.net_amount;
   const bank = players.find((player) => player.id === earlyCashOut.bank_player_id);
@@ -118,7 +136,7 @@ export function getEarlyCashOutTransfer(
  */
 export function rollForwardEarlyCashOuts(
   nets: PlayerNet[],
-  earlyCashOuts: EarlyCashOut[]
+  earlyCashOuts: Pick<EarlyCashOut, "player_id" | "bank_player_id" | "status" | "net_amount" | "locked_at">[]
 ): PlayerNet[] {
   const remaining = new Map(nets.map((player) => [player.playerId, { ...player }]));
   const locked = earlyCashOuts
@@ -133,6 +151,18 @@ export function rollForwardEarlyCashOuts(
   return Array.from(remaining.values());
 }
 
+/** Apply the remaining plan's discrepancy adjustments to each player's full-night result. */
+export function getFullNightNets(
+  fullNightNets: PlayerNet[], remainingNets: PlayerNet[], adjustedRemainingNets: PlayerNet[],
+): PlayerNet[] {
+  const adjustments = new Map(getPlayerNetChanges(remainingNets, adjustedRemainingNets)
+    .map(({ playerId, adjustment }) => [playerId, adjustment]));
+  return fullNightNets.map((player) => ({
+    ...player,
+    net: round2(player.net + (adjustments.get(player.playerId) ?? 0)),
+  }));
+}
+
 export function discrepancyAllocationLabel(
   method: DiscrepancyAllocationMethod
 ): string {
@@ -144,33 +174,6 @@ export function discrepancyAllocationLabel(
     case "custom":
       return "exact amounts";
   }
-}
-
-/** Returns only the payments that involve one player, with actions first. */
-export function getPlayerTransfers(
-  transfers: Transfer[],
-  playerId: string
-): PlayerTransfers {
-  return {
-    outgoing: transfers.filter((transfer) => transfer.fromPlayerId === playerId),
-    incoming: transfers.filter((transfer) => transfer.toPlayerId === playerId),
-  };
-}
-
-/**
- * Returns a player's obligations across the final plan and locked early exits.
- * Keeping the mode with each transfer prevents an early-exit acknowledgement
- * from being confused with the final settlement payment that happens to have
- * the same parties and amount.
- */
-export function getPlayerPaymentTransfers(
-  payments: SettlementPaymentTransfer[],
-  playerId: string
-): PlayerPaymentTransfers {
-  return {
-    outgoing: payments.filter(({ transfer }) => transfer.fromPlayerId === playerId),
-    incoming: payments.filter(({ transfer }) => transfer.toPlayerId === playerId),
-  };
 }
 
 export function isPlayerInTransfer(
@@ -190,7 +193,7 @@ export function isPlayerInTransfer(
  */
 export function applyFundingAdjustments(
   players: PlayerNet[],
-  buyIns: BuyIn[]
+  buyIns: Pick<BuyIn, "player_id" | "fronted_by_player_id" | "amount">[]
 ): PlayerNet[] {
   const adjustments = new Map<string, number>();
 
@@ -296,32 +299,71 @@ export function applyDiscrepancyAllocation(
       || capacities.some((cents) => !Number.isSafeInteger(cents) || cents <= 0)
       || !Number.isSafeInteger(capacityCents) || capacityCents < amountCents) return players;
 
-    // Largest remainder in integer cents: floor each quota, then give each
-    // spare cent to the largest remainder. Stable input order breaks ties
-    // (room readers order players by joined_at, id, matching PostgreSQL).
-    // BigInt keeps products exact across the ledger's numeric(10,2) range.
-    const total = BigInt(capacityCents);
-    const shares = selected.map((player, index) => {
-      const numerator = BigInt(amountCents) * BigInt(capacities[index]);
-      return { player, index, cents: Number(numerator / total), remainder: numerator % total };
+    apportion(amountCents, capacities).forEach((cents, index) => {
+      adjustments.set(selected[index].playerId, (discrepancy > 0 ? cents : -cents) / 100);
     });
-    let remaining = amountCents - shares.reduce((sum, share) => sum + share.cents, 0);
-    const ranked = [...shares].sort((left, right) => left.remainder === right.remainder
-      ? left.index - right.index : left.remainder > right.remainder ? -1 : 1);
-    for (const share of ranked) {
-      if (remaining === 0) break;
-      share.cents += 1;
-      remaining -= 1;
-    }
-    for (const share of shares) {
-      adjustments.set(share.player.playerId, (discrepancy > 0 ? share.cents : -share.cents) / 100);
-    }
   }
 
   return players.map((player) => ({
     ...player,
     net: round2(player.net + (adjustments.get(player.playerId) ?? 0)),
   }));
+}
+
+/**
+ * Largest remainder in whole units: floor each quota, then give each spare unit
+ * to the largest remainder. Stable input order breaks ties (room readers order
+ * players by joined_at, id, matching PostgreSQL). BigInt keeps products exact
+ * across the ledger's numeric(10,2) range. No share exceeds its capacity while
+ * the amount fits the total.
+ */
+function apportion(amount: number, capacities: number[]): number[] {
+  const total = BigInt(capacities.reduce((sum, capacity) => sum + capacity, 0));
+  const shares = capacities.map((capacity, index) => {
+    const numerator = BigInt(amount) * BigInt(capacity);
+    return { index, units: Number(numerator / total), remainder: numerator % total };
+  });
+  let remaining = amount - shares.reduce((sum, share) => sum + share.units, 0);
+  for (const share of [...shares].sort((left, right) => left.remainder === right.remainder
+    ? left.index - right.index : left.remainder > right.remainder ? -1 : 1)) {
+    if (remaining === 0) break;
+    share.units += 1;
+    remaining -= 1;
+  }
+  return shares.map((share) => share.units);
+}
+
+/**
+ * A proportional split in whole dollars, as exact amounts because the database
+ * recalculates proportional shares in cents. Null when a result or the
+ * difference has cents, or the chosen players cannot cover it.
+ */
+export function wholeDollarAllocation(
+  players: PlayerNet[],
+  discrepancy: number,
+  allocation: DiscrepancyAllocation,
+): DiscrepancyAllocation | null {
+  const { method } = allocation;
+  const amount = Math.abs(discrepancy);
+  if (method === "custom" || ![amount, ...players.map((player) => player.net)].every(Number.isInteger)) return null;
+  let sharing = players.filter((player) => (discrepancy > 0 ? player.net < 0 : player.net > 0)
+    && (method === "proportional" || allocation.playerIds.includes(player.playerId)));
+  const split = () => apportion(amount, sharing.map((player) => Math.abs(player.net)));
+  if (!amount || sharing.reduce((sum, player) => sum + Math.abs(player.net), 0) < amount) return null;
+  // The database refuses a listed player without a share. Splitting again among
+  // the rest until everyone has one also gives the same shares when rechecked.
+  let shares = split();
+  while (shares.includes(0)) {
+    sharing = sharing.filter((_, index) => shares[index] > 0);
+    shares = split();
+  }
+  return {
+    method: "custom",
+    basis: method,
+    roundingVersion: 2,
+    playerIds: sharing.map((player) => player.playerId),
+    playerAllocations: shares.map((share, index) => ({ playerId: sharing[index].playerId, amount: share })),
+  };
 }
 
 /** Compares the recorded result with the final result after a discrepancy decision. */

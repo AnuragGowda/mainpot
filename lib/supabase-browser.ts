@@ -17,7 +17,30 @@ export function createBrowserSupabase(): SupabaseClient | null {
   if (!isSupabaseConfigured || !supabaseUrl || !supabaseAnonKey) {
     return null;
   }
-  return createBrowserClient(supabaseUrl, supabaseAnonKey, { global: { fetch: fetchWithFutureJwtRetry } });
+  const client = createBrowserClient(supabaseUrl, supabaseAnonKey, { global: { fetch: fetchWithFutureJwtRetry } });
+  keepSession(client);
+  return client;
+}
+
+/**
+ * Asks the server to resend the session cookie after this page wrote a new one
+ * (see proxy.ts). Without it a renewal during a game, with no page load after
+ * it, would still expire in seven days.
+ */
+function keepSession(client: SupabaseClient) {
+  if (typeof window === "undefined") return;
+  let seen: string | undefined;
+  let ping: AbortController | undefined;
+  client.auth.onAuthStateChange((event, session) => {
+    // A reply still on its way would put the cookie back.
+    if (event === "SIGNED_OUT") ping?.abort();
+    // Signing in and restoring a session both end in a page load, which resends it.
+    if (event !== "TOKEN_REFRESHED" || !session || session.access_token === seen) return;
+    seen = session.access_token;
+    ping = new AbortController();
+    void fetch("/", { method: "HEAD", headers: { accept: "text/html" }, cache: "no-store", signal: ping.signal })
+      .catch(() => undefined);
+  });
 }
 
 let cachedBrowserSupabase: SupabaseClient | null | undefined;
@@ -33,6 +56,3 @@ export function getBrowserSupabase(): SupabaseClient | null {
   }
   return cachedBrowserSupabase;
 }
-
-/** Singleton browser client (null when Supabase is unconfigured). */
-export const browserSupabase: SupabaseClient | null = getBrowserSupabase();

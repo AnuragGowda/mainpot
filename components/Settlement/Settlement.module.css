@@ -1,0 +1,55 @@
+.cashOutRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.cashOutField {
+  flex: 0 1 16ch;
+  max-width: 100%;
+}
+
+.exactAllocationField {
+  position: relative;
+}
+
+.exactAllocationAmount {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep number-input semantics and decimal validation while giving the
+   saved value the space normally reserved for native steppers. */
+.moneyInput {
+  appearance: textfield;
+  min-height: 44px;
+  height: auto;
+  padding-inline: calc(1ch + 16px) 8px;
+  padding-block: 0.5em;
+  font-variant-numeric: tabular-nums;
+  scroll-margin-block-start: calc(var(--safe-area-top) + 8px);
+  scroll-margin-block-end: var(--settlement-scroll-margin, 0px);
+}
+
+@media (max-width: 359px) {
+  .exactAllocationField {
+    flex: 1 1 100%;
+  }
+
+  .exactAllocationField,
+  .moneyInput {
+    font-size: max(16px, 0.9375rem);
+  }
+}
+
+div:has(> .moneyInput) > span {
+  inset-inline-start: 8px;
+}
+
+.moneyInput::-webkit-inner-spin-button,
+.moneyInput::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}

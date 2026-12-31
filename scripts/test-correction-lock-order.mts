@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { lockSettlement, startSettlement } from "./guarded-writes.mts";
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -110,11 +112,11 @@ async function run() {
     if (locker.exitCode === null) locker.kill();
   }
 
-  const settling = await host.client.from("games").update({ status: "settling" }).eq("id", game.game_id);
+  const settling = await startSettlement(host.client, game.game_id);
   if (settling.error) throw settling.error;
   const cashOut = await admin.from("cash_outs").insert({ game_id: game.game_id, player_id: game.player_id, amount: 25 });
   if (cashOut.error) throw cashOut.error;
-  const ended = await host.client.from("games").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", game.game_id);
+  const ended = await lockSettlement(host.client, game.game_id);
   if (ended.error) throw ended.error;
   const replay = await host.client.rpc("correct_buy_in_as_host", correctionInput);
   assert(!replay.error && Number(replay.data?.amount) === 25, "successful correction remains replayable after finalization");

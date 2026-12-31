@@ -1,23 +1,28 @@
+import { openAddPlayer, players, requests, fillBuyIn } from "./room-helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 import { writeFile } from "node:fs/promises";
 import { failureDiagnostics } from "./failure-diagnostics";
 
 function playerList(page: Page) {
-  return page.getByRole("region", { name: "At the table" }).getByRole("listitem");
+  return players(page).getByRole("listitem");
 }
 
 function pot(page: Page) {
-  return page.getByText("Pot", { exact: true }).locator("..");
+  return page.getByText(/\$[\d,.]+ in play/);
 }
 
-async function createGame(host: Page, gameName: string, hostName: string, navigate: ReturnType<typeof failureDiagnostics>["navigate"]) {
+async function createGame(
+  host: Page,
+  gameName: string,
+  hostName: string,
+  navigate: ReturnType<typeof failureDiagnostics>["navigate"],
+) {
   await navigate(host, "host create navigation", () => host.goto("/create"));
-  await host.waitForLoadState("networkidle");
   await host.locator("#create-name").fill(hostName);
   await host.locator("#create-game-name").fill(gameName);
-  await host.locator("#create-buy-in").fill("20");
-  await host.getByRole("button", { name: /^(Create game|Start another game)$/ }).click();
+  await fillBuyIn(host, "20");
+  await host.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(host.getByRole("heading", { name: gameName })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -26,8 +31,8 @@ async function expectDuplicateJoin(page: Page, gameUrl: string, name: string, na
   const input = page.locator("#join-prompt-name");
   await expect(input).toBeVisible({ timeout: 15_000 });
   await input.fill(name);
-  await page.getByRole("button", { name: "Join", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(/already used at this table/i);
+  await page.getByRole("button", { name: /^Join for / }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(/already used at this table/i);
   await expect(input).toBeVisible();
 }
 
@@ -51,24 +56,21 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     await createGame(host, "Lobby name guards", "Casey", navigate);
     setPhase("duplicate name guards");
     const guardedGameUrl = host.url();
-    const table = host.getByRole("region", { name: "At the table" });
-
-    await table.getByRole("button", { name: "Add player", exact: true }).click();
-    const addPlayer = host.getByRole("dialog", { name: "Add a player" });
+    const addPlayer = await openAddPlayer(host);
     await addPlayer.getByRole("textbox", { name: "Player name" }).fill("Jordan");
     await addPlayer.getByRole("textbox", { name: "Opening buy-in" }).fill("20");
     await addPlayer.getByRole("button", { name: "Add player", exact: true }).click();
     await expect(addPlayer).toHaveCount(0);
     await expect(playerList(host)).toHaveCount(2);
-    await expect(pot(host)).toContainText("$40.00");
+    await expect(pot(host)).toContainText("$40");
 
     await expectDuplicateJoin(firstGuest, guardedGameUrl, "  jordan  ", navigate);
     await expect(playerList(host)).toHaveCount(2);
-    await expect(pot(host)).toContainText("$40.00");
+    await expect(pot(host)).toContainText("$40");
     await expectDuplicateJoin(firstGuest, guardedGameUrl, "Ｊｏｒｄａｎ", navigate);
     await expectDuplicateJoin(firstGuest, guardedGameUrl, "Jor\u200bdan", navigate);
     await expect(playerList(host)).toHaveCount(2);
-    await expect(pot(host)).toContainText("$40.00");
+    await expect(pot(host)).toContainText("$40");
 
     const guestSession = await firstGuest.evaluate(() => localStorage.getItem("ante_session_id"));
     const hostSession = await host.evaluate(() => localStorage.getItem("ante_session_id"));
@@ -79,12 +81,12 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     await expect(firstGuest.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
     await firstGuest.evaluate(session => localStorage.setItem("ante_session_id", session!), guestSession);
 
-    await table.getByRole("button", { name: "Add player", exact: true }).click();
+    await openAddPlayer(host);
     await addPlayer.getByRole("textbox", { name: "Player name" }).fill("CASEY");
     await addPlayer.getByRole("button", { name: "Add player", exact: true }).click();
     await expect(addPlayer.getByRole("alert")).toContainText(/already used at this table/i);
     await expect(playerList(host)).toHaveCount(2);
-    await expect(pot(host)).toContainText("$40.00");
+    await expect(pot(host)).toContainText("$40");
     await host.screenshot({
       path: test.info().outputPath("lobby-name-guard-rejections.png"),
       fullPage: true,
@@ -104,8 +106,8 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     await firstGuest.locator("#join-prompt-name").fill("Casey");
     await secondGuest.locator("#join-prompt-name").fill("  cAsEy  ");
     await Promise.all([
-      firstGuest.getByRole("button", { name: "Join", exact: true }).click(),
-      secondGuest.getByRole("button", { name: "Join", exact: true }).click(),
+      firstGuest.getByRole("button", { name: /^Join for / }).click(),
+      secondGuest.getByRole("button", { name: /^Join for / }).click(),
     ]);
 
     await expect.poll(async () => {
@@ -122,21 +124,18 @@ export async function runLobbyNameGuardFlow(browser: Browser, baseURL: string) {
     ]);
     const winner = firstPromptCount === 0 ? firstGuest : secondGuest;
     const rejected = firstPromptCount === 0 ? secondGuest : firstGuest;
-    await expect(rejected.getByRole("dialog").getByRole("alert")).toContainText(/already used at this table/i);
+    await expect(rejected.getByRole("main").getByRole("alert")).toContainText(/already used at this table/i);
 
-    const pending = host.getByRole("region", { name: "Needs approval" });
-    await expect(pending.getByRole("listitem")).toHaveCount(1, { timeout: 15_000 });
-    await expect(pending).toContainText(/casey/i);
+    await expect(requests(host)).toContainText(/casey wants to buy in for \$20/i, { timeout: 15_000 });
+    await expect(requests(host)).not.toContainText("1 of");
     await expect(playerList(host)).toHaveCount(2);
-    await expect(pot(host)).toContainText("$20.00");
-    await expect(pot(host)).toContainText("(+$20.00)");
+    await expect(pot(host)).toContainText("$20");
 
     await navigate(winner, "winner reload", () => winner.reload());
     setPhase("winner reload assertions");
     await expect(winner.locator("#join-prompt-name")).toHaveCount(0, { timeout: 15_000 });
-    await expect(playerList(winner)).toHaveCount(2);
-    await expect(playerList(winner).filter({ hasText: /casey/i })).toContainText("1 entry");
-    await expect(pending.getByRole("listitem")).toHaveCount(1);
+    await expect(winner.getByRole("heading", { name: "Waiting for Morgan" })).toBeVisible();
+    await expect(requests(host)).not.toContainText("1 of");
     await host.screenshot({
       path: test.info().outputPath("lobby-name-guard-race.png"),
       fullPage: true,

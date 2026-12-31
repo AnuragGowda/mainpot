@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "An open-source, realtime ledger for home poker games.",
   "homepage": "https://mainpot.app",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mts",

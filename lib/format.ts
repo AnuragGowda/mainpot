@@ -31,3 +31,11 @@ export function formatSignedNet(net: number): string {
     ? `+${currencyFormatter.format(net)}`
     : `-${currencyFormatter.format(Math.abs(net))}`;
 }
+
+/** A result as the end screen shows it: +$20, −$20, $0. */
+export const formatSignedMoney = (net: number) => `${net > 0 ? "+" : net < 0 ? "−" : ""}${formatMoney(Math.abs(net))}`;
+
+/** USD without ".00" on whole amounts: "$40", "$12.50". Used on the table screens. */
+export function formatMoney(amount: number): string {
+  return formatCurrency(amount).replace(/\.00$/, "");
+}

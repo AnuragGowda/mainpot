@@ -1,24 +1,30 @@
+import { expectEntries, openAddPlayer, ownTotal, players, requests, seat, fillBuyIn } from "./room-helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createDeviceContext } from "./device-context";
 
-function playerList(page: Page) {
-  return page.getByRole("region", { name: "At the table" }).getByRole("listitem");
-}
-
 function playerCard(page: Page, name: string) {
-  return playerList(page).filter({ hasText: name });
+  return players(page).getByRole("listitem").filter({ hasText: name });
 }
 
 function pot(page: Page) {
-  return page.getByText("Pot", { exact: true }).locator("..");
+  return page.getByText(/\$[\d,.]+ in play/);
+}
+
+/** Only a seat with its own device can take over as host. */
+async function expectSuccessor(host: Page, available: boolean) {
+  await seat(host, "Jordan").click();
+  const sheet = host.getByRole("dialog", { name: "Jordan" });
+  await expect(sheet.getByText("In for $20", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Make host" })).toHaveCount(available ? 1 : 0, { timeout: 15_000 });
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
 }
 
 async function createGame(host: Page) {
   await host.goto("/create");
   await host.locator("#create-name").fill("Casey");
   await host.locator("#create-game-name").fill("Seat continuity");
-  await host.locator("#create-buy-in").fill("20");
-  await host.getByRole("button", { name: "Create game", exact: true }).click();
+  await fillBuyIn(host, "20");
+  await host.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(host.getByRole("heading", { name: "Seat continuity" })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -38,69 +44,64 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
 
   try {
     await createGame(host);
-    const table = host.getByRole("region", { name: "At the table" });
-    await table.getByRole("button", { name: "Add player", exact: true }).click();
-    const addPlayer = host.getByRole("dialog", { name: "Add a player" });
+    const addPlayer = await openAddPlayer(host);
     await addPlayer.getByRole("textbox", { name: "Player name" }).fill("Jordan");
     await addPlayer.getByRole("textbox", { name: "Opening buy-in" }).fill("20");
     await addPlayer.getByRole("button", { name: "Add player", exact: true }).click();
     await expect(addPlayer).toHaveCount(0);
 
     const jordanOnHost = playerCard(host, "Jordan");
-    await expect(jordanOnHost).toContainText("Host-managed");
-    await expect(jordanOnHost).toContainText("$20.00");
-    await expect(playerList(host)).toHaveCount(2);
-    await expect(pot(host)).toContainText("$40.00");
+    await expect(jordanOnHost).toContainText("$20");
+    await expect(players(host).getByRole("listitem")).toHaveCount(2);
+    await expect(pot(host)).toContainText("$40");
+    await expectSuccessor(host, false);
 
-    await jordanOnHost.getByRole("button", { name: "Manage Jordan", exact: true }).click();
-    const manageJordan = host.getByRole("dialog", { name: "Manage Jordan" });
-    await manageJordan.getByRole("button", { name: "Create seat link", exact: true }).click();
-    const seatLinkInput = manageJordan.getByRole("textbox", { name: "Seat link", exact: true });
-    await expect(seatLinkInput).toBeVisible();
-    const seatLink = await seatLinkInput.inputValue();
-    const seatLinkFragment = new URL(seatLink).hash;
-    expect(seatLinkFragment.length).toBeGreaterThan(1);
-    await manageJordan.getByRole("button", { name: "Close seat link", exact: true }).click();
-    await expect(seatLinkInput).toHaveCount(0);
-    await manageJordan.getByRole("button", { name: "Cancel", exact: true }).click();
+    await seat(host, "Jordan").click();
+    const manageJordan = host.getByRole("dialog", { name: "Jordan" });
+    // Stand in for the share menu and keep what it was given.
+    await host.evaluate(() => Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data: ShareData) => { (window as unknown as { shared: string }).shared = data.url!; },
+    }));
+    await manageJordan.getByRole("button", { name: "Move to their phone" }).click();
+    await expect(manageJordan.getByText("The link works for 15 minutes.")).toBeVisible();
+    const seatLink = await host.evaluate(() => (window as unknown as { shared: string }).shared);
+    expect(new URL(seatLink).hash.length).toBeGreaterThan(1);
+    await manageJordan.getByRole("button", { name: "Close", exact: true }).click();
     await expect(manageJordan).toHaveCount(0);
 
     await guest.goto(seatLink);
     await expect(guest.getByText("Your recorded seat is ready.", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(guest.locator("#join-prompt-name")).toHaveCount(0);
-    await expect(playerList(guest)).toHaveCount(2);
-    await expect(playerCard(guest, "Jordan")).toContainText("1 entry");
-    await expect(playerCard(guest, "Jordan")).toContainText("$20.00");
-    await expect(jordanOnHost).not.toContainText("Host-managed", { timeout: 15_000 });
-    await expect(host.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
-    await expect(pot(host)).toContainText("$40.00");
+    await expect(players(guest).getByRole("listitem")).toHaveCount(1);
+    await expect(ownTotal(guest)).toContainText("$20");
+    await expectEntries(guest, "Jordan", 1);
+    await expect(requests(host)).toHaveCount(0);
+    await expect(pot(host)).toContainText("$40");
+    await expectSuccessor(host, true);
     await host.screenshot({
       path: test.info().outputPath("seat-continuity-claimed.png"),
       fullPage: true,
     });
 
-    await guest.getByRole("button", { name: "Cash out", exact: true }).click();
-    const leaveDialog = guest.getByRole("alertdialog", { name: "Cash out & leave" });
-    await leaveDialog.getByRole("button", { name: "Leave now and settle when the game ends", exact: true }).click();
-    const settleLater = guest.getByRole("alertdialog", { name: "Leave without cashing out?" });
-    await expect(settleLater).toBeVisible();
-    await settleLater.getByRole("button", { name: "Leave & settle later", exact: true }).click();
+    await guest.getByRole("button", { name: "Leave", exact: true }).click();
+    await guest.getByRole("dialog", { name: "Leave the game?" })
+      .getByRole("button", { name: "Leave now, count me at the end", exact: true }).click();
     await expect(guest.getByText("You left this game. Ask Casey to return your existing seat to the table.", { exact: true })).toBeVisible({ timeout: 15_000 });
 
     await expect(jordanOnHost).toContainText("Left", { timeout: 15_000 });
     await jordanOnHost.getByRole("button", { name: "Return Jordan to table", exact: true }).click();
     await expect(playerCard(host, "Jordan")).not.toContainText("Left", { timeout: 15_000 });
-    await expect(playerCard(host, "Jordan")).not.toContainText("Host-managed");
-    await expect(playerCard(host, "Jordan")).toContainText("1 entry");
-    await expect(playerCard(host, "Jordan")).toContainText("$20.00");
-    await expect(playerList(host)).toHaveCount(2);
-    await expect(host.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
-    await expect(pot(host)).toContainText("$40.00");
+    await expectEntries(host, "Jordan", 1);
+    await expect(seat(host, "Jordan")).toContainText("$20");
+    await expect(players(host).getByRole("listitem")).toHaveCount(2);
+    await expect(requests(host)).toHaveCount(0);
+    await expect(pot(host)).toContainText("$40");
 
     await expect(guest.getByText("You left this game. Ask Casey to return your existing seat to the table.", { exact: true })).toHaveCount(0, { timeout: 15_000 });
-    await expect(playerCard(guest, "Jordan")).toContainText("1 entry");
-    await expect(guest.getByRole("button", { name: "Add a rebuy", exact: true })).toBeVisible();
-    await expect(guest.getByRole("button", { name: "Cash out", exact: true })).toBeVisible();
+    await expectEntries(guest, "Jordan", 1);
+    await expect(guest.getByRole("button", { name: "Rebuy", exact: true })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Leave", exact: true })).toBeVisible();
     await host.screenshot({
       path: test.info().outputPath("seat-continuity-restored.png"),
       fullPage: true,

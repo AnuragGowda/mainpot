@@ -1,53 +1,71 @@
 import type { Metadata } from "next";
-import { SUPPORT_EMAIL } from "@/lib/product";
+import Link from "next/link";
 import LegalPage, { LegalSection } from "@/components/LegalPage";
-import { GITHUB_URL } from "@/lib/product";
+import { SUPPORT_EMAIL } from "@/lib/product";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "How Mainpot handles account and game information.",
+  description: "What Mainpot stores, why, and how to have it deleted.",
 };
+
+const link = "font-medium text-gray-950 underline underline-offset-4";
 
 export default function PrivacyPage() {
   return (
     <LegalPage
-      eyebrow="Legal"
       title="Privacy policy"
-      intro="Mainpot collects only the information needed to keep a shared poker-night ledger working. It does not process payments or sell personal information."
+      intro="Mainpot keeps the record of a home poker game. It does not hold or send money. We do not sell your information or use it for targeted ads."
+      effective="December 30, 2026"
     >
-      <LegalSection title="Information we handle">
-        <p>Game data can include display names, room details, buy-ins, rebuys, cash-outs, activity history, suggested payments, and recorded payment status. Mainpot does not send money or verify that it arrived. Optional profiles can include a username, bio, avatar, and payment handles.</p>
-        <p>If you create an account or use Google sign-in, we receive basic account information such as your email address, name, avatar, and an authentication identifier. We do not receive your Google password.</p>
-        <p>If you turn on game alerts, we store a device-specific push subscription and basic browser information needed to deliver and troubleshoot those alerts. Mainpot does not use that subscription for advertising.</p>
+      <LegalSection title="What we store">
+        <p>Games: the game name, player names, buy-ins, chip counts, cash-outs, who owes who, payments marked as sent, and a history of changes with times.</p>
+        <p>Accounts: your email address. With Google sign-in, also the name and picture Google sends us. Mainpot has no passwords. We email you a code to sign in.</p>
+        <p>What you choose to add: username, display name, bio, saved games and player lists, friends and invitations.</p>
+        <p>Mainpot no longer collects or shows Venmo or Zelle details. Any you saved earlier stay stored until your account is deleted.</p>
+        <p>Ratings: after a game you can give a score from 1 to 5. You can also write a comment of up to 500 characters. Both are saved with the game.</p>
+        <p>Game alerts: if you turn them on, we store what your browser gives us to send them, and basic details about the browser.</p>
       </LegalSection>
 
-      <LegalSection title="How we use information">
-        <p>We use this information to authenticate you, synchronize games across devices, show the ledger to invited players, calculate settlements, prevent abuse, and improve reliability.</p>
+      <LegalSection title="On your device">
+        <p>A cookie keeps you signed in, as a guest or with an account. It lasts up to 400 days after your last visit.</p>
+        <p>A second cookie may be used for a short time to move your guest games into your account.</p>
+        <p>Your browser also stores a random ID, your name, your recent games and a few choices, so the app works when you come back.</p>
       </LegalSection>
 
-      <LegalSection title="Guest and local use">
-        <p>Guest sessions use an anonymous identifier so participants can share a live game without creating an account. Hosted guest games are temporary: they expire within 48 hours after settlement and no later than seven days after creation. They are not attached to an account dashboard or permanent history.</p>
-        <p>In self-hosted local mode, game information can remain in that browser&apos;s storage instead of being synchronized to a hosted database.</p>
+      <LegalSection title="Why we use it">
+        <p>To sign you in, keep a game the same on every phone, work out who owes who, send alerts you asked for, stop abuse and fix problems. We read ratings and comments to improve Mainpot.</p>
+        <p>Mainpot can also count basic events, such as a game started or finished, a game that failed to load, or a rating score. These carry scrambled IDs, not your name or email, and may note the kind of site you came from. They are removed from the database after 90 days. A private reporting tool run by Mainpot may copy them and keep them longer.</p>
       </LegalSection>
 
-      <LegalSection title="Service providers and sharing">
-        <p>Mainpot uses Supabase for database, synchronization, and authentication services. Your browser or operating system&apos;s push service delivers optional game alerts. Google processes information when you choose Google sign-in. GitHub processes information you submit through public feedback or issue forms.</p>
-        <p>Game information is shared with people who have access to that game. We do not sell personal information or use game data for targeted advertising.</p>
-        <p>Your optional bio is visible to Mainpot members who find you and to your friends. It is not shown in game rooms or included in payment instructions.</p>
+      <LegalSection title="Who can see it">
+        <p>Anyone with a game’s code or invite link can open it and see the names, amounts and history. Share it only with people you trust.</p>
+        <p>Members who search for you see only your username and display name. Friends, people you have a friend request with and people in your games can also see your picture and bio.</p>
       </LegalSection>
 
-      <LegalSection title="Retention, choices, and deletion">
-        <p>Account game history is retained while needed to provide the service. Temporary request counters are retained briefly to prevent abuse, and unused anonymous authentication records are periodically removed. You can avoid optional profile fields and use guest mode where available.</p>
-        <p>Game alerts are optional. You can turn them off from the game room at any time; expired browser subscriptions are removed automatically.</p>
-        <p>Permanent-account holders can export their data or request deletion from the Dashboard. For help, contact <a className="font-medium text-gray-900 underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> privately rather than posting personal information in a public issue.</p>
+      <LegalSection title="Companies that help run Mainpot">
+        <p>Supabase stores the database and handles sign-in and sign-in emails, which may go through an email service. Vercel hosts the website and receives your IP address and basic request details. Your browser’s push service delivers alerts. Google handles Google sign-in. GitHub handles anything you post in public issues.</p>
+        <p>The website may show a link to support Mainpot. What you do there is covered by that company’s policy. The Android app does not show it.</p>
+      </LegalSection>
+
+      <LegalSection title="How long we keep it">
+        <p>A guest game is one hosted without an account. It is removed 2 days after it ends, or 7 days after it starts if it is never ended.</p>
+        <p>If you sign in after playing as a guest, in the same browser or app, your games and seats move to your account. Games you hosted are then kept. A game hosted by someone without an account is still removed, and your result in it goes too.</p>
+        <p>Account information and games are kept until you ask us to delete them.</p>
+        <p>Alerts are removed when you turn them off, or when your browser tells us they no longer work. Counters used to stop abuse are removed after about 2 days.</p>
+      </LegalSection>
+
+      <LegalSection title="Your choices">
+        <p>You can use Mainpot without an account. You do not have to add a bio, a rating or a comment.</p>
+        <p>With an account, you can export your data from your “You” page. The export leaves out the detailed buy-in, cash-out and payment records.</p>
+        <p>You can ask us to delete your account or information. Some game records stay. See <Link className={link} href="/delete-account">Delete your account or data</Link>.</p>
       </LegalSection>
 
       <LegalSection title="Security and age">
-        <p>We use reasonable safeguards and access controls, but no online service can guarantee absolute security. Mainpot is not intended for children under 18.</p>
+        <p>We use access controls to protect your information, but no online service is completely secure. Mainpot is for people 18 and older.</p>
       </LegalSection>
 
       <LegalSection title="Changes and contact">
-        <p>We may update this policy as features or providers change. Questions can be raised through the <a className="font-medium text-gray-950 underline underline-offset-4" href={`${GITHUB_URL}/security`} target="_blank" rel="noreferrer">repository security page</a>.</p>
+        <p>If this policy changes, we will change the date above. For privacy questions, email <a className={link} href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
       </LegalSection>
     </LegalPage>
   );

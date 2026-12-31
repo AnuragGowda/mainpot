@@ -1,5 +1,5 @@
 import { getBrowserSupabase } from "./supabase-browser";
-import { getCurrentUserId } from "./auth-client";
+import { getCurrentUser, getCurrentUserId } from "./auth-client";
 import type { Friendship, Profile } from "./types";
 
 interface FriendshipWithProfile extends Friendship {
@@ -35,8 +35,9 @@ function toFriendship(row: Friendship): Friendship {
 }
 
 /**
- * Searches profiles by username OR display name (case-insensitive substring).
- * Returns up to 10 matches. Returns [] when Supabase is unconfigured.
+ * Searches accounts by username OR display name (case-insensitive substring).
+ * Returns up to 10 matches, an exact username first, with names only: a
+ * stranger's picture and bio are private. Returns [] when Supabase is unconfigured.
  */
 export async function searchUsers(query: string): Promise<Profile[]> {
   const supabase = getBrowserSupabase();
@@ -47,15 +48,12 @@ export async function searchUsers(query: string): Promise<Profile[]> {
   if (!trimmed) {
     return [];
   }
-  const { data, error } = await supabase
-    .from("profiles")
-    .select(publicProfileSelection)
-    .or(`username.ilike.%${trimmed}%,display_name.ilike.%${trimmed}%`)
-    .limit(10);
+  const { data, error } = await supabase.rpc("search_profiles", { input_query: trimmed });
   if (error) {
     throw new Error(`Failed to search users: ${error.message}`);
   }
-  return ((data ?? []) as Array<Omit<Profile, "venmo_handle" | "zelle_handle" | "supporter_until">>).map(toPublicProfile);
+  return ((data ?? []) as Array<Pick<Profile, "id" | "username" | "display_name">>).map((row) =>
+    toPublicProfile({ ...row, avatar_url: null, bio: null, plan: "free", created_at: "", updated_at: "" }));
 }
 
 /**
@@ -252,27 +250,6 @@ export async function getFriendshipBetween(
   return (data ?? null) as Friendship | null;
 }
 
-/** Fetches a profile by exact username (case-insensitive), or null. */
-export async function getProfileByUsername(
-  username: string
-): Promise<Profile | null> {
-  const supabase = getBrowserSupabase();
-  if (!supabase) {
-    return null;
-  }
-  const { data, error } = await supabase
-    .from("profiles")
-    .select(publicProfileSelection)
-    .ilike("username", username.trim())
-    .maybeSingle();
-  if (error) {
-    throw new Error(`Failed to load profile: ${error.message}`);
-  }
-  return data
-    ? toPublicProfile(data as Omit<Profile, "venmo_handle" | "zelle_handle" | "supporter_until">)
-    : null;
-}
-
 /** Fetches a profile by id, or null. */
 export async function getProfileById(userId: string): Promise<Profile | null> {
   const supabase = getBrowserSupabase();
@@ -292,20 +269,20 @@ export async function getProfileById(userId: string): Promise<Profile | null> {
   return (data ?? null) as Profile | null;
 }
 
-/**
- * Updates the user's own profile with the given patch (leading `@` is
- * stripped from venmo_handle; blank payment contacts become null) and returns
- * the updated row, or null when the profile does not exist / Supabase is
- * unconfigured.
- */
+/** The signed-in account's own name, to fill in for them. Null for a guest. */
+export async function getAccountName(): Promise<string | null> {
+  const user = await getCurrentUser();
+  if (!user || user.is_anonymous) return null;
+  return (await getProfileById(user.id))?.display_name?.trim() || null;
+}
+
+/** Updates the user's own profile and returns the row, or null when it does not exist / Supabase is unconfigured. */
 export async function updateProfile(
   userId: string,
   patch: {
     username?: string | null;
     display_name?: string;
     bio?: string;
-    venmo_handle?: string;
-    zelle_handle?: string;
     avatar_url?: string;
   }
 ): Promise<Profile | null> {
@@ -314,18 +291,7 @@ export async function updateProfile(
     return null;
   }
 
-  const updates: Record<string, string | null> = {};
-  for (const key of Object.keys(patch) as Array<keyof typeof patch>) {
-    const value = patch[key];
-    if (value === undefined) {
-      continue;
-    }
-    updates[key] = value === null
-      ? null
-      : key === "venmo_handle" ? value.trim().replace(/^@/, "")
-      : key === "zelle_handle" ? value.trim() || null
-      : value;
-  }
+  const updates = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
   if (Object.keys(updates).length === 0) {
     return getProfileById(userId);
   }
@@ -348,24 +314,7 @@ export async function isUsernameTaken(
   username: string,
   excludeUserId?: string
 ): Promise<boolean> {
-  const supabase = getBrowserSupabase();
-  if (!supabase) {
-    return false;
-  }
-  const trimmed = username.trim();
-  if (!trimmed) {
-    return false;
-  }
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id")
-    .ilike("username", trimmed)
-    .maybeSingle();
-  if (error) {
-    throw new Error(`Failed to check username: ${error.message}`);
-  }
-  if (!data) {
-    return false;
-  }
-  return data.id !== excludeUserId;
+  // Search ranks an exact username first, so it is among the matches if taken.
+  const wanted = username.trim().toLowerCase();
+  return (await searchUsers(wanted)).some((profile) => profile.username?.toLowerCase() === wanted && profile.id !== excludeUserId);
 }

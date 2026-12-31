@@ -196,64 +196,44 @@ describe("Product Ops relay", () => {
     expect(new Set([...keysByStage.values()].map(([key]) => key))).toHaveLength(4);
   });
 
-  it("separates a self-reported acquisition from browser referrer attribution", async () => {
-    const selfReported = new Request("https://mainpot.app/api/product-ops/events", {
-      method: "POST",
-      headers: { "content-type": "application/json", origin: "https://mainpot.app" },
-      body: JSON.stringify({
-        event: "acquisition.self_reported",
-        actorId,
-        sessionId,
-        journeyId,
-        idempotencyKey: "44444444-4444-4444-8444-444444444444",
-        properties: { source: "poker_group", referrer: "never-forward" },
-      }),
-    });
-    const referrer = new Request("https://mainpot.app/api/product-ops/events", {
-      method: "POST",
-      headers: { "content-type": "application/json", origin: "https://mainpot.app" },
-      body: JSON.stringify({
-        event: "acquisition.referrer_attributed",
-        actorId,
-        sessionId,
-        idempotencyKey: "55555555-5555-4555-8555-555555555555",
-        properties: { source: "github", referrer: "never-forward" },
-      }),
-    });
+  it.each(["search", "reddit", "ai", "social"] as const)(
+    "accepts privacy-safe referrer bucket %s and rejects arbitrary values",
+    async (bucket) => {
+      const valid = new Request("https://mainpot.app/api/product-ops/events", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://mainpot.app" },
+        body: JSON.stringify({
+          event: "acquisition.referrer_attributed",
+          actorId,
+          sessionId,
+          idempotencyKey: "55555555-5555-4555-8555-555555555555",
+          properties: { source: bucket, raw_url: "never-forward" },
+        }),
+      });
+      const invalid = new Request("https://mainpot.app/api/product-ops/events", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://mainpot.app" },
+        body: JSON.stringify({
+          event: "acquisition.referrer_attributed",
+          actorId,
+          sessionId,
+          idempotencyKey: "66666666-6666-4666-8666-666666666666",
+          properties: { source: "https://evil.example/secret" },
+        }),
+      });
 
-    const selfReportedRetry = new Request("https://mainpot.app/api/product-ops/events", {
-      method: "POST",
-      headers: { "content-type": "application/json", origin: "https://mainpot.app" },
-      body: JSON.stringify({
-        event: "acquisition.self_reported",
-        actorId,
-        sessionId,
-        journeyId,
-        idempotencyKey: "66666666-6666-4666-8666-666666666666",
-        properties: { source: "poker_group" },
-      }),
-    });
+      const validResponse = await POST(valid);
+      const invalidResponse = await POST(invalid);
 
-    await POST(selfReported);
-    await POST(selfReportedRetry);
-    await POST(referrer);
-
-    const selfReportedRow = mocks.insert.mock.calls[0][0] as Record<string, unknown>;
-    const selfReportedRetryRow = mocks.insert.mock.calls[1][0] as Record<string, unknown>;
-    const referrerRow = mocks.insert.mock.calls[2][0] as Record<string, unknown>;
-    expect(selfReportedRow).toMatchObject({
-      event_name: "acquisition.self_reported",
-      properties: { source: "poker_group" },
-      journey_id: expect.stringMatching(/^journey_/),
-    });
-    expect(selfReportedRetryRow.idempotency_key).toBe(selfReportedRow.idempotency_key);
-    expect(referrerRow).toMatchObject({
-      event_name: "acquisition.referrer_attributed",
-      properties: { source: "github" },
-      journey_id: null,
-    });
-    expect(JSON.stringify([selfReportedRow, referrerRow])).not.toContain("never-forward");
-  });
+      expect(validResponse.status).toBe(204);
+      expect(invalidResponse.status).toBe(204);
+      expect(mocks.insert).toHaveBeenCalledTimes(1);
+      expect(mocks.insert.mock.calls[0][0]).toMatchObject({
+        event_name: "acquisition.referrer_attributed",
+        properties: { source: bucket },
+      });
+    },
+  );
 
   it("does not acknowledge a non-duplicate database error as a durable append", async () => {
     mocks.insert.mockResolvedValueOnce({ error: { code: "never-forward" } });

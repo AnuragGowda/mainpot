@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,6 +41,27 @@ function run(command: string, args: readonly string[], options: RunOptions = {})
   return typeof result.stdout === "string" ? result.stdout : "";
 }
 
+const printedContexts = new Set<string>();
+
+/** Prints what was on the page at each new failure, without codes, tokens, addresses or links. */
+function printErrorContexts() {
+  const root = join(repositoryRoot, "test-results");
+  if (!existsSync(root)) return;
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+    if (!file.endsWith("error-context.md") || printedContexts.has(file)) continue;
+    printedContexts.add(file);
+    const text = readFileSync(join(root, file), "utf8")
+      .split("\n# Test source")[0]
+      .replace(/^[\s\S]*?(?=# Test info)/, "")
+      .replaceAll(/https?:\/\/[^\s"'<>]+/g, "[link]")
+      .replaceAll(/[?#][^\s"'<>]*=[^\s"'<>]*/g, "?[redacted]")
+      .replaceAll(/[^\s"'<>:]+@[^\s"'<>]+\.[a-z]{2,}/gi, "[email]")
+      .replaceAll(/[\w-]{24,}(?:\.[\w-]+)*/g, "[token]")
+      .replaceAll(/\b(?:\d{6}|[A-HJ-NP-Z2-9]{6})\b/g, "[code]");
+    console.log(`\n----- ${file} -----\n${text.slice(0, 6_000)}`);
+  }
+}
+
 function verifyDockerContext() {
   const activeContext = run("docker", ["context", "show"], { capture: true }).trim();
   // macOS development is standardized on OrbStack. GitHub's Linux runners
@@ -61,6 +82,7 @@ function createTestWorkdir() {
   mkdirSync(supabaseDirectory);
   const configPath = join(supabaseDirectory, "config.toml");
   cpSync(testConfig, configPath);
+  cpSync(join(repositoryRoot, "supabase", "templates"), join(supabaseDirectory, "templates"), { recursive: true });
   if (authEmailOnly) {
     writeFileSync(configPath, readFileSync(configPath, "utf8").replace("enable_confirmations = false", "enable_confirmations = true"));
   }
@@ -142,8 +164,8 @@ try {
       "test-early-cashout-phase-race.mts", "test-game-creation-idempotency.mts",
       "test-payment-plan-security.mts", "test-atomic-ledger-activity.mts",
       "test-lobby-name-security.mts", "test-seat-recovery-security.mts", "test-seat-claim-security.mts", "test-seat-write-security.mts",
-      "test-maintenance-privileges.mts", "test-correction-lock-order.mts", "test-profile-entitlement-security.mts", "test-game-participant-write-security.mts", "test-atomic-lifecycle-activity.mts",
-      "test-push-delivery.mts",
+      "test-maintenance-privileges.mts", "test-correction-lock-order.mts", "test-profile-entitlement-security.mts", "test-game-participant-write-security.mts", "test-atomic-lifecycle-activity.mts", "test-back-to-game.mts",
+      "test-push-delivery.mts", "test-release-fixes.mts",
     ];
     const focusedScripts = process.env.MAINPOT_DB_ASSURANCE_SCRIPTS?.split(",");
     if (focusedScripts?.some(script => !assuranceScripts.includes(script))) {
@@ -172,7 +194,7 @@ try {
       env: { ...process.env, SUPABASE_WORKDIR: workdir, SUPABASE_EXPECTED_API_URL: apiUrl },
     });
     console.log("Running realtime browser tests…");
-    const result = spawnSync(
+    const browserRun = spawn(
       "npx",
       ["playwright", "test", authEmailOnly ? "tests/e2e/auth-email.spec.ts" : "tests/e2e/realtime.spec.ts", ...process.argv.slice(2).filter(arg => arg !== "--auth-email")],
       {
@@ -191,8 +213,14 @@ try {
       },
     );
 
-    if (result.error) throw result.error;
-    if (result.status !== 0) process.exitCode = result.status ?? 1;
+    // As they appear, so a job stopped at its time limit has still shown them.
+    const watcher = setInterval(printErrorContexts, 5_000);
+    const status = await new Promise<number | null>((resolve, reject) => {
+      browserRun.once("error", reject);
+      browserRun.once("exit", resolve);
+    }).finally(() => clearInterval(watcher));
+    printErrorContexts();
+    if (status !== 0) process.exitCode = status ?? 1;
   }
 } finally {
   cleanup();

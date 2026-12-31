@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poker night settlement example</title>
+  <style>
+    body { margin: 0; background: #f8fafc; color: #0f172a; font: 1rem/1.55 system-ui, sans-serif; }
+    main { max-width: 46rem; margin: 3rem auto; padding: 0 1rem; }
+    h1 { line-height: 1.15; }
+    h2 { margin: 0; font-size: 1.1rem; }
+    p { margin: .5rem 0 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .55rem; text-align: left; border-bottom: 1px solid #cbd5e1; }
+    button { min-height: 44px; padding: .5rem .8rem; margin: .25rem .3rem .25rem 0; border: 1px solid #94a3b8; border-radius: .5rem; background: white; color: inherit; font: inherit; }
+    button[aria-pressed="true"] { background: #0f172a; color: white; }
+    section { margin: 1rem 0; }
+    #instructions { background: white; border: 1px solid #cbd5e1; border-radius: .75rem; padding: 1rem; }
+    ul { padding-inline-start: 1.25rem; margin-block-end: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>How were buy-ins paid?</h1>
+    <p>Compare the payment instructions for the same poker night. Design example.</p>
+    <table>
+      <thead><tr><th scope="col">Player</th><th scope="col">Buy-in</th><th scope="col">Final stack</th><th scope="col">Result</th></tr></thead>
+      <tbody id="stacks"></tbody>
+    </table>
+    <section aria-label="Buy-in timing">
+      <button id="deferred" type="button" aria-pressed="true">Pay after play</button>
+      <button id="prepaid" type="button" aria-pressed="false">Host collected buy-ins</button>
+    </section>
+    <section id="instructions" aria-labelledby="payment-title" aria-live="polite">
+      <h2 id="payment-title"></h2>
+      <p id="payment-context"></p>
+      <ul id="payments"></ul>
+    </section>
+  </main>
+  <script>
+    const players = [
+      { name: "Alex", buyIn: 2000, finalStack: 3000 },
+      { name: "Jordan", buyIn: 2000, finalStack: 1000 },
+    ];
+    const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+    const amount = (cents) => currency.format(cents / 100);
+    const nets = players.map(({ buyIn, finalStack }) => finalStack - buyIn);
+    const pot = players.reduce((sum, player) => sum + player.buyIn, 0);
+
+    players.forEach((player, index) => {
+      const row = document.querySelector("#stacks").insertRow();
+      for (const value of [player.name, amount(player.buyIn), amount(player.finalStack), amount(nets[index])]) {
+        row.insertCell().textContent = value;
+      }
+    });
+
+    function showPayments(prepaid) {
+      document.querySelector("#deferred").setAttribute("aria-pressed", String(!prepaid));
+      document.querySelector("#prepaid").setAttribute("aria-pressed", String(prepaid));
+      document.querySelector("#payment-title").textContent = prepaid ? "Pay out the pot" : "Settle the difference";
+      document.querySelector("#payment-context").textContent = prepaid
+        ? `The host already holds ${amount(pot)}. Pay each player the value of their final stack.`
+        : "No money was collected during play. The losing player pays the winner.";
+      const payments = prepaid
+        ? players.map((player) => `Host pays ${player.name} ${amount(player.finalStack)}`)
+        : [`${players[1].name} pays ${players[0].name} ${amount(nets[0])}`];
+      document.querySelector("#payments").replaceChildren(...payments.map((payment) => {
+        const item = document.createElement("li");
+        item.textContent = payment;
+        return item;
+      }));
+    }
+
+    document.querySelector("#deferred").addEventListener("click", () => showPayments(false));
+    document.querySelector("#prepaid").addEventListener("click", () => showPayments(true));
+    showPayments(false);
+  </script>
+</body>
+</html>

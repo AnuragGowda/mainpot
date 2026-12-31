@@ -13,6 +13,14 @@ export interface ReleaseRun {
   jobs: Array<{ name: string; status: string; conclusion: string }>;
 }
 
+/** Deploying first would call functions the database does not have yet. */
+export function assertMigrationsApplied(files: string[], applied: string[]): void {
+  const missing = files.filter((file) => file.endsWith(".sql") && !applied.includes(file.split("/").pop()!.split("_")[0]));
+  if (missing.length) {
+    throw new Error(`Production is missing these migrations. Apply them before releasing:\n${missing.join("\n")}`);
+  }
+}
+
 export function assertReleaseReady(state: {
   branch: string;
   dirty: boolean;

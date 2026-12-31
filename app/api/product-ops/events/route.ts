@@ -1,4 +1,5 @@
 import { requestIsSameOrigin } from "@/lib/request-origin";
+import { REFERRER_SOURCES } from "@/lib/referrer-source";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -11,11 +12,9 @@ const events = new Set([
   "game.finalized",
   "host.returned_to_create",
   "acquisition.referrer_attributed",
-  "acquisition.self_reported",
   "feedback.submitted",
 ]);
-const referrerSources = new Set(["direct", "github", "documentation", "self_hosted", "other"]);
-const selfReportedSources = new Set(["personal_invite", "poker_group", "search", "other"]);
+const referrerSources = new Set<string>(REFERRER_SOURCES);
 const storageModes = new Set(["local_storage", "supabase"]);
 const failureReasons = new Set(["auth", "guardrail", "network", "database", "unknown"]);
 
@@ -68,7 +67,6 @@ function safeProperties(event: string, properties: unknown): Record<string, stri
   if (!properties || typeof properties !== "object" || Array.isArray(properties)) return {};
   const candidate = properties as Record<string, unknown>;
   if (event === "acquisition.referrer_attributed") return typeof candidate.source === "string" && referrerSources.has(candidate.source) ? { source: candidate.source } : null;
-  if (event === "acquisition.self_reported") return typeof candidate.source === "string" && selfReportedSources.has(candidate.source) ? { source: candidate.source } : null;
   if (["game.created", "game.second_player_joined", "game.entered_settling", "game.finalized"].includes(event)) return typeof candidate.storage_mode === "string" && storageModes.has(candidate.storage_mode) ? { storage_mode: candidate.storage_mode } : null;
   if (["game.create_failed", "game.room_load_failed"].includes(event)) {
     return typeof candidate.reason === "string" && failureReasons.has(candidate.reason)
@@ -96,7 +94,6 @@ function lifecycleIdempotencyKey(event: string, journeyId: string | undefined, a
     "game.entered_settling",
     "game.finalized",
     "host.returned_to_create",
-    "acquisition.self_reported",
   ]);
   const scope = journeyId ?? actorId;
   return opaqueId("evt", lifecycleEvents.has(event) ? `${event}:${scope}` : `${event}:${clientKey}`);

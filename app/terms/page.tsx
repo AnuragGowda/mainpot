@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <LegalPage
-      eyebrow="Legal"
       title="Terms of use"
+      effective="December 30, 2026"
       intro="Mainpot is a shared record for friendly home poker games. These terms explain what the service does—and what it does not do."
     >
       <LegalSection title="Using Mainpot">
@@ -20,7 +20,7 @@ export default function TermsPage() {
       </LegalSection>
 
       <LegalSection title="A ledger, not a payment service">
-        <p>Mainpot records buy-ins, cash-outs, and suggested settlement transfers. It does not hold funds, process payments, extend credit, determine winners, or guarantee that anyone pays. Payment handles are optional notes shared with people in a game.</p>
+        <p>Mainpot records buy-ins, cash-outs, and suggested settlement transfers. It does not hold funds, process payments, extend credit, determine winners, or guarantee that anyone pays.</p>
       </LegalSection>
 
       <LegalSection title="Your games and invite links">
@@ -33,16 +33,17 @@ export default function TermsPage() {
         <p>During the public beta, features are free subject to fair-use limits that protect the shared service. We may limit excessive room creation, automated requests, player counts, or ledger activity.</p>
       </LegalSection>
 
-      <LegalSection title="Open-source software">
-        <p>The Mainpot source code is available under the MIT License. That license governs your use of the code; these terms govern your use of the hosted service.</p>
-      </LegalSection>
-
       <LegalSection title="Availability and liability">
-        <p>The service is provided “as is” and may change, become unavailable, or contain errors. To the extent permitted by law, Mainpot&apos;s contributors are not liable for losses arising from incorrect entries, settlements, payments, game activity, or use of the service.</p>
+        <p>The service is provided “as is” and may change, become unavailable, or contain errors. To the extent permitted by law, Mainpot is not liable for losses arising from incorrect entries, settlements, payments, game activity, or use of the service.</p>
       </LegalSection>
 
       <LegalSection title="Changes and contact">
         <p>We may update these terms as the product evolves. Material changes will be reflected by a new effective date. Questions can be raised through the <a className="font-medium text-gray-950 underline underline-offset-4" href={GITHUB_URL} target="_blank" rel="noreferrer">public project repository</a>.</p>
+      </LegalSection>
+
+      <LegalSection title="Open-source software">
+        <p>The Mainpot source code is available under the GNU Affero General Public License, version 3. That license governs your use of the code; these terms govern your use of the hosted service.</p>
+        <p><a className="font-medium text-gray-950 underline underline-offset-4" href={GITHUB_URL} target="_blank" rel="noreferrer">Source code</a></p>
       </LegalSection>
     </LegalPage>
   );

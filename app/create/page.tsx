@@ -2,32 +2,34 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ResumeGameCard } from "@/components/ResumeBanner";
+import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select";
-import GameSetupShell from "@/components/GameSetupShell";
-import TemplateManager from "@/components/TemplateManager";
+import WrappingTextField from "@/components/WrappingTextField";
+import { focusEntryField } from "@/components/focus-entry-field";
 import { useToast } from "@/components/ui/Toast";
 import { createGame, getGame, recordGameEvent, usingLocalStorage } from "@/lib/data";
-import { getGameTemplates, saveGameTemplate, type GameTemplate } from "@/lib/account-data";
-import { getCurrentUser, getCurrentUserId } from "@/lib/auth-client";
-import { getProfileById } from "@/lib/friends";
+import { getCurrentUserId } from "@/lib/auth-client";
+import { getAccountName } from "@/lib/friends";
 import { classifyProductOpsFailure, trackProductOpsEvent } from "@/lib/product-ops";
-import { getActiveGames, getPlayerName, getSessionId, setActiveGame, setPlayerName } from "@/lib/session";
+import { getActiveGames, getLastBuyIn, getPlayerName, getSessionId, setActiveGame, setLastBuyIn, setPlayerName, setTabHint } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { navigateToFreshAppPage } from "@/lib/navigation";
+import { onPageRestored } from "@/lib/restore";
 import {
-  GAME_NAME_MAX_LENGTH,
   PLAYER_NAME_MAX_LENGTH,
   validateGameName,
   validatePlayerName,
 } from "@/lib/name-validation";
 
-import { useResumableGames } from "@/lib/use-resumable-games";
-
 import { withTimeout } from "@/lib/request-timeout";
 import { validateCurrencyAmount } from "@/lib/currency-input";
+
+const BUY_INS = ["20", "40", "60"];
+
+function singleLineGameName(value: string) {
+  return value.replace(/(?:\r\n|\r|\n)+/g, " ");
+}
 
 interface FormErrors {
   name?: string;
@@ -37,24 +39,20 @@ interface FormErrors {
 
 export default function CreateGamePage() {
   const { toast } = useToast();
-
   const [name, setName] = useState("");
   const [ready, setReady] = useState(false);
   const nameEdited = useRef(false);
   const creationInFlight = useRef(false);
   const [gameName, setGameName] = useState("");
-  const [buyIn, setBuyIn] = useState("");
-  const [hostIsPlaying, setHostIsPlaying] = useState(true);
-  const [templates, setTemplates] = useState<GameTemplate[]>([]);
-  const [canSaveTemplate, setCanSaveTemplate] = useState(false);
-  const [saveTemplate, setSaveTemplate] = useState(false);
-  const [templateName, setTemplateName] = useState("");
-  const [preferredRoster, setPreferredRoster] = useState("");
+  const [buyIn, setBuyIn] = useState("40");
+  const [otherBuyIn, setOtherBuyIn] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
   const [creationError, setCreationError] = useState<string | null>(null);
-  const resumeGames = useResumableGames();
-
+  useEffect(() => onPageRestored(() => {
+    creationInFlight.current = false;
+    setLoading(false);
+  }), []);
   useEffect(() => {
     setName((current) => current || getPlayerName() || "");
     setReady(true);
@@ -83,28 +81,25 @@ export default function CreateGamePage() {
       }));
     }
     const params = new URLSearchParams(window.location.search);
-    const suggestedName = params.get("name")?.trim().slice(0, GAME_NAME_MAX_LENGTH);
-    const suggestedBuyIn = Number(params.get("buyin"));
-    if (suggestedName) setGameName(suggestedName);
+    const suggestedName = singleLineGameName(params.get("name") ?? "").trim();
+    const suggestedBuyIn = Number(params.get("buyin") ?? getLastBuyIn());
+    setGameName((current) => current || suggestedName || `${new Date().toLocaleDateString("en-US", { weekday: "long" })} Night`);
     if (Number.isFinite(suggestedBuyIn) && suggestedBuyIn > 0) {
       setBuyIn(String(suggestedBuyIn));
     }
-    void getCurrentUser().then((currentUser) => {
-      if (currentUser && !currentUser.is_anonymous) {
-        setCanSaveTemplate(true);
-        void getProfileById(currentUser.id).then((profile) => {
-          if (profile?.display_name?.trim() && !nameEdited.current) {
-            setName(profile.display_name.trim());
-          }
-        }).catch(() => undefined);
-        return getGameTemplates(currentUser.id).then(setTemplates);
-      }
+    void getAccountName().then((accountName) => {
+      if (accountName && !nameEdited.current && !creationInFlight.current) setName(accountName);
     }).catch(() => undefined);
   }, []);
 
+  function changeGameName(value: string) {
+    setGameName(singleLineGameName(value));
+    setErrors((current) => ({ ...current, gameName: undefined }));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (creationInFlight.current) return;
+    if (!ready || creationInFlight.current) return;
 
     const trimmedName = name.trim();
     const trimmedGameName = gameName.trim();
@@ -113,45 +108,28 @@ export default function CreateGamePage() {
     const nextErrors: FormErrors = {};
     nextErrors.name = validatePlayerName(trimmedName) ?? undefined;
     nextErrors.gameName = validateGameName(trimmedGameName) ?? undefined;
-    nextErrors.buyIn = validateCurrencyAmount(buyIn, { allowZero: false }) ?? undefined;
+    nextErrors.buyIn = buyIn.trim() ? validateCurrencyAmount(buyIn, { allowZero: false }) ?? undefined : "Enter the buy-in.";
+    setCreationError(null);
     setErrors(nextErrors);
-    if (nextErrors.name || nextErrors.gameName || nextErrors.buyIn) {
-      document.getElementById(nextErrors.name ? "create-name" : nextErrors.gameName ? "create-game-name" : "create-buy-in")?.focus();
+    const invalidField = nextErrors.name ? "create-name"
+      : nextErrors.gameName ? "create-game-name"
+      : nextErrors.buyIn ? "create-buy-in" : null;
+    if (invalidField) {
+      const input = document.getElementById(invalidField);
+      focusEntryField(input);
       return;
     }
 
     creationInFlight.current = true;
-    setCreationError(null);
     setLoading(true);
     try {
       setPlayerName(trimmedName);
       const userId = await withTimeout(getCurrentUserId(), "Could not confirm your session. Check your connection and try again.");
-      const { code } = await createGame(
-        trimmedGameName,
-        trimmedName,
-        parsedBuyIn,
-        userId,
-        undefined,
-        { hostIsPlaying },
-      );
-      if (saveTemplate && canSaveTemplate && userId) {
-        try {
-          await withTimeout(saveGameTemplate({
-            userId,
-            name: templateName.trim() || trimmedGameName,
-            gameName: trimmedGameName,
-            buyInAmount: parsedBuyIn,
-            preferredRoster: preferredRoster.split(","),
-          }), "The table was created, but its recurring template could not be confirmed.");
-        } catch {
-          toast("Game created, but the recurring template could not be saved.", "error");
-        }
-      }
-      // The new document revalidates its saved tables on mount. Refreshing the
-      // departing create page would start unused lookups during navigation.
+      const { code } = await createGame(trimmedGameName, trimmedName, parsedBuyIn, userId);
       setActiveGame(code, { notify: false });
+      setLastBuyIn(parsedBuyIn);
       markPostGameEntry(code);
-      window.sessionStorage.setItem("ante_post_create_source_game", code);
+      setTabHint("ante_post_create_source_game", code);
       toast("Game created!", "success");
       // A document navigation avoids carrying a stale Next.js client across a
       // deployment and gives the new room a clean service-worker/app shell.
@@ -171,129 +149,97 @@ export default function CreateGamePage() {
         ? "Guest accounts can keep two unfinished tables. Resume or finish one before starting another."
         : failureMessage;
       setCreationError(message);
-      toast(message, "error");
+      window.requestAnimationFrame(() => document.getElementById("creation-error")?.focus());
       setLoading(false);
       creationInFlight.current = false;
     }
   }
 
+  const showOtherBuyIn = otherBuyIn || !BUY_INS.includes(buyIn);
+
+  function chooseBuyIn(amount: string | null) {
+    setOtherBuyIn(amount === null);
+    setBuyIn(amount ?? "");
+    setErrors((current) => ({ ...current, buyIn: undefined }));
+  }
+
   return (
-    <GameSetupShell
-      eyebrow="Host a table"
-      title="Start a game."
-      description="Set the opening buy-in, then share a code or invite link with your players."
-    >
-      <div className="space-y-5">
-        {resumeGames.map((game) => <ResumeGameCard key={game.code} game={game} />)}
-        {resumeGames.length ? (
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
-            <p className="text-sm font-semibold text-gray-900">Start another table</p>
-            <p className="mt-1 text-sm leading-6 text-gray-600">
-              Your unfinished table stays available above. Starting another game does not close or change it.
-            </p>
-          </div>
-        ) : null}
-        <details className="text-sm leading-6 text-gray-600">
-          <summary className="cursor-pointer font-medium text-gray-700">Guest game limits</summary>
-          <p className="mt-2">Guests can keep two unfinished tables open. Resume or finish one before starting another, or sign in for more history.</p>
-        </details>
-        {creationError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <form aria-label="Game details" onSubmit={handleSubmit} noValidate className="space-y-5">
-            {templates.length ? (
-              <label htmlFor="create-template" className="block text-sm font-medium text-gray-700">
-                Start from a recurring game <span className="font-normal text-gray-400">(optional)</span>
-                <Select
-                  onValueChange={(value) => {
-                    const template = templates.find((item) => item.id === value);
-                    if (!template) return;
-                    setGameName(template.game_name);
-                    setBuyIn(String(template.buy_in_amount));
-                    setPreferredRoster(template.preferred_roster.join(", "));
-                  }}
-                >
-                  <SelectTrigger id="create-template" className="mt-2">
-                    <SelectValue placeholder="Choose a template" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {templates.map((template) => <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </label>
-            ) : null}
-            {preferredRoster.trim() && !saveTemplate ? <aside className="rounded-lg border border-gray-200 bg-gray-50 p-3.5"><p className="text-sm font-semibold text-gray-800">Roster reminder</p><p className="mt-1 text-sm text-gray-600">{preferredRoster}</p><p className="mt-1 text-xs text-gray-500">For your setup only. These names do not create seats; invite or add each player at the table.</p></aside> : null}
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 wrap-anywhere focus:outline-none">
+      <header className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-3 pt-2">
+        <h1 className="app-display-title text-[1.6875rem]">New game</h1>
+        <Link href="/" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
+      </header>
+      <form id="create-game" aria-label="Game details" onSubmit={handleSubmit} noValidate className="min-w-0">
+        <div className="mt-3 space-y-4">
+          <WrappingTextField
+            disabled={!ready || loading}
+            id="create-game-name"
+            label="Name"
+            value={gameName}
+            onChange={changeGameName}
+            onPaste={(event) => {
+              const text = event.clipboardData.getData("text/plain");
+              const line = singleLineGameName(text);
+              if (line === text) return;
+              event.preventDefault();
+              const field = event.currentTarget;
+              field.setRangeText(line, field.selectionStart, field.selectionEnd, "end");
+              changeGameName(field.value);
+            }}
+            error={errors.gameName}
+          />
+          <fieldset disabled={!ready || loading} className="min-w-0">
+            <legend className="mb-1.5 text-sm font-medium text-gray-700">Buy-in</legend>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">
+              {[...BUY_INS, null].map((amount) => {
+                const pressed = amount === null ? showOtherBuyIn : !showOtherBuyIn && buyIn === amount;
+                return (
+                  <button key={amount ?? "other"} type="button" aria-pressed={pressed} onClick={() => chooseBuyIn(amount)}
+                    className={`min-h-[50px] rounded-[10px] font-semibold ${pressed ? "bg-(--ante-accent) text-white" : "bg-(--ante-soft)"}`}>
+                    {amount ? `$${amount}` : "Other"}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          {showOtherBuyIn ? (
             <Input
-              disabled={!ready}
-              id="create-name"
-              label="Your name"
-              value={name}
-              onChange={(event) => { nameEdited.current = true; setName(event.target.value); }}
-              placeholder="Mike"
-              autoComplete="name"
-              maxLength={PLAYER_NAME_MAX_LENGTH}
-              error={errors.name}
-            />
-            <Input
-              disabled={!ready}
-              id="create-game-name"
-              label="Game name"
-              value={gameName}
-              onChange={(event) => setGameName(event.target.value)}
-              placeholder="Friday Night at Mike's"
-              maxLength={GAME_NAME_MAX_LENGTH}
-              error={errors.gameName}
-            />
-            <Input
-              disabled={!ready}
+              disabled={!ready || loading}
               id="create-buy-in"
               label="Buy-in amount"
               type="text"
-              min={1}
-              step={0.01}
               inputMode="decimal"
-              pattern="[0-9]*[.]?[0-9]*"
               prefix="$"
+              autoFocus={otherBuyIn}
+              className="h-[54px]!"
               value={buyIn}
-              onChange={(event) => setBuyIn(event.target.value)}
-              placeholder="20"
+              onChange={(event) => { setOtherBuyIn(true); setBuyIn(event.target.value); setErrors({ ...errors, buyIn: undefined }); }}
+              required
               error={errors.buyIn}
             />
-            <p className="text-xs leading-5 text-gray-600">Mainpot suggests payments for each player’s win or loss at the end. If someone already collected the buy-ins in cash, paying out that cash pot is a different calculation.</p>
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium text-gray-800">
-                <input
-                  type="checkbox"
-                  checked={hostIsPlaying}
-                  onChange={(event) => setHostIsPlaying(event.target.checked)}
-                  aria-describedby="host-playing-help"
-                  className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-gray-950 focus:ring-gray-950"
-                />
-                Add my opening buy-in
-              </label>
-              <p id="host-playing-help" className="mt-2 text-sm leading-6 text-gray-600">
-                {hostIsPlaying
-                  ? `Your opening buy-in${buyIn && Number(buyIn) > 0 ? ` of $${Number(buyIn).toFixed(2)}` : ""} will be recorded when you create the game.`
-                  : "Leave this off if you’re just hosting. You can buy in later."}
-              </p>
-            </div>
-            {canSaveTemplate ? <div className="rounded-lg border border-gray-200 bg-gray-50 p-3.5">
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
-                <input type="checkbox" checked={saveTemplate} onChange={(event) => setSaveTemplate(event.target.checked)} className="h-4 w-4 rounded border-gray-300 accent-gray-950 focus:ring-gray-950" />
-                Save as a game template
-              </label>
-              {saveTemplate ? (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <Input label="Template name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="Friday game" maxLength={GAME_NAME_MAX_LENGTH} />
-                  <Input label="Preferred roster" value={preferredRoster} onChange={(event) => setPreferredRoster(event.target.value)} placeholder="Alex, Sam, Jordan" />
-                </div>
-              ) : null}
-              {saveTemplate ? <p className="mt-2 text-xs leading-5 text-gray-500">Roster names are a reminder for the host; players still join with the private game link.</p> : null}
-            </div> : null}
-            <Button type="submit" fullWidth loading={loading} disabled={!ready}>
-              {resumeGames.length ? "Start another game" : "Create game"}
-            </Button>
-        </form>
-        {canSaveTemplate ? <TemplateManager templates={templates} onChanged={setTemplates} /> : null}
+          ) : errors.buyIn ? <p role="alert" className="text-sm text-red-700">{errors.buyIn}</p> : null}
+          <Input
+            disabled={!ready || loading}
+            id="create-name"
+            label="Your name"
+            value={name}
+            onChange={(event) => { nameEdited.current = true; setName(event.target.value); setErrors({ ...errors, name: undefined }); }}
+            required
+            autoComplete="name"
+            className="h-[54px]!"
+            maxLength={PLAYER_NAME_MAX_LENGTH}
+            error={errors.name}
+          />
+          <p className="text-gray-600">Everyone else joins with a code.</p>
+        </div>
+      </form>
+
+      {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
+      <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <Button type="submit" form="create-game" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-[54px] py-2">
+          {ready ? "Start game" : "Loading game setup…"}
+        </Button>
       </div>
-    </GameSetupShell>
+    </main>
   );
 }

@@ -1,5 +1,7 @@
 # Mainpot — Hosted setup
 
+Provided as is, without support.
+
 The default contributor workflow is fully local and Docker-backed:
 
 ```sh
@@ -73,6 +75,22 @@ fail.
 3. Run `npx supabase migration list` again and confirm every local migration
    is recorded remotely before continuing.
 
+Production releases go in this order:
+
+1. Apply the migrations: `npx supabase db push`. The running app keeps working
+   on the new database.
+2. Deploy with `npm run release:production`. It stops if production is missing
+   a migration in the commit. It reads the production URL and anon key from
+   Vercel and asks that database, so it needs no Supabase login.
+3. If the release changes email templates, change them at the same time as the
+   deploy (see step 5 below).
+
+To roll back, redeploy the previous app and leave the database alone.
+
+`db push` refuses a new migration dated before one already applied. Date a
+hotfix after the latest file in `supabase/migrations/`, even when that date is
+in the future.
+
 For any future database change, create and commit a migration locally, verify
 it with `npm run db:reset`, then deploy it with `npx supabase db push`. Do not
 use a schema snapshot or hand-run SQL as a second deployment path. If an
@@ -145,7 +163,8 @@ not mark migrations as applied by guessing.
 
 ## 5. Configure authentication (optional)
 
-Email/password and magic-link auth are configured in the Supabase dashboard.
+Sign-in is by Google or a six-digit code sent to the player’s email. There are no
+passwords. Both are configured in the Supabase dashboard.
 Google OAuth also needs a public feature flag after its credentials are ready.
 
 1. Open **Dashboard → Authentication → Providers**.
@@ -153,8 +172,18 @@ Google OAuth also needs a public feature flag after its credentials are ready.
    - **Site URL**: `https://mainpot.app`
    - **Redirect URLs**: `https://mainpot.app/auth/callback` and
      `http://localhost:3000/auth/callback`
-3. **Email**: make sure the **Email** provider is enabled. This covers
-   email/password sign-ups and (optionally) password resets.
+3. **Email codes** (required for email sign-in):
+   - In **Authentication → Sign In / Providers → Email**, enable the provider,
+     set **Email OTP length** to `6` and **Email OTP expiration** to `3600`.
+   - In **Authentication → Emails → Templates**, set both **Magic link or OTP**
+     and **Confirm sign up** to the subject `Your Mainpot code` and the body of
+     [`supabase/templates/code.html`](supabase/templates/code.html). The body
+     must show `{{ .Token }}`; the default templates send only a link.
+   - On an existing installation, change the templates at the same time as you
+     release the app version that asks for a code, not before.
+   - The built-in Supabase mail service is rate limited, and some newer free
+     projects cannot edit templates without it being replaced. Configure your
+     own SMTP sender before real use.
 4. **Google OAuth**:
    - Create OAuth credentials in the [Google Cloud
      Console](https://console.cloud.google.com) (Credentials → Create
@@ -168,11 +197,9 @@ Google OAuth also needs a public feature flag after its credentials are ready.
    - Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` in `.env.local`. Mainpot keeps
      the Google button hidden until this flag is present, avoiding a dead
      sign-in path while the provider is unconfigured.
-5. **Magic link**: enable the **Email OTP** provider. New users receive a
-   one-time code / magic link they can use to sign in without a password.
-6. If you are upgrading an existing installation, apply any new files in
+5. If you are upgrading an existing installation, apply any new files in
    [`supabase/migrations`](supabase/migrations) that have not yet been run.
-7. Set `NEXT_PUBLIC_SITE_URL=https://mainpot.app` in Vercel. Use
+6. Set `NEXT_PUBLIC_SITE_URL=https://mainpot.app` in Vercel. Use
    `http://localhost:3000` in `.env.local` while developing locally.
 
 ### Optional creator support
@@ -248,7 +275,7 @@ separate production Supabase project. Do not reuse local or staging keys.
    tracking integration (for example, its built-in runtime error alerts) and
    route alerts to the launch owner.
 5. Set the Supabase Auth Site URL and redirect URLs to the production domain,
-   then test both password and magic-link authentication there.
+   then test sign-in by emailed code (and Google, if enabled) there.
 6. Run the manual smoke test below from at least two browsers/devices before
    announcing the beta. Record the deployment, migration version, and result
    in the release notes.
@@ -293,8 +320,8 @@ Before expanding the cohort, attach evidence for each of these checks:
    alert; confirm both reach the launch owner.
 2. Restore a production backup into a non-production project. Record the
    restoration owner, recovery point objective, and recovery time.
-3. On the production domain, test a fresh password sign-up, password login,
-   magic-link callback, logout, and the configured auth redirect URLs.
+3. On the production domain, test a first sign-in by code, a second one, Google,
+   sign-out, and the configured auth redirect URLs.
 4. Complete the production smoke test above on desktop Chrome, mobile Safari,
    and Android Chrome. Include one brief offline/reconnect check during an
    active game.
@@ -302,17 +329,91 @@ Before expanding the cohort, attach evidence for each of these checks:
 `/api/health` confirms that the application is reachable; database and
 realtime health still require the user-flow checks above.
 
-### Account-data requests
+### Account and data deletion requests
 
-Permanent-account holders can download a JSON export and submit an in-product
-deletion request from **Dashboard → Your data**. Before launch, give the launch
-owner a private Supabase-dashboard view of `account_deletion_requests` and a
-support mailbox to reply from. At least weekly, process pending requests by
-verifying the requester's email and deleting the matching user through the
-Supabase Auth Users dashboard (or the Admin API). This removes the profile and
-account-owned template data automatically. Mark the request `completed`, record
-the completion time, and reply to the requester. Do not use a public issue for
-this workflow.
+`/delete-account` promises that a request is done within **30 days**. Nothing
+deletes an account automatically: a person does it with the steps below. Run the
+SQL in the Supabase **SQL Editor** (these change data, not the schema).
+
+Check at least weekly, for requests made in the app and for emails to the
+support address:
+
+```sql
+select u.email, r.requested_at
+from public.account_deletion_requests r join auth.users u on u.id = r.user_id
+where r.status = 'pending' order by r.requested_at;
+```
+
+**Delete an account.** For an emailed request, first check it comes from the
+account's own address. Put that address in the script and run it once. It
+replaces the person's name in past games, removes their rating comments and
+internal records, then deletes the user. The pending request row is deleted with
+the user, so there is nothing to mark completed.
+
+<!-- delete-account -->
+```sql
+do $$
+declare
+  address text := lower('person@example.com');
+  who uuid := (select id from auth.users where lower(email) = address);
+  seat record;
+  alias text;
+begin
+  if who is null then raise exception 'No account with that email'; end if;
+  for seat in select id, game_id, name from public.players where user_id = who loop
+    alias := 'Deleted ' || left(seat.id::text, 8);
+    update public.players set name = alias where id = seat.id;
+    update public.games set host_name = alias where id = seat.game_id and host_name = seat.name;
+    update public.game_events
+      set metadata = replace(metadata::text, to_jsonb(seat.name)::text, to_jsonb(alias)::text)::jsonb
+      where game_id = seat.game_id;
+    update public.game_feedback set confusing = null where player_id = seat.id;
+    delete from mainpot_private.game_creation_requests where game_id = seat.game_id;
+  end loop;
+  delete from mainpot_private.game_creation_requests where owner_user_id = who;
+  delete from mainpot_private.cash_out_operations where actor_user_id = who;
+  -- Guest sign-in tokens sent to this address that nobody has claimed yet.
+  delete from public.account_transfer_tokens where lower(destination_email) = address and claimed_by_user_id is null;
+  delete from auth.users where id = who;
+end $$;
+```
+
+**Someone without an account** emails the table code and the name they used.
+If they hosted the game and want it gone, delete it:
+
+<!-- delete-game -->
+```sql
+delete from public.early_cash_outs where game_id in (select id from public.games where code = 'ABC123');
+delete from mainpot_private.game_creation_requests where code = 'ABC123';
+delete from public.games where code = 'ABC123';
+```
+
+If they played in someone else's game, replace their name instead:
+
+<!-- rename-player -->
+```sql
+do $$
+declare
+  seat record;
+  alias text;
+begin
+  select p.id, p.game_id, p.name into seat
+  from public.players p join public.games g on g.id = p.game_id
+  where g.code = 'ABC123' and lower(p.name) = lower('Their Name');
+  if seat.id is null then raise exception 'No such player at that table'; end if;
+  alias := 'Deleted ' || left(seat.id::text, 8);
+  update public.players set name = alias where id = seat.id;
+  update public.games set host_name = alias where id = seat.game_id and host_name = seat.name;
+  update public.game_events
+    set metadata = replace(metadata::text, to_jsonb(seat.name)::text, to_jsonb(alias)::text)::jsonb
+    where game_id = seat.game_id;
+  update public.game_feedback set confusing = null where player_id = seat.id;
+  delete from mainpot_private.game_creation_requests where game_id = seat.game_id;
+end $$;
+```
+
+Then reply to the person that it is done. Do not use a public issue for this.
+Account holders can also download a JSON export from the profile page.
 
 ## 9. Optional: deploy to Vercel
 
@@ -326,8 +427,8 @@ this workflow.
 3. Add `mainpot.app` in **Settings → Domains**, then use the DNS records Vercel
    provides. Keep the registrar nameservers unchanged unless you deliberately
    want Vercel to manage all DNS.
-4. Deploy and verify `/manifest.webmanifest`, `/sw.js`, Google sign-in, email
-   confirmation, and a game invite on the production domain.
+4. Deploy and verify `/manifest.webmanifest`, `/sw.js`, Google sign-in, sign-in
+   by emailed code, and a game invite on the production domain.
 
 ## 10. PWA behavior
 

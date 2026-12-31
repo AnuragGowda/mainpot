@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrency, formatSignedNet, round2 } from "./format";
+import { formatCurrency, formatMoney, formatSignedNet, round2 } from "./format";
 
 describe("currency formatting", () => {
   it("normalizes negative zero and sub-cent differences", () => {
@@ -14,5 +14,11 @@ describe("currency formatting", () => {
 
   it("rounds reconciliation differences to cents", () => {
     expect(round2(40 - 39.999)).toBe(0);
+  });
+});
+
+describe("table money", () => {
+  it("drops the cents only on whole amounts", () => {
+    expect([formatMoney(40), formatMoney(12.5), formatMoney(-20), formatMoney(1200.05)]).toEqual(["$40", "$12.50", "-$20", "$1,200.05"]);
   });
 });

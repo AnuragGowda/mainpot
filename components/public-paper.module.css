@@ -1,0 +1,146 @@
+.page {
+  --paper: var(--ante-canvas);
+  --sheet: var(--ante-surface);
+  --ink: var(--ante-ink);
+  --muted: var(--ante-muted);
+  --rule: var(--ante-border);
+  --orange: var(--ante-accent);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.page > main {
+  flex: 1 0 auto;
+}
+
+.title {
+  font-family: var(--font-sans);
+  font-weight: 750;
+  color: var(--ink);
+  letter-spacing: -0.012em;
+  line-height: 1.03;
+}
+
+.title {
+  font-size: clamp(1.5rem, 1.1rem + 4vw, 3.65rem);
+  overflow-wrap: normal;
+  text-wrap: pretty;
+}
+
+.lead {
+  max-width: 44ch;
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.actions,
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.actions {
+  margin-top: 1.25rem;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.55rem 1rem;
+  border-radius: 0.625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.primary {
+  background: var(--ante-brand);
+  color: white;
+}
+
+.secondary { background: var(--ante-soft); }
+
+.primary:hover { background: var(--ante-brand-hover); }
+.links a.primary { text-decoration: none; }
+.secondary:hover { background: var(--color-gray-200); }
+
+.page :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-align: start;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: #5a2a6b;
+  text-underline-offset: 0.2em;
+}
+
+.footer {
+  border-top: 1px solid var(--rule);
+  padding: 1rem 1.25rem 1.5rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.legalLinks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 0.85rem;
+  max-width: 100%;
+}
+
+.links {
+  column-gap: 1.25rem;
+  row-gap: 0;
+}
+
+.footer .links { justify-content: center; }
+
+.article {
+  width: min(100% - 32px, 42rem);
+  margin-inline: auto;
+  padding-block: clamp(32px, 6vw, 4rem);
+}
+
+.articleRows {
+  margin-top: 1.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.articleRows > section {
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.articleRows h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.articleRows p {
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+@media print {
+  .page {
+    min-height: 0;
+    background: white;
+  }
+}

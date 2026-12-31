@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { lockSettlement, startSettlement } from "./guarded-writes.mts";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -79,9 +81,9 @@ async function run() {
   const participantSeat = (Array.isArray(joined.data) ? joined.data[0] : joined.data) as { player_id: string } | null;
   assert(!joined.error && participantSeat?.player_id, "guarded join remains available");
 
-  const approved = await host.client.from("buy_ins").update({ verified: true }).eq("game_id", game.game_id);
+  const approved = await admin.from("buy_ins").update({ verified: true }).eq("game_id", game.game_id);
   if (approved.error) throw approved.error;
-  const settling = await host.client.from("games").update({ status: "settling" }).eq("id", game.game_id);
+  const settling = await startSettlement(host.client, game.game_id);
   if (settling.error) throw settling.error;
   const cashOuts = await Promise.all([
     [game.player_id, 25],
@@ -93,7 +95,7 @@ async function run() {
     input_operation_key: randomUUID(),
   })));
   if (cashOuts.some((cashOut) => cashOut.error)) throw cashOuts.find((cashOut) => cashOut.error)?.error;
-  const finalized = await host.client.from("games").update({ status: "ended" }).eq("id", game.game_id);
+  const finalized = await lockSettlement(host.client, game.game_id);
   if (finalized.error) throw finalized.error;
 
   const ownRead = await participant.client.from("game_participants")

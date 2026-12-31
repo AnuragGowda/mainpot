@@ -1,11 +1,11 @@
 import { runLocalSaveRecoveryFlow } from "./local-save-recovery-flow";
 import { runJoinDialogRecoveryFlow } from "./join-dialog-recovery-flow";
-import { checkCalculatorValidation } from "./audit-fixes-flow";
 import { runHostPlayerFlow } from "./host-player-flow";
 import { runSettlementUxFlow } from "./settlement-ux-flow";
 import { runDiscrepancyRoundingFlow } from "./discrepancy-rounding-flow";
 import { expect, test } from "@playwright/test";
 import { checkPwaRecovery } from "./pwa-flow";
+import { chooseWhoSplits, openAddPlayer, players, seat, fillBuyIn } from "./room-helpers";
 
 const runtimeErrors = new WeakMap<import("@playwright/test").Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -60,8 +60,8 @@ test.describe("public local-mode experience", () => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Local connection recovery");
-    await page.locator("#create-buy-in").fill("20");
-    await page.getByRole("button", { name: "Create game", exact: true }).click();
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Local connection recovery" })).toBeVisible();
     const gameUrl = page.url();
 
@@ -69,9 +69,8 @@ test.describe("public local-mode experience", () => {
       await context.setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
       await expect(page.getByText(/You’re offline|Reconnecting to live updates/)).toHaveCount(0);
-      const table = page.getByRole("region", { name: "At the table" });
-      await table.getByRole("button", { name: "Add player", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Add a player" });
+      const table = players(page);
+      const dialog = await openAddPlayer(page);
       await dialog.getByLabel("Player name", { exact: true }).fill("Jordan");
       await dialog.getByRole("button", { name: "Add player", exact: true }).click();
       await expect(table.getByRole("listitem").filter({ hasText: "Jordan" })).toBeVisible();
@@ -83,80 +82,97 @@ test.describe("public local-mode experience", () => {
     await expect(page.getByText("Reconnecting to live updates…")).toHaveCount(0);
     await page.reload();
     await expect(page).toHaveURL(gameUrl);
-    await expect(page.getByRole("region", { name: "At the table" }).getByRole("listitem").filter({ hasText: "Jordan" })).toBeVisible();
+    await expect(players(page).getByRole("listitem").filter({ hasText: "Jordan" })).toBeVisible();
   });
 
   test("shows the landing page and validates an incomplete game form", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { name: "One clear record for poker night." })).toBeVisible();
-    const closingCta = page.getByRole("region", { name: "Ready for your next poker night?" });
-    await closingCta.getByRole("link", { name: "Start a game" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Enjoy poker night. We’ll keep track." })).toBeVisible();
+    await expect(page).toHaveTitle(/home poker buy-in tracker/i);
+    const hostLink = page.getByRole("link", { name: "Host a game", exact: true });
+    await expect(hostLink).toHaveAttribute("href", "/create");
+    await expect(page.getByRole("link", { name: "Join a game", exact: true })).toHaveAttribute("href", "/join");
+    await hostLink.press("Enter");
+    await expect(page).toHaveURL(/\/create$/);
 
-    await page.getByRole("button", { name: "Create game" }).click();
+    await page.getByRole("button", { name: "Other", exact: true }).click();
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill("");
+    await page.getByRole("button", { name: "Start game" }).click();
     await expect(page.getByText("Enter your name.")).toBeVisible();
     await expect(page.locator("#create-name")).toBeFocused();
     await expect(page.getByText("Enter a game name.")).toBeVisible();
-    await expect(page.getByText("Enter an amount.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Enter the buy-in.", { exact: true })).toBeVisible();
+    await expect(page.locator("#create-buy-in")).toHaveAccessibleDescription(/Enter the buy-in\./);
+  });
+
+  test("opens Join from the homepage and keeps footer links clickable", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    await page.getByRole("link", { name: "Join a game", exact: true }).click();
+    await expect(page).toHaveURL(/\/join$/);
+    await expect(page.getByRole("textbox", { name: "Room code" })).toBeVisible();
+    await page.goBack();
+    const footer = page.getByRole("navigation", { name: "Footer navigation" });
+    await footer.getByRole("link", { name: "Privacy" }).click();
+    await expect(page).toHaveURL(/\/privacy$/);
   });
 
   test("keeps invalid buy-in text visible and explains how to correct it", async ({ page }) => {
     await page.goto("/create");
 
     await expect(page.locator("#create-name")).toHaveAttribute("maxlength", "32");
-    await expect(page.locator("#create-game-name")).toHaveAttribute("maxlength", "40");
+    const gameName = page.getByRole("textbox", { name: "Name", exact: true });
+    const create = page.getByRole("button", { name: "Start game", exact: true });
+    await page.getByRole("button", { name: "Other", exact: true }).click();
     const buyIn = page.locator("#create-buy-in");
     await buyIn.fill("twenty dollars");
-    await expect(buyIn).toHaveValue("twenty dollars");
+    await expect(buyIn).toHaveValue("");
     await page.locator("#create-name").fill("Casey");
-    await page.locator("#create-game-name").fill("Validation test");
-    await page.getByRole("button", { name: "Create game" }).click();
-    await expect(page.getByText("Enter a valid amount.", { exact: true })).toBeVisible();
-    await buyIn.fill("0.001");
-    await page.getByRole("button", { name: "Create game" }).click();
+    const overlongName = "A".repeat(41);
+    await gameName.fill(overlongName);
+    await create.click();
+    await expect(gameName).toHaveAccessibleDescription("Game name must be 40 characters or fewer.");
+    await expect(gameName).toHaveValue(overlongName);
+    await gameName.fill("Validation test");
+    await create.click();
+    await expect(page.getByText("Enter the buy-in.", { exact: true })).toBeVisible();
+    await buyIn.fill("0");
+    await page.getByRole("button", { name: "Start game" }).click();
     await expect(buyIn).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/create/);
     await buyIn.fill("20.50");
     await expect(buyIn).toHaveValue("20.50");
-    await expect(page.getByText(/your opening buy-in of \$20\.50 will be recorded/i)).toBeVisible();
-    const openingBuyIn = page.getByRole("checkbox", { name: "Add my opening buy-in" });
-    const checkboxColor = await openingBuyIn.evaluate((checkbox) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1;
-      canvas.height = 1;
-      const context = canvas.getContext("2d");
-      if (!context) return [];
-      context.fillStyle = getComputedStyle(checkbox).accentColor;
-      context.fillRect(0, 0, 1, 1);
-      return Array.from(context.getImageData(0, 0, 1, 1).data);
-    });
-    expect(checkboxColor).toEqual([3, 7, 18, 255]);
-    await openingBuyIn.uncheck();
-    await expect(page.getByText("Leave this off if you’re just hosting. You can buy in later.")).toBeVisible();
   });
 
-  test("lets a host resume an active game from setup without clearing site data", async ({ page }) => {
+  test("lets a host return to an open game from home without clearing site data", async ({ page }) => {
     let pushConfigRequests = 0;
     page.on("request", request => {
       if (new URL(request.url()).pathname === "/api/push/config") pushConfigRequests += 1;
     });
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
-    await page.locator("#create-game-name").fill("Resume test game");
-    await page.locator("#create-buy-in").fill("20");
-    await page.getByRole("button", { name: "Create game" }).click();
+    const table = "Sunday night at Christopher’s place";
+    await page.locator("#create-game-name").fill(table);
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game" }).click();
 
     await expect(page).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/);
     const gameUrl = page.url();
-    await page.goto("/create");
-
-    const resume = page.getByRole("region", { name: "Resume active game" });
-    await expect(resume).toContainText("Active game waiting");
-    await expect(resume).toContainText("Resume test game");
-    await resume.getByRole("button", { name: "Resume game" }).click();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/");
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await page.evaluate(() => document.fonts.ready);
+    const open = page.getByRole("region", { name: "Open games" });
+    const title = open.getByText(table, { exact: true });
+    await expect(title).toBeVisible();
+    expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
+    await open.getByRole("button", { name: `Open ${table}` }).click();
 
     await expect(page).toHaveURL(gameUrl);
-    await expect(page.getByRole("heading", { name: "Resume test game" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: table })).toBeVisible();
     expect(pushConfigRequests, "Device-only games cannot receive server push notifications").toBe(0);
   });
 
@@ -173,23 +189,16 @@ test.describe("public local-mode experience", () => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Install prompt game");
-    await page.locator("#create-buy-in").fill("20");
-    await page.getByRole("button", { name: "Create game" }).click();
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game" }).click();
 
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toBeVisible();
-    const acquisitionPrompt = page.getByRole("region", { name: "How did you hear about Mainpot?" });
-    const inviteButton = page.getByRole("button", { name: "Invite players" });
-    await expect(acquisitionPrompt).toBeVisible();
-    expect(await inviteButton.evaluate((invite, prompt) => Boolean(
-      invite.compareDocumentPosition(prompt as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ), await acquisitionPrompt.elementHandle())).toBe(true);
+    await expect(page.getByText("Add Mainpot to your home screen")).toBeVisible();
     await page.getByRole("button", { name: "Show me how" }).click();
-    await expect(page.getByText("On iPhone or iPad", { exact: true })).toBeVisible();
     await expect(page.getByText(/choose Add to Home Screen/i)).toBeVisible();
     await page.getByRole("button", { name: "Got it" }).click();
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toHaveCount(0);
+    await expect(page.getByText("Add Mainpot to your home screen")).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toHaveCount(0);
+    await expect(page.getByText("Add Mainpot to your home screen")).toHaveCount(0);
   });
 
   test("opens the native install prompt after creating a game", async ({ page }) => {
@@ -209,15 +218,15 @@ test.describe("public local-mode experience", () => {
 
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Native install game");
-    await page.locator("#create-buy-in").fill("20");
-    await page.getByRole("button", { name: "Create game" }).click();
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game" }).click();
 
-    await page.getByRole("button", { name: "Install Mainpot" }).click();
+    await page.getByRole("button", { name: "Show me how" }).click();
     await expect(page.getByText("Mainpot installed — it’s ready for poker night.")).toBeVisible();
     await expect.poll(() => page.evaluate(
       () => window.sessionStorage.getItem("install_prompt_opened"),
     )).toBe("true");
-    await expect(page.getByRole("heading", { name: "Keep Mainpot one tap away." })).toHaveCount(0);
+    await expect(page.getByText("Add Mainpot to your home screen")).toHaveCount(0);
   });
 
   test("runs a host from game creation through a balanced finalized settlement", async ({ page }) => {
@@ -225,206 +234,98 @@ test.describe("public local-mode experience", () => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Friday test game");
-    await page.locator("#create-buy-in").fill("20");
-    await page.getByRole("button", { name: "Create game" }).click();
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game" }).click();
 
     await expect(page).toHaveURL(/\/game\/[A-HJ-NP-Z2-9]{6}$/);
     const roomCode = page.url().split("/").pop()!;
     await expect(page.getByRole("heading", { name: "Friday test game" })).toBeVisible();
     await expect(page.getByText(roomCode, { exact: true })).toHaveCount(0);
     await expect(page.getByText("Room code", { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Invite players" }).click();
+    await page.getByRole("button", { name: "On this device" }).click();
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
-    await expect(inviteDialog).toContainText("cannot open it on another device");
-    await inviteDialog.getByRole("button", { name: "Close invite" }).click();
-    await expect(page.getByText("Saved on this device · live sync is off")).toBeVisible();
+    await expect(inviteDialog).toContainText("Use this device to play.");
+    await inviteDialog.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText("Saved on this device. Live sync is off.")).toBeVisible();
 
-    await expect(page.getByText("Pot", { exact: true }).locator("..").getByText("$20.00", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add a rebuy" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Buy in ·/ })).toHaveCount(0);
+    await expect(page.getByText("$20 buy-in, $20 in play")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add $20 for Casey" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Buy in for/ })).toHaveCount(0);
 
     const endGameButton = page.getByRole("button", { name: "End game" });
     await endGameButton.click();
     const endGameDialog = page.getByRole("alertdialog", { name: "End the game?" });
     await expect(endGameDialog).toBeVisible();
     await expect(endGameDialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    // A modal dialog: the room behind is inert, and Escape or Android's Back closes the box.
+    expect(await endGameDialog.evaluate((element) => element.matches(":modal"))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(endGameDialog).toHaveCount(0);
+    await expect(endGameButton).toBeFocused();
+    await endGameButton.click();
     await endGameDialog.getByRole("button", { name: "Cancel" }).click();
     await expect(endGameDialog).toHaveCount(0);
     await expect(endGameButton).toBeFocused();
     await endGameButton.click();
     await page.getByRole("button", { name: "Start cash-outs" }).click();
-    await expect(page.getByRole("heading", { name: "Cash-outs", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
     await expect(page.getByText(roomCode, { exact: true })).toHaveCount(0);
-    await expect(page.getByText("Room code", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("status").filter({ hasText: "0 of 1 cash-outs entered" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Review settlement" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "$0 of $20 counted, Casey is left" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "See who pays" })).toBeDisabled();
 
     const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
     await cashOut.fill("20");
     await cashOut.blur();
-    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-    await expect(page.getByText("Totals match", { exact: true })).toBeVisible();
+    await expect(page.getByText("Saved", { exact: true })).toHaveCount(1);
+    await expect(page.getByText("All $20 counted.", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Review settlement" }).click();
+    await page.getByRole("button", { name: "See who pays" }).click();
 
-    const finalizeButton = page.getByRole("button", { name: "Lock settlement" });
-    const editCashOutsButton = page.getByRole("button", { name: "Edit cash-outs" });
-    const fullPlan = page.locator('[data-testid="full-settlement-plan"]');
-    const fullPlanSummary = fullPlan.locator(":scope > summary");
-    await expect(fullPlan).toHaveJSProperty("open", false);
-    await expect(page.getByText("Locking makes cash-outs final and opens payment tracking.")).toBeVisible();
-    await expect(editCashOutsButton).toBeVisible();
-    await expect(page.getByRole("region", { name: "You're even." })).toHaveCount(0);
-    await fullPlanSummary.click();
-    await expect(fullPlan.getByRole("tab", { name: "Direct payments" })).toBeEnabled();
-    await expect(fullPlan.getByRole("tab", { name: "Through one player" })).toBeEnabled();
-    await fullPlanSummary.click();
-    expect(await finalizeButton.evaluate((button, plan) => Boolean(
-      button.compareDocumentPosition(plan as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ), await fullPlan.elementHandle())).toBe(true);
+    const finalizeButton = page.getByRole("button", { name: "Looks right" });
+    const editCashOutsButton = page.getByRole("button", { name: "Fix a count" });
+    await expect(page.getByText("You can still fix a count until a payment is marked.")).toBeVisible();
+    await expect(page.getByText("Nobody owes anything.")).toBeVisible();
 
     await editCashOutsButton.click();
-    await expect(cashOut).toBeVisible();
-    await page.getByRole("button", { name: "Review settlement" }).click();
-
-    await page.getByRole("radio", { name: /Payments through one player/ }).check();
-    await expect(page.locator("#final-bank-player-select")).toContainText("Casey");
+    await expect(cashOut).toHaveValue("20");
+    await page.getByRole("button", { name: "See who pays" }).click();
 
     await finalizeButton.click();
-    await expect(page.getByRole("alertdialog", { name: "Lock the final settlement?" })).toBeVisible();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
-    await expect(page.getByText("Ended", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "You're even." })).toBeVisible();
-    const gameCardButton = page.getByRole("button", { name: "Customize and share your game card" });
-    await expect(gameCardButton).toBeVisible();
-    await expect(gameCardButton.locator("svg[viewBox='0 0 1080 1920']")).toBeVisible();
-    await expect(gameCardButton.getByText("Customize & share", { exact: true })).toBeVisible();
-    await expect(page.locator('[data-recap-reveal]')).toHaveCount(0);
-    await expect(fullPlanSummary).toContainText("Full settlement plan");
-    await expect(fullPlanSummary).toContainText("Host view");
-    await expect(fullPlan).toHaveJSProperty("open", false);
-    await expect(page.getByRole("tab", { name: "Direct payments" })).toHaveCount(0);
-    await expect(page.getByRole("tab", { name: "Through one player" })).toHaveCount(0);
-    await fullPlanSummary.click();
-    await expect(fullPlan.getByRole("heading", { name: "Net payments through this player" })).toBeVisible();
-    const finalizedBank = fullPlan.getByRole("combobox", { name: "Who collects and pays?" });
-    await expect(finalizedBank).toBeDisabled();
-    await expect(finalizedBank).toHaveText("Casey");
+    await expect(page.getByRole("heading", { name: "Even" })).toBeVisible();
+    await expect(page.getByText("You put in $20, finished with $20.")).toBeVisible();
+    await expect(page.getByText("Nobody owes anything.")).toBeVisible();
     await page.reload();
-    const reloadedFullPlan = page.locator('[data-testid="full-settlement-plan"]');
-    await reloadedFullPlan.locator(":scope > summary").click();
-    await expect(reloadedFullPlan.getByRole("heading", { name: "Net payments through this player" })).toBeVisible();
-    const reloadedBank = reloadedFullPlan.getByRole("combobox", { name: "Who collects and pays?" });
-    await expect(reloadedBank).toBeDisabled();
-    await expect(reloadedBank).toHaveText("Casey");
-    await reloadedFullPlan.locator(":scope > summary").click();
-    const feedbackPrompt = page.getByText("How did game night go?", { exact: true });
-    await expect(feedbackPrompt).toBeVisible();
-    const gameHeading = page.getByRole("heading", { name: "Friday test game" });
-    expect(await feedbackPrompt.evaluate((prompt, heading) => Boolean(
-      prompt.compareDocumentPosition(heading as Node) & Node.DOCUMENT_POSITION_PRECEDING,
-    ), await gameHeading.elementHandle())).toBe(true);
-    await feedbackPrompt.click();
-    const feedbackRating = page.getByRole("radio", { name: "3 of 5", exact: true });
-    await feedbackRating.locator("..").click();
-    await feedbackRating.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: "4 of 5", exact: true })).toBeChecked();
-    await page.getByRole("button", { name: "Dismiss feedback prompt" }).click();
-    await expect(page.getByText("How did game night go?", { exact: true })).toHaveCount(0);
-    await fullPlanSummary.click();
-    await expect(fullPlan).toHaveJSProperty("open", true);
-    await expect(page.getByText("Settlement locked", { exact: true })).toBeVisible();
-    const paymentRecord = page.locator("summary").filter({ hasText: "Payment record" }).locator("..");
-    await expect(paymentRecord.getByRole("button", { name: "Copy payment record" })).toBeVisible();
-    await expect(paymentRecord.getByRole("button", { name: "Share payment record" })).toBeVisible();
-    await paymentRecord.getByRole("button", { name: "Copy payment record" }).click();
-    await expect(paymentRecord).not.toHaveAttribute("open", "");
-    await paymentRecord.getByText("Payment record", { exact: true }).click();
-    await expect(paymentRecord).toHaveAttribute("open", "");
-    const recapButton = page.getByRole("button", { name: "Customize and share your game card" });
-    expect(await recapButton.evaluate((card, plan) => Boolean(
-      card.compareDocumentPosition(plan as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ), await fullPlan.elementHandle())).toBe(true);
-
-    await recapButton.click();
-    const recapDialog = page.getByRole("dialog", { name: "Your game card" });
-    await expect(recapDialog).toBeVisible();
-    await expect(page.getByRole("button", { name: /Share (your story|game card)/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /save.*image/i })).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "What can people see?" })).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Show amounts and losses" })).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Show player names" })).toHaveCount(0);
-    const recapGraphic = recapDialog.locator("svg[viewBox='0 0 1080 1920']");
-    await expect(recapDialog.locator('[data-recap-reveal]')).toHaveCount(0);
-    await expect(recapGraphic).toContainText(/The Break-Even Baron|The Table Celebrity|The Group Chat Correspondent/);
-    await expect(page.getByRole("button", { name: "Try another title" })).toHaveCount(0);
-    await expect(recapGraphic).toContainText("Good nights make great characters.");
-    await expect(recapGraphic).not.toContainText("Friday test game");
-    await expect(recapGraphic).not.toContainText("Casey");
-    await expect(recapGraphic).toContainText("$20");
-    await page.getByRole("checkbox", { name: "Show amounts and losses" }).uncheck();
-    await expect(recapGraphic).not.toContainText("$");
-    await expect(recapGraphic).not.toContainText("NET RESULT");
-    await expect(recapGraphic).not.toContainText("The Break-Even Baron");
-    await expect(recapGraphic).toContainText(/The Table Celebrity|The Group Chat Correspondent/);
-    await page.getByRole("checkbox", { name: "Show player count" }).uncheck();
-    await expect(recapGraphic).not.toContainText("PLAYERS");
-    await page.getByRole("checkbox", { name: "Show game duration" }).uncheck();
-    await expect(recapGraphic).not.toContainText("DURATION");
-    await page.getByRole("checkbox", { name: "Show amounts and losses" }).check();
-    await expect(recapGraphic).toContainText("$20");
-
-    await expect(page.getByRole("checkbox", { name: "Show dollar amounts" })).toHaveCount(0);
-    await expect(page.getByRole("checkbox", { name: "Show losses" })).toHaveCount(0);
-    await expect(page.getByText("Who gets the card?", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("Choose a layout", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("Tap for another", { exact: true })).toHaveCount(0);
-    await page.evaluate(() => Object.defineProperty(navigator, "share", { configurable: true, value: undefined }));
-    const imageDownload = page.waitForEvent("download");
-    await page.getByRole("button", { name: /Share (your story|game card)/ }).click();
-    const imageStream = await (await imageDownload).createReadStream();
-    const chunks: Buffer[] = [];
-    for await (const chunk of imageStream!) chunks.push(Buffer.from(chunk));
-    const png = Buffer.concat(chunks);
-    expect(png.subarray(1, 4).toString()).toBe("PNG");
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2160, 3840]);
-
-    const sharedCardText = await recapGraphic.textContent();
-    await page.getByRole("button", { name: "Close game recap" }).click();
-    await recapButton.click();
-    await expect(recapDialog.locator('[data-recap-reveal]')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Skip reveal' })).toHaveCount(0);
-    await expect(recapGraphic).toHaveText(sharedCardText!);
-    await expect(page.getByRole('checkbox', { name: 'Show player count' })).not.toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Show game duration' })).not.toBeChecked();
-    await page.getByRole('button', { name: 'Close game recap' }).click();
-
-    await expect(page.getByRole("button", { name: "Edit cash-outs" })).toHaveCount(0);
-    await expect(page.getByRole("spinbutton", { name: "Cash-out amount for Casey" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Even" })).toBeVisible();
+    await page.getByRole("button", { name: "4 of 5", exact: true }).click();
+    const feedback = page.getByRole("region", { name: "Feedback" });
+    await feedback.getByRole("button", { name: "Skip" }).click();
+    await expect(feedback.getByRole("status")).toContainText("Thanks, that helps.");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!).feedback.map((entry: { score: number }) => entry.score))).toEqual([4]);
+    // Nothing is marked, so the lock can still be taken back.
+    await expect(page.getByRole("button", { name: "Fix a count" })).toBeVisible();
+    await expect(cashOut).toHaveCount(0);
+    await page.getByRole("button", { name: "Play again", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Friday test game");
   });
 
   test("auto-approves a host rebuy in local mode", async ({ page }) => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Host rebuy game");
-    await page.locator("#create-buy-in").fill("20");
-    await page.getByRole("button", { name: "Create game" }).click();
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game" }).click();
 
-    await page.getByRole("button", { name: "Add a rebuy" }).click();
-    const rebuyDialog = page.getByRole("dialog", { name: "Add a rebuy" });
-    await expect(rebuyDialog).toContainText("Record new chips received from the table's bank.");
-    await expect(
-      rebuyDialog.getByRole("checkbox", { name: "Someone else paid and I still owe them" }),
-    ).toHaveCount(0);
-    await page.getByRole("spinbutton", { name: "Rebuy amount" }).fill("15");
-    await page.getByRole("button", { name: "Add rebuy" }).click();
+    await seat(page, "Casey").click();
+    const rebuyDialog = page.getByRole("dialog", { name: "Casey" });
+    await rebuyDialog.getByRole("button", { name: "Add a different amount" }).click();
+    await expect(rebuyDialog.getByText("Added straight to the ledger.", { exact: true })).toBeVisible();
+    await expect(rebuyDialog.getByRole("checkbox", { name: /^Someone else paid/ })).toHaveCount(0);
+    await rebuyDialog.getByRole("textbox", { name: "Amount" }).fill("15");
+    await rebuyDialog.getByRole("button", { name: "Add", exact: true }).click();
 
-    await expect(page.getByText("Rebuy added", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Needs approval" })).toHaveCount(0);
-    await expect(
-      page.getByText("Pot", { exact: true }).locator("..").getByText("$35.00", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText("Table updated", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Requests" })).toHaveCount(0);
+    await expect(page.getByText("$20 buy-in, $35 in play")).toBeVisible();
     await expect(page.getByRole("button", { name: "End game" })).toBeEnabled();
   });
 
@@ -432,8 +333,8 @@ test.describe("public local-mode experience", () => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey");
     await page.locator("#create-game-name").fill("Discrepancy test game");
-    await page.locator("#create-buy-in").fill("20");
-    await page.getByRole("button", { name: "Create game" }).click();
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game" }).click();
 
     await page.getByRole("button", { name: "End game" }).click();
     await page.getByRole("button", { name: "Start cash-outs" }).click();
@@ -441,9 +342,8 @@ test.describe("public local-mode experience", () => {
     await cashOut.fill("19");
     await cashOut.blur();
 
-    await expect(page.getByText(/\$[\d,.]+ (short in|extra in) cash-outs/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Resolve $1.00 difference" })).toBeEnabled();
-    await page.getByRole("button", { name: "Resolve $1.00 difference" }).click();
+    await expect(page.getByRole("region", { name: "The count does not add up" })).toContainText("$1 missing");
+    await chooseWhoSplits(page);
 
     await expect(page.getByRole("heading", { name: "Resolve the $1.00 difference" })).toBeVisible();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -453,32 +353,23 @@ test.describe("public local-mode experience", () => {
 
     await page.getByRole("radio", { name: /Enter exact amounts/ }).check();
     await expect(reviewButton).toBeDisabled();
-    await page.getByRole("spinbutton", { name: "Exact discrepancy adjustment for Casey" }).fill("1");
-    await expect(allocationPreview).toContainText("Discrepancy: $1.00 · exact amounts");
+    const adjustment = page.getByRole("spinbutton", { name: "Exact discrepancy adjustment for Casey" });
+    await adjustment.fill("0.999");
+    await expect(adjustment).toHaveValue("0.99");
+    await expect(reviewButton).toBeDisabled();
+    await adjustment.fill("1");
+    await expect(allocationPreview).toContainText("Discrepancy: $1.00, exact amounts");
     await expect(reviewButton).toBeEnabled();
     await reviewButton.click();
-    await expect(page.getByRole("region", { name: "Ready to settle?" })).toBeVisible();
-    const discrepancyImpact = page.getByRole("group", { name: "Discrepancy impact" });
-    await expect(discrepancyImpact).toBeVisible();
-    await expect(discrepancyImpact).toContainText("Discrepancy: $1.00 · exact amounts");
-    await expect(discrepancyImpact.getByRole("listitem", {
-      name: "Casey: -$1.00 before, +$1.00 adjustment, $0.00 final",
-    })).toBeVisible();
-
-    const fullPlan = page.locator('[data-testid="full-settlement-plan"]');
-    await expect(fullPlan).toHaveJSProperty("open", false);
-    await page.getByRole("button", { name: "Lock settlement" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Lock settlement" }).click();
-    await expect(page.getByRole("heading", { name: "You're even." })).toBeVisible();
-    await expect(page.getByText("+$1.00 discrepancy adjustment · was -$1.00", { exact: true })).toBeVisible();
-
-    await fullPlan.locator(":scope > summary").click();
-    const paymentRecord = fullPlan.locator("summary").filter({ hasText: "Payment record" }).locator("..");
-    await paymentRecord.getByText("Payment record", { exact: true }).click();
-    await expect(paymentRecord.locator("pre")).toContainText(
-      "Casey: -$1.00 +$1.00 discrepancy → $0.00",
-    );
-    await expect(paymentRecord.locator("pre")).toContainText("Final results:");
+    await expect(page.getByText("$1 count difference split: Casey +$1.")).toBeVisible();
+    await page.getByRole("button", { name: "Looks right" }).click();
+    await expect(page.getByText("Includes +$1.00 from splitting the count difference.")).toBeVisible();
+    await page.evaluate(() => Object.defineProperty(navigator, "share", {
+      configurable: true, value: async ({ text }: { text: string }) => { document.documentElement.dataset.shared = text; },
+    }));
+    await page.getByRole("button", { name: "Share results" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-shared", /Casey: -\$1\.00 \+\$1\.00 discrepancy → \$0\.00/);
+    await expect(page.locator("html")).toHaveAttribute("data-shared", /Final results:/);
   });
 
   test("keeps the complete game flow usable on a 320px-wide screen", async ({ page }) => {
@@ -486,34 +377,37 @@ test.describe("public local-mode experience", () => {
     await page.goto("/create");
     await page.locator("#create-name").fill("Casey With A Long Name");
     await page.locator("#create-game-name").fill("Wednesday Night Very Long Poker Game");
-    await page.locator("#create-buy-in").fill("20");
-    await page.getByRole("button", { name: "Create game" }).click();
+    await fillBuyIn(page, "20");
+    await page.getByRole("button", { name: "Start game" }).click();
 
-    const invite = page.getByRole("button", { name: "Invite players" });
+    const invite = page.getByRole("button", { name: "On this device" });
     await expect(invite).toBeInViewport();
-    const acquisition = page.getByRole("region", { name: "How did you hear about Mainpot?" });
-    expect(await acquisition.evaluate((survey, button) => Boolean(
-      survey.compareDocumentPosition(button as Node) & Node.DOCUMENT_POSITION_PRECEDING,
-    ), await invite.elementHandle())).toBe(true);
-    await expect(page.getByRole("button", { name: "Personal invite" })).toHaveCount(0);
-
     await invite.click();
     const inviteDialog = page.getByRole("dialog", { name: "This table stays in this browser" });
     await expect(inviteDialog).toBeVisible();
-    await expect(inviteDialog.getByRole("button", { name: "Close invite" })).toBeFocused();
-    await expect(inviteDialog).toContainText("add them from the player list on this device");
+    await expect(inviteDialog.getByRole("button", { name: "Close" })).toBeFocused();
+    await expect(inviteDialog).toContainText("Player seats and the ledger are saved here. Use this device to play.");
     await expect(inviteDialog.getByRole("button", { name: "Copy code" })).toHaveCount(0);
+    await expect(inviteDialog.getByRole("button", { name: "Share invite" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(invite).toBeFocused();
 
-    await page.getByRole("button", { name: "Add a rebuy" }).click();
-    const rebuyDialog = page.getByRole("dialog", { name: "Add a rebuy" });
+    await invite.press("Enter");
+    await inviteDialog.getByRole("button", { name: "Add player", exact: true }).press("Enter");
+    await expect(inviteDialog).toHaveCount(0);
+    const addPlayer = page.getByRole("dialog", { name: "Add a player" });
+    await expect(addPlayer.getByRole("textbox", { name: "Player name" })).toBeFocused();
+    await addPlayer.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(invite).toBeFocused();
+
+    await seat(page, "Casey With A Long Name").click();
+    const rebuyDialog = page.getByRole("dialog", { name: "Casey With A Long Name" });
     await expect(rebuyDialog).toBeVisible();
     const rebuyBox = await rebuyDialog.boundingBox();
     expect(rebuyBox).not.toBeNull();
     expect(rebuyBox!.y).toBeGreaterThanOrEqual(0);
     expect(rebuyBox!.y + rebuyBox!.height).toBeLessThanOrEqual(569);
-    await rebuyDialog.getByRole("button", { name: "Cancel rebuy" }).click();
+    await rebuyDialog.getByRole("button", { name: "Close" }).click();
 
     await page.getByRole("button", { name: "End game" }).click();
     const endGameDialog = page.getByRole("alertdialog", { name: "End the game?" });
@@ -540,76 +434,26 @@ test.describe("public local-mode experience", () => {
     });
     await cashOut.fill("20");
     await cashOut.blur();
-    await expect(page.getByRole("button", { name: "Review settlement" })).toBeEnabled();
-    await page.getByRole("button", { name: "Review settlement" }).click();
+    await expect(page.getByRole("button", { name: "See who pays" })).toBeEnabled();
+    await page.getByRole("button", { name: "See who pays" }).click();
     await expect(
-      page.getByRole("heading", { name: "Settlement results and payment plan" }),
+      page.getByRole("heading", { name: "Who pays who" }),
     ).toBeFocused();
     await expect(page.getByText("Room code", { exact: true })).toHaveCount(0);
-
-    const [finalizeBox, editBox] = await page
-      .getByRole("region", { name: "Ready to settle?" })
-      .getByRole("button")
-      .evaluateAll((buttons) =>
-        buttons.map((button) => {
-          const box = button.getBoundingClientRect();
-          return { y: box.y, height: box.height };
-        }),
-      );
-    expect(editBox.y).toBeGreaterThanOrEqual(finalizeBox.y + finalizeBox.height);
+    await expect(page.getByRole("button", { name: "Looks right" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Fix a count" })).toBeInViewport();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);
   });
 
-  test("offers a direct mobile path to the standalone calculator", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto("/poker-settlement-calculator");
 
-    const firstPlayer = page.locator("#player-1");
-    await expect(firstPlayer).toBeVisible();
-    await firstPlayer.scrollIntoViewIfNeeded();
-    await expect(firstPlayer).toBeInViewport();
-    await expect(page.getByRole("link", { name: "How settlement works" })).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(320);
-  });
-
-  test("lets a visitor clear the calculator example and use the keyboard skip link", async ({ page }) => {
-    await page.goto("/poker-settlement-calculator");
-    const skipLink = page.getByRole("link", { name: "Skip to content" });
-    // WebKit follows the platform setting that may skip links during Tab navigation.
-    await skipLink.focus();
-    await expect(skipLink).toBeInViewport();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("main")).toBeFocused();
-    await page.getByRole("button", { name: "Clear example" }).click();
-    await expect(page.locator("#player-1")).toBeFocused();
-    await expect(page.locator("#calculator").getByRole("textbox")).toHaveCount(6);
-    await page.locator("#player-1").fill("Alex");
-    await page.locator("#player-2").fill("Sam");
-    await page.getByLabel("Money in for Alex").fill("20");
-    await page.getByLabel("Money in for Sam").fill("20");
-    await page.getByLabel("Final stack for Alex").fill("30");
-    await page.getByLabel("Final stack for Sam").fill("10");
-    await page.getByRole("link", { name: "View payments ↓" }).click();
-    await expect(page.getByRole("complementary", { name: "Settlement results" })).toBeFocused();
-    await expect(page.locator("#calculator-results")).toContainText("$10.00");
-    await expect(page.locator("#calculator-results")).toContainText("Alex");
-    await expect(page.locator("#calculator-results")).toContainText("Sam");
-  });
-
-});
-
-test("does not show a settlement for invalid calculator amounts", async ({ page }) => {
-  await checkCalculatorValidation(page);
 });
 
 test("recovers the same game after a real PWA offline navigation", async ({ page, browserName }, testInfo) => {
   test.skip(browserName !== "chromium", "Playwright does not expose WebKit service worker control; physical iOS PWA validation remains required.");
   test.slow();
-  await checkPwaRecovery(page, `docs/audits/2026-09-26/evidence/${testInfo.project.name}-pwa`);
+  await checkPwaRecovery(page, testInfo.outputPath("pwa"));
 });
 
 test("recovers direct join on short screens without adding seats", async ({ browser, baseURL }) => {

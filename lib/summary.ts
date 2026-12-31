@@ -6,6 +6,10 @@ import type { Game } from "./types";
 export interface SummaryInput {
   game: Game;
   transfers: Transfer[];
+  earlyCashOutTransfers?: Transfer[];
+  earlyPaymentStatuses?: string[];
+  finalPaymentStatuses?: string[];
+  earlyPaymentDetailsNotice?: string;
   nets: PlayerNet[];
   mode: "min" | "bank";
   bankName?: string;
@@ -22,6 +26,10 @@ export interface SummaryInput {
 export function buildSummaryText({
   game,
   transfers,
+  earlyCashOutTransfers = [],
+  earlyPaymentStatuses,
+  finalPaymentStatuses,
+  earlyPaymentDetailsNotice,
   nets,
   mode,
   bankName,
@@ -40,21 +48,30 @@ export function buildSummaryText({
 
   const settlementLabel =
     mode === "min" ? "direct payments" : `through ${bankName ?? "one player"}`;
-  lines.push(`Suggested payments (${settlementLabel}):`);
+  const paymentLine = (transfer: Transfer, status?: string) =>
+    `${transfer.from} pays ${transfer.to} ${formatCurrency(transfer.amount)}${status ? ` · ${status}` : ""}`;
+
+  if (earlyCashOutTransfers.length || earlyPaymentDetailsNotice) {
+    lines.push("Early cash-out payments:");
+    earlyCashOutTransfers.forEach((transfer, index) =>
+      lines.push(paymentLine(transfer, earlyPaymentStatuses?.[index]))
+    );
+    if (earlyPaymentDetailsNotice) lines.push(earlyPaymentDetailsNotice);
+    lines.push("");
+  }
+  lines.push(`${finalPaymentStatuses ? "Final cash-out payments" : "Suggested payments"} (${settlementLabel}):`);
   if (transfers.length === 0) {
-    lines.push("No transfers needed.");
+    lines.push(finalPaymentStatuses
+      ? "No new transfers from final cash-outs."
+      : earlyCashOutTransfers.length ? "No further transfers needed." : "No transfers needed.");
   } else {
-    for (const transfer of transfers) {
-      lines.push(
-        `${transfer.from} pays ${transfer.to} ${formatCurrency(transfer.amount)}`
-      );
-    }
+    transfers.forEach((transfer, index) => lines.push(paymentLine(transfer, finalPaymentStatuses?.[index])));
   }
 
   lines.push("");
   if (discrepancyAllocation && discrepancyAmount > 0.004) {
     lines.push(`Discrepancy: ${formatCurrency(discrepancyAmount)}`);
-    lines.push(`Allocation: ${discrepancyAllocationLabel(discrepancyAllocation.method)}`);
+    lines.push(`Allocation: ${discrepancyAllocationLabel(discrepancyAllocation.basis ?? discrepancyAllocation.method)}`);
     if (beforeDiscrepancyNets) {
       const affectedPlayers = getPlayerNetChanges(beforeDiscrepancyNets, nets)
         .filter((player) => Math.abs(player.adjustment) >= 0.005);

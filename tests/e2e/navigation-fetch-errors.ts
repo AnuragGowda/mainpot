@@ -9,15 +9,19 @@ export interface ReadLifecycleEvent {
   status?: number;
 }
 
+/** Reads the app repeats by itself, so leaving a page can cut one off: the user, the payments and the room refresh. */
+export const REPEATED_READS = ["/auth/v1/user", "/rest/v1/settlement_payments", "/rest/v1/games", "/rest/v1/players",
+  "/rest/v1/buy_ins", "/rest/v1/cash_outs", "/rest/v1/early_cash_outs", "/rest/v1/game_events"];
+
 /** WebKit emits native fetch console diagnostics as Playwright pageerrors. */
 export function isHandledNavigationReadError(
   error: { at: number; device: number; navigation: number | null },
   nativePath: string | null,
   lifecycle: ReadLifecycleEvent[],
 ): boolean {
-  // The installed SDK and payment reader catch these transport rejections. Require
+  // The app catches these transport rejections. Require
   // evidence from the departing document, never just a native-looking message.
-  if (!["/auth/v1/user", "/rest/v1/settlement_payments"].includes(nativePath ?? "") || error.navigation === null) return false;
+  if (!REPEATED_READS.includes(nativePath ?? "") || error.navigation === null) return false;
   return lifecycle.some(rejection => {
     if (rejection.device !== error.device || rejection.event !== "fetch-rejected"
       || rejection.path !== nativePath || rejection.name !== "TypeError"

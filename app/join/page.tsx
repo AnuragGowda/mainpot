@@ -1,200 +1,105 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import RoomCodeField from "@/components/RoomCodeField";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
-import GameSetupShell from "@/components/GameSetupShell";
-import { useToast } from "@/components/ui/Toast";
-import { getGame, joinGame, usingLocalStorage } from "@/lib/data";
-import { getCurrentUserId } from "@/lib/auth-client";
-import { formatCurrency } from "@/lib/format";
-import { normalizeRoomCode } from "@/lib/roomcode";
-import { getPlayerName, setActiveGame, setPlayerName } from "@/lib/session";
-import { markPostGameEntry } from "@/lib/push-client";
-import { PLAYER_NAME_MAX_LENGTH, validatePlayerName } from "@/lib/name-validation";
-import type { Game } from "@/lib/types";
+import { openGame, usingLocalStorage } from "@/lib/data";
+import { normalizeRoomCode, readRoomCodeEntry } from "@/lib/roomcode";
+import { pastedSeatClaimPath } from "@/lib/seat-claim";
 
-interface FormErrors {
-  name?: string;
-  code?: string;
-}
-
-type JoinPreview = Pick<Game, "code" | "name" | "host_name" | "buy_in_amount" | "status">;
+const malformedInviteMessage = "That link has no room code. Paste the full invite link.";
 
 function joinFailureMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "Something went wrong. Please try again.";
-  if (message === "Game not found.") return "Game not found. Check the code and try again.";
-  if (message === "This game has already ended.") return "This game has already ended.";
-  return message;
+  return message === "Game not found." ? "Game not found. Check the code and try again." : message;
 }
 
+/** Finds the table by code or invite link; the table itself asks for a name. */
 export default function JoinGamePage() {
   const router = useRouter();
-  const { toast } = useToast();
-
-  const [name, setName] = useState("");
   const [ready, setReady] = useState(false);
   const [code, setCode] = useState("");
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [codeError, setCodeError] = useState<string | undefined>();
   const [joinError, setJoinError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [preview, setPreview] = useState<JoinPreview | null>(null);
-  const localOnly = usingLocalStorage();
+  const [seatClaimPath, setSeatClaimPath] = useState<string | null>(null);
 
-  useEffect(() => {
-    setName((current) => current || getPlayerName() || "");
-    setReady(true);
-  }, []);
+  useEffect(() => setReady(true), []);
 
   function handleCodeChange(value: string) {
+    setCodeError(undefined);
     setJoinError(null);
-    setPreview(null);
-    // A pasted URL (e.g. ".../game/ABC123") extracts to the room code;
-    // otherwise keep a typing-friendly partial: uppercase, drop characters
-    // that can never appear in a code, cap at 6 characters.
-    const extracted = normalizeRoomCode(value);
-    if (extracted) {
-      setCode(extracted);
+    setSeatClaimPath(null);
+    try {
+      const claimPath = pastedSeatClaimPath(value, window.location.origin);
+      if (claimPath) {
+        setSeatClaimPath(claimPath);
+        setCode(normalizeRoomCode(claimPath));
+        return;
+      }
+    } catch (error) {
+      setCode("");
+      setCodeError(joinFailureMessage(error));
       return;
     }
-    setCode(value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, "").slice(0, 6));
-  }
-
-  function validateDetails() {
-    const trimmedName = name.trim();
-    const normalizedCode = normalizeRoomCode(code);
-
-    const nextErrors: FormErrors = {};
-    nextErrors.name = validatePlayerName(trimmedName) ?? undefined;
-    if (!normalizedCode) {
-      nextErrors.code = "Enter the 6-character room code.";
-    }
-    setErrors(nextErrors);
-    setJoinError(null);
-    if (nextErrors.name || nextErrors.code) {
-      document.getElementById(nextErrors.name ? "join-name" : "join-code")?.focus();
-      return null;
-    }
-    return { trimmedName, normalizedCode };
+    const entry = readRoomCodeEntry(value);
+    setCode(entry ?? "");
+    if (entry === null) setCodeError(malformedInviteMessage);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const details = validateDetails();
-    if (!details) return;
+    if (!ready || loading) return;
+    if (seatClaimPath) return router.push(seatClaimPath);
+    const normalizedCode = normalizeRoomCode(code);
+    if (!normalizedCode) {
+      setCodeError((current) => current ?? "Enter the six-character code or paste the invite link.");
+      document.getElementById("join-code")?.focus();
+      return;
+    }
 
     setLoading(true);
+    setJoinError(null);
     try {
-      const game = await getGame(details.normalizedCode);
+      const game = await openGame(normalizedCode);
       if (!game) throw new Error("Game not found.");
       if (game.status !== "active") throw new Error("This game has already ended.");
-      setPreview(game);
-    } catch (err) {
-      setJoinError(joinFailureMessage(err));
-    } finally {
+      router.push(`/game/${normalizedCode}`);
+    } catch (error) {
+      setJoinError(joinFailureMessage(error));
       setLoading(false);
-    }
-  }
-
-  async function confirmJoin() {
-    const details = validateDetails();
-    if (!details || !preview || preview.code !== details.normalizedCode) return;
-
-    setLoading(true);
-    try {
-      setPlayerName(details.trimmedName);
-      const userId = await getCurrentUserId();
-      await joinGame(details.normalizedCode, details.trimmedName, userId);
-      setActiveGame(details.normalizedCode);
-      markPostGameEntry(details.normalizedCode);
-      toast("Joined the game!", "success");
-      router.push(`/game/${details.normalizedCode}`);
-    } catch (err) {
-      setJoinError(joinFailureMessage(err));
-      setLoading(false);
+      document.getElementById("join-code")?.focus();
     }
   }
 
   return (
-    <GameSetupShell
-      eyebrow="Join the table"
-      title="Join a table."
-      description="Enter the host’s six-character code or paste an invite link. You’ll see the game and opening buy-in before you join."
-    >
-          <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="space-y-5">
-            <Input
-              disabled={!ready}
-              id="join-name"
-              label="Your name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Mike"
-              autoComplete="name"
-              maxLength={PLAYER_NAME_MAX_LENGTH}
-              error={errors.name}
-            />
-            <Input
-              disabled={!ready}
-              id="join-code"
-              label="Room code"
-              value={code}
-              onChange={(event) => handleCodeChange(event.target.value)}
-              onBlur={() => {
-                const extracted = normalizeRoomCode(code);
-                if (extracted && extracted !== code) {
-                  setPreview(null);
-                  setCode(extracted);
-                }
-              }}
-              placeholder="ABC234"
-              spellCheck={false}
-              autoComplete="off"
-              autoCapitalize="characters"
-              className="h-14 text-center font-mono text-xl font-semibold uppercase tracking-[0.28em]"
-              error={errors.code}
-            />
-            {joinError ? (
-              <p role="alert" className="text-sm text-red-600">
-                {joinError}
-              </p>
-            ) : null}
-            {preview ? (
-              <section aria-label="Confirm table details" className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-600">Confirm your table</p>
-                <h2 className="mt-1 break-words text-lg font-semibold text-gray-950">{preview.name}</h2>
-                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <dt className="text-gray-600">Host</dt>
-                    <dd className="mt-0.5 font-medium text-gray-950">{preview.host_name}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-gray-600">Opening buy-in</dt>
-                    <dd className="mt-0.5 font-medium text-gray-950">{formatCurrency(preview.buy_in_amount)}</dd>
-                  </div>
-                </dl>
-                <p className="mt-3 text-sm leading-6 text-gray-700">
-                  Your opening buy-in will be pending host approval.
-                </p>
-                <Button type="button" fullWidth loading={loading} onClick={confirmJoin} className="mt-4">
-                  Join and record {formatCurrency(preview.buy_in_amount)} buy-in
-                </Button>
-              </section>
-            ) : (
-              <Button type="submit" fullWidth loading={loading} disabled={!ready}>
-                View table details
-              </Button>
-            )}
-            {localOnly ? (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-5 text-amber-900">
-                This setup saves games in one browser. To join from another device, the host needs a setup with live sync.
-              </p>
-            ) : null}
-          </form>
-          <p className="mt-4 text-center text-xs leading-5 text-gray-600">
-            Codes never use 0, 1, I, or O.
-          </p>
-    </GameSetupShell>
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-md px-5 wrap-anywhere focus:outline-none">
+      <header className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-3 pt-2">
+        <h1 className="app-display-title text-[1.6875rem]">Join a game</h1>
+        <Link href="/" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
+      </header>
+      <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="mt-3 space-y-4">
+        <RoomCodeField
+          disabled={!ready}
+          // Stays focusable through a lookup, so focus can return to it on failure.
+          readOnly={loading}
+          id="join-code"
+          required
+          value={code}
+          onChange={(event) => handleCodeChange(event.target.value)}
+          error={codeError}
+          aria-describedby={joinError ? "join-attempt-error" : undefined}
+        />
+        {joinError ? <p id="join-attempt-error" role="alert" className="text-sm text-red-700">{joinError}</p> : null}
+        {usingLocalStorage() ? (
+          <p className="text-sm text-gray-600">Only tables saved in this browser work here. To join from another device, ask the host for a table with live sync.</p>
+        ) : null}
+        <Button type="submit" fullWidth loading={loading} disabled={!ready} className="h-auto! min-h-[54px] py-2">
+          {!ready ? "Loading join form…" : seatClaimPath ? "Open private seat link" : "Join"}
+        </Button>
+      </form>
+    </main>
   );
 }

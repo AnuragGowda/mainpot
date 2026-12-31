@@ -1,5 +1,6 @@
 import { getBrowserSupabase } from "./supabase-browser";
 import { getSessionId } from "./session";
+import { withTimeout } from "./request-timeout";
 import type { Transfer } from "./settlement";
 import type { EarlyCashOut } from "./types";
 
@@ -11,6 +12,8 @@ export interface SettlementPaymentStatus {
 }
 
 const paymentStatusEvent = "mainpot:payment-status-changed";
+
+const NO_ANSWER = "No answer from the server, so the payment may not have saved. Check your connection.";
 
 /** Reconcile every mounted view after a successful write, including local mode. */
 export function subscribeToPaymentChanges(gameId: string, refresh: () => void): () => void {
@@ -40,6 +43,29 @@ function localKey(gameId: string): string {
   return `ante_settlement_payments_${gameId}`;
 }
 
+/** Forgets the final plan's marks. Early cash-outs stay as paid as they were. */
+export async function clearLocalFinalPayments(gameId: string): Promise<void> {
+  const early = (await getSettlementPaymentStatuses(gameId)).filter(isEarlyPayment);
+  window.localStorage.setItem(localKey(gameId), JSON.stringify(early));
+}
+
+export const isEarlyPayment = ({ key }: { key: string }) => key.startsWith("early_exit:");
+
+export interface PaymentStatusRow {
+  from_player_id: string;
+  to_player_id: string;
+  amount: number | string;
+  mode: SettlementMode;
+  settled: boolean;
+}
+
+export function paymentStatusFromRow(row: PaymentStatusRow): SettlementPaymentStatus {
+  return {
+    key: [row.mode, row.from_player_id, row.to_player_id, Number(row.amount).toFixed(2)].join(":"),
+    settled: Boolean(row.settled),
+  };
+}
+
 export async function getSettlementPaymentStatuses(gameId: string): Promise<SettlementPaymentStatus[]> {
   const supabase = getBrowserSupabase();
   if (!supabase) {
@@ -59,10 +85,7 @@ export async function getSettlementPaymentStatuses(gameId: string): Promise<Sett
     .select("from_player_id,to_player_id,amount,mode,settled")
     .eq("game_id", gameId);
   if (error) throw new Error(`Could not load payment status: ${error.message}`);
-  return (data ?? []).map((row) => ({
-    key: [row.mode, row.from_player_id, row.to_player_id, Number(row.amount).toFixed(2)].join(":"),
-    settled: Boolean(row.settled),
-  }));
+  return (data ?? []).map(paymentStatusFromRow);
 }
 
 export async function setSettlementPaymentStatus(
@@ -84,7 +107,7 @@ export async function setSettlementPaymentStatus(
   if (!transfer.fromPlayerId || !transfer.toPlayerId) {
     throw new Error("This payment cannot be identified.");
   }
-  const { error } = await supabase.rpc("set_settlement_payment_status_guarded", {
+  const { error } = await withTimeout(supabase.rpc("set_settlement_payment_status_guarded", {
     input_game_id: gameId,
     input_from_player_id: transfer.fromPlayerId,
     input_to_player_id: transfer.toPlayerId,
@@ -92,7 +115,7 @@ export async function setSettlementPaymentStatus(
     input_mode: mode,
     input_settled: settled,
     input_session_id: getSessionId(),
-  });
+  }), NO_ANSWER);
   if (error) throw new Error(`Could not update payment status: ${error.message}`);
   notifyPaymentChange(gameId);
 }
@@ -112,11 +135,11 @@ export async function setEarlyCashOutPaymentStatus(
     notifyPaymentChange(earlyCashOut.game_id);
     return;
   }
-  const { error } = await supabase.rpc("set_early_cash_out_payment_status", {
+  const { error } = await withTimeout(supabase.rpc("set_early_cash_out_payment_status", {
     input_early_cash_out_id: earlyCashOut.id,
     input_settled: settled,
     input_session_id: getSessionId(),
-  });
+  }), NO_ANSWER);
   if (error) {
     if (error.code === "PGRST202" || error.message.includes("early_cash_out")) {
       throw new Error("This game database needs the early-cash-out migration before payment tracking is available.");

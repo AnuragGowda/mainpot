@@ -185,6 +185,17 @@ async function run() {
   assert(!(await action(host.client, "remove")).error, "host removes");
   assert(!(await action(host.client, "remove")).error, "removal replay succeeds");
   assert(await countEvents("buy_in_removed") === 1, "removal activity is once only");
+  const counted = await createGame(host.client, "Atomic cash-out");
+  assert(!(await host.client.rpc("start_settlement_guarded", { input_game_id: counted.game_id })).error, "fixture starts the count");
+  const cashOutArgs = { input_game_id: counted.game_id, input_player_id: counted.player_id, input_amount: 13, input_operation_key: randomUUID() };
+  sql(`create function public.test_reject_activity() returns trigger language plpgsql as $$ begin if new.game_id = '${counted.game_id}'::uuid then raise exception 'Injected audit write failure'; end if; return new; end $$;
+    create trigger test_reject_activity before insert on public.game_events for each row execute function public.test_reject_activity();`);
+  try {
+    assert((await host.client.rpc("save_cash_out", cashOutArgs)).error, "audit failure rejects the cash-out");
+    const stacks = await admin.from("cash_outs").select("id").eq("game_id", counted.game_id);
+    assert(!stacks.error && stacks.data.length === 0, "failed activity rolls back the cash-out");
+  } finally { sql("drop trigger if exists test_reject_activity on public.game_events; drop function if exists public.test_reject_activity();"); }
+  assert(!(await host.client.rpc("save_cash_out", cashOutArgs)).error, "the same operation key retries after the rollback");
   console.log("✓ financial writes roll back on activity failure and retries append activity once");
 }
 try { await run(); } finally {

@@ -1,3 +1,5 @@
+// @ts-expect-error Node executes this TypeScript script directly and requires the extension.
+import { lockSettlement, startSettlement } from "./guarded-writes.mts";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -136,6 +138,11 @@ async function run() {
     const expiredUnboundClaim = await recoveredAccount.client.rpc("claim_anonymous_account_transfer", { input_token: expiredUnboundResult.data });
     assert(expiredUnboundClaim.error, "an unbound transfer cannot be claimed after ten minutes");
 
+    const alerts = await guest.client.from("push_subscriptions").insert({
+      user_id: guest.id, endpoint: `https://push.example.test/${randomUUID()}`, p256dh: "p".repeat(16), auth: "a".repeat(16),
+    });
+    if (alerts.error) throw alerts.error;
+
     const tokenResult = await guest.client.rpc("issue_anonymous_account_transfer", { input_destination_email: null });
     assert(!tokenResult.error && typeof tokenResult.data === "string" && /^[0-9a-f]{64}$/.test(tokenResult.data), "anonymous identity issues an opaque transfer token");
     transferToken = tokenResult.data;
@@ -150,9 +157,9 @@ async function run() {
     const sourceAfterConflict = await admin.from("players").select("user_id").eq("id", created.player_id).single();
     assert(sourceAfterConflict.data?.user_id === guest.id, "a rejected conflict leaves guest ownership intact");
 
-    const approved = await guest.client.from("buy_ins").update({ verified: true }).eq("game_id", created.game_id);
+    const approved = await admin.from("buy_ins").update({ verified: true }).eq("game_id", created.game_id);
     assert(!approved.error, "guest host approves opening entries");
-    const settling = await guest.client.from("games").update({ status: "settling" }).eq("id", created.game_id);
+    const settling = await startSettlement(guest.client, created.game_id);
     assert(!settling.error, "guest table enters cash-outs");
     const joinedSeat = Array.isArray(joined.data) ? joined.data[0] : joined.data;
     const cashOuts = await Promise.all([
@@ -165,7 +172,7 @@ async function run() {
       input_operation_key: randomUUID(),
     })));
     if (cashOuts.some((cashOut) => cashOut.error)) throw cashOuts.find((cashOut) => cashOut.error)?.error;
-    const finalized = await guest.client.from("games").update({ status: "ended" }).eq("id", created.game_id);
+    const finalized = await lockSettlement(guest.client, created.game_id);
     if (finalized.error) throw finalized.error;
 
     const successClaim = await recoveredAccount.client.rpc("claim_anonymous_account_transfer", { input_token: transferToken });
@@ -183,6 +190,23 @@ async function run() {
     assert(game.data?.host_user_id === recoveredAccount.id && game.data.host_is_anonymous === false && game.data.expires_at === null, "hosted games become permanent and clear guest expiry");
     assert(player.data?.user_id === recoveredAccount.id, "guest player ownership transfers atomically");
     assert(result.data?.player_id === created.player_id && Number(result.data.net_result) === 5, "ended guest games gain one correct permanent participation result");
+
+    const moved = await recoveredAccount.client.from("push_subscriptions").select("user_id");
+    assert(moved.data?.length === 1 && moved.data[0].user_id === recoveredAccount.id, "the guest's alert registration follows the account");
+
+    // The claim grants no room access, so the account's money in comes from its own totals.
+    const [rows, stored, mine, others] = await Promise.all([
+      recoveredAccount.client.from("buy_ins").select("id").eq("game_id", created.game_id),
+      admin.from("buy_ins").select("amount").eq("player_id", created.player_id),
+      recoveredAccount.client.rpc("get_my_money_in"),
+      outsider.client.rpc("get_my_money_in"),
+    ]);
+    assert(rows.data?.length === 0, "a claimed game's buy-in rows stay closed until the game is opened");
+    const paidIn = (stored.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
+    const own = (mine.data as { game_id: string; money_in: number }[] | null)?.find((row) => row.game_id === created.game_id);
+    assert(paidIn > 0 && Number(own?.money_in) === paidIn, "a player reads their whole money in for a game without room access");
+    assert(!others.error && others.data?.length === 0, "money in is only ever the caller's own");
+
     console.log("✓ anonymous account transfer is capability-bound, conflict-safe, single-use, and preserves finalized history");
   } finally {
     for (const gameId of games) await admin.from("games").delete().eq("id", gameId);
