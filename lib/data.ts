@@ -1,4 +1,4 @@
-import { NOT_SENT, readable } from "@/lib/readable-error";
+import { LOST_CONNECTION, readable } from "@/lib/readable-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clearLocalFinalPayments, getSettlementPaymentStatuses, isEarlyPayment, settlementPaymentKey } from "./payments";
 import { isSupabaseConfigured } from "./supabase";
@@ -2316,7 +2316,7 @@ export async function joinGame(
     ? joinGameLocal(code, normalizedPlayerName, userId, requestOpeningBuyIn)
     : joinGameSupabase(code, normalizedPlayerName, requestOpeningBuyIn)).catch(async (error: Error) => {
     // The reply can be lost after the seat was saved, so look once.
-    const seat = error.message === NOT_SENT || error.message === JOIN_UNCONFIRMED ? await findOwnSeat(code) : null;
+    const seat = error.message === LOST_CONNECTION || error.message === JOIN_UNCONFIRMED ? await findOwnSeat(code) : null;
     if (!seat) throw error;
     return seat;
   });

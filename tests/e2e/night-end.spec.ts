@@ -103,16 +103,16 @@ for (const { as, owes, next, row, result } of [
 test("the host brings back someone who left early, once their payment is unticked", async ({ page }) => {
   await openNight(page, { status: "active", early: "Sam" });
   const row = page.getByRole("button", { name: /^Sam, left with \$30/ });
-  const tick = page.getByRole("checkbox", { name: "You paid $10" });
+  const tick = page.getByRole("checkbox", { name: "Mark $10 from you to Sam as paid" });
   const sheet = page.getByRole("dialog");
-  await page.getByText("You paid $10").click();
+  await page.getByText("You owe $10").click();
   await expect(tick).toBeChecked();
   await row.click();
   await expect(sheet).toContainText("Untick the payment first.");
   await expect(sheet.getByRole("button", { name: /Bring/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  await page.getByText("You paid $10").click();
+  await page.getByText("Paid $10", { exact: true }).click();
   await expect(tick).not.toBeChecked();
   await row.click();
   await sheet.getByRole("button", { name: "Bring Sam back" }).click();
@@ -123,6 +123,17 @@ test("the host brings back someone who left early, once their payment is unticke
   const { earlyCashOuts, cashOuts } = await stored(page);
   expect(earlyCashOuts[0].status).toBe("cancelled");
   expect(cashOuts).toEqual([]);
+});
+
+test("a host who took over reads who an early leaver’s payment is between", async ({ page }) => {
+  await openNight(page, { as: "Jordan", status: "active", early: "Sam" });
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    for (const player of store.players) player.is_host = player.name === "Jordan";
+    localStorage.setItem("ante_store", JSON.stringify(store));
+  });
+  await page.reload();
+  await expect(page.getByRole("list", { name: "Players" })).toContainText("Maya owes Sam $10");
 });
 
 test("the host ticks and unticks anyone’s payment, then ticks all", async ({ page }) => {
@@ -175,6 +186,17 @@ test("a wide window keeps the logo and You over a finished game", async ({ page 
 test("a player is asked about their own chips", async ({ page }) => {
   await openNight(page, { status: "settling", as: "Sam" });
   await expect(page.getByText("How much do you have left?")).toBeVisible();
+});
+
+test("the last player to count is told it is them", async ({ page }) => {
+  await openNight(page, { status: "settling", as: "Sam" });
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    store.cashOuts = store.cashOuts.filter((item: { player_id: string }) => item.player_id !== "1");
+    localStorage.setItem("ante_store", JSON.stringify(store));
+  });
+  await page.reload();
+  await expect(page.getByText("$50 of $80 counted, just you left")).toBeVisible();
 });
 
 test("who covers keeps its button at the bottom of a phone", async ({ page }) => {

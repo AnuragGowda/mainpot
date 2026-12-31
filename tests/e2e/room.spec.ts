@@ -365,6 +365,39 @@ test("a player leaving is one card, and Yes waits out its Undo", async ({ page }
   expect(store.earlyCashOuts[0].net_amount).toBe(10.25);
 });
 
+test("Undo after the host's own Cash out takes the request back too", async ({ page }) => {
+  await openRoom(page, { names: ["Sam", "Alex", "Jo"], early: false });
+  await page.getByRole("list", { name: "Players" }).getByRole("button", { name: /^Alex/ }).click();
+  await page.getByRole("dialog", { name: "Alex" }).getByRole("button", { name: /^Cash out/ }).click();
+  const sheet = page.getByRole("dialog", { name: /Alex/ });
+  await sheet.getByLabel("Chips").fill("25");
+  await sheet.getByRole("button", { name: "Cash out" }).click();
+  await expect(page.getByText("Alex left with $25")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => (await exit(page)).status).toBe("cancelled");
+  await expect(page.getByRole("region", { name: "Requests" })).toHaveCount(0);
+});
+
+test("Undo after Cash out keeps a request the player sent that this screen had not seen", async ({ page }) => {
+  await openRoom(page, { names: ["Sam", "Alex", "Jo"], early: false });
+  await page.getByRole("list", { name: "Players" }).getByRole("button", { name: /^Alex/ }).click();
+  await page.getByRole("dialog", { name: "Alex" }).getByRole("button", { name: /^Cash out/ }).click();
+  const sheet = page.getByRole("dialog", { name: /Alex/ });
+  await sheet.getByLabel("Chips").fill("25");
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    const at = new Date().toISOString();
+    store.earlyCashOuts.push({ id: "theirs", game_id: store.games[0].id, player_id: "1", bank_player_id: null, cash_out_amount: 40,
+      status: "requested", net_amount: null, funding_adjustment: null, verified_buy_in_amount: null,
+      requested_at: at, locked_at: null, cancelled_at: null, updated_at: at });
+    localStorage.setItem("ante_store", JSON.stringify(store));
+  });
+  await sheet.getByRole("button", { name: "Cash out" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("region", { name: "Requests" })).toContainText("Alex is leaving with $25");
+  expect((await exit(page)).status).toBe("requested");
+});
+
 test("closing the app inside the Undo time still sends the Yes", async ({ page }) => {
   await openRoom(page, { names: ["Sam", "Alex", "Jo"] });
   await page.getByRole("button", { name: /^Yes, Alex/ }).click();
@@ -392,11 +425,13 @@ test("after leaving, the player is a row at the bottom with one tick, and no fie
   expect(await rows.nth(0).boundingBox()).toEqual(spot);
   for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 });
   await expect(rows.last().getByRole("button")).toHaveText("Alex, left with $30.25›");
+  // Alex took $30.25 of the $60 off the table.
+  await expect(page.getByText(/in play$/)).toContainText("$29.75 in play");
 
-  const paid = rows.last().getByRole("checkbox", { name: "You paid $10.25" });
-  await rows.last().getByText("You paid $10.25").click();
+  const paid = rows.last().getByRole("checkbox", { name: "Mark $10.25 from you to Alex as paid" });
+  await rows.last().getByText("You owe $10.25").click();
   await expect(paid).toBeChecked();
-  await rows.last().getByText("You paid $10.25").click();
+  await rows.last().getByText("Paid $10.25").click();
   await expect(paid).not.toBeChecked();
 
   await page.getByRole("button", { name: "End game", exact: true }).click();
@@ -469,7 +504,8 @@ test("a player leaving waits, can change or take it back, and afterwards sees wh
   await page.reload();
   await becomeSeat(page, "guest-1");
   await expect(page.getByText("You left with $30.25")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Sam paid $10.25" })).not.toBeChecked();
+  await expect(page.getByText("Sam owes you $10.25")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Mark $10.25 from Sam to you as paid" })).not.toBeChecked();
   await expect(page.getByRole("link", { name: "Back" })).toBeVisible();
 });
 

@@ -161,15 +161,15 @@ test("locks an early cash-out against the host and carries it out of final settl
     await requests(host).getByRole("button", { name: "Yes, Jordan leaving with $30" }).click();
 
     await expect(guest.getByText("You left with $30", { exact: true })).toBeVisible({ timeout: 15_000 });
-    const guestPaid = guest.getByRole("checkbox", { name: "Casey paid $10" });
-    const hostPaid = players(host).getByRole("checkbox", { name: "You paid $10" });
+    const guestPaid = guest.getByRole("checkbox", { name: "Mark $10 from Casey to you as paid" });
+    const hostPaid = players(host).getByRole("checkbox", { name: "Mark $10 from you to Jordan as paid" });
     await expect(players(host).getByRole("listitem").filter({ hasText: "Jordan, left with $30" })).toBeVisible({ timeout: 15_000 });
     await expect(guestPaid).toBeEnabled();
     await expect(guestPaid).not.toBeChecked();
-    await guest.getByText("Casey paid $10").click();
+    await guest.getByText("Casey owes you $10").click();
     await expect(guestPaid).toBeChecked();
     await expect(hostPaid).toBeChecked({ timeout: 15_000 });
-    await guest.getByText("Casey paid $10").click();
+    await guest.getByText("Paid $10").click();
     await expect(guestPaid).not.toBeChecked();
     await expect(hostPaid).not.toBeChecked({ timeout: 15_000 });
 
@@ -251,16 +251,16 @@ for (const failRealtime of [false, true]) {
         await expect(requests(host)).toHaveCount(0);
       }
       const hostTicks = players(host).getByRole("checkbox");
-      const owedJordan = players(host).getByRole("checkbox", { name: "You paid $10" });
-      const owedByTaylor = players(host).getByRole("checkbox", { name: "Taylor paid $15" });
+      const owedJordan = players(host).getByRole("checkbox", { name: "Mark $10 from you to Jordan as paid" });
+      const owedByTaylor = players(host).getByRole("checkbox", { name: "Mark $15 from Taylor to you as paid" });
       await expect(hostTicks).toHaveCount(2);
       await expect(host.getByRole("heading", { name: "The game could not load" })).toHaveCount(0);
       await diagnostics.navigate(host, "host early cash-outs reload", () => host.reload());
       await expect(hostTicks).toHaveCount(2);
       await expect(owedJordan).toBeEnabled();
-      await players(host).getByText("You paid $10").click();
+      await players(host).getByText("You owe $10").click();
       await expect(owedJordan).toBeChecked();
-      await expect(jordan.getByRole("checkbox", { name: "Casey paid $10" })).toBeChecked({ timeout: 15_000 });
+      await expect(jordan.getByRole("checkbox", { name: "Mark $10 from Casey to you as paid" })).toBeChecked({ timeout: 15_000 });
       await diagnostics.navigate(host, "host early payment reload", () => host.reload());
       await expect(owedJordan).toBeChecked();
       await expect(owedByTaylor).not.toBeChecked();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NOT_SENT, readable } from "./readable-error";
+import { LOST_CONNECTION, readable } from "./readable-error";
 
 describe("readable", () => {
   it.each([
@@ -9,7 +9,7 @@ describe("readable", () => {
     "AbortError: signal is aborted without reason",
     "Failed to fetch",
   ])("says a request that never arrived in plain words: %s", (message) => {
-    expect(readable({ message }, "Failed to accept friend request").message).toBe(NOT_SENT);
+    expect(readable({ message }, "Failed to accept friend request").message).toBe(LOST_CONNECTION);
   });
 
   it("keeps what the server said, with its context", () => {
