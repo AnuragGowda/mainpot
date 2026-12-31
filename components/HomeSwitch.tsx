@@ -6,7 +6,8 @@ import { User } from "lucide-react";
 import Ace from "@/components/Ace";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import CodeBoxes, { NO_CODE, readCodeEntry, type CodeEntry } from "@/components/CodeBoxes";
-import { closeQuestion, useCloseGame } from "@/components/OpenGameFirst";
+import { closeQuestion, useCloseGame, useClosedBar } from "@/components/OpenGameFirst";
+import type { Undoable } from "@/components/GameRoom/use-undo";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Sheet from "@/components/ui/Sheet";
@@ -176,10 +177,10 @@ function HostPanel({ signedIn, waiting }: { signedIn: boolean; waiting: boolean 
 }
 
 /** The game this person hosts, with its way back in and, where one is safe, its way out. */
-function OpenPanel({ game, onClosed }: { game: ResumableGame; onClosed: () => void }) {
+function OpenPanel({ game, onClosed }: { game: ResumableGame; onClosed: (undoable?: Undoable) => void }) {
   const { finished, even, asking, setAsking, busy, closeEven, markAllPaidAndClose } =
-    useCloseGame(game, () => {
-      onClosed();
+    useCloseGame(game, (undoable) => {
+      onClosed(undoable);
       window.dispatchEvent(new Event(ACTIVE_GAMES_CHANGED));
     });
   const quiet = "mt-1 min-h-11 w-full rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60";
@@ -249,6 +250,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
   const [late] = useState(() => !openGames.length);
   // Closing a game here leaves Home in place, also for someone signed out.
   const [closed, setClosed] = useState(false);
+  const undoBar = useClosedBar(() => window.dispatchEvent(new Event(ACTIVE_GAMES_CHANGED)));
   if (!signedIn && !openGames.length && !closed) return children;
   const twins = (name: string) => openGames.filter((game) => game.name === name).length > 1;
 
@@ -277,7 +279,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
   ) : null;
 
   return (
-    <div data-account-home className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-[20px] pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:max-w-[1120px]">
+    <div data-account-home className={`mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-[20px] lg:max-w-[1120px] ${undoBar.closed ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(1.25rem+env(safe-area-inset-bottom))]"}`}>
       <header className="flex min-h-[60px] flex-wrap items-center justify-between">
         <BrandHomeLink />
         {signedIn ? (
@@ -295,11 +297,12 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
             <div className={`lg:col-start-2 ${late ? "home-open-late" : ""}`}><div className="pb-3">{openList}</div></div>
           ) : null}
           {hosted
-            ? <OpenPanel key={hosted.code + hosted.status} game={hosted} onClosed={() => setClosed(true)} />
+            ? <OpenPanel key={hosted.code + hosted.status} game={hosted} onClosed={(undoable) => { setClosed(true); undoBar.offer(undoable); }} />
             : <HostPanel signedIn={signedIn} waiting={!waited && !(loaded && read)} />}
           <JoinPanel />
         </div>
       </div>
+      {undoBar.bar}
     </div>
   );
 }

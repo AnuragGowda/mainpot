@@ -813,8 +813,8 @@ test("starts a second guest table and keeps both unfinished games recoverable", 
   const firstUrl = page.url();
   await page.goto("/");
   const open = page.getByRole("region", { name: "Open games" });
-  await expect(open).toContainText("First unfinished table");
-  await page.getByRole("link", { name: "Host a game", exact: true }).click();
+  await expect(page.getByRole("region", { name: "First unfinished table" })).toBeVisible();
+  await page.goto("/create");
   await page.locator("#create-name").fill("Casey");
   await page.locator("#create-game-name").fill("Second unfinished table");
   await fillBuyIn(page, "20");
@@ -823,10 +823,9 @@ test("starts a second guest table and keeps both unfinished games recoverable", 
   const secondUrl = page.url();
   expect(secondUrl).not.toBe(firstUrl);
   await page.goto("/");
-  await expect(open.getByRole("button", { name: /^Open / })).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Second unfinished table" })).toBeVisible();
   await expect(open.getByRole("button", { name: "Open First unfinished table", exact: true })).toBeVisible();
-  await expect(open.getByRole("button", { name: "Open Second unfinished table", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Host a game", exact: true }).click();
+  await page.goto("/create");
   await page.locator("#create-name").fill("Casey");
   await page.locator("#create-game-name").fill("Third table");
   await fillBuyIn(page, "20");
@@ -869,9 +868,9 @@ test("recovers the same created table after its committed response is lost", asy
     await expect(players(page).getByRole("listitem")).toHaveCount(1);
     await expect(page.getByText(/\$20 in play/)).toBeVisible();
     await page.goto("/");
-    const open = page.getByRole("region", { name: "Open games" });
-    await expect(open).toContainText("Lost creation response");
-    await expect(open.getByRole("button", { name: /^Open / })).toHaveCount(1);
+    const own = page.getByRole("region", { name: "Lost creation response" });
+    await expect(own.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Open games" })).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -928,10 +927,9 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   // Leaving before the count opens would cancel the request that opens it.
   await expect(page.getByRole("heading", { name: "Count chips", exact: true })).toBeVisible();
   await page.goto("/");
-  const open = page.getByRole("region", { name: "Open games" });
-  await expect(open).toContainText("First restart table");
-  await expect(open).toContainText("Still open");
-  await page.getByRole("link", { name: "Host a game", exact: true }).click();
+  const first = page.getByRole("region", { name: "First restart table" });
+  await expect(first).toContainText("Still open");
+  await page.goto("/create");
   await page.locator("#create-game-name").fill("Fresh restart table");
   await fillBuyIn(page, "20");
   await page.getByRole("button", { name: "Start game", exact: true }).click();
@@ -941,7 +939,9 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   const setup = await page.context().newPage();
   await setup.goto("/");
   const setupOpen = setup.getByRole("region", { name: "Open games" });
-  await expect(setupOpen.getByRole("button", { name: /^Open / })).toHaveCount(2);
+  const fresh = setup.getByRole("region", { name: "Fresh restart table" });
+  await expect(fresh).toBeVisible();
+  await expect(setupOpen.getByRole("button", { name: /^Open / })).toHaveCount(1);
   await page.goto(firstUrl);
   const cashOut = page.getByRole("spinbutton", { name: "Cash-out amount for Casey" });
   await cashOut.fill("20");
@@ -951,8 +951,8 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   // Nobody owes anything, so the finished game closes and leaves the list.
   await expect(title(page)).toHaveText("Even");
   await setup.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(setupOpen).not.toContainText("First restart table");
-  await expect(setupOpen).toContainText("Fresh restart table");
+  await expect(setupOpen).toHaveCount(0);
+  await expect(fresh).toBeVisible();
   await setup.close();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("ante_active_games"))).not.toContain(firstCode);
   await page.screenshot({ path: testInfo.outputPath("restart-finished.png"), fullPage: true });
@@ -966,9 +966,8 @@ test("starts a fresh table during cash-outs and never resumes a finalized game",
   await expect(page.locator("#create-game-name")).toHaveValue("First restart table");
   await expect(page.getByRole("button", { name: "$20", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "Cancel", exact: true }).click();
-  await expect(open.getByRole("button", { name: /^Open / })).toHaveCount(1);
-  await expect(open).toContainText("Fresh restart table");
-  await open.getByRole("button", { name: "Open Fresh restart table", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Open games" })).toHaveCount(0);
+  await page.getByRole("region", { name: "Fresh restart table" }).getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(secondUrl);
   await expect(seat(page, "Casey")).toContainText("$20");
 });
@@ -1026,7 +1025,7 @@ test("contains a table panel crash while another table keeps saving and refreshi
     await expect(faultTable.getByRole("alert", { name: "Activity unavailable" })).toHaveCount(0, { timeout: 15_000 });
     await expect(seat(faultTable, "Casey")).toContainText("$30");
     await faultTable.goto("/");
-    await faultTable.getByRole("button", { name: "Open Unaffected same-device table", exact: true }).click();
+    await faultTable.getByRole("region", { name: "Unaffected same-device table" }).getByRole("button", { name: "Open", exact: true }).click();
     await expect(faultTable.getByRole("heading", { name: "Unaffected same-device table" })).toBeVisible();
     await expect(seat(faultTable, "Casey")).toContainText("$40");
     diagnostics.setPhase("final assertions");

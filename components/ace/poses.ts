@@ -107,7 +107,7 @@ const aside: Body = {
 };
 
 export const POSES = {
-  aside: pose(aside, [{ tilt: 4, bend: 8 }]),
+  aside: pose(aside, [{ tilt: 4, bend: 8 }], [{ right: { ...aside.right, lift: 14, turn: 6 } }, { right: aside.right }]),
   // His one move is the breath in.
   sleep: pose(sleep, [{ move: [0, 5] }]),
   lean: pose(lean,

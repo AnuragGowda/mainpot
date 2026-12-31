@@ -7,7 +7,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import WrappingTextField from "@/components/WrappingTextField";
 import AceScene from "@/components/AceScene";
-import OpenGameFirst from "@/components/OpenGameFirst";
+import OpenGameFirst, { useClosedBar } from "@/components/OpenGameFirst";
 import { focusEntryField } from "@/components/focus-entry-field";
 import { useToast } from "@/components/ui/Toast";
 import { getGame, recordGameEvent } from "@/lib/data";
@@ -60,6 +60,7 @@ export default function CreateGamePage() {
     setChecking(false);
     return found.length > 0;
   }
+  const { closed, offer, bar } = useClosedBar(checkOpenGames);
   useEffect(() => onPageRestored(() => {
     creationInFlight.current = false;
     setLoading(false);
@@ -163,7 +164,15 @@ export default function CreateGamePage() {
   }
 
   const [openGame] = openGames;
-  if (openGame) return <OpenGameFirst key={openGame.code + openGame.status} game={openGame} onClosed={checkOpenGames} />;
+  if (openGame) {
+    return (
+      <>
+        <OpenGameFirst key={openGame.code + openGame.status} game={openGame}
+          onClosed={async (undoable) => { offer(undoable); await checkOpenGames(); }} />
+        {bar}
+      </>
+    );
+  }
 
   return (
     <div className="flex min-h-[calc(100dvh-var(--safe-area-top))] flex-col">
@@ -237,13 +246,14 @@ export default function CreateGamePage() {
         </form>
 
         {creationError ? <p id="creation-error" tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{creationError}</p> : null}
-        <div data-focus-obstacle="bottom" className="sticky bottom-0 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <div data-focus-obstacle="bottom" className={`sticky bottom-0 bg-white pt-4 ${closed ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))]" : "pb-[calc(1rem+env(safe-area-inset-bottom))]"}`}>
           <Button type="submit" form="create-game" fullWidth loading={loading} disabled={!ready || checking} className="h-auto! min-h-[54px] py-2">
             {ready ? "Start game" : "Loading game setup…"}
           </Button>
         </div>
       </main>
       <AceScene pose="neutral" />
+      {bar}
     </div>
   );
 }

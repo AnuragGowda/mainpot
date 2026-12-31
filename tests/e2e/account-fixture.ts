@@ -104,7 +104,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       const game = { id: "owed", code: "OWE234", name: "Owed game", status: fixture.status ?? "ended", buy_in_amount: 20, host_name: "Maya", host_user_id: userId, settlement_mode: "min", created_at: at, ended_at: fixture.status ? null : at, expires_at: null };
       const seats = [["p1", "Maya", userId, true, 0], ["p2", "Riley", "other", false, fixture.short ? 30 : 40]] as const;
       if (path === "rpc/get_game_by_code" || path === "games") return reply([game]);
-      if (path === "players" && !url.searchParams.get("game_id")?.startsWith("in.")) return reply(seats.map(([id, name, user_id, is_host]) => ({ id, game_id: game.id, name, user_id, is_host, left_at: null, joined_at: at })));
+      if (path === "players" && !url.searchParams.get("game_id")?.startsWith("in.") && !url.searchParams.get("select")?.startsWith("games!")) return reply(seats.map(([id, name, user_id, is_host]) => ({ id, game_id: game.id, name, user_id, is_host, left_at: null, joined_at: at })));
       if (path === "buy_ins") return reply(seats.map(([id]) => ({ id: `b${id}`, game_id: game.id, player_id: id, amount: 20, type: "buy_in", verified: true, created_at: at })));
       if (path === "cash_outs") return reply(fixture.status === "active" ? [] : seats.map(([id, , , , amount]) => ({ id: `c${id}`, game_id: game.id, player_id: id, amount, created_at: at })));
       if (path === "rpc/set_settlement_payment_status_guarded") {

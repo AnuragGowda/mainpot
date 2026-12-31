@@ -228,3 +228,39 @@ test("Home's Start with no name yet goes to /create with the buy-in", async ({ p
   await expect(page).toHaveURL(/\/create\?buyin=10$/);
   await expect(button(page, "$10")).toHaveAttribute("aria-pressed", "true");
 });
+
+const marksKey = "ante_settlement_payments_FRI234";
+const earlier = `min:FRI234-1:FRI234-0:20.00`;
+const marks = (page: Page) => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? "[]") as { key: string; settled: boolean }[])
+  .filter((mark) => mark.settled).map((mark) => mark.key), marksKey);
+
+for (const [where, path] of [["/create", "/create"], ["Home", "/"]]) {
+  test(`on ${where}, Undo after Mark all paid and close unmarks only what that tap marked`, async ({ page }) => {
+    await page.addInitScript(({ key, mark }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify([{ key: mark, settled: true }]));
+    }, { key: marksKey, mark: earlier });
+    await seed(page, [friday]);
+    await page.goto(path);
+    await button(page, "Mark all paid and close").click();
+    await expect(page.getByText("Friday Night closed, 1 payment marked paid")).toBeVisible();
+    const next = where === "Home" ? button(page, "Start") : button(page, "Start game");
+    // The bar stays, and covers neither the button nor the next step.
+    await page.waitForTimeout(7_000);
+    await next.click({ trial: true });
+    await button(page, "Undo").click();
+    await expect(where === "Home" ? panel(page, "Friday Night") : heading(page, "Friday Night is still open")).toContainText(where === "Home" ? "Still open, 1 payment left" : "Friday Night");
+    expect(await marks(page)).toEqual([earlier]);
+    expect(await page.evaluate(() => localStorage.getItem("ante_active_games"))).toContain("FRI234");
+    await expect(button(page, "Undo")).toHaveCount(0);
+  });
+}
+
+for (const [chips, offered] of [[[0], 1], [[10], 0]] as const) {
+  test(`with a count of ${chips[0]} in, the quick close is offered ${offered} times`, async ({ page }) => {
+    await seed(page, [{ ...running, status: "settling", chips: [...chips] }]);
+    await page.goto("/create");
+    await expect(page.getByRole("link", { name: "Open Friday Night" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(button(page, "Close it, nobody won or lost")).toHaveCount(offered);
+  });
+}

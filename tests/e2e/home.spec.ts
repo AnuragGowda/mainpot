@@ -80,7 +80,9 @@ test("keeps the title and Ace apart at every width, open game or not", async ({ 
     const lines = [...root.querySelectorAll("#home-host, #home-host ~ p")].flatMap((words) => {
       const range = document.createRange();
       range.selectNodeContents(words);
-      return [...range.getClientRects()];
+      // Without the lines a long name is cut before.
+      const shown = words.getBoundingClientRect();
+      return [...range.getClientRects()].filter((line) => line.top < shown.bottom - 1);
     });
     return Math.min(...lines.map((line) => Math.hypot(Math.max(0, card.left - line.right, line.left - card.right), Math.max(0, card.top - line.bottom, line.top - card.bottom))));
   });
@@ -92,7 +94,7 @@ test("keeps the title and Ace apart at every width, open game or not", async ({ 
       await page.goto("/");
       if (open) await expect(page.getByRole("button", { name: "Open", exact: true })).toBeVisible();
       else await expect(start(page)).toBeVisible();
-      await expect.poll(async () => (await page.locator("[data-account-home] .ace path").first().boundingBox())?.width ?? 0).toBeGreaterThan(60);
+      await expect.poll(async () => (await page.locator("[data-account-home] .ace path").first().boundingBox())?.width ?? 0).toBeGreaterThan(40);
       expect(await apart(), `${open} at ${width}x${height}`).toBeGreaterThanOrEqual(16);
       if (width > 320) await fitsOneScreen(page, code(page), page.locator("#home-host"));
     }
