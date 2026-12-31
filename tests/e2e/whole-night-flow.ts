@@ -114,9 +114,8 @@ export async function runWholeNightFlow(host: Page, jordan: Page, taylor: Page, 
   const leaving = taylor.getByRole("dialog", { name: "Leave the game?" });
   await leaving.getByLabel("Your chips").fill("15");
   await leaving.getByRole("button", { name: "Send to Casey" }).click();
-  await host.getByRole("region", { name: "Early cash-outs" }).getByRole("button", { name: "Review payment" }).click(slow);
-  await host.getByRole("alertdialog", { name: "Lock this early cash-out?" }).getByRole("button", { name: "Confirm & lock" }).click();
-  await expect(taylor.getByText("You cashed out early. Your payment record is above.", { exact: true })).toBeVisible(slow);
+  await requests(host).getByRole("button", { name: "Yes, Taylor leaving with $15" }).click(slow);
+  await expect(taylor.getByText("You left with $15", { exact: true })).toBeVisible(slow);
 
   // Back to the game keeps what was counted.
   await endGame(host);
