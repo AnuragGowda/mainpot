@@ -139,6 +139,12 @@ export async function unsubscribeFromPush(subscription: PushSubscription): Promi
   await subscription.unsubscribe();
 }
 
+/** Ends alerts on this device. The server drops the address when a delivery is refused. */
+export async function stopPushAlerts(): Promise<void> {
+  const registration = await navigator.serviceWorker?.getRegistration();
+  await (await registration?.pushManager?.getSubscription())?.unsubscribe();
+}
+
 export type GamePushEvent = "player_joined" | "game_settling" | "game_finalized";
 
 export function dispatchGamePush(

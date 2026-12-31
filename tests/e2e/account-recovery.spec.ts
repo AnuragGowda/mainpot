@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const fixtureApi = new URL(process.env.PLAYWRIGHT_RECOVERY_FIXTURE_URL ?? "https://auth-test.invalid");
+const fixtureApi = new URL(process.env.PLAYWRIGHT_RECOVERY_FIXTURE_URL ?? "http://127.0.0.1:3198");
 const userId = "aeeec311-9e36-4896-a87c-1ea14bb20db1";
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const guestUser = {
@@ -255,7 +255,7 @@ test("keeps guest games when asking for a new code fails", async ({ page, contex
   expect(claimed).toEqual([tokens[1]]);
 });
 
-for (const [kind, logoutStatus] of [["normal", 200], ["local-only", 500]] as const) {
+for (const [kind, logoutStatus] of [["normal", 200], ["server-error", 500]] as const) {
   test(`a late keep-session reply cannot undo a ${kind} sign-out`, async ({ page, context, baseURL }) => {
     const user = { ...guestUser, is_anonymous: false, email: "fixture@example.invalid" };
     const name = `sb-${fixtureApi.hostname.split(".")[0]}-auth-token`;
@@ -299,8 +299,8 @@ for (const [kind, logoutStatus] of [["normal", 200], ["local-only", 500]] as con
     await page.goto("/dashboard");
     await expect.poll(() => pinged).toBe(true);
     leaving = true;
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
-    // Home, or the sign-in page when the sign-out could not be confirmed.
     await expect(page).toHaveURL((url) => url.pathname !== "/dashboard", { timeout: 30_000 });
     expect((await context.cookies()).filter((cookie) => cookie.name.startsWith(name) && cookie.value)).toEqual([]);
   });
@@ -360,6 +360,7 @@ test("a page load with a current session sends no keep-session ping", async ({ p
   const pings: string[] = [];
   page.on("request", (request) => { if (request.method() === "HEAD") pings.push(request.url()); });
   await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.waitForTimeout(500);
   expect(pings).toEqual([]);

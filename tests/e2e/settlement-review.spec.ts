@@ -47,6 +47,8 @@ function stressGame(): GameSnapshot {
 }
 
 async function seed(page: Page, fixture = stressGame(), sessionId = fixture.game.host_session_id) {
+  // Locked just now, so the game is still open for payment.
+  if (fixture.game.status === "ended") fixture.game.ended_at ??= new Date().toISOString();
   await page.addInitScript(({ fixture: { game, ...snapshot }, sessionId }) => {
     if (localStorage.getItem("ante_store")) return;
     localStorage.setItem("ante_session_id", sessionId);

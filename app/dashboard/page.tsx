@@ -2,22 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import AcePeek from "@/components/AcePeek";
 import PageHeader from "@/components/PageHeader";
+import ProfitLine from "@/components/ProfitLine";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Sheet from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
+import { forgetAccount, keep, keepFor, recall } from "@/lib/account-memory";
 import { linkSessionToUser } from "@/lib/accounts";
 import { cancelAccountDeletion, exportMyAccountData, getAccountDeletionRequest, requestAccountDeletion } from "@/lib/account-data";
 import type { AccountDeletionRequest } from "@/lib/account-data";
 import { getCurrentUser, signOutUser } from "@/lib/auth-client";
 import { formatMoney, formatSignedMoney } from "@/lib/format";
 import { getProfileById, isUsernameTaken, updateProfile } from "@/lib/friends";
-import { withinOpenWindow } from "@/lib/game-open";
 import { friendLabel, getIncomingGameInvites, respondToGameInvite, type IncomingGameInviteMetadata } from "@/lib/invites";
 import {
   normalizeZelleContact,
@@ -29,30 +31,44 @@ import {
 } from "@/lib/name-validation";
 import { SUPPORT_EMAIL } from "@/lib/product";
 import { withTimeout } from "@/lib/request-timeout";
-import { computeUserStats, getFriendsStats, getPlayedGames, getRecentPaymentProgress, getUserGames } from "@/lib/stats";
+import { useScreenRoom } from "@/lib/use-screen-room";
+import { computeUserStats, getFriendsStats, getPlayedGames } from "@/lib/stats";
+import { getPastGames } from "@/lib/use-resumable-games";
 import type { FriendStats, GameHistory, Profile, UserStats } from "@/lib/types";
 
-const PAST_GAMES_SHOWN = 5;
+/** Past games render this many at a time as the list is scrolled. */
+const GAMES_STEP = 10;
 
 const quiet = "min-h-11 rounded-lg px-2 font-semibold text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-50";
-const smallLink = `${quiet} text-sm underline underline-offset-4`;
+const row = "flex min-h-12 w-full items-center justify-between gap-3 border-t border-(--ante-border) py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)";
 
 const games = (count: number) => `${count} ${count === 1 ? "game" : "games"}`;
 
-/** The line under a past game that can still be paid. */
-function canStillBePaid({ date, paymentProgress }: GameHistory) {
-  return withinOpenWindow(date) && paymentProgress !== "none" && paymentProgress?.total !== 0;
-}
-
-function paymentLabel(progress: GameHistory["paymentProgress"]) {
-  if (progress === undefined) return "Checking payments…";
-  if (!progress || progress === "none") return "Payment status unavailable";
-  return `${progress.markedSent}/${progress.total} ${progress.total === 1 ? "payment" : "payments"} marked sent`;
-}
-
-function Results({ stats }: { stats: UserStats }) {
-  const { totalPL, moneyIn } = stats;
+/** The one card: the result so far. The rest is behind it. */
+function ResultCard({ stats, onOpen }: { stats: UserStats; onOpen: () => void }) {
+  const { totalPL, moneyIn, gamesPlayed } = stats;
   const percent = moneyIn ? Math.round((totalPL / moneyIn) * 100) : null;
+  return (
+    <section aria-label="Your results" className="flex flex-col">
+      <AcePeek spot="bottom" pose={totalPL > 0 ? "glad" : totalPL < 0 ? "worry" : "neutral"} className="mr-5 self-end" />
+      <button type="button" aria-haspopup="dialog" onClick={onOpen}
+        className="flex w-full items-center gap-3 rounded-2xl bg-(--ante-accent) py-3 pr-3 pl-4 text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span>{totalPL > 0 ? "You’re up" : totalPL < 0 ? "You’re down" : "You’re even"}</span>
+            <strong className="text-[2.125rem] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(Math.abs(totalPL))}</strong>
+          </span>
+          <span className="block text-sm text-white/85">
+            {games(gamesPlayed)}{percent === null || moneyIn === null ? null : `, ${percent < 0 ? "−" : ""}${Math.abs(percent)}% return on ${formatMoney(moneyIn)} in`}
+          </span>
+        </span>
+        <ChevronRight aria-hidden className="size-6 shrink-0" />
+      </button>
+    </section>
+  );
+}
+
+function StatsSheet({ stats, onClose }: { stats: UserStats; onClose: () => void }) {
   const rows: [string, string][] = [
     ["Games", String(stats.gamesPlayed)],
     ["Winning nights", `${stats.winningNights} of ${stats.gamesPlayed}`],
@@ -63,23 +79,17 @@ function Results({ stats }: { stats: UserStats }) {
     ] : []),
   ];
   return (
-    <section aria-label="Your results" className="mt-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5">
-        <span>{totalPL > 0 ? "You’re up" : totalPL < 0 ? "You’re down" : "You’re even"}</span>
-        <strong className="text-[2.125rem] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(Math.abs(totalPL))}</strong>
-        {percent === null || moneyIn === null ? null : (
-          <span className="w-full text-sm text-gray-600">{percent < 0 ? "−" : ""}{Math.abs(percent)}% return on {formatMoney(moneyIn)} in</span>
-        )}
-      </div>
-      <dl className="mt-2">
+    <Sheet title="Your stats" onClose={onClose}>
+      {stats.running.length > 1 ? <ProfitLine points={stats.running} /> : null}
+      <dl className="mt-3">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 border-b border-(--ante-border) py-2">
+          <div key={label} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 border-t border-(--ante-border) py-2">
             <dt className="text-gray-600">{label}</dt>
             <dd className="font-semibold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
-    </section>
+    </Sheet>
   );
 }
 
@@ -88,14 +98,16 @@ function Leaderboard({ you, friends }: { you: { name: string; totalPL: number; g
     { id: "you", name: you.name, you: true, totalPL: you.totalPL, gamesPlayed: you.gamesPlayed },
     ...friends.map((friend) => ({ id: friend.userId, name: friend.displayName || friend.username || "Player", you: false, totalPL: friend.totalPL, gamesPlayed: friend.gamesPlayed })),
   ].sort((a, b) => b.totalPL - a.totalPL);
+  const own = rows.find((row) => row.you)!;
+  const top = rows.slice(0, 4);
   return (
     <ol>
-      {rows.map((row) => (
-        <li key={row.id} className="flex min-h-[62px] items-center gap-3 border-t border-(--ante-border) py-2">
+      {(top.includes(own) ? top : [...rows.slice(0, 3), own]).map((row) => (
+        <li key={row.id} className="flex min-h-[52px] items-center gap-3 border-t border-(--ante-border) py-1">
           {/* Equal totals share a place. */}
           <span className="w-6 shrink-0 text-gray-600 tabular-nums">{1 + rows.filter((other) => other.totalPL > row.totalPL).length}</span>
           <span className="min-w-0 flex-1">
-            <strong className="block text-lg font-semibold"><bdi>{row.name}</bdi>{row.you ? " (you)" : ""}</strong>
+            <strong className="block leading-tight font-semibold"><bdi>{row.name}</bdi>{row.you ? " (you)" : ""}</strong>
             <span className="block text-sm text-gray-600">{games(row.gamesPlayed)}</span>
           </span>
           <span className="shrink-0 font-semibold tabular-nums">{formatSignedMoney(row.totalPL)}</span>
@@ -105,10 +117,10 @@ function Leaderboard({ you, friends }: { you: { name: string; totalPL: number; g
   );
 }
 
-function PastGame({ game, onRetry }: { game: GameHistory; onRetry: () => void }) {
+function PastGame({ game }: { game: GameHistory }) {
   return (
-    <li className="border-t border-(--ante-border)">
-      <Link href={`/game/${game.gameCode}`} className="flex min-h-[62px] items-center justify-between gap-3 py-2">
+    <li>
+      <Link href={`/game/${game.gameCode}`} className={`${row} min-h-[62px]!`}>
         <span className="min-w-0">
           <strong className="block text-lg font-semibold">{game.gameName}</strong>
           <span className="block text-sm text-gray-600">
@@ -117,29 +129,45 @@ function PastGame({ game, onRetry }: { game: GameHistory; onRetry: () => void })
         </span>
         <span className="shrink-0 font-semibold tabular-nums">{formatSignedMoney(game.netResult)}</span>
       </Link>
-      {canStillBePaid(game) ? (
-        <div role="group" aria-label={`Payment status for ${game.gameName}`} tabIndex={-1} className="flex flex-wrap items-center gap-x-2 text-sm text-gray-600">
-          <div aria-live="polite">
-            {game.paymentProgress ? (
-              <Link href={`/game/${game.gameCode}#payment-ledger`} aria-label={`${paymentLabel(game.paymentProgress)} · ${game.gameName}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
-                {paymentLabel(game.paymentProgress)}
-              </Link>
-            ) : <span className="inline-flex min-h-11 items-center">{paymentLabel(game.paymentProgress)}</span>}
-          </div>
-          {game.paymentProgress === null ? (
-            <button type="button" className={smallLink} aria-label={`Retry payment check for ${game.gameName}`}
-              onClick={(event) => { event.currentTarget.parentElement?.focus(); onRetry(); }}>Retry</button>
-          ) : null}
-        </div>
-      ) : null}
     </li>
   );
 }
 
-function ProfileSheet({ userId, profile, onSaved, onClose }: {
+/** `boxed`: the list scrolls by itself and the page stays put. */
+function PastGames({ history, boxed }: { history: GameHistory[]; boxed: boolean }) {
+  const [shown, setShown] = useState(GAMES_STEP);
+  const list = useRef<HTMLUListElement>(null);
+  const end = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!end.current) return;
+    // Watching again after each step loads on while the end is still in sight.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setShown((count) => count + GAMES_STEP);
+    }, { root: boxed ? list.current : null, rootMargin: "0px 0px 200px" });
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [boxed, shown, history.length]);
+  return (
+    <section aria-labelledby="history-title" className={`mt-3 ${boxed ? "flex min-h-0 flex-1 flex-col" : ""}`}>
+      <h2 id="history-title" className="mb-1 font-semibold">Past games</h2>
+      {/* Tabbing onto the last row drawn draws the next ones before the key is pressed again. */}
+      <ul ref={list} className={boxed ? "min-h-0 flex-1 overflow-y-auto overscroll-contain" : ""}
+        onFocus={(event) => { if (event.target.parentElement?.nextElementSibling === end.current) setShown((count) => count + GAMES_STEP); }}>
+        {history.slice(0, shown).map((game) => <PastGame key={game.gameId} game={game} />)}
+        {shown < history.length ? <li ref={end} aria-hidden className="h-px" /> : null}
+      </ul>
+    </section>
+  );
+}
+
+function AccountSheet({ userId, profile, unknown, signingOut, onSaved, onOpen, onSignOut, onClose }: {
   userId: string;
   profile: Profile | null;
+  unknown: boolean;
+  signingOut: boolean;
   onSaved: (profile: Profile | null) => void;
+  onOpen: (sheet: "export" | "delete") => void;
+  onSignOut: () => void;
   onClose: () => void;
 }) {
   const [form, setForm] = useState({
@@ -182,7 +210,8 @@ function ProfileSheet({ userId, profile, onSaved, onClose }: {
   }
 
   return (
-    <Sheet title="Edit profile" busy={saving} onClose={onClose}>
+    <Sheet title="Account" busy={saving} onClose={onClose}>
+      {unknown ? <p className="mt-1 text-gray-600">Your profile could not load. Close this and retry.</p> : (
       <form onSubmit={save} noValidate className="mt-2 space-y-4">
         <Input id="profile-display-name" data-autofocus label="Name" autoComplete="name" value={form.display_name} error={errors.displayName} maxLength={PLAYER_NAME_MAX_LENGTH} onChange={(event) => setForm({ ...form, display_name: event.target.value })} />
         <Input id="profile-username" label="Username" prefix="@" value={form.username} error={errors.username} hint="So friends can find you" maxLength={USERNAME_MAX_LENGTH} autoCapitalize="none" spellCheck={false} onChange={(event) => setForm({ ...form, username: event.target.value.replace(/^@/, "") })} />
@@ -195,6 +224,14 @@ function ProfileSheet({ userId, profile, onSaved, onClose }: {
         {errors.save ? <p role="alert" className="text-sm text-red-700">{errors.save}</p> : null}
         <Button type="submit" fullWidth loading={saving} className="h-auto! min-h-[54px] py-2">Save</Button>
       </form>
+      )}
+      <ul className="mt-6 font-semibold">
+        <li><button type="button" className={row} onClick={() => onOpen("export")}>Export my data</button></li>
+        <li><button type="button" className={row} onClick={() => onOpen("delete")}>Delete account</button></li>
+        {/* The app stores require a way to the privacy policy from inside the app. */}
+        <li><Link href="/privacy" className={row}>Privacy</Link></li>
+        <li><button type="button" className={row} disabled={signingOut} onClick={onSignOut}>{signingOut ? "Signing out…" : "Sign out"}</button></li>
+      </ul>
     </Sheet>
   );
 }
@@ -278,72 +315,84 @@ function DeleteSheet({ request, unknown, onChange, onClose }: {
   );
 }
 
+interface Loaded {
+  user: User;
+  profile: Profile | null;
+  stats: UserStats | null;
+  history: GameHistory[];
+  friends: FriendStats[];
+  invites: IncomingGameInviteMetadata[];
+  deletion: AccountDeletionRequest | null;
+  failed: string[];
+}
+
 /** The "You" page: your results, your friends and your past games. */
 export default function DashboardPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [stats, setStats] = useState<UserStats | null>(null);
-  const [history, setHistory] = useState<GameHistory[]>([]);
-  const [friends, setFriends] = useState<FriendStats[]>([]);
-  const [invites, setInvites] = useState<IncomingGameInviteMetadata[]>([]);
-  const [deletion, setDeletion] = useState<AccountDeletionRequest | null>(null);
-  const [failed, setFailed] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  // What was loaded last time shows at once and is refreshed in place.
+  const [data, setData] = useState(() => recall<Loaded>("you"));
+  useEffect(() => keep("you", data), [data]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [sheet, setSheet] = useState<"profile" | "export" | "delete" | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [sheet, setSheet] = useState<"account" | "stats" | "export" | "delete" | null>(null);
+  const [above, roomForList] = useScreenRoom(7);
   const [inviteBusyId, setInviteBusyId] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const loadGeneration = useRef(0);
-  const loadedOnce = useRef(false);
 
   const load = useCallback(async () => {
     const generation = ++loadGeneration.current;
-    if (loadedOnce.current) setRefreshing(true);
-    else setLoading(true);
+    setRefreshing(true);
     setLoadError(null);
     try {
       const currentUser = await withTimeout(getCurrentUser(), "Sign-in is taking too long. Check your connection and retry.");
       if (generation !== loadGeneration.current) return;
       if (!currentUser || currentUser.is_anonymous) {
+        forgetAccount();
+        setData(undefined);
         router.replace("/signin?next=/dashboard");
         return;
       }
-      setUser(currentUser);
+      keepFor(currentUser.id);
       const missing: string[] = [];
       await withTimeout(linkSessionToUser(currentUser.id), "Account linking is taking too long.")
         .catch(() => { missing.push("Games from this device"); });
       const sections = ["Profile", "Results", "Past games", "Friends", "Invitations", "Deletion request"];
       const results = await Promise.allSettled([
-        getProfileById(currentUser.id), getPlayedGames(currentUser.id), getUserGames(currentUser.id, 1000),
+        getProfileById(currentUser.id), getPlayedGames(currentUser.id), getPastGames(currentUser.id),
         getFriendsStats(currentUser.id), getIncomingGameInvites(), getAccountDeletionRequest(),
       ].map((work, index) => withTimeout<unknown>(work, `${sections[index]} took too long.`)));
       if (generation !== loadGeneration.current) return;
-      const read = <T,>(index: number, fallback: T): T => {
+      // A part that fails keeps what was shown before.
+      const read = <T,>(index: number, before: T): T => {
         const result = results[index];
         if (result.status === "fulfilled") return result.value as T;
         missing.push(sections[index]);
-        return fallback;
+        return before;
       };
-      setProfile(read<Profile | null>(0, null));
       const played = read<Parameters<typeof computeUserStats>[0] | null>(1, null);
-      setStats(played ? computeUserStats(played) : null);
-      setHistory(read<GameHistory[]>(2, []));
-      setFriends(read<FriendStats[]>(3, []));
-      setInvites(read<IncomingGameInviteMetadata[]>(4, []));
-      setDeletion(read<AccountDeletionRequest | null>(5, null));
-      setFailed(missing);
-      loadedOnce.current = true;
+      const fresh = {
+        profile: read<Profile | null | undefined>(0, undefined),
+        history: read<GameHistory[] | undefined>(2, undefined),
+        friends: read<FriendStats[] | undefined>(3, undefined),
+        invites: read<IncomingGameInviteMetadata[] | undefined>(4, undefined),
+        deletion: read<AccountDeletionRequest | null | undefined>(5, undefined),
+      };
+      setData((before) => ({
+        user: currentUser,
+        profile: fresh.profile === undefined ? before?.profile ?? null : fresh.profile,
+        stats: played ? computeUserStats(played) : before?.stats ?? null,
+        history: fresh.history ?? before?.history ?? [],
+        friends: fresh.friends ?? before?.friends ?? [],
+        invites: fresh.invites ?? before?.invites ?? [],
+        deletion: fresh.deletion === undefined ? before?.deletion ?? null : fresh.deletion,
+        failed: missing,
+      }));
     } catch (error) {
       if (generation === loadGeneration.current) setLoadError(error instanceof Error ? error.message : "Could not load your page.");
     } finally {
-      if (generation === loadGeneration.current) {
-        setLoading(false);
-        setRefreshing(false);
-      }
+      if (generation === loadGeneration.current) setRefreshing(false);
     }
   }, [router]);
 
@@ -352,29 +401,11 @@ export default function DashboardPage() {
     return () => { loadGeneration.current += 1; };
   }, [load]);
 
-  // Let the history render before checking any payment plans.
-  useEffect(() => {
-    const pending = history.filter((game) => game.paymentProgress === undefined && withinOpenWindow(game.date));
-    if (!pending.length) return;
-    const controller = new AbortController();
-    void withTimeout(getRecentPaymentProgress(pending, controller.signal), "Payment check timed out.", 6_000)
-      .catch(() => null)
-      .then((progress) => {
-        if (controller.signal.aborted) return;
-        setHistory((current) => current !== history ? current : current.map((game) =>
-          pending.includes(game)
-            ? { ...game, paymentProgress: progress?.has(game.gameId) ? progress.get(game.gameId) ?? "none" : null }
-            : game
-        ));
-      });
-    return () => controller.abort();
-  }, [history]);
-
   async function answerInvite(invite: IncomingGameInviteMetadata, status: "accepted" | "declined") {
     setInviteBusyId(invite.id);
     try {
       const code = await respondToGameInvite(invite.id, status);
-      if (status === "declined") return setInvites((items) => items.filter((item) => item.id !== invite.id));
+      if (status === "declined") return setData((before) => before && { ...before, invites: before.invites.filter((item) => item.id !== invite.id) });
       if (!code) throw new Error("The invitation was accepted, but the room could not be opened. Refresh and try again.");
       router.push(`/game/${code}`);
     } catch (error) {
@@ -387,9 +418,9 @@ export default function DashboardPage() {
   async function signOut() {
     setSigningOut(true);
     try {
-      const outcome = await signOutUser();
+      await signOutUser();
       // Replace the document so this page's pending auth check cannot redirect elsewhere.
-      window.location.replace(outcome === "local-only" ? "/signin?signout=unconfirmed" : "/");
+      window.location.replace("/");
     } catch {
       toast("Could not sign out. Check your connection and try again.", "error");
       setSigningOut(false);
@@ -398,10 +429,11 @@ export default function DashboardPage() {
 
   const shell = "mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 wrap-anywhere focus:outline-none";
 
-  if (loading || loadError || !user) {
+  if (!data) {
     return (
       <main id="main-content" tabIndex={-1} className={shell}>
-        <PageHeader title="You" back="/" backLabel="Home" />
+        {/* No stand-in title: the name arrives or the place stays empty. */}
+        <PageHeader title={"\u00a0"} back="/" backLabel="Home" />
         {loadError ? (
           <>
             <p role="alert" className="mt-3 text-gray-600">{loadError}</p>
@@ -412,13 +444,17 @@ export default function DashboardPage() {
     );
   }
 
+  const { user, profile, stats, history, friends, invites, deletion, failed } = data;
   const name = profile?.display_name || user.email?.split("@")[0] || "Player";
   const noGames = stats?.gamesPlayed === 0 && !history.length;
 
+  const boxed = roomForList && history.length > 0;
+
   return (
-    <main id="main-content" tabIndex={-1} className={shell}>
+    <main id="main-content" tabIndex={-1} className={`${shell} ${boxed ? "h-[calc(100dvh-var(--safe-area-top))]" : ""}`}>
+      <div ref={above} className="shrink-0">
       <PageHeader title={name} back="/" backLabel="Home" action={(
-        <button type="button" className={quiet} disabled={refreshing || failed.includes("Profile")} onClick={() => setSheet("profile")}>Edit</button>
+        <button type="button" className={quiet} onClick={() => setSheet("account")}>Edit</button>
       )} />
 
       {failed.length ? (
@@ -447,52 +483,35 @@ export default function DashboardPage() {
       ) : null}
 
       {noGames ? (
-        <div className="mt-4 text-center">
+        <div className="mt-4 border-b border-(--ante-border)">
           <p className="text-gray-600">No games yet. Finished games land here.</p>
-          <AcePeek spot="lie" pose="sleep" className="mx-auto mt-3" />
+          <AcePeek spot="bottom" pose="sleep" className="ace-lean mr-6 ml-auto" />
         </div>
-      ) : stats && stats.gamesPlayed ? <Results stats={stats} /> : null}
+      ) : stats && stats.gamesPlayed ? <ResultCard stats={stats} onOpen={() => setSheet("stats")} /> : null}
 
       {failed.includes("Friends") ? null : (
-        <section aria-labelledby="friends-title" className="mt-6">
-          <h2 id="friends-title" className="mb-2 font-semibold">Friends</h2>
+        <section aria-labelledby="friends-title" className="mt-3">
+          <h2 id="friends-title" className="mb-1 font-semibold">Friends</h2>
           {friends.length && stats ? <Leaderboard you={{ name, totalPL: stats.totalPL, gamesPlayed: stats.gamesPlayed }} friends={friends} /> : null}
-          <Link href="/friends" className="flex min-h-11 items-center justify-center rounded-xl bg-(--ante-soft) font-semibold">Add friends</Link>
+          <Link href="/friends" className={`${row} font-semibold`}>
+            {friends.length ? "All friends" : "Add friends"}
+            <ChevronRight aria-hidden className="size-5 text-gray-600" />
+          </Link>
         </section>
       )}
 
-      {history.length ? (
-        <section aria-labelledby="history-title" className="mt-6">
-          <h2 id="history-title" className="mb-2 font-semibold">Past games</h2>
-          <ul>
-            {(showAll ? history : history.slice(0, PAST_GAMES_SHOWN)).map((game) => (
-              <PastGame key={game.gameId} game={game} onRetry={() => setHistory((current) => current.map((row) =>
-                row.gameId === game.gameId ? { ...row, paymentProgress: undefined } : row
-              ))} />
-            ))}
-          </ul>
-          {history.length > PAST_GAMES_SHOWN ? (
-            <button type="button" aria-expanded={showAll} className={`${smallLink} w-full border-t border-(--ante-border)`} onClick={() => setShowAll(!showAll)}>
-              {showAll ? "Show fewer" : "See all"}
-            </button>
-          ) : null}
-        </section>
-      ) : null}
-
-      <div className="mt-auto flex flex-wrap justify-center gap-x-3 pt-8 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        <button type="button" className={smallLink} onClick={() => setSheet("export")}>Export my data</button>
-        <button type="button" className={smallLink} onClick={() => setSheet("delete")}>Delete account</button>
-        {/* The app stores require a way to the privacy policy from inside the app. */}
-        <Link href="/privacy" className={`${smallLink} inline-flex items-center`}>Privacy</Link>
-        <button type="button" className={smallLink} disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out…" : "Sign out"}</button>
       </div>
 
-      {sheet === "profile" ? (
-        <ProfileSheet userId={user.id} profile={profile} onClose={() => setSheet(null)}
-          onSaved={(next) => { setProfile(next); setSheet(null); toast("Profile saved", "success"); }} />
+      {history.length ? <PastGames history={history} boxed={boxed} /> : null}
+      <div className="shrink-0 pb-[env(safe-area-inset-bottom)]" />
+
+      {sheet === "account" ? (        <AccountSheet userId={user.id} profile={profile} unknown={failed.includes("Profile")} signingOut={signingOut} onClose={() => setSheet(null)}
+          onOpen={setSheet} onSignOut={() => void signOut()}
+          onSaved={(next) => { setData((before) => before && { ...before, profile: next }); setSheet(null); toast("Profile saved", "success"); }} />
       ) : null}
-      {sheet === "export" ? <ExportSheet onClose={() => setSheet(null)} /> : null}
-      {sheet === "delete" ? <DeleteSheet request={deletion} unknown={failed.includes("Deletion request")} onChange={setDeletion} onClose={() => setSheet(null)} /> : null}
+      {sheet === "stats" && stats ? <StatsSheet stats={stats} onClose={() => setSheet(null)} /> : null}
+      {sheet === "export" ? <ExportSheet onClose={() => setSheet("account")} /> : null}
+      {sheet === "delete" ? <DeleteSheet request={deletion} unknown={failed.includes("Deletion request")} onChange={(next) => setData((before) => before && { ...before, deletion: next })} onClose={() => setSheet("account")} /> : null}
     </main>
   );
 }

@@ -188,13 +188,13 @@ export interface GameHistory {
   netResult: number;
   buyInAmount: number;
   playerCount: number;
-  /** Undefined while loading. Null means the read failed, never a confirmed zero. "none" has nothing to show. */
-  paymentProgress?: { total: number; markedSent: number } | null | "none";
 }
 
 export interface UserStats {
   gamesPlayed: number;
   totalPL: number;
+  /** Total profit after each game, oldest first. */
+  running: { at: string; total: number }[];
   /** Null when it could not be read in full. */
   moneyIn: number | null;
   winningNights: number;

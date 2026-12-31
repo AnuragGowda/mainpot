@@ -34,7 +34,7 @@ import {
   approveEarlyCashOut,
   cancelEarlyCashOut,
   endGame,
-  getGame,
+  openGame,
   getGameSnapshot,
   leaveGame,
   removeBuyIn,
@@ -55,6 +55,7 @@ import { playerVerifiedInvested, verifiedPot } from "@/lib/game";
 import { useWideScreen } from "@/lib/use-wide-screen";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
+import SessionEnded from "@/components/GameRoom/SessionEnded";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { gameOpenState } from "@/lib/game-open";
 import { getSettlementPaymentStatuses } from "@/lib/payments";
@@ -177,7 +178,7 @@ function GameRoom({ code }: { code: string }) {
   const retryRoom = () => setLoadAttempt((attempt) => attempt + 1);
   const [syncStatus, setSyncStatus] =
     useState<GameSyncStatus>("connecting");
-  const { sessionId, userId } = usePlayerIdentity();
+  const { sessionId, userId, resolved, guest } = usePlayerIdentity();
   const [ending, setEnding] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [sheet, setSheet] = useState<RoomSheet | null>(null);
@@ -204,8 +205,9 @@ function GameRoom({ code }: { code: string }) {
   useEffect(() => {
     // Local tables have no remote connection to lose or reconnect.
     if (usingLocalStorage()) return;
-    const handleOffline = () => setSyncStatus("offline");
-    const handleOnline = () => setSyncStatus("reconnecting");
+    const report = (next: GameSyncStatus) => setSyncStatus((status) => status === "signed-out" ? status : next);
+    const handleOffline = () => report("offline");
+    const handleOnline = () => report("reconnecting");
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
     return () => {
@@ -225,7 +227,7 @@ function GameRoom({ code }: { code: string }) {
     async function load() {
       let journeyId: string | undefined;
       try {
-        const game = await withTimeout(getGame(code), "The room lookup took too long.");
+        const game = await withTimeout(openGame(code), "The room lookup took too long.");
         if (cancelled) {
           return;
         }
@@ -818,6 +820,11 @@ function GameRoom({ code }: { code: string }) {
 
   if (!snapshot) {
     return <LoadingScreen />;
+  }
+
+  // `guest` is known only once a session was seen, so a failed check on poor signal is not an ended one.
+  if (!usingLocalStorage() && (syncStatus === "signed-out" || (resolved && !userId && guest !== undefined))) {
+    return <SessionEnded code={snapshot.game.code} guest={guest === true} onRejoin={retryRoom} />;
   }
 
   if (!currentPlayer) {

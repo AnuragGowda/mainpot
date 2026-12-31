@@ -6,34 +6,47 @@ import Ace from "@/components/Ace";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import Button from "@/components/ui/Button";
+import { forgetAccount, keep, keepFor, recall } from "@/lib/account-memory";
 import { getCurrentUser } from "@/lib/auth-client";
 import { formatMoney } from "@/lib/format";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { normalizeRoomCode, ROOM_CODE_LENGTH } from "@/lib/roomcode";
 import { getUserGames } from "@/lib/stats";
+import { useScreenRoom } from "@/lib/use-screen-room";
 import type { GameHistory } from "@/lib/types";
-import { useResumableGames, type ResumableGame } from "@/lib/use-resumable-games";
+import { MAY_STILL_BE_OPEN_MS, useResumableGames, type ResumableGame } from "@/lib/use-resumable-games";
 
-/** A game closes 48 hours after its count, so only newer ones can still be open. */
-const MAY_STILL_BE_OPEN_MS = 3 * 24 * 60 * 60 * 1000;
+function recentCodes(games: GameHistory[]) {
+  return games.filter((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS).map((game) => game.gameCode);
+}
 
-function useAccount() {
-  const [account, setAccount] = useState<{ signedIn: boolean; games: GameHistory[]; recent: string[] }>({ signedIn: false, games: [], recent: [] });
+/** `account` starts from the server's answer, so nobody signed in is shown the landing page. */
+function useAccount(account: boolean) {
+  const [state, setState] = useState(() => {
+    const games = recall<GameHistory[]>("home") ?? [];
+    return { signedIn: account, games, recent: recentCodes(games) };
+  });
   useEffect(() => {
+    if (!account) return;
     let active = true;
     void getCurrentUser()
       .then(async (user) => {
-        if (!user || user.is_anonymous) return;
-        if (active) setAccount({ signedIn: true, games: [], recent: [] });
+        // The session has gone since the server saw it.
+        if (!user || user.is_anonymous) {
+          forgetAccount();
+          if (active) setState({ signedIn: false, games: [], recent: [] });
+          return;
+        }
+        keepFor(user.id);
         const games = await getUserGames(user.id, 5);
-        const recent = games.filter((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS).map((game) => game.gameCode);
-        if (active) setAccount({ signedIn: true, games, recent });
+        keep("home", games);
+        if (active) setState({ signedIn: true, games, recent: recentCodes(games) });
       })
-      // The dashboard reports history errors; the home screen just leaves it out.
+      // The You page reports history errors; the home screen just leaves it out.
       .catch(() => undefined);
     return () => { active = false; };
-  }, []);
-  return account;
+  }, [account]);
+  return state;
 }
 
 function netLabel(net: number) {
@@ -77,9 +90,11 @@ function JoinByCode() {
 }
 
 /** First visits see the landing page. Anyone signed in or with a game to return to gets their games. */
-export default function HomeSwitch({ children }: { children: ReactNode }) {
-  const { signedIn, games: history, recent } = useAccount();
+export default function HomeSwitch({ account, children }: { account: boolean; children: ReactNode }) {
+  const { signedIn, games: history, recent } = useAccount(account);
   const openGames = useResumableGames(recent);
+  // The join block stays at the bottom only where the list still shows above it.
+  const [joinBlock, pinJoin] = useScreenRoom(16, true);
   const open = new Set(openGames.map((game) => game.code));
   const finished = history.filter((game) => !open.has(game.gameCode));
   if (!signedIn && !openGames.length) return children;
@@ -94,17 +109,17 @@ export default function HomeSwitch({ children }: { children: ReactNode }) {
       </header>
       <h1 className="sr-only">Your games</h1>
       {openGames.length ? (
-        <div className="relative mt-2">
+        <div className="@container relative mt-2">
         {/* He peeks from behind a card; with no card there is no edge to stand behind. */}
-        <div className="ace-peek right-[92px] bottom-full h-[62px] w-20"><Ace /></div>
+        <div className="ace-peek right-[92px] bottom-full h-[50px] w-16 @max-[20rem]:hidden"><Ace /></div>
         <section aria-label="Open games" className="space-y-2">
           {openGames.map((game) => (
             <div key={game.code} className="flex items-center justify-between gap-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5 wrap-anywhere">
-              <p className="min-w-0">
+              <p className="min-w-0 flex-1">
                 <strong className="block text-lg font-semibold">{game.name}</strong>
                 <span className="block text-sm text-gray-600">{openDetail(game)}</span>
               </p>
-              <Button aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>Open</Button>
+              <Button className="shrink-0 whitespace-nowrap" aria-label={`Open ${game.name}`} onClick={() => navigateToFreshAppPage(`/game/${game.code}`)}>Open</Button>
             </div>
           ))}
         </section>
@@ -121,12 +136,12 @@ export default function HomeSwitch({ children }: { children: ReactNode }) {
                   {game.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, {game.playerCount} {game.playerCount === 1 ? "player" : "players"}
                 </span>
               </span>
-              <span className="font-semibold tabular-nums">{netLabel(game.netResult)}</span>
+              <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{netLabel(game.netResult)}</span>
             </Link>
           ))}
         </>
       ) : null}
-      <div data-focus-obstacle="bottom" className="sticky bottom-0 mt-auto space-y-3 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div ref={joinBlock} data-focus-obstacle={pinJoin ? "bottom" : undefined} className={`${pinJoin ? "sticky bottom-0" : ""} mt-auto space-y-3 bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]`}>
         <JoinByCode />
         <Link href="/create" className="app-primary-action flex min-h-[54px] items-center justify-center rounded-xl font-semibold">Host a game</Link>
       </div>

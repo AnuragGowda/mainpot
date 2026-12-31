@@ -1,7 +1,7 @@
 "use client";
 
 import { withTimeout } from "./request-timeout";
-import { ensureCurrentUser } from "./auth-client";
+import { ensureCurrentUser, requireSessionUser } from "./auth-client";
 import { getSessionId } from "./session";
 import { getBrowserSupabase } from "./supabase-browser";
 
@@ -44,7 +44,7 @@ export async function mintHostManagedSeatClaim(
   gameId: string,
   playerId: string,
 ): Promise<MintedSeatClaim> {
-  if (!await ensureCurrentUser()) throw new Error("Could not start a secure session.");
+  await requireSessionUser();
   const token = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const { data, error } = await withTimeout(requireSupabase().rpc("mint_host_managed_seat_claim", {
     input_game_id: gameId,

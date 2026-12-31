@@ -437,7 +437,7 @@
 }
 .hp .how button {
   flex: 1;
-  min-height: 40px;
+  min-height: 44px;
   border-radius: 8px;
   color: #5f565c;
   font-size: 16px;
@@ -479,6 +479,8 @@
   display: flex;
   align-items: center;
   height: 46px;
+  /* The example's columns are fixed, so larger text stops growing before the amounts collide. */
+  font-size: min(1rem, 5cqw, 18px);
 }
 .hp .tr span {
   flex: 1;

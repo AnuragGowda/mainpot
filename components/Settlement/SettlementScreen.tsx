@@ -111,17 +111,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const [finalizing, setFinalizing] = useState(false);
   const [resuming, setResuming] = useState(false);
   const cashOutEntryRef = useRef<CashOutEntryHandle>(null);
-  const [allocationMethod, setAllocationMethod] = useState<DiscrepancyAllocationMethod>(
-    snapshot.game.discrepancy_allocation?.basis ?? snapshot.game.discrepancy_allocation?.method ?? "proportional"
-  );
-  const [selectedPlayerIds, setSelectedPlayerIds] = useState<string[]>(
-    snapshot.game.discrepancy_allocation?.player_ids ?? []
-  );
-  const [customAmounts, setCustomAmounts] = useState<Record<string, string>>(
-    () => Object.fromEntries(
-      (snapshot.game.discrepancy_allocation?.player_allocations ?? []).map((item) => [item.player_id, String(item.amount)])
-    )
-  );
+  const [allocationMethod, setAllocationMethod] = useState<DiscrepancyAllocationMethod>("proportional");
+  const [selectedPlayerIds, setSelectedPlayerIds] = useState<string[]>([]);
+  const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
   const [allocationSaving, setAllocationSaving] = useState(false);
   // The host's wait between the count and the review.
   const [workingOut, setWorkingOut] = useState(false);
@@ -141,16 +133,6 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     stageHeadingRef.current?.focus({ preventScroll: true });
     stageHeadingRef.current?.scrollIntoView({ block: "start" });
   }, [stage, clearSuccess]);
-
-  useEffect(() => {
-    const saved = snapshot.game.discrepancy_allocation;
-    if (!saved) return;
-    setAllocationMethod(saved.basis ?? saved.method);
-    setSelectedPlayerIds(saved.player_ids);
-    setCustomAmounts(Object.fromEntries(
-      (saved.player_allocations ?? []).map((item) => [item.player_id, String(item.amount)])
-    ));
-  }, [snapshot.game.discrepancy_allocation]);
 
   // Keep the selected bank valid when the player list changes.
   useEffect(() => {
@@ -223,6 +205,17 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       Guest room access ends <time dateTime={guestExpiry.toISOString()}>{guestExpiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
     </p>
   ) : null;
+
+  /** Starts the editor from the saved split. Later refreshes leave the form alone. */
+  function openAllocationEditor() {
+    const saved = snapshot.game.discrepancy_allocation;
+    setAllocationMethod(saved?.basis ?? saved?.method ?? "proportional");
+    setSelectedPlayerIds(saved?.player_ids ?? []);
+    setCustomAmounts(Object.fromEntries(
+      (saved?.player_allocations ?? []).map((item) => [item.player_id, String(item.amount)])
+    ));
+    setMode("allocation");
+  }
 
   async function handleSaveCashOut(playerId: string, amount: number, operationKey: string) {
     try {
@@ -305,7 +298,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
           setWorkingOut(true);
           setMode("results");
         })}
-        onChooseWho={() => setMode("allocation")}
+        onChooseWho={openAllocationEditor}
       />
     );
   }

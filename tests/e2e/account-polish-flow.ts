@@ -52,9 +52,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("button", { name: "Looks right" }).click();
     await expect(allPayments(page)).toContainText("Nobody owes anything.", { timeout: 15_000 });
 
-    const paymentBatch = (url: URL) => url.pathname.endsWith("/rest/v1/games")
-      && !!url.searchParams.get("select")?.includes("payments:settlement_payments");
-    await page.route(paymentBatch, (route) => route.fulfill({ status: 400, json: { message: "Temporary error" } }), { times: 1 });
+    await page.goto("/dashboard");
     await page.goto("/dashboard");
     const gameTitle = page.getByRole("region", { name: "Past games" }).getByRole("link", { name: /Account polish game/ });
     await expect(gameTitle).toBeVisible();
@@ -68,9 +66,6 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     expect(await gameTitle.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
-    const signOut = page.getByRole("button", { name: "Sign out", exact: true });
-    await signOut.scrollIntoViewIfNeeded();
-    await expect(signOut).toBeInViewport();
     const edit = page.getByRole("button", { name: "Edit", exact: true });
     await edit.click();
     await expect(page.locator("#profile-display-name")).toBeFocused();
@@ -78,6 +73,9 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.locator("#profile-display-name").fill("Aleksandra Wiśniewska-Kowalczyk");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     await page.getByRole("button", { name: "Save", exact: true }).click({ trial: true });
+    const signOut = page.getByRole("button", { name: "Sign out", exact: true });
+    await signOut.scrollIntoViewIfNeeded();
+    await expect(signOut).toBeInViewport();
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await expect(edit).toBeFocused();
     await expect(gameTitle).toBeVisible();
@@ -90,6 +88,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await expect(allPayments(page)).toContainText("Nobody owes anything.");
 
     await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByRole("button", { name: "Delete account", exact: true }).click();
     await captureCopyAudit(page, "account-data");
     await page.getByRole("button", { name: "Request deletion", exact: true }).click();
@@ -99,6 +98,7 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     await page.getByRole("button", { name: "Request deletion", exact: true }).click();
     await expect(page.getByText(/Your deletion request is/)).toContainText("pending");
     await page.reload();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByRole("button", { name: "Delete account", exact: true }).click();
     await expect(page.getByText(/Your deletion request is/)).toContainText("pending");
 

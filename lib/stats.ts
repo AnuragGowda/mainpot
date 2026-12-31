@@ -1,7 +1,5 @@
 import { getBrowserSupabase } from "./supabase-browser";
 import { round2 } from "./format";
-import { paymentStatusFromRow, type PaymentStatusRow } from "./payments";
-import { getPaymentProgress, type PaymentLedger, type PaymentProgress } from "./payment-progress";
 import type { FriendStats, GameHistory, Game, UserStats } from "./types";
 
 /** Account-wide recovery works even when this browser has no saved room code. */
@@ -47,7 +45,10 @@ export function computeUserStats(games: PlayedGame[]): UserStats {
     .map(({ net, startedAt, endedAt }) => ({ net, ms: endedAt ? Date.parse(endedAt) - Date.parse(startedAt) : 0 }))
     .filter(({ ms }) => ms > 0 && ms <= LONGEST_GAME_MS);
   const hours = total(timed.map(({ ms }) => ms)) / 3_600_000;
+  let sum = 0;
   return {
+    running: [...games].sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+      .map(({ net, startedAt }) => ({ at: startedAt, total: (sum = round2(sum + net)) })),
     gamesPlayed: games.length,
     totalPL: total(games.map(({ net }) => net)),
     moneyIn: games.some(({ moneyIn }) => moneyIn === null) ? null : total(games.map(({ moneyIn }) => moneyIn!)),
@@ -172,64 +173,6 @@ export async function getUserGames(
     buyInAmount: Number(game.buy_in_amount),
     playerCount: playerCounts.get(game_id) ?? 0,
   }));
-}
-
-type ProgressRow = PaymentLedger["game"] & Omit<PaymentLedger, "game"> & {
-  id: string;
-  payments: PaymentStatusRow[];
-};
-
-/** One RLS-scoped read for the visible page. Use the room's rounding and ordering,
- * including early exits and transfers which have no payment status yet. */
-export async function getRecentPaymentProgress(
-  games: Pick<GameHistory, "gameId" | "playerCount">[],
-  signal: AbortSignal,
-): Promise<Map<string, PaymentProgress | null>> {
-  // Null is a game read in full that has no payment plan to speak of.
-  const progress = new Map<string, PaymentProgress | null>();
-  const supabase = getBrowserSupabase();
-  if (!supabase || !games.length) return progress;
-  const counts = new Map(games.map(({ gameId, playerCount }) => [gameId, playerCount]));
-  const { data, error } = await supabase
-    .from("games")
-    .select(`
-      id, settlement_mode, settlement_bank_player_id, discrepancy_allocation,
-      players!players_game_id_fkey(id,name),
-      buyIns:buy_ins(player_id,amount,verified,fronted_by_player_id),
-      cashOuts:cash_outs(player_id,amount),
-      earlyCashOuts:early_cash_outs(player_id,bank_player_id,status,net_amount,locked_at),
-      payments:settlement_payments(from_player_id,to_player_id,amount,mode,settled)
-    `)
-    .in("id", [...counts.keys()])
-    .eq("status", "ended")
-    .order("joined_at", { referencedTable: "players" })
-    .order("id", { referencedTable: "players" })
-    .order("requested_at", { referencedTable: "earlyCashOuts" })
-    .abortSignal(signal);
-  if (error) throw new Error("Payment progress could not load.");
-  for (const row of (data ?? []) as unknown as ProgressRow[]) {
-    try {
-      if (!row.players.length || row.players.length !== counts.get(row.id)) continue;
-      const paidOut = new Set(row.cashOuts.map((entry) => entry.player_id));
-      if (row.players.some((player) => !paidOut.has(player.id))) {
-        progress.set(row.id, null);
-        continue;
-      }
-      progress.set(row.id, getPaymentProgress({
-        game: row,
-        players: row.players,
-        buyIns: row.buyIns.map((entry) => ({ ...entry, amount: Number(entry.amount) })),
-        cashOuts: row.cashOuts.map((entry) => ({ ...entry, amount: Number(entry.amount) })),
-        earlyCashOuts: row.earlyCashOuts.map((entry) => ({
-          ...entry, net_amount: entry.net_amount == null ? null : Number(entry.net_amount),
-        })),
-      }, row.payments.map(paymentStatusFromRow)));
-    } catch {
-      // One unreadable plan must not turn into "no transfers" or hide other games.
-      progress.set(row.id, null);
-    }
-  }
-  return progress;
 }
 
 /**

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import RoomCodeField from "@/components/RoomCodeField";
 import Button from "@/components/ui/Button";
-import { getGame, usingLocalStorage } from "@/lib/data";
+import { openGame, usingLocalStorage } from "@/lib/data";
 import { normalizeRoomCode, readRoomCodeEntry } from "@/lib/roomcode";
 import { pastedSeatClaimPath } from "@/lib/seat-claim";
 
@@ -63,7 +63,7 @@ export default function JoinGamePage() {
     setLoading(true);
     setJoinError(null);
     try {
-      const game = await getGame(normalizedCode);
+      const game = await openGame(normalizedCode);
       if (!game) throw new Error("Game not found.");
       if (game.status !== "active") throw new Error("This game has already ended.");
       router.push(`/game/${normalizedCode}`);

@@ -104,8 +104,10 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await expect(resumed.getByText("Some parts could not load")).toBeVisible();
     await expect(resumed.getByRole("heading", { name: profileName, exact: true })).toBeVisible();
     await expect(resumed.getByText("No games yet. Finished games land here.")).toHaveCount(0);
+    await resumed.getByRole("button", { name: "Edit", exact: true }).click();
     await resumed.getByRole("button", { name: "Delete account", exact: true }).click();
     await expect(resumed.getByRole("button", { name: "Request deletion", exact: true })).toHaveCount(0);
+    await resumed.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await resumed.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await resumed.unroute("**/rest/v1/account_deletion_requests**");
     await resumed.getByRole("button", { name: "Retry", exact: true }).click();
@@ -114,10 +116,12 @@ export async function checkAccountRecovery(browser: Browser, baseURL: string) {
     await expect(title(resumed)).toHaveText("Even");
     await expect(resumed.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
     await resumed.goto("/dashboard");
+    await resumed.getByRole("button", { name: "Edit", exact: true }).click();
     await resumed.getByRole("button", { name: "Delete account", exact: true }).click();
     await resumed.getByRole("button", { name: "Request deletion", exact: true }).click();
     await expect(resumed.getByText(/Your deletion request is/)).toContainText("pending");
     await resumed.reload();
+    await resumed.getByRole("button", { name: "Edit", exact: true }).click();
     await resumed.getByRole("button", { name: "Delete account", exact: true }).click();
     await expect(resumed.getByText(/Your deletion request is/)).toContainText("pending");
     await expect(resumed.getByRole("button", { name: "Request deletion", exact: true })).toHaveCount(0);
@@ -148,6 +152,11 @@ export async function checkSavedFriendInvitation(browser: Browser, baseURL: stri
       await page.goto("/signin");
       await signInByCode(page, `${names[index]}@example.com`);
       await expect(page).toHaveURL(/dashboard/);
+      // An email account has no name for others until its owner gives one.
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByLabel("Name", { exact: true }).fill(names[index]);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
     }
     await host.goto("/friends");
     await expect(host.getByRole("heading", { name: "Friends", exact: true }).first()).toBeVisible();
