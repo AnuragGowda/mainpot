@@ -101,7 +101,13 @@ test("See an example pulses three times, and not again after a scroll or a tap",
   await expect.poll(() => pulses(page)).toEqual([]);
 });
 
-test("with reduced motion there is no pulse", async ({ page }) => {
+test("on a phone Ace is standing there from the start, not once the pulse is over", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto("/");
+  await expect(page.locator(".hp-ace svg > g")).toHaveAttribute("transform", /^translate\(0\.0 0\.0\)/, { timeout: 3_000 });
+});
+
+test("with reduced motion there is no pulse",async ({ page }) => {
   await page.setViewportSize(phone);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
@@ -137,6 +143,8 @@ for (const [width, height] of [[320, 568], [375, 548], [390, 664], [390, 844], [
 
 test("on a computer the hero buttons stand clear of the striped edge", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
+  // Without it the buttons are still on their way in.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(see(page)).toBeHidden();
   expect(await page.locator(".hp-hero").evaluate((hero) => hero.getBoundingClientRect().bottom

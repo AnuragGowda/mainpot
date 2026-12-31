@@ -1,5 +1,6 @@
 import Link from "next/link";
 import BrandHomeLink from "@/components/BrandHomeLink";
+import { BackToTop, SeeExample } from "@/components/home/ExampleLinks";
 import HeroAce from "@/components/home/HeroAce";
 import HomeStory from "@/components/home/HomeStory";
 import HomeSwitch from "@/components/HomeSwitch";
@@ -8,7 +9,7 @@ import styles from "@/components/public-paper.module.css";
 import { HOME_DESCRIPTION as description, SITE_URL } from "@/lib/site";
 import "@/components/home/home.css";
 
-export const facts = [
+const facts = [
   { title: "Scan to join", text: "Friends scan a code and they’re in." },
   { title: "Pay at the end", text: "Each other, or all through the host." },
   { title: "Pay how you like", text: "Venmo, Zelle or cash." },
@@ -68,9 +69,18 @@ export default function HomePageBody({ account = false }: { account?: boolean })
                 <Link href="/create" className="hp-host">Host a game</Link>
                 <Link href="/join" className="hp-join">Join a game</Link>
               </div>
-              <HeroAce />
+              <div className="hp-foot">
+                <SeeExample />
+                <HeroAce />
+              </div>
             </section>
-            <HomeStory />
+            <section id="example" className="hp-example" aria-labelledby="example-heading">
+              <HomeStory />
+              <div className="hp-back">
+                <Link href="/create">Host a game</Link>
+                <BackToTop />
+              </div>
+            </section>
             <div className="hp-why">
               {facts.map((fact) => <p key={fact.title}><b>{fact.title}</b>{fact.text}</p>)}
             </div>

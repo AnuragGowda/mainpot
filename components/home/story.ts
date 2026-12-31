@@ -60,7 +60,8 @@ export function startStory(root: HTMLElement): () => void {
   }
 
   let width = 390, chips: Chip[] = [], queue: Step[] = [], time = 0, base = 0, captionText = "";
-  let paused = false, offScreen = false, mode: "play" | "done" = "play", bank = false, values = [...FINAL];
+  // Nothing moves until the observer has seen enough of the card.
+  let paused = false, offScreen = typeof IntersectionObserver !== "undefined", mode: "play" | "done" = "play", bank = false, values = [...FINAL];
   let clock: { from: number; to: number; t0: number; dur: number; now: number } | null = null;
   let seed = 7;
   let frame = 0, last = performance.now();
@@ -69,6 +70,8 @@ export function startStory(root: HTMLElement): () => void {
     if (frame || paused || offScreen || mode !== "play") return;
     frame = window.requestAnimationFrame((now) => {
       frame = 0;
+      // Paused or scrolled away since it was asked for.
+      if (paused || offScreen) return;
       tick(Math.min(50, Math.max(0, now - last)));
       last = now;
       run();
@@ -510,6 +513,8 @@ export function startStory(root: HTMLElement): () => void {
     if (part !== "with") without();
     if (part !== "without") withIt(part ? 0 : 17600);
     queue.sort((a, b) => a[0] - b[0]);
+    // The first step shows at once, as a still picture for as long as it has to wait.
+    tick(0);
     run();
   }
 
@@ -519,13 +524,26 @@ export function startStory(root: HTMLElement): () => void {
     finish(false);
   }
 
+  // A tap that asks it to play also brings the whole card into view, where it can.
+  const watch = () => stage.scrollIntoView({ block: "nearest", behavior: "smooth" });
   control.onclick = () => {
-    if (mode === "done") return reduced.matches ? still() : play();
+    if (mode === "done") {
+      if (reduced.matches) return still();
+      play();
+      return watch();
+    }
     paused = !paused;
     control.textContent = paused ? "Play" : "Pause";
+    if (!paused) watch();
     run();
   };
-  tabs.forEach((button, i) => { button.onclick = () => (reduced.matches ? still() : play(i ? "with" : "without")); });
+  tabs.forEach((button, i) => {
+    button.onclick = () => {
+      if (reduced.matches) return still();
+      play(i ? "with" : "without");
+      watch();
+    };
+  });
   how.forEach((button, i) => {
     button.onclick = () => {
       bank = Boolean(i);
@@ -536,9 +554,18 @@ export function startStory(root: HTMLElement): () => void {
 
   const onResize = () => { size(); if (mode === "done") piles(); else render(); };
   window.addEventListener("resize", onResize);
-  const observer = typeof IntersectionObserver === "undefined" ? null
-    : new IntersectionObserver(([entry]) => { offScreen = !entry.isIntersecting; run(); });
+  // It plays only where it can be seen: from most of the card (or of what a short screen fits)
+  // until well under that, and then goes on from where it was.
+  const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+    const share = entry.intersectionRect.height / Math.min(entry.boundingClientRect.height, window.innerHeight);
+    if (share >= 0.6) offScreen = false;
+    else if (share < 0.35) offScreen = true;
+    run();
+  }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
   observer?.observe(stage);
+  // "See an example" starts it over.
+  const restart = () => { if (!reduced.matches) play(); };
+  root.addEventListener("restart", restart);
 
   size();
   if (reduced.matches) still();
@@ -549,6 +576,7 @@ export function startStory(root: HTMLElement): () => void {
     ace?.stop();
     window.cancelAnimationFrame(frame);
     window.removeEventListener("resize", onResize);
+    root.removeEventListener("restart", restart);
     observer?.disconnect();
     seats.forEach((seat) => { seat.element.remove(); seat.bubble.remove(); seat.row.remove(); });
   };
