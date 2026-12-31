@@ -349,6 +349,26 @@ test("Undo after the host's own Cash out takes the request back too", async ({ p
   await expect(page.getByRole("region", { name: "Requests" })).toHaveCount(0);
 });
 
+test("Undo after Cash out keeps a request the player sent that this screen had not seen", async ({ page }) => {
+  await openRoom(page, { names: ["Sam", "Alex", "Jo"], early: false });
+  await page.getByRole("list", { name: "Players" }).getByRole("button", { name: /^Alex/ }).click();
+  await page.getByRole("dialog", { name: "Alex" }).getByRole("button", { name: /^Cash out/ }).click();
+  const sheet = page.getByRole("dialog", { name: /Alex/ });
+  await sheet.getByLabel("Chips").fill("25");
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem("ante_store")!);
+    const at = new Date().toISOString();
+    store.earlyCashOuts.push({ id: "theirs", game_id: store.games[0].id, player_id: "1", bank_player_id: null, cash_out_amount: 40,
+      status: "requested", net_amount: null, funding_adjustment: null, verified_buy_in_amount: null,
+      requested_at: at, locked_at: null, cancelled_at: null, updated_at: at });
+    localStorage.setItem("ante_store", JSON.stringify(store));
+  });
+  await sheet.getByRole("button", { name: "Cash out" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("region", { name: "Requests" })).toContainText("Alex is leaving with $25");
+  expect((await exit(page)).status).toBe("requested");
+});
+
 test("closing the app inside the Undo time still sends the Yes", async ({ page }) => {
   await openRoom(page, { names: ["Sam", "Alex", "Jo"] });
   await page.getByRole("button", { name: /^Yes, Alex/ }).click();
@@ -375,7 +395,7 @@ test("after leaving, the player is a row at the bottom with one tick, and no fie
   await expect(rows.last()).toContainText("Alex, left with $30.25", { timeout: 10_000 });
   expect(await rows.nth(0).boundingBox()).toEqual(spot);
   for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 });
-  await expect(rows.last().getByRole("button")).toHaveCount(0);
+  await expect(rows.last().getByRole("button")).toHaveText("Alex, left with $30.25›");
   // Alex took $30.25 of the $60 off the table.
   await expect(page.getByText(/\$[\d,.]+ in play$/)).toContainText("$29.75 in play");
 

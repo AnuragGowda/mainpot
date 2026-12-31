@@ -47,8 +47,9 @@ export function computeUserStats(games: PlayedGame[]): UserStats {
     .filter((ms) => ms > 0 && ms <= LONGEST_GAME_MS);
   const hours = Math.round(total(timed) / 3_600_000);
   let sum = 0;
-  const running = [...games].sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-    .map(({ net, startedAt }) => ({ at: startedAt, net, total: (sum = round2(sum + net)) }));
+  const running = games.map(({ net, startedAt, endedAt }) => ({ at: endedAt ?? startedAt, net }))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map((night) => ({ ...night, total: (sum = round2(sum + night.net)) }));
   const night = (better: (a: number, b: number) => boolean) => running.reduce<{ net: number; at: string } | null>(
     (found, { net, at }) => better(net, found?.net ?? 0) ? { net, at } : found, null);
   return {

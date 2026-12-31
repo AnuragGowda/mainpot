@@ -588,7 +588,9 @@ function GameRoom({ code }: { code: string }) {
     if (!snapshot) return;
     // A held answer is still waiting in the ledger until it is sent.
     await flushUndo();
-    const theirs = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "requested");
+    // Read afresh: this screen may not have their own request yet.
+    const theirs = (await getGameSnapshot(snapshot.game.id)).earlyCashOuts
+      .some((item) => item.player_id === player.id && item.status === "requested");
     await requestEarlyCashOut(snapshot.game.id, player.id, chips);
     const latest = await getGameSnapshot(snapshot.game.id);
     setSnapshot(latest);
@@ -1065,7 +1067,7 @@ function GameRoom({ code }: { code: string }) {
           <CashOutSheet key={correcting.id} snapshot={snapshot} player={picked} request={correcting}
             onCashOut={(_, chips) => handleCorrectEarlyCashOut(correcting, chips)} onClose={closeSheet} />
         ) : (
-          <PlayerSheet key={picked.id} snapshot={snapshot} player={picked} currentPlayerId={currentPlayer.id}
+          <PlayerSheet key={picked.id} snapshot={snapshot} player={picked} currentPlayerId={currentPlayer.id} paymentStatus={leftPayments}
             onCashOut={() => setSheet({ cashOut: picked.id })} onFix={() => setSheet({ fix: picked.id })} onMakeHost={handleMakeHost}
             onSaved={handleHostPlayerSaved} onRemovePlayer={handleRemovePlayer} onMarkRepaid={handleMarkAdvanceRepaid} onClose={closeSheet} />
         )

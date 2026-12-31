@@ -34,7 +34,7 @@ export default function LeftPayment({ earlyCashOut, players, currentPlayerId, is
       <span className="min-w-0 wrap-anywhere">
         {paid ? `Paid ${amount}`
           : paying ? <>You owe {isHost ? null : <><bdi>{transfer.to}</bdi> </>}{amount}</>
-          : <><bdi>{transfer.from}</bdi> owes {getting && !isHost ? "you " : null}{amount}</>}
+          : <><bdi>{transfer.from}</bdi> owes {getting ? (isHost ? null : "you ") : <><bdi>{transfer.to}</bdi> </>}{amount}</>}
       </span>
     </label>
   );
