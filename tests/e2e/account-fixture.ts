@@ -13,6 +13,8 @@ export interface Fixture {
   /** An unfinished game this account hosts but this browser never saved. */
   open?: string;
   profile?: Record<string, string | null>;
+  /** The database does not answer for the account's money in. */
+  noMoneyIn?: boolean;
   /** A finished game in which the account still owes Riley $20, and what Riley saved. */
   owes?: { venmo: string | null; zelle: string | null };
 }
@@ -45,7 +47,6 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const url = new URL(request.url());
     const path = url.pathname.replace("/rest/v1/", "");
-    const select = url.searchParams.get("select") ?? "";
     const reply = (json: unknown, headers: Record<string, string> = {}) => route.fulfill({ json, headers: { ...cors, ...headers } });
     if (method !== "GET" && method !== "HEAD" && !path.startsWith("rpc/get_")) writes.push({ method, path, body: request.postDataJSON() });
 
@@ -68,13 +69,15 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
     if (path === "rpc/request_account_deletion") deletion = { status: "pending", requested_at: "2026-03-07T12:00:00Z" };
     if (path === "rpc/cancel_account_deletion") deletion = { status: "cancelled", requested_at: "2026-03-07T12:00:00Z" };
     if (path === "account_deletion_requests") return reply(deletion ? [deletion] : []);
+    if (path === "rpc/get_my_money_in") {
+      if (fixture.noMoneyIn) return route.fulfill({ status: 404, headers: cors, json: { message: "Could not find the function" } });
+      return reply(nets.map((_, i) => ({ game_id: `g${i}`, money_in: 40 })));
+    }
     if (path === "game_participants") {
       if (url.searchParams.get("user_id")?.startsWith("in.")) {
         return reply(friends.flatMap((friend, f) => Array.from({ length: friend.games }, (_, i) => ({ user_id: `friend${f}`, net_result: i ? 0 : friend.net }))));
       }
-      const rows = nets.map((net, i) => select.includes("buy_ins")
-        ? { net_result: net, player_id: "me", games: { ...gameAt(i), buy_ins: [{ player_id: "me", amount: 40 }] } }
-        : { game_id: `g${i}`, net_result: net, games: gameAt(i) });
+      const rows = nets.map((net, i) => ({ game_id: `g${i}`, net_result: net, games: gameAt(i) }));
       return reply(rows, { "content-range": `0-${Math.max(0, count - 1)}/${count}` });
     }
     if (path === "players") return reply(Array.from({ length: count }, (_, i) => ["a", "b", "c", "d"].map(() => ({ game_id: `g${i}` }))).flat());
@@ -88,7 +91,7 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       }).filter((row) => !removed.has(row.addressee_id)));
     }
     if (path === "profiles_public") return reply([]);
-    if (openGame && path === "games" && url.searchParams.has("host_user_id")) return reply([openGame]);
+    if (openGame && path === "games") return reply([openGame]);
     if (openGame && path === "rpc/get_game_by_code") return reply([openGame]);
     return reply([]);
   });

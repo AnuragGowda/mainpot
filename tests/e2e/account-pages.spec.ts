@@ -127,3 +127,39 @@ test("shows no payment shortcut inside the Android app", async ({ page, context,
   await expect(page.getByRole("checkbox", { name: /^Pay Riley/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Pay on Venmo, Riley" })).toHaveCount(0);
 });
+
+test("leaves the return out when the money in cannot be read", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { games: 3, noMoneyIn: true });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "Your results" })).toContainText("You’re up");
+  await expect(page.getByText(/return on/)).toHaveCount(0);
+});
+
+test("fills in the account's name when joining, on a phone that has used none", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { open: "Friday game" });
+  await page.goto("/game/OPN234");
+  await expect(page.getByLabel("Your name")).toHaveValue("Maya");
+  await page.getByLabel("Your name").fill("May");
+  await expect(page.getByLabel("Your name")).toHaveValue("May");
+});
+
+test("keeps what was typed when the account's name arrives late", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { open: "Friday game" });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await context.route("**/rest/v1/rpc/get_my_profile**", async (route) => { await held; await route.fallback(); });
+  await page.goto("/game/OPN234");
+  await page.getByLabel("Your name").fill("Jo");
+  const answered = page.waitForResponse("**/rest/v1/rpc/get_my_profile**");
+  release();
+  await answered;
+  await expect(page.getByLabel("Your name")).toHaveValue("Jo");
+});
+
+test("keeps the name this phone already used", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { open: "Friday game" });
+  await context.addInitScript(() => localStorage.setItem("ante_player_name", "Em"));
+  await page.goto("/game/OPN234");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByLabel("Your name")).toHaveValue("Em");
+});

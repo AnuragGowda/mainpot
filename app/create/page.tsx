@@ -9,8 +9,8 @@ import WrappingTextField from "@/components/WrappingTextField";
 import { focusEntryField } from "@/components/focus-entry-field";
 import { useToast } from "@/components/ui/Toast";
 import { createGame, getGame, recordGameEvent, usingLocalStorage } from "@/lib/data";
-import { getCurrentUser, getCurrentUserId } from "@/lib/auth-client";
-import { getProfileById } from "@/lib/friends";
+import { getCurrentUserId } from "@/lib/auth-client";
+import { getAccountName } from "@/lib/friends";
 import { classifyProductOpsFailure, trackProductOpsEvent } from "@/lib/product-ops";
 import { getActiveGames, getLastBuyIn, getPlayerName, getSessionId, setActiveGame, setLastBuyIn, setPlayerName, setTabHint } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
@@ -87,12 +87,8 @@ export default function CreateGamePage() {
     if (Number.isFinite(suggestedBuyIn) && suggestedBuyIn > 0) {
       setBuyIn(String(suggestedBuyIn));
     }
-    void getCurrentUser().then((currentUser) => {
-      if (!currentUser || currentUser.is_anonymous) return;
-      return getProfileById(currentUser.id).then((profile) => {
-        const displayName = profile?.display_name?.trim();
-        if (displayName && !nameEdited.current && !creationInFlight.current) setName(displayName);
-      });
+    void getAccountName().then((accountName) => {
+      if (accountName && !nameEdited.current && !creationInFlight.current) setName(accountName);
     }).catch(() => undefined);
   }, []);
 

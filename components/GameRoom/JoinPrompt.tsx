@@ -7,6 +7,7 @@ import Input from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { joinGame } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
+import { getAccountName } from "@/lib/friends";
 import { getPlayerName, setAskingToJoin, setPlayerName } from "@/lib/session";
 import { markPostGameEntry } from "@/lib/push-client";
 import { formatMoney } from "@/lib/format";
@@ -30,9 +31,15 @@ export default function JoinPrompt({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const joining = useRef(false);
+  const nameEdited = useRef(false);
 
   useEffect(() => {
-    setName(getPlayerName() ?? "");
+    const used = getPlayerName();
+    setName(used ?? "");
+    if (used) return;
+    void getAccountName().then((accountName) => {
+      if (accountName && !nameEdited.current) setName(accountName);
+    }).catch(() => undefined);
   }, []);
 
   async function handleJoin(requestOpeningBuyIn: boolean) {
@@ -98,7 +105,7 @@ export default function JoinPrompt({
             ref={nameInputRef}
             label="Your name"
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => { nameEdited.current = true; setName(event.target.value); }}
             autoComplete="name"
             className="h-[54px]!"
             maxLength={PLAYER_NAME_MAX_LENGTH}

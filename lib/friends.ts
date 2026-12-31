@@ -1,5 +1,5 @@
 import { getBrowserSupabase } from "./supabase-browser";
-import { getCurrentUserId } from "./auth-client";
+import { getCurrentUser, getCurrentUserId } from "./auth-client";
 import type { Friendship, Profile } from "./types";
 
 interface FriendshipWithProfile extends Friendship {
@@ -269,6 +269,13 @@ export async function getProfileById(userId: string): Promise<Profile | null> {
     throw new Error(`Failed to load profile: ${error.message}`);
   }
   return (data ?? null) as Profile | null;
+}
+
+/** The signed-in account's own name, to fill in for them. Null for a guest. */
+export async function getAccountName(): Promise<string | null> {
+  const user = await getCurrentUser();
+  if (!user || user.is_anonymous) return null;
+  return (await getProfileById(user.id))?.display_name?.trim() || null;
 }
 
 /**

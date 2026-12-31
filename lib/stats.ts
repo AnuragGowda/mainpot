@@ -34,7 +34,8 @@ const TIMED_GAMES_NEEDED = 3;
 
 export interface PlayedGame {
   net: number;
-  moneyIn: number;
+  /** Null when it could not be read in full. */
+  moneyIn: number | null;
   startedAt: string;
   endedAt: string | null;
 }
@@ -49,7 +50,7 @@ export function computeUserStats(games: PlayedGame[]): UserStats {
   return {
     gamesPlayed: games.length,
     totalPL: total(games.map(({ net }) => net)),
-    moneyIn: total(games.map(({ moneyIn }) => moneyIn)),
+    moneyIn: games.some(({ moneyIn }) => moneyIn === null) ? null : total(games.map(({ moneyIn }) => moneyIn!)),
     winningNights: games.filter(({ net }) => net > 0).length,
     bestNight: Math.max(0, ...games.map(({ net }) => net)),
     timed: timed.length >= TIMED_GAMES_NEEDED && Math.round(hours) > 0
@@ -66,22 +67,28 @@ export function computeUserStats(games: PlayedGame[]): UserStats {
 export async function getPlayedGames(userId: string): Promise<PlayedGame[]> {
   const supabase = getBrowserSupabase();
   if (!supabase) return [];
-  const { count, data, error } = await supabase
-    .from("game_participants")
-    .select("net_result, player_id, games(created_at, ended_at, buy_ins(player_id, amount))", { count: "exact" })
-    .eq("user_id", userId);
+  // Buy-ins read directly stop at rooms this account has access to, silently; its own totals do not.
+  const [{ count, data, error }, money] = await Promise.all([
+    supabase
+      .from("game_participants")
+      .select("game_id, net_result, games(created_at, ended_at)", { count: "exact" })
+      .eq("user_id", userId),
+    supabase.rpc("get_my_money_in"),
+  ]);
   if (error) throw new Error(`Failed to load results: ${error.message}`);
   const rows = (data ?? []) as unknown as Array<{
     net_result: number | string | null;
-    player_id: string;
-    games: { created_at: string; ended_at: string | null; buy_ins: { player_id: string; amount: number | string }[] } | null;
+    game_id: string;
+    games: { created_at: string; ended_at: string | null } | null;
   }>;
   if (rows.length !== (count ?? rows.length) || rows.some((row) => row.net_result == null || !row.games)) {
     throw new Error("Not every result could be read.");
   }
-  return rows.map(({ net_result, player_id, games }) => ({
+  const paidIn = new Map(((money.error ? [] : money.data ?? []) as { game_id: string; money_in: number | string }[])
+    .map((row) => [row.game_id, Number(row.money_in)]));
+  return rows.map(({ game_id, net_result, games }) => ({
     net: Number(net_result),
-    moneyIn: games!.buy_ins.filter((entry) => entry.player_id === player_id).reduce((sum, entry) => sum + Number(entry.amount), 0),
+    moneyIn: paidIn.get(game_id) ?? null,
     startedAt: games!.created_at,
     endedAt: games!.ended_at,
   }));

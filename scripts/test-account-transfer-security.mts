@@ -183,6 +183,20 @@ async function run() {
     assert(game.data?.host_user_id === recoveredAccount.id && game.data.host_is_anonymous === false && game.data.expires_at === null, "hosted games become permanent and clear guest expiry");
     assert(player.data?.user_id === recoveredAccount.id, "guest player ownership transfers atomically");
     assert(result.data?.player_id === created.player_id && Number(result.data.net_result) === 5, "ended guest games gain one correct permanent participation result");
+
+    // The claim grants no room access, so the account's money in comes from its own totals.
+    const [rows, stored, mine, others] = await Promise.all([
+      recoveredAccount.client.from("buy_ins").select("id").eq("game_id", created.game_id),
+      admin.from("buy_ins").select("amount").eq("player_id", created.player_id),
+      recoveredAccount.client.rpc("get_my_money_in"),
+      outsider.client.rpc("get_my_money_in"),
+    ]);
+    assert(rows.data?.length === 0, "a claimed game's buy-in rows stay closed until the game is opened");
+    const paidIn = (stored.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
+    const own = (mine.data as { game_id: string; money_in: number }[] | null)?.find((row) => row.game_id === created.game_id);
+    assert(paidIn > 0 && Number(own?.money_in) === paidIn, "a player reads their whole money in for a game without room access");
+    assert(!others.error && others.data?.length === 0, "money in is only ever the caller's own");
+
     console.log("✓ anonymous account transfer is capability-bound, conflict-safe, single-use, and preserves finalized history");
   } finally {
     for (const gameId of games) await admin.from("games").delete().eq("id", gameId);
