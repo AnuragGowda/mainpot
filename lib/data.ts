@@ -1638,7 +1638,8 @@ function subscribeToGameSupabase(
       do {
         refreshQueued = false;
         try {
-          const snapshot = await getGameSnapshot(gameId);
+          // A request that never answers would block every later refresh.
+          const snapshot = await withTimeout(getGameSnapshot(gameId), "The table took too long to refresh.", 10_000);
           if (!disposed) {
             callback(snapshot);
             if (!browserOffline) reportStatus("connected");
@@ -1751,14 +1752,19 @@ function subscribeToGameSupabase(
     reportStatus("reconnecting");
     void requestRefresh();
   };
+  const handleVisible = () => {
+    if (document.visibilityState === "visible") void requestRefresh();
+  };
   window.addEventListener("offline", handleOffline);
   window.addEventListener("online", handleOnline);
+  document.addEventListener("visibilitychange", handleVisible);
 
   return () => {
     disposed = true;
     window.clearInterval(reconciliation);
     window.removeEventListener("offline", handleOffline);
     window.removeEventListener("online", handleOnline);
+    document.removeEventListener("visibilitychange", handleVisible);
     stopRealtime();
   };
 }
