@@ -3,6 +3,7 @@
 import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { useState, type Ref } from "react";
 import Button from "@/components/ui/Button";
+import ScrollList from "@/components/ScrollList";
 import Sheet from "@/components/ui/Sheet";
 import { formatMoney } from "@/lib/format";
 import { getPlayerNetChanges } from "@/lib/settlement";
@@ -40,7 +41,7 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none lg:max-w-[32rem] lg:pt-[calc(7vh-1rem)]">
-      <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-2">
+      <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-5 pt-(--ante-room) pb-[calc(var(--ante-room)/2)]">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
           <h1 id="active-table-heading" ref={headingRef} tabIndex={-1} className="app-display-title text-[min(1.75rem,7.5vw)] focus:outline-none lg:text-[2rem]">Who pays who</h1>
           <Button variant="secondary" className="h-auto! min-h-11 py-1" disabled={locking} onClick={onFix}>Fix a count</Button>
@@ -48,11 +49,11 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
         <p className="text-gray-600">Check it before everyone sees it.</p>
       </header>
 
-      <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 lg:flex-[0_1_auto]">
+      <ScrollList data-room-scroll className="relative min-h-0 flex-1 px-5 pb-4 lg:flex-[0_1_auto]">
         {transfers.length ? (
           <ul aria-label="Payments">
             {transfers.map((transfer) => (
-              <li key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`} className="flex min-h-[62px] flex-wrap items-center justify-between gap-x-4 border-t border-(--ante-border) py-2 text-lg lg:min-h-[68px] lg:text-xl">
+              <li key={`${transfer.fromPlayerId}-${transfer.toPlayerId}`} className="flex min-h-(--ante-row) flex-wrap items-center justify-between gap-x-4 border-t border-(--ante-border) py-2 text-lg lg:text-xl">
                 <span className="min-w-0"><bdi>{transfer.from}</bdi> pays <bdi>{transfer.to}</bdi></span>
                 <span className="font-semibold tabular-nums">{formatMoney(transfer.amount)}</span>
               </li>
@@ -85,7 +86,7 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
           </>
         ) : null}
         {expiryNotice ? <div className="mt-3">{expiryNotice}</div> : null}
-      </div>
+      </ScrollList>
 
       <SyncNoticeSlot />
 
@@ -99,16 +100,18 @@ export default function ReviewScreen({ plan, headingRef, mode, bankId, players, 
       {choosing ? (
         <Sheet title="Who collects and pays?" onClose={() => setChoosing(false)}>
           <p className="mt-1 mb-3 text-gray-600">This settles wins and losses at the end. It doesn’t hand back buy-ins already collected in cash.</p>
+          <ScrollList className="[@media(min-height:30em)]:max-h-[52dvh]">
           <ul>
             {others.map((player) => (
               <li key={player.id} className="border-t border-(--ante-border)">
-                <button type="button" className="min-h-[54px] w-full text-left text-lg font-semibold focus-visible:outline-2"
+                <button type="button" className="min-h-(--ante-row) w-full text-left text-lg font-semibold focus-visible:outline-2"
                   onClick={() => { onPayThrough(player.id); setChoosing(false); }}>
                   All through <bdi>{player.name}</bdi>
                 </button>
               </li>
             ))}
           </ul>
+          </ScrollList>
         </Sheet>
       ) : null}
     </main>

@@ -26,6 +26,7 @@ export default defineConfig({
         "**/night-end.spec.ts",
         "**/settlement-review.spec.ts",
         "**/public-readability.spec.ts",
+        "**/lists.spec.ts",
       ],
   fullyParallel: true,
   timeout: isMobileSmokeSuite || isExtendedSuite || isAllDeviceSuite ? 60_000 : 30_000,

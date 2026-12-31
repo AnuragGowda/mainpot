@@ -17,6 +17,10 @@
   flex: 1 0 auto;
 }
 
+.page.quiet {
+  min-height: calc(100dvh - var(--safe-area-top));
+}
+
 /* With Ace along the bottom, the spare room is his, and the bottom is the one in sight on a phone. */
 .page:has(> :global(.ace-scene)) {
   min-height: calc(100dvh - var(--safe-area-top));

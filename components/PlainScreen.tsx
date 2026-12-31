@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import AceScene from "./AceScene";
+import Ace from "./Ace";
 import PublicHeading from "./PublicHeading";
 import SiteNav from "./SiteNav";
 import styles from "./public-paper.module.css";
@@ -11,14 +11,19 @@ export default function PlainScreen({ title, actions, children }: {
   actions: ReactNode;
   children: ReactNode;
 }) {
+  // By title, so a screen gets its mood by saying what it is.
+  const pose = title === "This table is closed" ? "sleep" : title.endsWith("not found") ? "around" : "worry";
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${styles.quiet}`}>
       <SiteNav />
-      <main id="main-content" tabIndex={-1} className={styles.article}>
+      {/* In the middle, as while waiting for the host. */}
+      <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-col items-center justify-center px-5 pt-6 pb-24 text-center">
+        <div className="mb-5 flex w-full justify-center border-b border-(--ante-border)">
+          <Ace pose={pose} className="h-[150px] w-[131px] shrink-0" />
+        </div>
         <PublicHeading title={title}>{children}</PublicHeading>
-        <div className={styles.actions}>{actions}</div>
+        <div className={`${styles.actions} justify-center`}>{actions}</div>
       </main>
-      <AceScene pose="neutral" />
     </div>
   );
 }
