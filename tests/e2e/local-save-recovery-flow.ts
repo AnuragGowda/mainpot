@@ -26,13 +26,13 @@ export async function runLocalSaveRecoveryFlow(page: Page) {
   await addRow(dialog, "Jordan").click();
   await expect(dialog.getByRole("alert")).toContainText("This change was not saved");
   await expect(table.getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByText(/in play$/)).toContainText("$20 in play");
+  await expect(page.getByText(/\$[\d,.]+ in play$/)).toContainText("$20 in play");
   await page.screenshot({ path: test.info().outputPath("storage-write-rejected.png"), fullPage: true });
   await page.evaluate(() => (window as unknown as { restoreLedgerWrite: () => void }).restoreLedgerWrite());
   await addTyped(dialog, "Jordan");
   await expect(table.getByRole("listitem")).toHaveCount(2);
-  await expect(page.getByText(/in play$/)).toContainText("$27 in play");
+  await expect(page.getByText(/\$[\d,.]+ in play$/)).toContainText("$27 in play");
   await page.reload();
   await expect(table.getByRole("listitem")).toHaveCount(2);
-  await expect(page.getByText(/in play$/)).toContainText("$27 in play");
+  await expect(page.getByText(/\$[\d,.]+ in play$/)).toContainText("$27 in play");
 }

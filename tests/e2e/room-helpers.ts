@@ -1,8 +1,13 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/** The host's way to invite, which is in the middle of the table until someone joins. */
+export function inviteButton(page: Page) {
+  return page.getByRole("button", { name: /^(On this device|Invite|Invite friends|Add player)$/ });
+}
+
 /** The host adds a phone-free seat from the invite sheet. */
 export async function openAddPlayer(page: Page) {
-  await page.getByRole("button", { name: /^(On this device|Invite)$/ }).click();
+  await inviteButton(page).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Add player" }).click();
   await expect(dialog.getByRole("searchbox", { name: "Player name" })).toBeVisible();
