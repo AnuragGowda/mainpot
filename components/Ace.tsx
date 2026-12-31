@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { AcePose, createAce } from "./ace/animate";
 
 export type { AcePose };
@@ -9,21 +9,19 @@ type Character = ReturnType<typeof createAce>;
 
 interface AceProps {
   pose?: AcePose;
-  /** How it arrives: after the rest of its section, walking in or popping up; or acting out "won" and "lost". */
-  entrance?: "walk" | "pop" | "react";
+  /** How it arrives: popping up from below, or acting out "won" and "lost". */
+  entrance?: "pop" | "react";
   /** A tap plays a jump, or replays the reaction. */
   tappable?: boolean;
   /** Read by screen readers. Without it the character is decoration. */
   label?: string;
   className?: string;
+  /** Paths the server draws, for a page without script. The script draws over them. */
+  children?: ReactNode;
 }
 
 function arrive(element: SVGSVGElement, ace: Character, pose: AcePose, entrance: AceProps["entrance"]) {
-  if (entrance === "walk" || entrance === "pop") {
-    const rest = element.closest("section")?.getAnimations?.({ subtree: true })
-      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity) ?? [];
-    return void ace.arrive(entrance === "walk", Promise.allSettled(rest.map((animation) => animation.finished)));
-  }
+  if (entrance === "pop") return void ace.arrive().then(() => { element.dataset.landed = ""; });
   if (entrance === "react" && (pose === "won" || pose === "lost")) {
     ace.set("neutral");
     window.setTimeout(() => void (pose === "won" ? ace.win() : ace.lose()), 350);
@@ -34,7 +32,7 @@ function arrive(element: SVGSVGElement, ace: Character, pose: AcePose, entrance:
 }
 
 /** The card character. Its drawing loads after the page has painted; the box keeps its place meanwhile. */
-export default function Ace({ pose = "neutral", entrance, tappable = false, label, className }: AceProps) {
+export default function Ace({ pose = "neutral", entrance, tappable = false, label, className, children }: AceProps) {
   const svg = useRef<SVGSVGElement>(null);
   const character = useRef<Character | null>(null);
   const wanted = useRef(pose);
@@ -81,6 +79,6 @@ export default function Ace({ pose = "neutral", entrance, tappable = false, labe
   return (
     <svg ref={svg} viewBox="60 0 330 378" data-ace={pose} className={`ace ${className ?? ""}`}
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
-      onClick={tappable ? tap : undefined} />
+      onClick={tappable ? tap : undefined}>{children}</svg>
   );
 }

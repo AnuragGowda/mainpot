@@ -7,7 +7,6 @@ interface Move { x?: number; y?: number; r?: number; ease?: (t: number) => numbe
 const inOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const out = (t: number) => 1 - (1 - t) * (1 - t);
 const into = (t: number) => t * t;
-const linear = (t: number) => t;
 
 /** A drawing squashed or stretched about the feet. */
 const squash = (name: string, height: number, width: number): Frame =>
@@ -192,35 +191,14 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
       void idle();
     },
     lose: async () => { begin(); await wait(420); await wink(); await wait(160); await to("dip", 620); await to("lost", 260); void idle(); },
-    // Out of sight until `ready`, then in, a look up at the headline and two blinks.
-    arrive: async (walking: boolean, ready: Promise<unknown>) => {
-      const mine = begin();
+    // Out of sight for a beat, then up with a small overshoot. Resolves once he has landed.
+    arrive: async () => {
+      begin();
       y = 400;
       draw();
-      await ready;
-      if (!alive(mine)) return;
-      await wait(250);
-      if (walking) {
-        const distance = 620, steps = 10;
-        x = distance;
-        y = 0;
-        draw();
-        for (let i = 0; i < steps; i++) {
-          await to(i % 2 ? "stepL" : "stepR", 150, { x: distance * (1 - (i + 1) / steps), r: i % 2 ? 2.5 : -2.5, y: -3, ease: linear });
-        }
-        await to("crouch", 110, { x: 0, y: 0, r: 0 });
-        await to("neutral", 170);
-      } else {
-        await to("neutral", 340, { y: -30, ease: out });
-        await to("neutral", 160, { y: 0 });
-      }
-      await to(look(ALL.neutral, -14, -6), 200);
-      await wait(650);
-      await to("neutral", 180);
-      for (let i = 0; i < 2; i++) {
-        await wait(180);
-        await wink();
-      }
+      await wait(300);
+      await to("neutral", 340, { y: -30, ease: out });
+      await to("neutral", 160, { y: 0 });
       void idle();
     },
     think: async () => {

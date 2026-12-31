@@ -8,7 +8,7 @@ const FINAL = [40, 90, 50, 60];
 const HOST = 2;
 const R = 17, RY = 9.5, TH = 4.6;
 const CHIP = "#fffaf6", SIDE = "#e3d6e8", MARK = "#8a4ba1";
-const HEIGHT = 528;
+const HEIGHT = 508;
 
 interface Tween {
   t0: number; dur: number; x0: number; y0: number; z0: number; a0: number;
@@ -18,7 +18,7 @@ interface Tween {
 interface Chip {
   x: number; y: number; z: number; a: number; jx: number;
   seat: number; k: number; f: number; al: number; s: number;
-  tw?: Tween | null; out?: number;
+  tw?: Tween | null;
 }
 type Step = [number, () => void];
 
@@ -31,7 +31,7 @@ export function startStory(root: HTMLElement): () => void {
   const one = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const stage = one(".st"), canvas = one<HTMLCanvasElement>("canvas"), mid = one(".mid"), caption = one(".cap");
   const control = one<HTMLButtonElement>(".ctl"), qr = one(".qr"), request = one(".req"), end = one(".end");
-  const clockFace = one(".clk"), tryRows = one(".try"), tryLead = one(".try p"), payList = one(".pays");
+  const view = one(".view"), tryRows = one(".try"), tryLead = one(".try p"), payList = one(".pays"), payBy = one(".by");
   const tabs = [...root.querySelectorAll<HTMLButtonElement>(".tabs button")];
   const how = [...root.querySelectorAll<HTMLButtonElement>(".how button")];
   // Without a canvas the text, controls and payments still work.
@@ -60,13 +60,13 @@ export function startStory(root: HTMLElement): () => void {
   }
 
   let width = 390, chips: Chip[] = [], queue: Step[] = [], time = 0, base = 0, captionText = "";
-  // Nothing moves until the observer has seen enough of the card.
+  // Nothing moves until the observer has seen the whole table.
   let paused = false, offScreen = typeof IntersectionObserver !== "undefined", mode: "play" | "done" = "play", bank = false, values = [...FINAL];
-  let clock: { from: number; to: number; t0: number; dur: number; now: number } | null = null;
   let seed = 7;
   let frame = 0, last = performance.now();
   // Frames run only while the story is moving, so an idle page can sleep.
   function run() {
+    face();
     if (frame || paused || offScreen || mode !== "play") return;
     frame = window.requestAnimationFrame((now) => {
       frame = 0;
@@ -77,17 +77,19 @@ export function startStory(root: HTMLElement): () => void {
       run();
     });
   }
+  /** The button's icon and name say what a tap would do. */
+  const face = () => control.setAttribute("aria-label", mode === "done" ? "Replay" : paused || offScreen ? "Play" : "Pause");
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const wide = () => width > 600;
   const seatX = (i: number) => (wide() ? (i % 2 ? width - 90 : 90) : i % 2 ? width - 48 : 48);
-  const seatY = (i: number) => (i < 2 ? 236 : 376);
+  const seatY = (i: number) => (i < 2 ? 218 : 420);
 
   const seats = NAMES.map((name, i) => {
     const element = document.createElement("div");
     element.className = `seat t off${i % 2 ? " rt" : ""}`;
     element.innerHTML = `<b>${name}${i === HOST ? "<em>Host</em>" : ""}</b><span class="v t off"></span>`;
     const bubble = document.createElement("div");
-    bubble.className = `say t off${i % 2 ? " rt" : ""}${i > 1 ? " lo" : ""}`;
+    bubble.className = `say t off${i % 2 ? " rt" : ""}`;
     stage.append(element, bubble);
     const row = document.createElement("div");
     row.className = "tr";
@@ -107,8 +109,8 @@ export function startStory(root: HTMLElement): () => void {
     context?.setTransform(ratio, 0, 0, ratio, 0, 0);
     seats.forEach((seat, i) => {
       seat.element.style.left = `${wide() ? (i % 2 ? width - 203 : 73) : i % 2 ? width - 161 : 31}px`;
-      seat.element.style.top = `${i < 2 ? 146 : 436}px`;
-      seat.value.style.top = `${i < 2 ? 105 : -47}px`;
+      seat.element.style.top = `${i < 2 ? 126 : 474}px`;
+      seat.value.style.top = `${i < 2 ? 107 : -41}px`;
     });
     chips.forEach((chip) => {
       if (chip.seat >= 0 && !chip.tw) Object.assign(chip, spot(chip.seat, chip.k, chip));
@@ -243,21 +245,9 @@ export function startStory(root: HTMLElement): () => void {
     time += ms;
     while (queue.length && queue[0][0] <= time) queue.shift()![1]();
     update();
-    if (clock) {
-      const t = clock.dur ? Math.min(1, (time - clock.t0) / clock.dur) : 1;
-      clock.now = clock.from + (clock.to - clock.from) * t;
-      const minutes = Math.round(clock.now) % 1440, hour = Math.floor(minutes / 60);
-      clockFace.textContent = `${hour % 12 || 12}:${String(minutes % 60).padStart(2, "0")}${hour < 12 ? " AM" : " PM"}`;
-    }
-    for (const chip of chips) if (chip.out) chip.al = Math.max(0, 1 - (time - chip.out) / 350);
     render();
   }
 
-  const setClock = (to: number, dur = 0, from?: number) => {
-    const start = from ?? clock?.now ?? to;
-    clock = { from: start, to, t0: time, dur, now: start };
-    show(clockFace);
-  };
   const say = (text: string) => {
     if (text === captionText) return;
     captionText = text;
@@ -277,13 +267,19 @@ export function startStory(root: HTMLElement): () => void {
     bubble.textContent = text;
     bubble.style.left = i % 2 ? "auto" : inset;
     bubble.style.right = i % 2 ? inset : "auto";
-    bubble.style.top = `${i < 2 ? 100 : 466}px`;
     show(bubble);
   };
   const hush = () => seats.forEach((seat) => show(seat.bubble, false));
   const pass = (a: number, b: number, count: number, delay = 0) => chips.filter((chip) => chip.seat === a)
     .sort((x, y) => y.k - x.k).slice(0, count)
     .forEach((chip, k) => move(chip, b, { delay: delay + k * 70, dur: 460, arc: 9, spin: b % 2 ? 3 : -3 }));
+  /** Chips already in front of a seat, for the first frame. */
+  const stack = (seat: number) => {
+    for (let k = 0; k < 8; k++) {
+      const chip = addChip();
+      Object.assign(chip, spot(seat, k, chip), { seat, k });
+    }
+  };
   const buyIn = (seat: number) => {
     for (let k = 0; k < 8; k++) {
       const chip = addChip();
@@ -305,13 +301,6 @@ export function startStory(root: HTMLElement): () => void {
       value.classList.add("fix");
     }
   };
-  const leave = (i: number, paid: number) => {
-    show(seats[i].bubble, false);
-    setValue(i, `paid $${paid}`);
-    seats[i].element.classList.add("gone");
-    for (const chip of chips) if (chip.seat === i) Object.assign(chip, { seat: -2, out: time });
-  };
-
   function payments(): [number, number, number][] {
     if (bank) {
       return values.map((value, i): [number, number, number] | null => (i === HOST || value === BOUGHT[i] ? null
@@ -372,21 +361,18 @@ export function startStory(root: HTMLElement): () => void {
   }
 
   const tab = (k: number) => tabs.forEach((button, i) => button.setAttribute("aria-pressed", String(i === k)));
-  const done = () => { mode = "done"; control.textContent = "Replay"; };
+  const done = () => { mode = "done"; face(); };
 
   function clear() {
-    seats.forEach((seat) => seat.element.classList.remove("go", "gone"));
     queue = [];
     chips = [];
     time = base = 0;
     captionText = "";
     mode = "play";
     paused = false;
-    clock = null;
-    control.textContent = "Pause";
     stage.classList.remove("fin");
     request.classList.remove("hit");
-    [mid, qr, request, end, caption, clockFace].forEach((element) => show(element, false));
+    [mid, qr, request, end, caption].forEach((element) => show(element, false));
     peek();
     hush();
     seats.forEach((seat) => { show(seat.element, false); show(seat.value, false); });
@@ -397,7 +383,7 @@ export function startStory(root: HTMLElement): () => void {
   function finish(slow: boolean) {
     hush();
     peek();
-    [mid, qr, request, clockFace].forEach((element) => show(element, false));
+    [mid, qr, request].forEach((element) => show(element, false));
     stage.classList.add("fin");
     settle();
     if (!slow) {
@@ -411,8 +397,12 @@ export function startStory(root: HTMLElement): () => void {
       return;
     }
     // The stacks travel to their own rows, then the payments come in above them.
-    const paid = [...payList.querySelectorAll("div")];
-    [...paid, ...seats.map((seat) => seat.row), tryLead].forEach((element) => element.classList.add("t", "off"));
+    const paid = [one(".how"), ...payList.querySelectorAll("div"), payBy];
+    const parts = [...paid, ...seats.map((seat) => seat.row), tryLead];
+    // Hidden first, or the new transition would fade them out over the table.
+    parts.forEach((element) => element.classList.add("off"));
+    void stage.offsetWidth;
+    parts.forEach((element) => element.classList.add("t"));
     show(end);
     caption.classList.add("off");
     base = time;
@@ -433,43 +423,19 @@ export function startStory(root: HTMLElement): () => void {
     run();
   }
 
-  const later = (steps: Step[], start: number) => steps.forEach(([delay, run]) => at(start + delay, run));
-  const EARLY: Step[] = [[0, () => pass(0, 1, 3)], [480, () => pass(3, 2, 2)], [960, () => pass(2, 3, 1)], [1440, () => pass(0, 1, 5)]];
-  const MORE: Step[] = [[0, () => pass(1, 3, 2)], [420, () => pass(3, 2, 4)], [840, () => pass(3, 1, 5)]];
-  const LATE: Step[] = [[0, () => pass(2, 3, 3)], [540, () => pass(1, 3, 1)]];
-
   function without() {
     tab(0);
-    at(0, () => { say("Everyone pays Sam to buy in."); seats.forEach((seat) => show(seat.element)); setClock(1210); });
-    [0, 1, 3, 2].forEach((seat, j) => at(200 + j * 180, () => buyIn(seat)));
-    at(900, () => middle("$160", "paid to Sam"));
-    at(2400, () => { say("The night gets busy."); setClock(1535, 6000); });
-    later(EARLY, 2400);
-    at(4000, () => talk(0, "rebuy, venmoed u"));
-    at(4600, () => { rebuy(0); middle("$200", "paid to Sam"); });
-    at(5300, hush);
-    later(MORE, 5300);
-    at(6500, () => talk(3, "same, sent 40"));
-    at(7100, () => { rebuy(3); middle("$240", "paid to Sam"); });
-    at(7900, hush);
-    later(LATE, 7900);
-    at(9000, () => say("Everyone texts Sam their count."));
-    at(9500, () => talk(0, "40 for me"));
-    at(10300, () => { leave(0, 40); say("Sam pays everyone out."); middle("$200", "left with Sam"); });
-    at(10600, () => talk(3, "im at 60"));
-    at(11400, () => { leave(3, 60); middle("$140", "left with Sam"); });
-    at(11700, () => talk(1, "110, gn!!"));
-    at(12600, () => { leave(1, 110); middle("$30", "left with Sam"); });
-    at(13500, () => { say("Sam’s chips say $50. Only $30 is left."); setValue(2, "$50", true); });
-    at(15200, () => { say("Someone miscounted. Who? No idea."); middle("$20 short", "and Sam covers it", true); peek("worry"); });
-    at(15900, () => talk(2, "guess it’s on me"));
+    at(0, () => {
+      say("Everyone pays Sam to buy in.");
+      seats.forEach((seat, i) => { show(seat.element); stack(i); });
+      middle("$160", "paid to Sam");
+    });
+    at(1300, () => { say("Rebuys come by text."); talk(0, "rebuy, venmoed u"); });
+    at(2100, () => { rebuy(0); middle("$200", "paid to Sam"); });
+    at(2700, () => { rebuy(3); middle("$240", "paid to Sam"); });
+    at(3500, () => { hush(); say("Sam pays out from texts."); talk(1, "110, gn!!"); });
+    at(5000, () => { hush(); say("Who miscounted? No idea."); middle("$20 short", "and Sam covers it", true); peek("worry"); });
   }
-
-  const ask = (i: number, start: number) => {
-    at(start, () => { request.querySelector("span")!.textContent = `${NAMES[i]} wants to rebuy`; show(mid, false); show(request); });
-    at(start + 900, () => request.classList.add("hit"));
-    at(start + 1080, () => { request.classList.remove("hit"); show(request, false); hush(); rebuy(i); });
-  };
 
   function withIt(start: number) {
     base = start;
@@ -478,40 +444,37 @@ export function startStory(root: HTMLElement): () => void {
       hush();
       peek();
       show(mid, false);
-      show(clockFace, false);
       chips = [];
-      seats.forEach((seat) => { show(seat.element, false); show(seat.value, false); seat.element.classList.remove("gone"); });
-      say("Everyone scans Sam’s code.");
+      seats.forEach((seat) => { show(seat.element); show(seat.value, false); });
+      say("Scan in. Pay at the end.");
+      show(qr);
     });
-    at(300, () => show(qr));
-    [2, 0, 1, 3].forEach((seat, j) => at(700 + j * 260, () => show(seats[seat].element)));
-    at(2200, () => { show(qr, false); say("Nobody has to pay up front."); setClock(1210, 0, 1210); });
-    [0, 1, 3, 2].forEach((seat, j) => at(2400 + j * 110, () => buyIn(seat)));
-    at(2900, () => middle("$160", "in play"));
-    at(3900, () => setClock(1535, 5600));
-    later(EARLY, 3900);
-    at(5300, () => say("Rebuys take one tap."));
-    ask(0, 5500);
-    at(6600, () => middle("$200", "in play"));
-    later(MORE, 7000);
-    ask(3, 8000);
-    at(9100, () => middle("$240", "in play"));
-    later(LATE, 9300);
-    at(10700, () => say("Everyone enters their own count."));
+    at(1200, () => show(qr, false));
+    [0, 1, 3, 2].forEach((seat, j) => at(1300 + j * 110, () => buyIn(seat)));
+    at(1800, () => middle("$160", "in play"));
+    at(2200, () => { say("Rebuys take one tap."); show(mid, false); show(request); });
+    at(2900, () => request.classList.add("hit"));
+    at(3080, () => { request.classList.remove("hit"); show(request, false); rebuy(0); });
+    at(3700, () => middle("$200", "in play"));
+    at(4000, () => rebuy(3));
+    at(4500, () => middle("$240", "in play"));
+    // The night's play, in one go: it leaves each stack at its count.
+    at(4900, () => { pass(0, 1, 8); pass(3, 1, 2, 560); pass(3, 2, 2, 700); });
+    at(6200, () => say("Everyone counts their own."));
     [[0, 40, 40], [3, 60, 100], [2, 50, 150]].forEach(([seat, value, counted], j) =>
-      at(11100 + j * 480, () => { setValue(seat, `$${value}`); middle(`$${counted}`, "of $240 counted"); }));
-    at(12700, () => { setValue(1, "$110"); middle("$20 too much", "before anyone pays", true); say("Bad count? Everyone sees it."); peek("worry"); });
-    at(14500, () => talk(1, "oops, it’s 90"));
-    at(15300, () => { setValue(1, "$90", true); middle("$240", "all counted"); say("Fixed in seconds."); peek("glad"); });
-    at(16600, hush);
-    at(17000, () => finish(true));
+      at(6500 + j * 300, () => { setValue(seat, `$${value}`); middle(`$${counted}`, "of $240 counted"); }));
+    at(7700, () => { setValue(1, "$110"); middle("$20 too much", "before anyone pays", true); say("Everyone sees a bad count."); peek("worry"); });
+    at(8900, () => talk(1, "oops, it’s 90"));
+    at(9700, () => { setValue(1, "$90", true); middle("$240", "all counted"); peek("glad"); });
+    at(10400, hush);
+    at(10600, () => finish(true));
   }
 
   /** Both halves in turn, or only the chosen one. */
   function play(part?: "without" | "with") {
     clear();
     if (part !== "with") without();
-    if (part !== "without") withIt(part ? 0 : 17600);
+    if (part !== "without") withIt(part ? 0 : 6800);
     queue.sort((a, b) => a[0] - b[0]);
     // The first step shows at once, as a still picture for as long as it has to wait.
     tick(0);
@@ -524,16 +487,16 @@ export function startStory(root: HTMLElement): () => void {
     finish(false);
   }
 
-  // A tap that asks it to play also brings the whole card into view, where it can.
-  const watch = () => stage.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  // A tap that asks it to play also brings it into view: the whole card, where that fits.
+  const watch = () => (stage.offsetHeight > window.innerHeight ? view : stage).scrollIntoView({ block: "nearest", behavior: "smooth" });
   control.onclick = () => {
     if (mode === "done") {
       if (reduced.matches) return still();
       play();
       return watch();
     }
-    paused = !paused;
-    control.textContent = paused ? "Play" : "Pause";
+    // A Play that is still waiting to be seen stays asked for.
+    paused = !paused && !offScreen;
     if (!paused) watch();
     run();
   };
@@ -554,15 +517,14 @@ export function startStory(root: HTMLElement): () => void {
 
   const onResize = () => { size(); if (mode === "done") piles(); else render(); };
   window.addEventListener("resize", onResize);
-  // It plays only where it can be seen: from most of the card (or of what a short screen fits)
-  // until well under that, and then goes on from where it was.
+  // It plays only while its caption and table are all on screen (as much as fits, on a short one),
+  // and then goes on from where it was.
   const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
     const share = entry.intersectionRect.height / Math.min(entry.boundingClientRect.height, window.innerHeight);
-    if (share >= 0.6) offScreen = false;
-    else if (share < 0.35) offScreen = true;
+    offScreen = share < 0.98;
     run();
-  }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
-  observer?.observe(stage);
+  }, { threshold: Array.from({ length: 101 }, (_, i) => i / 100) });
+  observer?.observe(view);
   // "See an example" starts it over.
   const restart = () => { if (!reduced.matches) play(); };
   root.addEventListener("restart", restart);

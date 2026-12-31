@@ -32,7 +32,8 @@ test("keeps the homepage headline and actions usable with enlarged text", async 
 test("the example pauses, switches and is described for screen readers", async ({ page }) => {
   await page.goto("/");
   const tabs = page.getByRole("group", { name: "Example" });
-  await tabs.scrollIntoViewIfNeeded();
+  // It plays once all of it is on screen.
+  await page.locator(".hp .st").evaluate((card) => card.scrollIntoView({ block: "center" }));
   await page.getByRole("button", { name: "Pause" }).press("Enter");
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
   await tabs.getByRole("button", { name: "With Mainpot" }).press("Enter");
