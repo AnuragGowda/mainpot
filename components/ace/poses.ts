@@ -22,6 +22,8 @@ interface Body {
   move?: Point;
   left: Leg;
   right: Leg;
+  /** Another face than the standing one. */
+  face?: number[][];
 }
 
 /** The line he stands on, at the foot of the drawing. */
@@ -38,7 +40,7 @@ const feet = {
   left: standing.slice(38, 53).map(([x, y]): Point => [x - 165.5, y - 330]),
 };
 
-function frame({ tilt = 0, bend = 0, move = [0, 0], left, right }: Body): Frame {
+function frame({ tilt = 0, bend = 0, move = [0, 0], left, right, face = features }: Body): Frame {
   const sin = Math.sin((tilt * Math.PI) / 180), cos = Math.cos((tilt * Math.PI) / 180);
   const card = ([x, y]: Point): Point => {
     const up = (290 - y) / 280;
@@ -56,7 +58,7 @@ function frame({ tilt = 0, bend = 0, move = [0, 0], left, right }: Body): Frame 
   const r = leg(right, "right"), l = leg(left, "left");
   body.splice(13, 17, mid(body[12], r[0]), ...r, mid(r[14], body[30]));
   body.splice(37, 17, mid(body[36], l[0]), ...l, mid(l[14], body[54]));
-  return [body.flat(), ...features.map((shape) => points(shape).flatMap(card))];
+  return [body.flat(), ...face.map((shape) => points(shape).flatMap(card))];
 }
 
 /** A pose at rest, and the small things he does in it. Each plays its drawings in turn, then returns to rest. */
@@ -83,7 +85,32 @@ const stroll: Body = {
   right: { x: 260, turn: -10 },
 };
 
+/** The nose as it is, with a small flat mouth where the smile's eight curves run. */
+const flatMouth = [
+  ...features[1].slice(0, 20),
+  ...[203.6, 189.4, 204.2, 197, 204.6, 201, 208, 201, 212, 201, 216, 201, 223, 201, 223, 212, 216, 212, 209, 212, 202, 212, 196, 212,
+    190, 212, 183, 212, 176, 212, 169, 212, 169, 201, 176, 201, 180, 201, 184, 201, 187.6, 201, 188.6, 197, 189.4, 189, 188.9, 179.7],
+  ...features[1].slice(68),
+];
+
+/** The glad eyes turned over, so they close without smiling. */
+function shut(eye: number[]) {
+  const heights = eye.filter((_, i) => i % 2);
+  const middle = (Math.min(...heights) + Math.max(...heights)) / 2;
+  return eye.map((value, i) => (i % 2 ? middle - (value - middle) * 0.45 : value));
+}
+
+/** Settled a little low with the card tipped, eyes shut and the mouth small and flat. */
+const sleep: Body = {
+  tilt: 6, bend: 8, move: [0, 14],
+  left: { x: 165.5 },
+  right: { x: 241 },
+  face: [features[0], flatMouth, shut(DRAWINGS.glad[3]), shut(DRAWINGS.glad[4]), features[4]],
+};
+
 export const POSES = {
+  // His one move is the breath in.
+  sleep: pose(sleep, [{ move: [0, 5] }]),
   lean: pose(lean,
     [{ tilt: -3, bend: -6 }],
     [{ right: { ...lean.right, lift: 14, turn: -6 } }, { right: lean.right }]),

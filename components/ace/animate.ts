@@ -142,6 +142,14 @@ export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => bool
   });
   /** Still, then one small thing every 4 to 8 seconds, never the same twice in a row. */
   const idle = async () => {
+    // Asleep, he only breathes.
+    while (resting === "sleep") {
+      if (!visible()) await wait(1000);
+      else {
+        await to(POSES.sleep.moves[0][0], 1900);
+        await to("sleep", 2300);
+      }
+    }
     let last = "";
     for (;;) {
       await wait(resting === "around" ? 250 : 4000 + Math.random() * 4000);
