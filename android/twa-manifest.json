@@ -13,8 +13,8 @@
   "backgroundColor": "#FFFFFF",
   "enableNotifications": true,
   "startUrl": "/?source=play",
-  "iconUrl": "https://mainpot.app/mainpot-icon-512.png",
-  "maskableIconUrl": "https://mainpot.app/mainpot-icon-maskable-512.png",
+  "iconUrl": "https://mainpot.app/mainpot-ace-512.png",
+  "maskableIconUrl": "https://mainpot.app/mainpot-ace-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "upload.keystore",

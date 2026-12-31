@@ -1,12 +1,13 @@
 "use strict";
-const SHELL_CACHE = "mainpot-shell-v5";
+const SHELL_CACHE = "mainpot-shell-v6";
 const OFFLINE_URL = "/offline.html";
 const SHELL_ASSETS = [
     OFFLINE_URL,
-    "/mainpot-icon-192.png",
-    "/mainpot-icon-512.png",
-    "/mainpot-icon-maskable-512.png",
-    "/mainpot-apple-touch-icon.png",
+    "/mainpot-ace-192.png",
+    "/mainpot-ace-512.png",
+    "/mainpot-ace-maskable-512.png",
+    "/mainpot-ace-touch.png",
+    "/mainpot-ace-badge.png",
 ];
 const serviceWorker = self;
 serviceWorker.addEventListener("install", (event) => {
@@ -55,8 +56,8 @@ serviceWorker.addEventListener("push", (event) => {
     const title = typeof payload.title === "string" ? payload.title : "Mainpot";
     const options = {
         body: typeof payload.body === "string" ? payload.body : "Your game has an update.",
-        icon: typeof payload.icon === "string" ? payload.icon : "/mainpot-icon-192.png",
-        badge: typeof payload.badge === "string" ? payload.badge : "/mainpot-icon-192.png",
+        icon: typeof payload.icon === "string" ? payload.icon : "/mainpot-ace-192.png",
+        badge: typeof payload.badge === "string" ? payload.badge : "/mainpot-ace-badge.png",
         tag: typeof payload.tag === "string" ? payload.tag : "mainpot-game-update",
         data: {
             url: typeof payload.url === "string" && payload.url.startsWith("/")

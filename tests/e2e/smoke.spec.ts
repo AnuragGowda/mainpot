@@ -485,4 +485,5 @@ test("links preview in plain words with their own picture, and every icon loads"
   // Still asked for by name: by browsers, and by notifications already sent.
   await loads("/favicon.ico");
   await loads("/icon-192x192.png");
+  await loads("/mainpot-icon-192.png");
 });

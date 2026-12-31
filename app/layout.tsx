@@ -30,11 +30,11 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
-      { url: "/mainpot-icon-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/mainpot-icon.svg", sizes: "any", type: "image/svg+xml" },
+      { url: "/mainpot-ace-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/mainpot-ace.svg", sizes: "any", type: "image/svg+xml" },
     ],
     apple: [
-      { url: "/mainpot-apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      { url: "/mainpot-ace-touch.png", sizes: "180x180", type: "image/png" },
     ],
   },
   appleWebApp: {
