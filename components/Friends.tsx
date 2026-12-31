@@ -314,10 +314,10 @@ export default function Friends({ userId, profile, you, onProfile }: {
       className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-(--ante-soft) px-4 font-semibold hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">Add friends</button>
   );
   // He stands on the line under him.
-  const ace = <Ace pose="glad" className="h-[101px] w-[88px] shrink-0" />;
+  const ace = <Ace pose="glad" className="h-[87px] w-[76px] shrink-0" />;
 
   return (
-    <section aria-label="Friends" className="mt-6">
+    <section aria-label="Friends" className="mt-4">
       {empty ? (
         <div className="flex items-end justify-between gap-3 border-b border-(--ante-border)">
           <div className="min-w-0 pb-3">
@@ -357,7 +357,7 @@ export default function Friends({ userId, profile, you, onProfile }: {
               ))}
             </ul>
           ) : null}
-          {addButton}
+          <div>{addButton}</div>
         </>
       )}
 
