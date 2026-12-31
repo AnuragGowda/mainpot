@@ -20,7 +20,7 @@ export default function TermsPage() {
       </LegalSection>
 
       <LegalSection title="A ledger, not a payment service">
-        <p>Mainpot records buy-ins, cash-outs, and suggested settlement transfers. It does not hold funds, process payments, extend credit, determine winners, or guarantee that anyone pays. Payment handles are optional notes shared with people in a game.</p>
+        <p>Mainpot records buy-ins, cash-outs, and suggested settlement transfers. It does not hold funds, process payments, extend credit, determine winners, or guarantee that anyone pays.</p>
       </LegalSection>
 
       <LegalSection title="Your games and invite links">

@@ -21,15 +21,16 @@ export interface Fixture {
   recent?: boolean;
   /** The game in `owes` closed long ago. */
   closed?: boolean;
-  /** A finished game in which the account still owes Riley $20, and what Riley saved. */
-  owes?: { venmo: string | null; zelle: string | null };
+  /** A finished game in which the account still owes Riley $20. */
+  owes?: boolean;
 }
 
 export async function signInWithFixture(context: BrowserContext, baseURL: string, fixture: Fixture = {}) {
   const count = fixture.games ?? 0;
   const friends = fixture.friends ?? [];
   const writes: { method: string; path: string; body: unknown }[] = [];
-  let profile: Record<string, string | null> = { id: userId, username: "maya", display_name: fixture.name ?? "Maya", venmo_handle: null, zelle_handle: null, bio: "Kept bio", ...fixture.profile };
+  let profile: Record<string, string | null> = { id: userId, username: "maya", display_name: fixture.name ?? "Maya", bio: "Kept bio", ...fixture.profile };
+  let marked: unknown[] = [];
   let deletion: { status: string; requested_at: string } | null = null;
   // Nights of four hours, two wins in three, newest first.
   const nets = Array.from({ length: count }, (_, i) => (fixture.losing || i % 3 === 2 ? -20 : i === 0 ? 145 : 10));
@@ -66,7 +67,11 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       if (path === "players" && !url.searchParams.get("game_id")?.startsWith("in.")) return reply(seats.map(([id, name, user_id, is_host]) => ({ id, game_id: game.id, name, user_id, is_host, left_at: null, joined_at: at })));
       if (path === "buy_ins") return reply(seats.map(([id]) => ({ id: `b${id}`, game_id: game.id, player_id: id, amount: 20, type: "buy_in", verified: true, created_at: at })));
       if (path === "cash_outs") return reply(seats.map(([id, , , , amount]) => ({ id: `c${id}`, game_id: game.id, player_id: id, amount, created_at: at })));
-      if (path === "rpc/get_player_payment_handles") return reply([{ player_id: "p2", venmo_handle: fixture.owes.venmo, zelle_handle: fixture.owes.zelle }]);
+      if (path === "rpc/set_settlement_payment_status_guarded") {
+        const body = request.postDataJSON();
+        marked = [{ mode: body.input_mode, from_player_id: body.input_from_player_id, to_player_id: body.input_to_player_id, amount: body.input_amount, settled: body.input_settled }];
+      }
+      if (path === "settlement_payments") return reply(marked);
     }
     if (path === "rpc/get_my_profile") return reply(profile);
     if (path === "profiles") {

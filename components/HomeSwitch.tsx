@@ -2,7 +2,7 @@
 
 import { pastedSeatClaimPath } from "@/lib/seat-claim";
 import Link from "next/link";
-import Ace from "@/components/Ace";
+import AcePeek from "@/components/AcePeek";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import Button from "@/components/ui/Button";
@@ -71,7 +71,11 @@ function JoinByCode() {
 
   return (
     <form onSubmit={join} noValidate>
-      <label htmlFor="home-code" className="mb-2 block font-semibold">Join with a code</label>
+      <div className="flex items-end justify-between gap-2">
+        <label htmlFor="home-code" className="mb-2 min-w-0 font-semibold">Join with a code</label>
+        {/* His cut edge is the Join button's top edge. */}
+        <AcePeek spot="bottom" className="ace-stays" />
+      </div>
       <div className="flex gap-2">
         <input id="home-code" value={code} placeholder="K7QF2M" autoComplete="off" autoCapitalize="characters" spellCheck={false}
           aria-invalid={error || undefined} aria-describedby={error ? "home-code-error" : undefined}
@@ -82,7 +86,7 @@ function JoinByCode() {
             setError(false);
           }}
           className="h-[52px] min-w-0 flex-1 rounded-[10px] border border-(--ante-field-border) bg-white px-3.5 text-base font-semibold tracking-widest uppercase" />
-        <Button type="submit" variant="secondary" className="h-[52px]!">Join</Button>
+        <Button type="submit" variant="secondary" className="h-[52px]! min-w-[72px]">Join</Button>
       </div>
       {error ? <p id="home-code-error" role="alert" className="mt-1 text-sm text-red-700">Enter the six-character code.</p> : null}
     </form>
@@ -109,10 +113,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
       </header>
       <h1 className="sr-only">Your games</h1>
       {openGames.length ? (
-        <div className="@container relative mt-2">
-        {/* He peeks from behind a card; with no card there is no edge to stand behind. */}
-        <div className="ace-peek right-[92px] bottom-full h-[50px] w-16 @max-[20rem]:hidden"><Ace /></div>
-        <section aria-label="Open games" className="space-y-2">
+        <section aria-label="Open games" className="mt-2 space-y-2">
           {openGames.map((game) => (
             <div key={game.code} className="flex items-center justify-between gap-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5 wrap-anywhere">
               <p className="min-w-0 flex-1">
@@ -123,7 +124,6 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
             </div>
           ))}
         </section>
-        </div>
       ) : null}
       {finished.length ? (
         <>

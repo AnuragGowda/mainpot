@@ -66,7 +66,6 @@ export async function runAccountPolishFlow(browser: Browser, baseURL: string) {
     const edit = page.getByRole("button", { name: "Edit", exact: true });
     await edit.click();
     await expect(page.locator("#profile-display-name")).toBeFocused();
-    await expect(page.getByText("Shown to people who owe you")).toBeVisible();
     await page.locator("#profile-display-name").fill("Aleksandra Wiśniewska-Kowalczyk");
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 320);
     await page.getByRole("button", { name: "Save", exact: true }).click({ trial: true });

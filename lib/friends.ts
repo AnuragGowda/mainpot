@@ -276,20 +276,13 @@ export async function getAccountName(): Promise<string | null> {
   return (await getProfileById(user.id))?.display_name?.trim() || null;
 }
 
-/**
- * Updates the user's own profile with the given patch (leading `@` is
- * stripped from venmo_handle; blank payment contacts become null) and returns
- * the updated row, or null when the profile does not exist / Supabase is
- * unconfigured.
- */
+/** Updates the user's own profile and returns the row, or null when it does not exist / Supabase is unconfigured. */
 export async function updateProfile(
   userId: string,
   patch: {
     username?: string | null;
     display_name?: string;
     bio?: string;
-    venmo_handle?: string;
-    zelle_handle?: string;
     avatar_url?: string;
   }
 ): Promise<Profile | null> {
@@ -298,18 +291,7 @@ export async function updateProfile(
     return null;
   }
 
-  const updates: Record<string, string | null> = {};
-  for (const key of Object.keys(patch) as Array<keyof typeof patch>) {
-    const value = patch[key];
-    if (value === undefined) {
-      continue;
-    }
-    updates[key] = value === null
-      ? null
-      : key === "venmo_handle" ? value.trim().replace(/^@/, "")
-      : key === "zelle_handle" ? value.trim() || null
-      : value;
-  }
+  const updates = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
   if (Object.keys(updates).length === 0) {
     return getProfileById(userId);
   }

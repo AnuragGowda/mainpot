@@ -205,16 +205,6 @@ body {
 :root:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .ace {
   visibility: hidden;
 }
-/* A window it peeks out of: only its top shows. Only the bottom cuts him, so the bounce never does. */
-.ace-peek {
-  position: absolute;
-  clip-path: inset(-12px -12px 0);
-  pointer-events: none;
-}
-.ace-peek .ace {
-  width: 100%;
-  height: auto;
-}
 /* The places he turns up in (components/AcePeek.tsx). Each has its own room, so he covers nothing. */
 .ace-spot {
   display: flex;
@@ -285,7 +275,8 @@ body {
 }
 /* Too short a screen has no room to spare for him. */
 @media (max-height: 599px) {
-  .ace-spot {
+  /* Except beside Join on the signed-in home, where he always is. */
+  .ace-spot:not(.ace-stays) {
     display: none;
   }
 }
@@ -323,9 +314,6 @@ body {
   }
   .ace[data-still] .ace-bounce {
     animation-play-state: paused;
-  }
-  .ace-peek .ace {
-    animation: ace-rise 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) 0.7s both;
   }
 }
 @keyframes ace-bounce {

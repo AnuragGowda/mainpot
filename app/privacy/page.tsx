@@ -20,7 +20,8 @@ export default function PrivacyPage() {
       <LegalSection title="What we store">
         <p>Games: the game name, player names, buy-ins, chip counts, cash-outs, who owes who, payments marked as sent, and a history of changes with times.</p>
         <p>Accounts: your email address. With Google sign-in, also the name and picture Google sends us. Mainpot has no passwords. We email you a code to sign in.</p>
-        <p>What you choose to add: username, display name, bio, Venmo and Zelle details, saved games and player lists, friends and invitations.</p>
+        <p>What you choose to add: username, display name, bio, saved games and player lists, friends and invitations.</p>
+        <p>Mainpot no longer collects or shows Venmo or Zelle details. Any you saved earlier stay stored until your account is deleted.</p>
         <p>Ratings: after a game you can give a score from 1 to 5. You can also write a comment of up to 500 characters. Both are saved with the game.</p>
         <p>Game alerts: if you turn them on, we store what your browser gives us to send them, and basic details about the browser.</p>
       </LegalSection>
@@ -38,12 +39,12 @@ export default function PrivacyPage() {
 
       <LegalSection title="Who can see it">
         <p>Anyone with a game’s code or invite link can open it and see the names, amounts and history. Share it only with people you trust.</p>
-        <p>On the website, Venmo and Zelle details you add are shown to people in your games, so they can pay you. Members who search for you see only your username and display name. Friends, people you have a friend request with and people in your games can also see your picture and bio.</p>
+        <p>Members who search for you see only your username and display name. Friends, people you have a friend request with and people in your games can also see your picture and bio.</p>
       </LegalSection>
 
       <LegalSection title="Companies that help run Mainpot">
         <p>Supabase stores the database and handles sign-in and sign-in emails, which may go through an email service. Vercel hosts the website and receives your IP address and basic request details. Your browser’s push service delivers alerts. Google handles Google sign-in. GitHub handles anything you post in public issues.</p>
-        <p>The website has shortcuts to pay with Venmo or Zelle, and may show a link to support Mainpot. What you do there is covered by that company’s policy. The Android app shows neither.</p>
+        <p>The website may show a link to support Mainpot. What you do there is covered by that company’s policy. The Android app does not show it.</p>
       </LegalSection>
 
       <LegalSection title="How long we keep it">
@@ -54,7 +55,7 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="Your choices">
-        <p>You can use Mainpot without an account. You do not have to add a bio, payment details, a rating or a comment.</p>
+        <p>You can use Mainpot without an account. You do not have to add a bio, a rating or a comment.</p>
         <p>With an account, you can export your data from your “You” page. The export leaves out the detailed buy-in, cash-out and payment records.</p>
         <p>You can ask us to delete your account or information. Some game records stay. See <Link className={link} href="/delete-account">Delete your account or data</Link>.</p>
       </LegalSection>
