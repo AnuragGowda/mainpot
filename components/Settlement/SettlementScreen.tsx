@@ -1,5 +1,6 @@
 "use client";
 
+import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -396,7 +397,9 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
         />
       ) : null}
 
-      <Button fullWidth className="mt-6 h-auto! min-h-[54px] py-2" onClick={handleAllocationContinue} disabled={!allocationValid} loading={allocationSaving}>Check who pays</Button>
+      {/* The notice brings its own side padding, which this page already has. */}
+      <div className="-mx-5 mt-5"><SyncNoticeSlot /></div>
+      <Button fullWidth className="mt-1 h-auto! min-h-[54px] py-2" onClick={handleAllocationContinue} disabled={!allocationValid} loading={allocationSaving}>Check who pays</Button>
       {guestExpiryNotice ? <div className="mt-4">{guestExpiryNotice}</div> : null}
     </main>
   );

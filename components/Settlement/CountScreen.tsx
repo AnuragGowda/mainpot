@@ -1,5 +1,6 @@
 "use client";
 
+import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { useRef, useState, type Ref } from "react";
 import AcePeek from "@/components/AcePeek";
 import GameLogPanel from "@/components/GameRoom/GameLog";
@@ -147,7 +148,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
       <div ref={list} data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
         <CashOutEntry ref={entryRef} snapshot={snapshot} currentPlayerId={currentPlayerId} isHost={isHost} onSaveCashOut={onSaveCashOut} />
         <div className="flex flex-wrap items-center gap-x-4 border-t border-(--ante-border)">
-          <div className="min-w-0 flex-1 basis-60">
+          <div className="min-w-0 flex-1 basis-44">
             <RoomSectionBoundary key={game.id} gameId={game.id} name="Activity" onRetry={onRefresh}>
               <GameLogPanel snapshot={snapshot} declinedEventIds={NO_DECLINED} lineText="Forgot a rebuy?" linked={cardOffers !== "log"} open={sheet === "log"}
                 onOpen={() => setSheet("log")} onClose={() => setSheet(null)} isHost={isHost}
@@ -171,6 +172,8 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
           <AcePeek spot="bottom" pose={ready ? "glad" : "neutral"} />
         </div>
       )}
+      <SyncNoticeSlot />
+
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
         {mismatch && isHost ? (
           <section aria-label="The count does not add up" className="mb-3 rounded-2xl bg-white p-4 text-left shadow-[0_0_0_1px_var(--ante-border),0_4px_16px_rgb(40_20_50/0.14)]">

@@ -36,7 +36,7 @@ export default function WaitingForHost({ hostName, amount, pending, onCancel, on
   }
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col items-center justify-center px-5 pb-10 text-center wrap-anywhere focus:outline-none">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col items-center justify-center px-5 pb-24 text-center wrap-anywhere focus:outline-none">
       {waiting ? (
         <div className="mb-5 flex w-full justify-center border-b border-(--ante-border)">
           <Ace pose="wait" className="h-[150px] w-[131px] shrink-0" />

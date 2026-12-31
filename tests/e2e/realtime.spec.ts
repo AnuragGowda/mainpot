@@ -433,11 +433,11 @@ test("recovers a disconnected guest after the host starts settlement", async ({ 
     await expect(
       jordan.getByText(/You’re offline|Live updates paused/),
     ).toBeVisible();
-    const heading = await jordan.getByRole("heading", { name: "Realtime test game", exact: true }).boundingBox();
+    const action = await jordan.getByRole("button", { name: "Rebuy", exact: true }).boundingBox();
     const notice = await jordan.getByRole("status").filter({ hasText: /You’re offline|Live updates paused/ }).boundingBox();
-    expect(heading).not.toBeNull();
+    expect(action).not.toBeNull();
     expect(notice).not.toBeNull();
-    expect(notice!.y + notice!.height, "Recovery information must not cover the table title").toBeLessThanOrEqual(heading!.y);
+    expect(notice!.y + notice!.height, "Recovery information must not cover the bottom button").toBeLessThanOrEqual(action!.y);
     await jordan.screenshot({ path: testInfo.outputPath("offline-room.png") });
     await host.getByRole("button", { name: "End game" }).click();
     await host.getByRole("button", { name: "Start cash-outs" }).click();
