@@ -5,14 +5,16 @@ import type { FormEvent, ReactNode } from "react";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import Input from "@/components/ui/Input";
-import { addBuyIn, addHostPlayer } from "@/lib/data";
+import { addBuyIn, addHostPlayer, undoEarlyCashOut } from "@/lib/data";
+import { settlementPaymentKey } from "@/lib/payments";
+import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import { copyText } from "@/lib/clipboard";
 import { mintHostManagedSeatClaim, seatClaimUrl } from "@/lib/seat-claim";
 import { formatMoney, hostOwes, round2 } from "@/lib/format";
 import { validateCurrencyAmount } from "@/lib/currency-input";
 import { PLAYER_NAME_MAX_LENGTH } from "@/lib/name-validation";
 import { randomUUID } from "@/lib/session";
-import { calculateEarlyCashOutNet, getEarlyCashOutCarry } from "@/lib/settlement";
+import { calculateEarlyCashOutNet, getEarlyCashOutCarry, getEarlyCashOutTransfer, laterLeaver } from "@/lib/settlement";
 import RoomAmountInput, { moveAmountCaret } from "./RoomAmountInput";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { restorePlayerToTable } from "@/lib/seat-recovery";
@@ -225,11 +227,53 @@ function MoveToPhone({ gameId, gameCode, player }: { gameId: string; gameCode: s
   );
 }
 
+/** The one thing to do about someone who left early: take it back. */
+function BringBackSheet({ snapshot, player, exit, paymentStatus, onSaved, onClose }: {
+  snapshot: GameSnapshot;
+  player: Player;
+  exit: EarlyCashOut;
+  paymentStatus: SettlementPaymentStatusState;
+  onSaved: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const inFlight = useRef(false);
+  const transfer = getEarlyCashOutTransfer(exit, snapshot.players);
+  const paid = transfer && paymentStatus.settledKeys.has(settlementPaymentKey("early_exit", transfer));
+  const later = laterLeaver(snapshot, exit);
+  const blocked = paid ? "Untick the payment first." : later ? `Bring ${later.name} back first.` : null;
+
+  async function bringBack() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await undoEarlyCashOut(exit.id);
+      onClose();
+      await onSaved();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not bring them back. Try again."); }
+    finally { inFlight.current = false; setBusy(false); }
+  }
+
+  return (
+    <Sheet title={player.name} onClose={onClose} busy={busy}>
+      <p className="mt-1 text-gray-600">Left with {formatMoney(exit.cash_out_amount)}</p>
+      {error ? <p role="alert" className="mt-3 text-sm text-red-700">{error}</p> : null}
+      {blocked ? <p className="mt-4">{blocked}</p> : (
+        <Button fullWidth className="mt-4 h-12!" loading={busy} onClick={() => void bringBack()}>Bring {player.name} back</Button>
+      )}
+    </Sheet>
+  );
+}
+
 /** Everything the host does for one seat, opened from the player's name. */
-export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onFix, onMakeHost, onSaved, onRemovePlayer, onMarkRepaid, onClose }: {
+export function PlayerSheet({ snapshot, player, currentPlayerId, paymentStatus, onCashOut, onFix, onMakeHost, onSaved, onRemovePlayer, onMarkRepaid, onClose }: {
   snapshot: GameSnapshot;
   player: Player;
   currentPlayerId: string;
+  paymentStatus: SettlementPaymentStatusState;
   onCashOut: () => void;
   /** Opens the log on this player's entries. */
   onFix: () => void;
@@ -283,6 +327,11 @@ export function PlayerSheet({ snapshot, player, currentPlayerId, onCashOut, onFi
       await onSaved();
     } catch (err) { setError(err instanceof Error ? err.message : "Could not save this entry. Try again."); }
     finally { inFlight.current = false; setBusy(false); }
+  }
+
+  const exit = snapshot.earlyCashOuts.find((item) => item.player_id === player.id && item.status === "locked");
+  if (exit) {
+    return <BringBackSheet snapshot={snapshot} player={player} exit={exit} paymentStatus={paymentStatus} onSaved={onSaved} onClose={onClose} />;
   }
 
   if (view === "amount" && !closed) {

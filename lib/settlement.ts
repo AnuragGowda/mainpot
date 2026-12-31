@@ -102,6 +102,16 @@ export function getEarlyCashOutReview(snapshot: GameSnapshot, request: EarlyCash
 }
 
 /** Returns the one fixed host/player payment for a locked early cash-out. */
+/** Someone who settled `exit` as the host and has since left early, carrying it in their own result. */
+export function laterLeaver(
+  { earlyCashOuts, players }: { earlyCashOuts: EarlyCashOut[]; players: Player[] },
+  exit: EarlyCashOut,
+): Player | undefined {
+  const theirs = earlyCashOuts.find((item) => item.game_id === exit.game_id
+    && item.status === "locked" && item.player_id === exit.bank_player_id);
+  return players.find((item) => item.id === theirs?.player_id);
+}
+
 export function getEarlyCashOutTransfer(
   earlyCashOut: Pick<EarlyCashOut, "player_id" | "bank_player_id" | "status" | "net_amount">,
   players: Pick<Player, "id" | "name">[]

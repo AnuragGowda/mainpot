@@ -1050,7 +1050,7 @@ function GameRoom({ code }: { code: string }) {
           <CashOutSheet key={correcting.id} snapshot={snapshot} player={picked} request={correcting}
             onCashOut={(_, chips) => handleCorrectEarlyCashOut(correcting, chips)} onClose={closeSheet} />
         ) : (
-          <PlayerSheet key={picked.id} snapshot={snapshot} player={picked} currentPlayerId={currentPlayer.id}
+          <PlayerSheet key={picked.id} snapshot={snapshot} player={picked} currentPlayerId={currentPlayer.id} paymentStatus={leftPayments}
             onCashOut={() => setSheet({ cashOut: picked.id })} onFix={() => setSheet({ fix: picked.id })} onMakeHost={handleMakeHost}
             onSaved={handleHostPlayerSaved} onRemovePlayer={handleRemovePlayer} onMarkRepaid={handleMarkAdvanceRepaid} onClose={closeSheet} />
         )

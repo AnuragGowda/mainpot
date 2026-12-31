@@ -1,6 +1,6 @@
 import { NOT_SENT, readable } from "@/lib/readable-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { clearLocalFinalPayments, getSettlementPaymentStatuses, isEarlyPayment } from "./payments";
+import { clearLocalFinalPayments, getSettlementPaymentStatuses, isEarlyPayment, settlementPaymentKey } from "./payments";
 import { isSupabaseConfigured } from "./supabase";
 import { getBrowserSupabase } from "./supabase-browser";
 import { subscribeWithPollingFallback } from "./realtime-subscription";
@@ -23,7 +23,7 @@ import type {
   Player,
   FinalSettlementMode,
 } from "./types";
-import { calculateEarlyCashOutNet, getPlayerFundingAdjustment } from "./settlement";
+import { calculateEarlyCashOutNet, getEarlyCashOutTransfer, getPlayerFundingAdjustment, laterLeaver } from "./settlement";
 import { generateRoomCode, normalizeRoomCode } from "./roomcode";
 import { getSessionId, randomUUID } from "./session";
 import { round2 } from "./format";
@@ -931,11 +931,45 @@ export async function restorePlayerToTableLocal(gameId: string, playerId: string
   if (store.players.filter(item => item.game_id === gameId && !item.left_at).length >= 12) {
     throw new Error("This game already has the maximum number of players.");
   }
-  player.left_at = null;
-  addLocalEvent(store, { gameId, eventType: "player_joined", actorPlayerId: host.id,
-    subjectPlayerId: player.id, metadata: { player_name: player.name, returned_to_table: true } });
+  seatAgainLocal(store, host.id, player);
   persistStore(store);
   emitSnapshot(gameId, store);
+}
+
+function seatAgainLocal(store: LocalStore, hostId: string, player: Player): void {
+  player.left_at = null;
+  addLocalEvent(store, { gameId: player.game_id, eventType: "player_joined", actorPlayerId: hostId,
+    subjectPlayerId: player.id, metadata: { player_name: player.name, returned_to_table: true } });
+}
+
+/** Takes back a confirmed early leave: the cash-out goes and the seat returns. */
+async function undoEarlyCashOutLocal(earlyCashOutId: string): Promise<void> {
+  const paid = await getSettlementPaymentStatuses(loadStore().earlyCashOuts.find((item) => item.id === earlyCashOutId)?.game_id ?? "");
+  const store = loadStore();
+  const request = store.earlyCashOuts.find((item) => item.id === earlyCashOutId);
+  const host = store.players.find((item) => item.game_id === request?.game_id
+    && item.is_host && !item.left_at && item.session_id === getSessionId());
+  if (!request || !host) throw new Error("Only the host can bring this player back.");
+  if (request.status !== "locked") throw new Error("This player has not left early.");
+  requireLocalGameStatus(store, request.game_id, "active");
+  const transfer = getEarlyCashOutTransfer(request, store.players);
+  if (transfer && paid.some((item) => item.settled && item.key === settlementPaymentKey("early_exit", transfer))) {
+    throw new Error("Untick the payment first.");
+  }
+  const later = laterLeaver(store, request);
+  if (later) throw new Error(`Bring ${later.name} back first.`);
+  if (store.players.filter((item) => item.game_id === request.game_id && !item.left_at).length >= 12) {
+    throw new Error("This game already has the maximum number of players.");
+  }
+  const player = store.players.find((item) => item.id === request.player_id)!;
+  Object.assign(request, {
+    status: "cancelled" as const, cancelled_at: new Date().toISOString(), updated_at: new Date().toISOString(), locked_at: null,
+    bank_player_id: null, verified_buy_in_amount: null, funding_adjustment: null, net_amount: null,
+  });
+  store.cashOuts = store.cashOuts.filter((item) => item.game_id !== request.game_id || item.player_id !== player.id);
+  seatAgainLocal(store, host.id, player);
+  persistStore(store);
+  emitSnapshot(request.game_id, store);
 }
 
 async function leaveGameLocal(playerId: string): Promise<void> {
@@ -1957,6 +1991,13 @@ async function approveEarlyCashOutSupabase(earlyCashOutId: string, review?: Earl
   return toEarlyCashOut(data as EarlyCashOut);
 }
 
+async function undoEarlyCashOutSupabase(earlyCashOutId: string): Promise<void> {
+  const { client } = await ensureSupabaseReady();
+  const { error } = await withTimeout(client.rpc("undo_early_cash_out", { input_early_cash_out_id: earlyCashOutId }),
+    "Could not confirm the return. Reload the table before retrying.");
+  if (error) throw earlyCashOutMigrationError(error);
+}
+
 async function transferHostSupabase(gameId: string, targetPlayerId: string): Promise<void> {
   const { client } = await ensureSupabaseReady();
   await requireSupabaseGameStatus(client, gameId, "active");
@@ -2406,6 +2447,10 @@ export async function requestEarlyCashOut(
 
 export async function cancelEarlyCashOut(earlyCashOutId: string): Promise<EarlyCashOut> {
   return ledgerWrite(() => usingLocalStorage() ? cancelEarlyCashOutLocal(earlyCashOutId) : cancelEarlyCashOutSupabase(earlyCashOutId));
+}
+
+export async function undoEarlyCashOut(earlyCashOutId: string): Promise<void> {
+  return ledgerWrite(() => usingLocalStorage() ? undoEarlyCashOutLocal(earlyCashOutId) : undoEarlyCashOutSupabase(earlyCashOutId));
 }
 
 export async function approveEarlyCashOut(earlyCashOutId: string, review?: EarlyCashOutApprovalReview): Promise<EarlyCashOut> {

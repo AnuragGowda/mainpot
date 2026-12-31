@@ -35,11 +35,15 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
       {visible.map((player) => {
         const left = leftEarly(player);
         if (left) {
+          const words = <><bdi className="text-lg font-semibold text-gray-950">{player.name}</bdi>, left with {formatMoney(left.cash_out_amount)}</>;
           return (
             <li key={player.id} className="flex min-h-[62px] flex-wrap items-center gap-x-3 border-t border-(--ante-border) py-1.5 wrap-anywhere lg:min-h-[68px]">
-              <p className="min-w-0 flex-[1_1_8rem] text-gray-600">
-                <bdi className="text-lg font-semibold text-gray-950">{player.name}</bdi>, left with {formatMoney(left.cash_out_amount)}
-              </p>
+              {isHost ? (
+                <button type="button" aria-haspopup="dialog" onClick={() => onManage(player)}
+                  className="min-h-11 min-w-0 flex-[1_1_8rem] rounded-lg text-left text-gray-600 focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
+                  {words}<span aria-hidden="true" className="ms-1.5 text-[#978d94]">›</span>
+                </button>
+              ) : <p className="min-w-0 flex-[1_1_8rem] text-gray-600">{words}</p>}
               <LeftPayment earlyCashOut={left} players={players} currentPlayerId={currentPlayerId} isHost={isHost} status={paymentStatus} />
             </li>
           );

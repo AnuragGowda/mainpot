@@ -391,7 +391,7 @@ test("after leaving, the player is a row at the bottom with one tick, and no fie
   await expect(rows.last()).toContainText("Alex, left with $30.25", { timeout: 10_000 });
   expect(await rows.nth(0).boundingBox()).toEqual(spot);
   for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 });
-  await expect(rows.last().getByRole("button")).toHaveCount(0);
+  await expect(rows.last().getByRole("button")).toHaveText("Alex, left with $30.25›");
 
   const paid = rows.last().getByRole("checkbox", { name: "You paid $10.25" });
   await rows.last().getByText("You paid $10.25").click();

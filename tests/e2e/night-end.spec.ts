@@ -22,7 +22,7 @@ async function openNight(page: Page, {
     ended_at: status === "ended" ? at : null, settlement_mode: status === "ended" ? "min" : null,
   };
   const players: Player[] = names.map((name, index) => ({
-    id: String(index), game_id: gameId, name, joined_at: at, is_host: index === 0, left_at: null,
+    id: String(index), game_id: gameId, name, joined_at: at, is_host: index === 0, left_at: name === early ? at : null,
     session_id: `seat-${index}`, user_id: null,
   }));
   const buyIns: BuyIn[] = players.map(({ id }) => ({
@@ -33,7 +33,7 @@ async function openNight(page: Page, {
     id: `asked-${name}`, game_id: gameId, player_id: String(names.indexOf(name)), amount: 20, type: "rebuy",
     verified: false, fronted_by_player_id: null, created_at: at,
   })));
-  const cashOuts: CashOut[] = status === "active" ? [] : players.map(({ id, name }) => (
+  const cashOuts: CashOut[] = players.filter(({ name }) => status !== "active" || name === early).map(({ id, name }) => (
     { id: `out-${id}`, game_id: gameId, player_id: id, amount: chips[name], created_at: at }
   ));
   // A player who was paid out and left before the count.
@@ -99,6 +99,31 @@ for (const { as, owes, next, row, result } of [
     await expect(button).toBeVisible();
   });
 }
+
+test("the host brings back someone who left early, once their payment is unticked", async ({ page }) => {
+  await openNight(page, { status: "active", early: "Sam" });
+  const row = page.getByRole("button", { name: /^Sam, left with \$30/ });
+  const tick = page.getByRole("checkbox", { name: "You paid $10" });
+  const sheet = page.getByRole("dialog");
+  await page.getByText("You paid $10").click();
+  await expect(tick).toBeChecked();
+  await row.click();
+  await expect(sheet).toContainText("Untick the payment first.");
+  await expect(sheet.getByRole("button", { name: /Bring/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.getByText("You paid $10").click();
+  await expect(tick).not.toBeChecked();
+  await row.click();
+  await sheet.getByRole("button", { name: "Bring Sam back" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add $20 for Sam" })).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await expect(tick).toHaveCount(0);
+  const { earlyCashOuts, cashOuts } = await stored(page);
+  expect(earlyCashOuts[0].status).toBe("cancelled");
+  expect(cashOuts).toEqual([]);
+});
 
 test("the host ticks and unticks anyone’s payment, then ticks all", async ({ page }) => {
   await openNight(page);
