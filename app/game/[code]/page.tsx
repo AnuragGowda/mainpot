@@ -986,9 +986,9 @@ function GameRoom({ code }: { code: string }) {
             />
 
             {isHost && players.length === 1 ? (
-              <div className="mt-4 flex items-center justify-center gap-2">
-                <AcePeek spot="tilt" />
-                <p className="text-gray-600">Invite the others to the table.</p>
+              <div className="mt-4 flex items-end justify-center gap-2 border-b border-(--ante-border)">
+                <AcePeek spot="bottom" />
+                <p className="pb-4 text-gray-600">Invite the others to the table.</p>
               </div>
             ) : null}
 
