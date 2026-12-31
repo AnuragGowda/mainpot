@@ -350,7 +350,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 label={myNet > 0 ? "Ace jumps for joy" : myNet < 0 ? "Ace slumps" : undefined} />
             </div>
             {Math.abs(adjustment) >= 0.005 ? <p className="text-sm text-gray-600">Includes {formatSignedNet(adjustment)} from splitting the count difference.</p> : null}
-            {me ? (
+            {me && !closed ? (
               <div className="mt-4">
                 <RoomSectionBoundary key={game.id} gameId={game.id} name="Feedback">
                   <GameRating key={game.id} gameId={game.id} />

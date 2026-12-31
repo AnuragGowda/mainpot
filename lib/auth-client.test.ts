@@ -31,13 +31,13 @@ describe("sign-out", () => {
 
   it("ends the session on this device only", async () => {
     auth.signOut.mockResolvedValue({ error: null });
-    await expect(signOutUser()).resolves.toBe("signed-out");
+    await expect(signOutUser()).resolves.toBeUndefined();
     expect(auth.signOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
   });
   it("completes without signal once the stored session is gone", async () => {
     auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
     auth.signOut.mockResolvedValue({ error: new Error("offline") });
-    await expect(signOutUser()).resolves.toBe("signed-out");
+    await expect(signOutUser()).resolves.toBeUndefined();
   });
   it("completes when the server never answers", async () => {
     vi.useFakeTimers();
@@ -45,7 +45,7 @@ describe("sign-out", () => {
     auth.signOut.mockReturnValue(new Promise(() => {}));
     const outcome = signOutUser();
     await vi.advanceTimersByTimeAsync(5_000);
-    await expect(outcome).resolves.toBe("signed-out");
+    await expect(outcome).resolves.toBeUndefined();
   });
   it("stops this device's alerts, without needing signal", async () => {
     const unsubscribe = vi.fn().mockResolvedValue(true);

@@ -123,6 +123,7 @@ test("opens a game closed by time on its result, with nothing to pay", async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Down $20");
   await expect(page.getByRole("button", { name: /^I paid/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Play again" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Feedback" })).toHaveCount(0);
 });
 
 test("says so in one line before the first game", async ({ page, context, baseURL }) => {

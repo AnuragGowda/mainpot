@@ -86,10 +86,10 @@ export async function ensureCurrentUser(): Promise<User | null> {
 }
 
 /** Ends the session on this device only. */
-export async function signOutUser(): Promise<string> {
+export async function signOutUser(): Promise<void> {
   const supabase = getBrowserSupabase();
   if (!supabase) {
-    return "signed-out";
+    return;
   }
   // Alerts are a courtesy: failing to stop them must not keep someone signed in.
   await withTimeout(stopPushAlerts(), "Alerts did not stop.", 3_000).catch(() => undefined);
@@ -101,5 +101,4 @@ export async function signOutUser(): Promise<string> {
     const { data: { session } } = await supabase.auth.getSession();
     if (session) throw new Error("Could not sign out. Check your connection and try again.");
   }
-  return "signed-out";
 }

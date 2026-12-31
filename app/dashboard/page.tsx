@@ -418,9 +418,9 @@ export default function DashboardPage() {
   async function signOut() {
     setSigningOut(true);
     try {
-      const outcome = await signOutUser();
+      await signOutUser();
       // Replace the document so this page's pending auth check cannot redirect elsewhere.
-      window.location.replace(outcome === "local-only" ? "/signin?signout=unconfirmed" : "/");
+      window.location.replace("/");
     } catch {
       toast("Could not sign out. Check your connection and try again.", "error");
       setSigningOut(false);
