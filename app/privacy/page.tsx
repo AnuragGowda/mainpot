@@ -13,7 +13,6 @@ const link = "font-medium text-gray-950 underline underline-offset-4";
 export default function PrivacyPage() {
   return (
     <LegalPage
-      eyebrow="Legal"
       title="Privacy policy"
       intro="Mainpot keeps the record of a home poker game. It does not hold or send money. We do not sell your information or use it for targeted ads."
       effective="December 30, 2026"

@@ -257,6 +257,12 @@ test.describe("public local-mode experience", () => {
     const endGameDialog = page.getByRole("alertdialog", { name: "End the game?" });
     await expect(endGameDialog).toBeVisible();
     await expect(endGameDialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    // A modal dialog: the room behind is inert, and Escape or Android's Back closes the box.
+    expect(await endGameDialog.evaluate((element) => element.matches(":modal"))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(endGameDialog).toHaveCount(0);
+    await expect(endGameButton).toBeFocused();
+    await endGameButton.click();
     await endGameDialog.getByRole("button", { name: "Cancel" }).click();
     await expect(endGameDialog).toHaveCount(0);
     await expect(endGameButton).toBeFocused();
@@ -352,7 +358,7 @@ test.describe("public local-mode experience", () => {
     await expect(adjustment).toHaveValue("0.99");
     await expect(reviewButton).toBeDisabled();
     await adjustment.fill("1");
-    await expect(allocationPreview).toContainText("Discrepancy: $1.00 · exact amounts");
+    await expect(allocationPreview).toContainText("Discrepancy: $1.00, exact amounts");
     await expect(reviewButton).toBeEnabled();
     await reviewButton.click();
     await expect(page.getByText("$1 count difference split: Casey +$1.")).toBeVisible();

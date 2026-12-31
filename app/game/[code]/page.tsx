@@ -6,8 +6,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
+import PlainScreen from "@/components/PlainScreen";
+import publicStyles from "@/components/public-paper.module.css";
 import AcePeek from "@/components/AcePeek";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import { useToast } from "@/components/ui/Toast";
@@ -81,71 +82,36 @@ function LoadingScreen() {
 
 function NotFoundScreen() {
   return (
-    <main tabIndex={-1} id="main-content" className="relative flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
-      <AcePeek spot="top" className="absolute top-0" />
-      <Card padding="lg" className="w-full max-w-md text-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
-          Game not found
-        </h1>
-        <p className="mt-1.5 text-sm text-gray-500">
-          Check the code or ask the host for the current link. This room may have expired.
-        </p>
-        <Link
-          href="/join"
-          className="mt-6 inline-flex h-11 items-center justify-center rounded-lg bg-gray-950 px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2"
-        >
-          Find a game
-        </Link>
-      </Card>
-    </main>
+    <PlainScreen title="Game not found" ace actions={<Link href="/join" className={publicStyles.primary}>Find a game</Link>}>
+      <p>Check the code or ask the host for the current link. This room may have expired.</p>
+    </PlainScreen>
   );
 }
 
 function ClosedRoomScreen({ game, onRetry }: { game: Game; onRetry: () => void }) {
   const localMode = usingLocalStorage();
   return (
-    <main tabIndex={-1} id="main-content" className="flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
-      <Card padding="lg" className="w-full max-w-md text-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">This table is closed</h1>
-        <p className="mt-2 break-words text-sm leading-6 text-gray-600">
-          {game.name} is {game.status === "ended" ? "finished" : "settling"}. Return in the browser you played in{localMode ? "." : " or sign in with the account you used at this table."}
-        </p>
-        <p className="mt-2 text-sm leading-6 text-gray-600">Ask {game.host_name} for the payment record if you still need the results.</p>
-        <div className="mt-6 grid gap-3">
-          {!localMode ? (
-            <Link href={`/signin?next=${encodeURIComponent(`/game/${game.code}`)}`} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-950 px-4 font-medium text-white">
-              Sign in to your seat
-            </Link>
-          ) : null}
-          <Button fullWidth variant="secondary" onClick={onRetry}>Retry this room</Button>
-        </div>
-      </Card>
-    </main>
+    <PlainScreen title="This table is closed" actions={<>
+      {!localMode ? (
+        <Link href={`/signin?next=${encodeURIComponent(`/game/${game.code}`)}`} className={publicStyles.primary}>Sign in to your seat</Link>
+      ) : null}
+      <button type="button" className={localMode ? publicStyles.primary : publicStyles.secondary} onClick={onRetry}>Retry this room</button>
+    </>}>
+      <p>{game.name} is {game.status === "ended" ? "finished" : "settling"}. Return in the browser you played in{localMode ? "." : " or sign in with the account you used at this table."}</p>
+      <p className="mt-2">Ask {game.host_name} for the payment record if you still need the results.</p>
+    </PlainScreen>
   );
 }
 
 function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <main tabIndex={-1} id="main-content" className="relative flex min-h-screen flex-col items-center justify-center px-4 py-16 sm:px-6">
-      <AcePeek spot="top" className="absolute top-0" />
-      <Card padding="lg" className="w-full max-w-md text-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
-          Couldn’t load this game
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-gray-600">{message}</p>
-        <p className="mt-2 text-sm leading-6 text-gray-500">
-          Check your connection, then retry in this browser to keep your seat.
-        </p>
-        <div className="mt-6 grid gap-3">
-          <Button fullWidth onClick={onRetry}>
-            Retry this room
-          </Button>
-          <Button fullWidth variant="secondary" onClick={() => navigateToFreshAppPage("/create")}>
-            Back to game setup
-          </Button>
-        </div>
-      </Card>
-    </main>
+    <PlainScreen title="Couldn’t load this game" ace actions={<>
+      <button type="button" className={publicStyles.primary} onClick={onRetry}>Retry this room</button>
+      <button type="button" className={publicStyles.secondary} onClick={() => navigateToFreshAppPage("/create")}>Back to game setup</button>
+    </>}>
+      <p>{message}</p>
+      <p className="mt-2">Check your connection, then retry in this browser to keep your seat.</p>
+    </PlainScreen>
   );
 }
 
@@ -931,7 +897,7 @@ function GameRoom({ code }: { code: string }) {
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
           <header className="max-h-[28dvh] shrink-0 overflow-y-auto px-[20px] pt-4 pb-2">
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <h1 id="active-table-heading" tabIndex={-1} className="app-display-title min-w-0 wrap-anywhere text-[1.75rem]">{game.name}</h1>
+              <h1 id="active-table-heading" tabIndex={-1} className="app-display-title min-w-0 flex-1 basis-32 wrap-anywhere text-[1.75rem]">{game.name}</h1>
               {isHost ? (
                 <Button variant="secondary" aria-haspopup="dialog" onClick={() => setSheet("invite")}>
                   {localMode ? "On this device" : "Invite"}
@@ -975,7 +941,7 @@ function GameRoom({ code }: { code: string }) {
               <>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-2xl bg-(--ante-soft) px-4 py-3.5">
                   <span>You’re in for</span>
-                  <strong className="text-[2.125rem] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>
+                  <strong className="text-[min(2.125rem,11vw)] leading-tight font-semibold tracking-tight tabular-nums">{formatMoney(playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>
                 </div>
                 <h2 className="mt-5 mb-2 font-semibold">At the table</h2>
               </>

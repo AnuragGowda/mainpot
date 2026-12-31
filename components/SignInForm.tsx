@@ -22,6 +22,13 @@ const RESEND_WAIT_SECONDS = 60;
 const SENT_KEY = "mainpot_signin_code";
 const EXPIRED_HELP = "Guest games can only be recovered within one hour after asking for a code, from the same browser.";
 
+/** Supabase reports a request that never arrived in the browser's own words, such as "Failed to fetch". */
+function reason(error: unknown, fallback: string) {
+  if (!(error instanceof Error)) return fallback;
+  // A server that did answer keeps its own message.
+  return "status" in error && error.status === 0 ? "Couldn't reach Mainpot. Check your connection and try again." : error.message;
+}
+
 interface SentCode {
   email: string;
   sentAt: number;
@@ -182,7 +189,7 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
       setCode("");
       setWait(RESEND_WAIT_SECONDS);
     } catch (error) {
-      setAuthError(error instanceof Error ? error.message : "Unable to send the code.");
+      setAuthError(reason(error, "Unable to send the code."));
     } finally {
       setLoading(false);
     }
@@ -205,7 +212,7 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
       window.sessionStorage.removeItem(SENT_KEY);
       await finishSignIn();
     } catch (error) {
-      setAuthError(error instanceof Error ? error.message : "Unable to sign in.");
+      setAuthError(reason(error, "Unable to sign in."));
     } finally {
       setLoading(false);
     }
@@ -239,7 +246,7 @@ export default function SignInForm({ next: nextPath, heading = true }: { next?: 
     } catch (error) {
       setLoading(false);
       setAuthStatus(null);
-      setAuthError(error instanceof Error ? error.message : "Unable to continue with Google.");
+      setAuthError(reason(error, "Unable to continue with Google."));
     }
   }
 

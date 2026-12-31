@@ -43,7 +43,7 @@ export default function WaitingForHost({ hostName, amount, pending, onCancel, on
         </div>
       ) : null}
       <div role="status">
-        <h1 id="active-table-heading" ref={heading} tabIndex={-1} className="app-display-title text-[1.6875rem]">
+        <h1 id="active-table-heading" ref={heading} tabIndex={-1} className="app-display-title text-[1.6875rem] focus:outline-none">
           {waiting ? <>Waiting for <bdi>{hostName}</bdi></> : <><bdi>{hostName}</bdi> said no</>}
         </h1>
         <p className="mt-1 text-gray-600">{waiting ? "They got your request on their phone." : "Nothing was added for you."}</p>

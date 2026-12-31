@@ -43,7 +43,7 @@ const sum = (payments: SettlementPaymentTransfer[]) => round2(payments.reduce((t
 
 function CheckRow({ payment, label, checked, disabled, saving, note, onToggle, children }: {
   payment: SettlementPaymentTransfer;
-  label: string;
+  label: React.ReactNode;
   checked: boolean;
   disabled: boolean;
   /** A save is running; the row stays focusable. */
@@ -56,15 +56,15 @@ function CheckRow({ payment, label, checked, disabled, saving, note, onToggle, c
     <li className="border-t border-(--ante-border)">
       <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
         <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
-          className="flex min-h-[62px] w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
+          className="flex min-h-[62px] w-full flex-wrap items-center gap-x-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
-          <span className="min-w-0 flex-1 text-lg wrap-anywhere">
+          <span className="min-w-0 flex-1 basis-24 text-lg wrap-anywhere">
             <bdi>{label}</bdi>
             {note ? <span className="block text-sm text-gray-600">{note}</span> : null}
           </span>
-          <span className="text-lg font-semibold tabular-nums">{formatMoney(payment.transfer.amount)}</span>
+          <span className="ml-auto text-lg font-semibold tabular-nums">{formatMoney(payment.transfer.amount)}</span>
         </button>
       </SwipeRow>
       {children}
@@ -279,7 +279,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           <p className="mt-3 mb-1 text-sm text-gray-600">You’re the host, so you can tick anyone’s.</p>
           <ul aria-label="Everyone’s payments">
             {plan.payments.map((payment) => (
-              <CheckRow key={keyOf(payment)} payment={payment} label={`${payment.transfer.from} to ${payment.transfer.to}`}
+              <CheckRow key={keyOf(payment)} payment={payment} label={<><bdi>{payment.transfer.from}</bdi> to <bdi>{payment.transfer.to}</bdi></>}
                 checked={isMarked(payment)} disabled={!known} saving={saving} note={!isMarked(payment) ? notMarked : undefined} onToggle={() => toggle(payment)} />
             ))}
           </ul>
@@ -327,7 +327,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col wrap-anywhere focus:outline-none">
-      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-4">
+      <div data-room-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-4">
         {!status.canMutate && !closed ? <div className="mb-3"><PaymentStatusNotice status={status} /></div> : null}
         {!me && resolved ? (
           <>
@@ -341,7 +341,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             <div className="flex flex-wrap items-end justify-between gap-x-3 border-b border-(--ante-border)">
               <div className="min-w-min flex-1 pb-3">
                 <p className="text-gray-600">{game.name}</p>
-                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.75rem] leading-tight whitespace-nowrap tabular-nums max-[359px]:text-[2.25rem]">
+                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.75rem,11.25vw)] leading-tight whitespace-nowrap tabular-nums">
                   {!played ? "All done" : myNet > 0 ? `Up ${formatMoney(myNet)}` : myNet < 0 ? `Down ${formatMoney(-myNet)}` : "Even"}
                 </h1>
                 {played ? <p className="text-gray-600">{totals}, finished with {formatMoney(finishedWith)}.</p> : null}
@@ -364,7 +364,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-gray-600">{game.name}</p>
-                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[2.375rem] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
+                <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,11vw)] leading-tight tabular-nums">{known ? heading : "Your payments"}</h1>
                 {toPay.length && toGet.length ? <p className="font-semibold">You’re also getting {formatMoney(sum(toGet))}.</p> : null}
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
                 {next ? <p className="text-gray-600">{toPay.length ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}

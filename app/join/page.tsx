@@ -76,9 +76,9 @@ export default function JoinGamePage() {
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-md px-5 wrap-anywhere focus:outline-none">
-      <header className="flex min-h-[60px] items-center justify-between gap-3 pt-2">
+      <header className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-3 pt-2">
         <h1 className="app-display-title text-[1.6875rem]">Join a game</h1>
-        <Link href="/" className="inline-flex min-h-11 items-center rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
+        <Link href="/" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-2 -mr-2 font-semibold text-gray-600">Cancel</Link>
       </header>
       <form aria-label="Join a game" onSubmit={handleSubmit} noValidate className="mt-3 space-y-4">
         <RoomCodeField

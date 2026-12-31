@@ -296,11 +296,12 @@ for (const [kind, logoutStatus] of [["normal", 200], ["server-error", 500]] as c
       await route.continue();
     });
 
-    await page.goto("/terms");
+    await page.goto("/dashboard");
     await expect.poll(() => pinged).toBe(true);
     leaving = true;
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
-    await expect(page).toHaveURL((url) => url.pathname !== "/terms", { timeout: 30_000 });
+    await expect(page).toHaveURL((url) => url.pathname !== "/dashboard", { timeout: 30_000 });
     expect((await context.cookies()).filter((cookie) => cookie.name.startsWith(name) && cookie.value)).toEqual([]);
   });
 }
@@ -358,9 +359,18 @@ test("a page load with a current session sends no keep-session ping", async ({ p
   }));
   const pings: string[] = [];
   page.on("request", (request) => { if (request.method() === "HEAD") pings.push(request.url()); });
-  await page.goto("/terms");
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.waitForTimeout(500);
   expect(pings).toEqual([]);
 });
 
+
+test("a code that could not be sent says so in plain words", async ({ page }) => {
+  await page.route("https://auth-test.invalid/auth/v1/otp**", (route) => route.abort("internetdisconnected"));
+  await page.goto("/signin");
+  await page.getByRole("textbox", { name: "Email" }).fill("maya@example.invalid");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach Mainpot. Check your connection and try again." })).toBeVisible();
+});
