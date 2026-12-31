@@ -10,6 +10,11 @@ export interface Fixture {
   games?: number;
   name?: string;
   friends?: { name: string; net: number; games: number }[];
+  /** People who have asked this account, and people it has asked. */
+  incoming?: string[];
+  outgoing?: string[];
+  /** Accounts a search can find, by username. */
+  players?: { username: string; name: string }[];
   /** An unfinished game this account hosts but this browser never saved. */
   open?: string;
   profile?: Record<string, string | null>;
@@ -33,6 +38,18 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
   const writes: { method: string; path: string; body: unknown }[] = [];
   let profile: Record<string, string | null> = { id: userId, username: "maya", display_name: fixture.name ?? "Maya", bio: "Kept bio", ...fixture.profile };
   let marked: unknown[] = [];
+  const person = (id: string, name: string, username = id) => ({ id, username, display_name: name });
+  const others = [
+    ...friends.map((friend, f) => person(`friend${f}`, friend.name)),
+    ...(fixture.incoming ?? []).map((name, i) => person(`asker${i}`, name)),
+    ...(fixture.outgoing ?? []).map((name, i) => person(`asked${i}`, name)),
+  ];
+  const players = (fixture.players ?? []).map((player, i) => person(`player${i}`, player.name, player.username));
+  let ties = others.map((other) => ({
+    id: `f-${other.id}`, other,
+    mine: !other.id.startsWith("asker"),
+    status: other.id.startsWith("friend") ? "accepted" : "pending",
+  }));
   let deletion: { status: string; requested_at: string } | null = null;
   // Nights of four hours, two wins in three, newest first.
   const nets = Array.from({ length: count }, (_, i) => (fixture.losing || i % 3 === 2 ? -20 : i === 0 ? 145 : 10));
@@ -95,24 +112,42 @@ export async function signInWithFixture(context: BrowserContext, baseURL: string
       return reply(rows, { "content-range": `0-${Math.max(0, count - 1)}/${count}` });
     }
     if (path === "players") return reply(Array.from({ length: count }, (_, i) => (i < (fixture.solo ?? 0) ? ["a"] : ["a", "b", "c", "d"]).map(() => ({ game_id: `g${i}` }))).flat());
+    if (path === "rpc/respond_to_friend_request") {
+      const { input_friendship_id: id, input_status: status } = request.postDataJSON();
+      ties = ties.map((tie) => (tie.id === id ? { ...tie, status } : tie));
+      return reply([]);
+    }
     if (path === "friendships") {
-      if (method !== "GET") return reply([]);
-      if (url.searchParams.get("status") !== "eq.accepted") return reply([]);
-      const removed = new Set(writes.filter((write) => write.method === "DELETE").map(() => "friend0"));
-      return reply(friends.map((friend, f) => {
-        const other = { id: `friend${f}`, username: `friend${f}`, display_name: friend.name };
-        return { id: `f${f}`, requester_id: userId, addressee_id: other.id, status: "accepted", requester_profile: profile, addressee_profile: other };
-      }).filter((row) => !removed.has(row.addressee_id)));
+      if (method === "POST") {
+        const other = players.find((player) => player.id === request.postDataJSON().addressee_id)!;
+        ties.push({ id: `f-${other.id}`, other, mine: true, status: "pending" });
+        return reply([]);
+      }
+      if (method === "DELETE") {
+        ties = ties.filter((tie) => `eq.${tie.id}` !== url.searchParams.get("id"));
+        return reply([]);
+      }
+      const status = url.searchParams.get("status")?.slice(3);
+      const either = url.searchParams.get("or") ?? "";
+      return reply(ties.filter((tie) => (status ? tie.status === status : either.includes(tie.other.id)))
+        .filter((tie) => status !== "pending" || (url.searchParams.has("requester_id") ? tie.mine : !tie.mine))
+        .map(({ id, other, mine, status }) => ({
+          id, status, requester_id: mine ? userId : other.id, addressee_id: mine ? other.id : userId,
+          profiles: other, requester_profile: mine ? profile : other, addressee_profile: mine ? other : profile,
+        })));
     }
     if (path === "profiles_public") return reply([]);
     if (openGame && path === "games") return reply([openGame]);
-    if (path === "rpc/search_profiles") return reply([]);
+    if (path === "rpc/search_profiles") {
+      const wanted = String(request.postDataJSON().input_query).toLowerCase();
+      return reply([...players, ...others].filter((player) => player.username.includes(wanted)));
+    }
     if (openGame && path === "rpc/get_game_by_code") return reply([openGame]);
     return reply([]);
   });
   // The friends' names for the leaderboard come from a plain profile read.
   await context.route(`${api.origin}/rest/v1/profiles?select=id**`, (route) => route.fulfill({
-    headers: cors, json: friends.map((friend, f) => ({ id: `friend${f}`, username: `friend${f}`, display_name: friend.name })),
+    headers: cors, json: others,
   }));
   return { writes };
 }

@@ -35,14 +35,6 @@ test("shows one card, four friends and the finished games for a long history", a
   const card = page.getByRole("region", { name: "Your results" }).getByRole("button");
   // One $145 night, 26 of $10 and 13 lost $20 ones, $40 in each time.
   await expect(card).toContainText("Your total+$14540 games, 9% return on $1,600 in");
-  // Ace's window ends where the card begins.
-  const ace = (await page.getByRole("region", { name: "Your results" }).locator(".ace-spot").boundingBox())!;
-  expect(ace.y + ace.height).toBeCloseTo((await card.boundingBox())!.y, 0);
-
-  const board = page.getByRole("region", { name: "Friends" }).getByRole("listitem");
-  await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^5Maximiliana.*\(you\)40 games\+\$145$/]);
-  await expect(page.getByRole("link", { name: "Add friends" })).toHaveAttribute("href", "/friends");
-
   // About five games show, and the list scrolls by itself to the very first one.
   const past = page.getByRole("region", { name: "Past games" });
   await expect(past.getByRole("link").first()).toHaveAttribute("href", "/game/ABC234");
@@ -62,6 +54,19 @@ test("shows one card, four friends and the finished games for a long history", a
   }).toPass();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await fitsWidth(page);
+
+  const section = page.getByRole("region", { name: "Friends" });
+  const board = section.getByRole("list", { name: "Leaderboard" }).getByRole("listitem");
+  await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^5Maximiliana.*\(you\)40 games\+\$145$/]);
+  await section.getByRole("button", { name: "Show all" }).click();
+  await expect(board).toHaveText([/^1Aleksandra/, /^2Sam/, /^3Jo/, /^4Kim/, /^5Maximiliana/, /^6Riley/]);
+  await section.getByRole("button", { name: "Show less" }).click();
+  await expect(board).toHaveCount(4);
+  // Ace stands on the line under the heading.
+  const ace = (await section.locator(".ace").boundingBox())!;
+  const line = (await section.getByRole("heading", { name: "Friends" }).locator("..").boundingBox())!;
+  expect(ace.y + ace.height).toBeCloseTo(line.y + line.height - 1, 0);
+  expect(ace.width).toBeGreaterThan(64);
 
   await card.click();
   const sheet = page.getByRole("dialog", { name: "Your stats" });
@@ -150,8 +155,11 @@ test("says so in one line before the first game", async ({ page, context, baseUR
   await expect(page.getByText("No games yet. Finished games land here.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Your results" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Past games" })).toHaveCount(0);
-  await expect(page.getByText("See how you compare with friends.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Add friends" })).toBeVisible();
+  const section = page.getByRole("region", { name: "Friends" });
+  await expect(section.getByText("See how you compare with friends.")).toBeVisible();
+  await expect(section.getByRole("button", { name: "Add friends" })).toBeVisible();
+  await expect(section.locator(".ace")).toHaveAttribute("data-ace", "glad");
+  await expect(page.locator("main .ace")).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Friends" })).toHaveCount(0);
 });
 
@@ -211,31 +219,126 @@ test("asks for deletion in a sheet and takes it back there", async ({ page, cont
 test("removes a friend behind a tap, with Undo before anything is written", async ({ page, context, baseURL }) => {
   const { writes } = await signInWithFixture(context, baseURL!, { friends });
   const deletes = () => writes.filter((write) => write.method === "DELETE").length;
-  await page.goto("/friends");
-  const list = page.getByRole("region", { name: "Your friends" }).getByRole("listitem");
+  await page.goto("/dashboard");
+  const section = page.getByRole("region", { name: "Friends" });
+  const rows = section.getByRole("list", { name: "Leaderboard" }).getByRole("button");
   const remove = async () => {
-    await list.first().getByRole("button").click();
-    await page.getByRole("dialog").getByRole("button", { name: "Remove friend" }).click();
-    await expect(list).toHaveCount(1);
+    await rows.filter({ hasText: "Riley" }).click();
+    await page.getByRole("dialog", { name: "Riley" }).getByRole("button", { name: "Remove friend" }).click();
+    await expect(rows).toHaveCount(1);
   };
-  await expect(list).toHaveCount(2);
+  await expect(rows).toHaveCount(2);
   await remove();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(list).toHaveCount(2);
+  await expect(rows).toHaveCount(2);
   expect(deletes()).toBe(0);
   await remove();
   expect(deletes()).toBe(0);
   // Leaving the page ends the chance to undo.
-  await page.getByRole("link", { name: "Back to you" }).click();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect.poll(deletes).toBe(1);
 });
 
-test("searches for the name in a sent link", async ({ page, context, baseURL }) => {
-  await signInWithFixture(context, baseURL!);
-  await page.goto("/friends?find=riley");
-  await expect(page.getByLabel("Find a player by username")).toHaveValue("riley");
-  await expect(page.getByText("No player found. Guests need an account first.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send your link" })).toBeVisible();
+test("puts requests to answer first and waiting ones last", async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const { writes } = await signInWithFixture(context, baseURL!, { games: 2, friends, incoming: ["Anurag", "Devi"], outgoing: ["Sam"] });
+  await page.goto("/dashboard");
+  const section = page.getByRole("region", { name: "Friends" });
+  const requests = section.getByRole("list", { name: "Friend requests" }).getByRole("listitem");
+  const waiting = section.getByRole("list", { name: "Waiting requests" }).getByRole("listitem");
+  await expect(section.getByRole("list")).toHaveCount(3);
+  await expect(section.getByRole("list").first()).toHaveAccessibleName("Friend requests");
+  await expect(section.getByRole("list").last()).toHaveAccessibleName("Waiting requests");
+  await fitsWidth(page);
+
+  await requests.filter({ hasText: "Devi" }).getByRole("button", { name: "No" }).click();
+  await expect(requests).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(requests).toHaveCount(2);
+  expect(writes.filter((write) => write.path.startsWith("rpc/respond"))).toEqual([]);
+
+  await requests.filter({ hasText: "Anurag" }).getByRole("button", { name: "Accept" }).click();
+  await expect(section.getByRole("list", { name: "Leaderboard" })).toContainText("Anurag");
+  await expect(requests).toHaveCount(1);
+  expect(writes.find((write) => write.path === "rpc/respond_to_friend_request")!.body).toMatchObject({ input_friendship_id: "f-asker0", input_status: "accepted" });
+
+  await waiting.getByRole("button", { name: "Cancel friend request to Sam" }).click();
+  await expect(waiting).toHaveCount(0);
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect.poll(() => writes.filter((write) => write.method === "DELETE").length).toBe(1);
+});
+
+test("adds friends from one sheet: your code, your link, or a username", async ({ page, context, baseURL }) => {
+  await page.addInitScript(() => Object.assign(navigator, { share: async (data: ShareData) => { Object.assign(window, { shared: data.url }); } }));
+  const { writes } = await signInWithFixture(context, baseURL!, { players: [{ username: "riley", name: "Riley" }] });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Add friends" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add friends" });
+  await expect(sheet.getByRole("img", { name: "QR code of your friend link" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Send your link" }).click();
+  expect(await page.evaluate(() => (window as unknown as { shared: string }).shared)).toBe(`${baseURL}/friends?find=maya`);
+  await sheet.getByLabel("Or find by username").fill("@riley");
+  await sheet.getByRole("button", { name: "Search" }).click();
+  await sheet.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(sheet.getByRole("list", { name: "Search results" })).toContainText("Sent");
+  expect(writes.find((write) => write.path === "friendships")!.body).toMatchObject({ addressee_id: "player0", status: "pending" });
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("list", { name: "Waiting requests" })).toContainText("Riley");
+});
+
+test("picks a username in the sheet before there is a link", async ({ page, context, baseURL }) => {
+  const { writes } = await signInWithFixture(context, baseURL!, { profile: { username: null } });
+  // From the invite sheet of a game.
+  await page.goto("/dashboard#add-friends");
+  const sheet = page.getByRole("dialog", { name: "Add friends" });
+  await expect(sheet.getByRole("button", { name: "Send your link" })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet.getByText("Pick a username.")).toBeVisible();
+  await sheet.getByLabel("Pick a username").fill("Maya_R");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet.getByRole("img", { name: "QR code of your friend link" })).toBeVisible();
+  expect(writes.find((write) => write.method === "PATCH")!.body).toEqual({ username: "maya_r" });
+  expect(new URL(page.url()).hash).toBe("");
+});
+
+test("asks one question at a friend's link, then shows You", async ({ page, context, baseURL }) => {
+  const { writes } = await signInWithFixture(context, baseURL!, { players: [{ username: "anurag", name: "Anurag" }] });
+  await page.goto("/friends?find=Anurag");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add Anurag?");
+  await expect(page.getByRole("main").getByRole("button")).toHaveText(["Add friend"]);
+  expect(writes.filter((write) => write.path === "friendships")).toEqual([]);
+  await page.getByRole("button", { name: "Add friend" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("list", { name: "Waiting requests" })).toContainText("Anurag");
+  expect(writes.find((write) => write.path === "friendships")!.body).toMatchObject({ addressee_id: "player0" });
+  // Opened again, there is nothing left to ask.
+  await page.goto("/friends?find=anurag");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Waiting for Anurag to answer.");
+});
+
+test("says yes at the link of someone who already asked", async ({ page, context, baseURL }) => {
+  const { writes } = await signInWithFixture(context, baseURL!, { incoming: ["Anurag"] });
+  await page.goto("/friends?find=asker0");
+  await page.getByRole("button", { name: "Add friend" }).click();
+  await expect(page.getByRole("list", { name: "Leaderboard" })).toContainText("Anurag");
+  expect(writes.some((write) => write.path === "friendships")).toBe(false);
+  await page.goto("/friends?find=asker0");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("You and Anurag are already friends.");
+});
+
+test("has nothing to add at your own link or an unknown one", async ({ page, context, baseURL }) => {
+  await signInWithFixture(context, baseURL!, { players: [{ username: "maya", name: "Maya" }] });
+  await page.goto("/friends?find=nobody");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("No player with that username.");
+  await page.getByRole("button", { name: "Go to You" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/friends");
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("sends a signed-out visitor of a friend link through sign-in and back", async ({ page }) => {
+  await page.goto("/friends?find=anurag");
+  await expect(page).toHaveURL("/signin?next=%2Ffriends%3Ffind%3Danurag");
 });
 
 test("shows on home a game the account hosts that this browser never saved", async ({ page, context, baseURL }) => {

@@ -66,30 +66,24 @@ export default function FriendLinkPage() {
   }
 
   const name = question?.them?.display_name || question?.them?.username;
+  const nothing = question && (question.answered ?? (question.them ? null : "No player with that username."));
+  const title = !question ? "\u00a0" : nothing ?? `Add ${name}?`;
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-[calc(100dvh-var(--safe-area-top))] w-full max-w-md flex-col px-5 wrap-anywhere focus:outline-none">
-      <PageHeader title={"\u00a0"} back="/dashboard" backLabel="Back to you" />
+      <PageHeader title={title} back="/dashboard" backLabel="Back to you" />
       {loadFailed ? (
         <>
           <p role="alert" className="mt-3 text-gray-600">Could not open this link. Check your connection.</p>
           <Button className="mt-4 self-start" onClick={() => void load()}>Retry</Button>
         </>
-      ) : !question ? <div className="mt-2 h-32 animate-pulse rounded-2xl bg-(--ante-soft)" /> : (
-        <div className="my-auto pb-24 text-center">
-          {question.answered || !question.them ? (
-            <>
-              <h1 className="app-display-title text-2xl">{question.answered ?? "No player with that username."}</h1>
-              <Button fullWidth className="mt-6 h-[54px]!" onClick={() => router.replace("/dashboard")}>Go to You</Button>
-            </>
-          ) : (
-            <>
-              <h1 className="app-display-title text-3xl">Add <bdi>{name}</bdi>?</h1>
-              <p className="mt-1 text-gray-600">@{question.them.username}</p>
-              <Button fullWidth loading={adding} className="mt-6 h-[54px]!" onClick={() => void add(question)}>Add friend</Button>
-            </>
-          )}
-        </div>
+      ) : !question ? <div className="mt-2 h-32 animate-pulse rounded-2xl bg-(--ante-soft)" /> : nothing ? (
+        <Button fullWidth className="mt-4 h-[54px]!" onClick={() => router.replace("/dashboard")}>Go to You</Button>
+      ) : (
+        <>
+          <p className="mt-1 text-gray-600">@{question.them!.username}</p>
+          <Button fullWidth loading={adding} className="mt-4 h-[54px]!" onClick={() => void add(question)}>Add friend</Button>
+        </>
       )}
     </main>
   );
