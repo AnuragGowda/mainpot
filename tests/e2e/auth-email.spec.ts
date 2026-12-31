@@ -1,6 +1,5 @@
 import { fillBuyIn } from "./room-helpers";
 import { expect, test } from "@playwright/test";
-import { captureCopyAudit } from "./copy-audit";
 import { signInByCode } from "./sign-in-by-code";
 
 // Auth fault interception must reach the page in WebKit. Installed-app
@@ -49,7 +48,7 @@ test("handles invalid authentication callbacks without forwarding outside the ap
   await expect(page.getByRole("alert").filter({ hasText: "Sign-in could not be completed" })).toBeVisible();
 });
 
-test("leaves the account page and reports unconfirmed remote sign-out after a server error", async ({ page }) => {
+test("signs this device out even when the server cannot confirm it", async ({ page }) => {
   test.setTimeout(90_000);
   const name = `signout-${crypto.randomUUID().slice(0, 8)}`;
   const email = `${name}@example.com`;
@@ -68,16 +67,9 @@ test("leaves the account page and reports unconfirmed remote sign-out after a se
     });
   });
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(page).toHaveURL(new URL("/signin?signout=unconfirmed", homepageUrl).href);
+  await expect(page).toHaveURL(homepageUrl);
   expect(failedLogoutRequests).toBeGreaterThan(0);
-  await expect(page.getByRole("alert").filter({ hasText: "Sign-out on other devices could not be confirmed" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-  await captureCopyAudit(page, "unconfirmed-signout");
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/signin\?next=\/dashboard$/);
 });

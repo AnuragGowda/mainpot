@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: ["account-recovery.spec.ts", "account-pages.spec.ts"],
+  testMatch: ["account-recovery.spec.ts", "account-pages.spec.ts", "room-recovery.spec.ts"],
   workers: 1,
   use: { baseURL: "http://127.0.0.1:3199", ...devices["Desktop Chrome"] },
   webServer: {
