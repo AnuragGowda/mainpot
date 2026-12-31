@@ -40,7 +40,7 @@ vi.mock("@/lib/data", async () => {
 });
 
 import { buildGameLog } from "./game-log";
-import EarlyCashOuts from "../components/GameRoom/EarlyCashOuts";
+import RequestDeck from "../components/GameRoom/RequestDeck";
 import FinishedScreen from "../components/Settlement/FinishedScreen";
 import { RatingThanks } from "../components/Settlement/GameRating";
 import SettlementScreen from "../components/Settlement/SettlementScreen";
@@ -149,23 +149,38 @@ function buildSnapshot(status: "active" | "settling" | "ended"): GameSnapshot {
 }
 
 describe("Polish pass UI contracts", () => {
-  it("shows verified buy-ins upfront alongside final chips on EarlyCashOuts review cards", () => {
+  it("asks the host about a player leaving in one card: the chips, who pays, No and Yes", () => {
+    const snapshot = buildSnapshot("active");
     const html = renderToStaticMarkup(
-      <EarlyCashOuts
-        snapshot={buildSnapshot("active")}
-        currentPlayerId="p-host"
-        isHost
-        onApprove={vi.fn()}
-        onCancel={vi.fn()}
-        sectionHeadingId="early-review-heading"
-      />,
+      <RequestDeck snapshot={snapshot} requests={snapshot.earlyCashOuts} onApprove={vi.fn()} onDecline={vi.fn()} onEdit={vi.fn()} onEditLeaving={vi.fn()} />,
     );
 
-    expect(html).toContain("Buy-ins");
-    expect(html).toContain("$40.00");
-    expect(html).toContain("Final chips");
-    expect(html).toContain("$65.00");
-    expect(html).not.toContain("Payment calculation");
+    expect(html).toContain("Jordan is leaving with");
+    expect(html).toContain("You pay Jordan $25");
+    expect(html).toContain(">No</button>");
+    expect(html).toContain(">Yes</button>");
+    expect(html).not.toContain(".00");
+  });
+
+  it("leads with the bigger amount for someone both owed and owing", () => {
+    const snapshot = buildSnapshot("ended");
+    const [host, guest] = snapshot.players;
+    snapshot.players.push({ ...guest, id: "p-third", session_id: "third-session", name: "Alex" });
+    const [buyIn] = snapshot.buyIns;
+    snapshot.buyIns = [buyIn, { ...buyIn, id: "b-2", player_id: guest.id }, { ...buyIn, id: "b-3", player_id: "p-third", amount: 50 }];
+    const [cashOut] = snapshot.cashOuts;
+    snapshot.cashOuts = [{ ...cashOut, amount: 55 }, { ...cashOut, id: "c-2", player_id: guest.id, amount: 35 }, { ...cashOut, id: "c-3", player_id: "p-third", amount: 0 }];
+    snapshot.earlyCashOuts = [{
+      id: "eco-1", game_id: "game-1", player_id: guest.id, bank_player_id: host.id, cash_out_amount: 35,
+      verified_buy_in_amount: 20, funding_adjustment: 0, net_amount: 15, status: "locked",
+      requested_at: "2026-12-28T21:30:00.000Z", locked_at: "2026-12-28T21:31:00.000Z", cancelled_at: null, updated_at: "2026-12-28T21:31:00.000Z",
+    }];
+    const html = renderToStaticMarkup(<FinishedScreen snapshot={snapshot} />);
+
+    expect(html).toContain("You get $50");
+    expect(html).toContain("You also owe Jordan $15");
+    // The button stays the payment to make.
+    expect(html).toContain("I paid Jordan $15");
   });
 
   const finished = () => renderToStaticMarkup(<FinishedScreen snapshot={buildSnapshot("ended")} />);

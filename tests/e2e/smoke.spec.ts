@@ -365,7 +365,7 @@ test.describe("public local-mode experience", () => {
     await reviewButton.click();
     await expect(page.getByText("$1 count difference split: Casey +$1.")).toBeVisible();
     await page.getByRole("button", { name: "Looks right" }).click();
-    await expect(page.getByText("Includes +$1.00 from splitting the count difference.")).toBeVisible();
+    await expect(page.getByText("Includes +$1 from splitting the count difference.")).toBeVisible();
     await page.evaluate(() => Object.defineProperty(navigator, "share", {
       configurable: true, value: async ({ text }: { text: string }) => { document.documentElement.dataset.shared = text; },
     }));

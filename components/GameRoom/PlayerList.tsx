@@ -5,7 +5,9 @@ import SwipeRow from "@/components/ui/SwipeRow";
 import { formatMoney } from "@/lib/format";
 import { playerVerifiedInvested } from "@/lib/game";
 import type { GameSnapshot, Player } from "@/lib/types";
+import type { SettlementPaymentStatusState } from "@/lib/use-settlement-payment-status";
 import { canCashOut, ReturnToTableButton } from "./HostPlayerControls";
+import LeftPayment from "./LeftPayment";
 
 export interface PlayerListProps {
   snapshot: GameSnapshot;
@@ -18,18 +20,32 @@ export interface PlayerListProps {
   onManage: (player: Player) => void;
   onCashOut: (player: Player) => void;
   onSaved: () => Promise<void>;
+  paymentStatus: SettlementPaymentStatusState;
 }
 
 /** The host sees everyone with one-tap rebuys; a player sees the others. */
-export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, onAdd, onManage, onCashOut, onSaved }: PlayerListProps) {
+export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, onAdd, onManage, onCashOut, onSaved, paymentStatus }: PlayerListProps) {
   const { game, players } = snapshot;
-  const visible = isHost ? players : players.filter((player) => player.id !== currentPlayerId);
+  const leftEarly = (player: Player) => snapshot.earlyCashOuts.find((item) => item.player_id === player.id && item.status === "locked");
+  // Whoever left early goes to the bottom, so the others keep their place.
+  const visible = players.filter((player) => isHost || player.id !== currentPlayerId)
+    .sort((a, b) => Number(Boolean(leftEarly(a))) - Number(Boolean(leftEarly(b))));
   return (
     <ul aria-label="Players">
       {visible.map((player) => {
-        const cashedOut = snapshot.earlyCashOuts.some((item) => item.player_id === player.id && item.status === "locked");
+        const left = leftEarly(player);
+        if (left) {
+          return (
+            <li key={player.id} className="flex min-h-[62px] flex-wrap items-center gap-x-3 border-t border-(--ante-border) py-1.5 wrap-anywhere lg:min-h-[68px]">
+              <p className="min-w-0 flex-[1_1_8rem] text-gray-600">
+                <bdi className="text-lg font-semibold text-gray-950">{player.name}</bdi>, left with {formatMoney(left.cash_out_amount)}
+              </p>
+              <LeftPayment earlyCashOut={left} players={players} currentPlayerId={currentPlayerId} isHost={isHost} status={paymentStatus} />
+            </li>
+          );
+        }
         const owed = snapshot.buyIns.filter((entry) => entry.player_id === player.id && entry.fronted_by_player_id);
-        const status = cashedOut ? "Cashed out" : player.left_at ? "Left" : "";
+        const status = player.left_at ? "Left" : "";
         const name = (
           <>
             <span className="block text-lg font-semibold wrap-anywhere">
@@ -64,7 +80,7 @@ export default function PlayerList({ snapshot, currentPlayerId, isHost, adding, 
                 </button>
                 {player.left_at ? (
                   <ReturnToTableButton snapshot={snapshot} player={player} onSaved={onSaved} />
-                ) : cashedOut ? null : (
+                ) : (
                   <Button variant="secondary" data-noswipe className="ms-auto tabular-nums" loading={adding.has(player.id)}
                     aria-label={`Add ${formatMoney(game.buy_in_amount)} for ${player.name}`} onClick={() => onAdd(player)}>
                     + {formatMoney(game.buy_in_amount)}

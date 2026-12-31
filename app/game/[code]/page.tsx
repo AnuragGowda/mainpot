@@ -4,6 +4,7 @@ import { claimHostManagedSeat, clearSeatClaimFragment, seatClaimFromFragment } f
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
@@ -16,7 +17,8 @@ import AceWait from "@/components/AceWait";
 import DesktopTop from "@/components/GameRoom/DesktopTop";
 import { useToast } from "@/components/ui/Toast";
 import PlayerList from "@/components/GameRoom/PlayerList";
-import RequestDeck from "@/components/GameRoom/RequestDeck";
+import RequestDeck, { isLeaving, requestKey, type RoomRequest } from "@/components/GameRoom/RequestDeck";
+import LeftPayment from "@/components/GameRoom/LeftPayment";
 import GameLogPanel from "@/components/GameRoom/GameLog";
 import InviteSheet from "@/components/GameRoom/InviteSheet";
 import RebuySheet from "@/components/GameRoom/RebuySheet";
@@ -26,7 +28,6 @@ import { AddPlayerSheet, CashOutSheet, PlayerSheet } from "@/components/GameRoom
 import LeaveSheet from "@/components/GameRoom/LeaveSheet";
 import { useUndo } from "@/components/GameRoom/use-undo";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
-import EarlyCashOuts from "@/components/GameRoom/EarlyCashOuts";
 import GameNotifications from "@/components/GameRoom/GameNotifications";
 import { useRoomRequestFeedback } from "@/components/GameRoom/use-room-request-feedback";
 import PwaInstallCard from "@/components/PwaInstallCard";
@@ -58,6 +59,7 @@ import { playerVerifiedInvested, verifiedPot } from "@/lib/game";
 import { useWideScreen } from "@/lib/use-wide-screen";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
 import { resolveCurrentPlayer } from "@/lib/player-identity";
+import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import SessionEnded from "@/components/GameRoom/SessionEnded";
 import { navigateToFreshAppPage } from "@/lib/navigation";
 import { gameOpenState } from "@/lib/game-open";
@@ -114,7 +116,7 @@ function GameLoadErrorScreen({ message, onRetry }: { message: string; onRetry: (
   );
 }
 
-type RoomSheet = "invite" | "log" | "leave" | "add-player" | "buy-in" | "rebuy" | { manage: string } | { cashOut: string } | { fix: string };
+type RoomSheet = "invite" | "log" | "leave" | "add-player" | "buy-in" | "rebuy" | { manage: string } | { cashOut: string } | { fix: string } | { correct: EarlyCashOut } | { change: EarlyCashOut };
 
 function SyncStatusNotice({
   status,
@@ -185,7 +187,9 @@ function GameRoom({ code }: { code: string }) {
   const ledgerActionInFlight = useRef(false);
   const [adding, setAdding] = useState<ReadonlySet<string>>(new Set());
   const quickAddKeys = useRef(new Map<string, { key: string; type: "buy_in" | "rebuy" }>());
-  const [declining, setDeclining] = useState<ReadonlySet<string>>(new Set());
+  /** Requests answered here that are not sent yet, so their cards stay gone. */
+  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
+  const yesRefused = useRef(false);
   const { current: undoable, offer: offerUndo, undo, flush: flushUndo } = useUndo();
   const previousHostStateRef = useRef<{
     gameId: string;
@@ -364,7 +368,11 @@ function GameRoom({ code }: { code: string }) {
       ) ?? null
     : null;
   const hasRequestedCashOut = currentEarlyCashOut?.status === "requested";
-  const requests = isHost ? snapshot?.buyIns.filter((entry) => !entry.verified && !declining.has(entry.id)) ?? [] : [];
+  const requests = isHost ? snapshot?.buyIns.filter((entry) => !entry.verified && !held.has(entry.id)) ?? [] : [];
+  // After the buy-ins, which have to be answered before anyone can be counted out.
+  const leavers = isHost ? snapshot?.earlyCashOuts.filter((item) => item.status === "requested" && !held.has(requestKey(item))) ?? [] : [];
+  const leftPayments = useSettlementPaymentStatus(snapshot?.game.id ?? "",
+    phase === "active" && Boolean(snapshot?.earlyCashOuts.some((item) => item.status === "locked")));
 
   useEffect(() => {
     // Waits for the sheet to close, which would otherwise take focus back.
@@ -571,7 +579,7 @@ function GameRoom({ code }: { code: string }) {
     }
   }
 
-  /** The host counts the chips and locks the payment in one step. */
+  /** The host counts the chips and says yes in one step. */
   async function handleCashOut(player: Player, chips: number) {
     if (!snapshot) return;
     // A held answer is still waiting in the ledger until it is sent.
@@ -580,10 +588,8 @@ function GameRoom({ code }: { code: string }) {
     const latest = await getGameSnapshot(snapshot.game.id);
     setSnapshot(latest);
     const request = latest.earlyCashOuts.find((item) => item.player_id === player.id && item.status === "requested");
-    // A failed lock leaves the request on the table to approve or correct.
     // Reviewed against what the host's sheet showed, not the fresh read.
-    if (request) await lockEarlyCashOut(request, getEarlyCashOutReview(snapshot, request));
-    await quietRefresh();
+    if (request) sayYesToLeaving(request, getEarlyCashOutReview(snapshot, request));
   }
 
   async function handleMakeHost(player: Player) {
@@ -607,58 +613,60 @@ function GameRoom({ code }: { code: string }) {
       || current.updated_at !== request.updated_at || current.cash_out_amount !== request.cash_out_amount) {
       throw new Error("This request changed. Review the current cash-out before continuing.");
     }
-    return { latest, current };
+    return current;
   }
 
-  async function lockEarlyCashOut(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>): Promise<void> {
-    const { latest, current } = await readPendingEarlyCashOut(request);
-    const review = getEarlyCashOutReview(latest, current);
-    if (!reviewed.hostId || review.hostId !== reviewed.hostId || review.buyInAmount !== reviewed.buyInAmount
-      || review.fundingAdjustment !== reviewed.fundingAdjustment || review.priorCarry !== reviewed.priorCarry
-      || review.pendingCount > 0) {
-      throw new Error("The buy-ins or host changed. Review the updated payment before locking.");
-    }
-    await approveEarlyCashOut(request.id, {
-      updatedAt: request.updated_at,
-      cashOutAmount: request.cash_out_amount,
-      bankPlayerId: reviewed.hostId,
-      verifiedBuyInAmount: reviewed.buyInAmount,
-      net: reviewed.net,
+  const holdRequest = (key: string) => setHeld((current) => new Set(current).add(key));
+  const showRequest = (key: string) => setHeld((current) => new Set([...current].filter((item) => item !== key)));
+
+  /** A confirmed leave cannot be taken back, so it is sent only once Undo has passed. */
+  function sayYesToLeaving(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>) {
+    const name = snapshot?.players.find((player) => player.id === request.player_id)?.name ?? "A player";
+    const key = requestKey(request);
+    holdRequest(key);
+    offerUndo({
+      message: `${name} left with ${formatMoney(request.cash_out_amount)}`,
+      undo: () => showRequest(key),
+      // One call, so it gets out even as the app closes. The server refuses it if anything has changed.
+      commit: async () => {
+        try {
+          await approveEarlyCashOut(request.id, {
+            updatedAt: request.updated_at,
+            cashOutAmount: request.cash_out_amount,
+            bankPlayerId: reviewed.hostId!,
+            verifiedBuyInAmount: reviewed.buyInAmount,
+            net: reviewed.net,
+          });
+          await quietRefresh();
+        } catch (err) {
+          yesRefused.current = true;
+          showRequest(key);
+          toast(err instanceof Error ? err.message : "Could not approve the early cash-out.", "error");
+          await quietRefresh();
+        }
+      },
     });
-    toast("Early cash-out locked — payment is ready", "success");
   }
 
-  async function handleApproveEarlyCashOut(request: EarlyCashOut, reviewed: ReturnType<typeof getEarlyCashOutReview>): Promise<void> {
-    try {
-      await lockEarlyCashOut(request, reviewed);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Could not approve the early cash-out.", "error");
-    }
+  /** Throws to the sheet, which shows why beside the number. */
+  async function handleCorrectEarlyCashOut(request: EarlyCashOut, amount: number) {
+    const current = await readPendingEarlyCashOut(request);
+    await requestEarlyCashOut(current.game_id, current.player_id, amount);
+    await quietRefresh();
   }
 
-  async function handleCorrectEarlyCashOut(request: EarlyCashOut, amount: number): Promise<boolean> {
+  async function handleCancelEarlyCashOut(request: EarlyCashOut) {
     try {
-      const { current } = await readPendingEarlyCashOut(request);
-      await requestEarlyCashOut(current.game_id, current.player_id, amount);
-      toast("Cash-out request updated for review", "success");
-      return true;
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Could not correct the early cash-out.", "error");
-      return false;
-    }
-  }
-
-  async function handleCancelEarlyCashOut(earlyCashOutId: string): Promise<void> {
-    try {
-      await cancelEarlyCashOut(earlyCashOutId);
-      toast(isHost ? "Early cash-out returned for correction" : "Early cash-out cancelled");
+      await cancelEarlyCashOut(request.id);
+      await quietRefresh();
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not cancel the early cash-out.", "error");
     }
   }
 
   /** Sent at once, so the player is not left waiting on this phone. Undo makes it a request again. */
-  async function handleApprove(request: BuyIn) {
+  async function handleApprove(request: RoomRequest) {
+    if (isLeaving(request)) return sayYesToLeaving(request, getEarlyCashOutReview(snapshot!, request));
     const name = snapshot?.players.find((player) => player.id === request.player_id)?.name ?? "A player";
     const sent = verifyBuyIn(request.id);
     // The card leaves the deck without waiting for the reply.
@@ -689,19 +697,20 @@ function GameRoom({ code }: { code: string }) {
   }
 
   /** Saying no deletes the request, so it is sent only once Undo has passed. */
-  function handleDecline(request: BuyIn) {
+  function handleDecline(request: RoomRequest) {
     const name = snapshot?.players.find((player) => player.id === request.player_id)?.name ?? "A player";
-    const restore = () => setDeclining((current) => new Set([...current].filter((id) => id !== request.id)));
-    setDeclining((current) => new Set(current).add(request.id));
+    const key = requestKey(request);
+    holdRequest(key);
     offerUndo({
       message: `Said no to ${name}`,
-      undo: restore,
+      undo: () => showRequest(key),
       commit: async () => {
         try {
-          await removeBuyIn(request.id);
+          if (isLeaving(request)) await cancelEarlyCashOut(request.id);
+          else await removeBuyIn(request.id);
           await quietRefresh();
         } catch (err) {
-          restore();
+          showRequest(key);
           toast(err instanceof Error ? err.message : "Could not decline the request.", "error");
         }
       },
@@ -786,7 +795,9 @@ function GameRoom({ code }: { code: string }) {
     setEnding(true);
     try {
       // A held answer still sits in the ledger until it is sent.
+      yesRefused.current = false;
       await flushUndo();
+      if (yesRefused.current) return;
       const waiting = (await getGameSnapshot(snapshot.game.id)).buyIns.filter((entry) => !entry.verified).length;
       if (waiting) {
         await quietRefresh();
@@ -860,10 +871,14 @@ function GameRoom({ code }: { code: string }) {
   const myRequests = isHost ? [] : buyIns.filter((entry) => entry.player_id === currentPlayer.id && !entry.verified);
   const hasBuyIn = buyIns.some((entry) => entry.player_id === currentPlayer.id);
   const canPlay = !leftGame && !hasRequestedCashOut;
+  const myLeft = currentEarlyCashOut?.status === "locked" ? currentEarlyCashOut : null;
+  const correcting = typeof sheet === "object" && sheet && "correct" in sheet ? sheet.correct : undefined;
+  const changing = typeof sheet === "object" && sheet && "change" in sheet ? sheet.change : undefined;
   const fixing = typeof sheet === "object" && sheet && "fix" in sheet ? sheet.fix : undefined;
-  const picked = typeof sheet === "object" && sheet && !("fix" in sheet)
-    ? players.find((player) => player.id === ("manage" in sheet ? sheet.manage : sheet.cashOut))
+  const pickedId = typeof sheet === "object" && sheet
+    ? "manage" in sheet ? sheet.manage : "cashOut" in sheet ? sheet.cashOut : correcting?.player_id
     : undefined;
+  const picked = players.find((player) => player.id === pickedId);
   const addByName = isHost && !leftGame ? () => setSheet("add-player") : undefined;
   const log = (inline: boolean, playerId?: string) => (
     <RoomSectionBoundary key={`log-${game.id}`} gameId={game.id} name="Activity" onRetry={refreshGameSnapshot}>
@@ -871,8 +886,9 @@ function GameRoom({ code }: { code: string }) {
         isHost={isHost} onEdit={handleEdit} onRemove={handleRemoveBuyIn} onRestored={quietRefresh} onClose={closeSheet} />
     </RoomSectionBoundary>
   );
-  const deck = requests.length ? (
-    <RequestDeck snapshot={snapshot} requests={requests} onApprove={handleApprove} onDecline={handleDecline} onEdit={handleEdit} />
+  const deck = requests.length || leavers.length ? (
+    <RequestDeck snapshot={snapshot} requests={[...requests, ...leavers]} onApprove={handleApprove} onDecline={handleDecline} onEdit={handleEdit}
+      onEditLeaving={(request) => setSheet({ correct: request })} />
   ) : null;
   const endGameClass = "h-[54px] w-full border border-(--ante-field-border) bg-white!";
   // Nobody else yet, so inviting is the one thing to do.
@@ -911,9 +927,13 @@ function GameRoom({ code }: { code: string }) {
       <div className="flex min-h-0 flex-1 gap-10 lg:gap-16 lg:pt-4">
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
-          <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-2 pb-2">
-            <div className="flex min-h-11 flex-wrap items-baseline justify-end gap-x-3">
-              <h1 id="active-table-heading" tabIndex={-1} className="line-clamp-2 min-w-0 flex-[1_1_7em] font-semibold wrap-anywhere text-gray-600">{game.name}</h1>
+          <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-3 pb-2">
+            <div className="flex min-h-11 flex-wrap items-center justify-end gap-x-3">
+              {/* Where the arrow sits on the result page. */}
+              <Link href="/" aria-label="Back" onClick={backToOrigin} className="-mr-1 -ml-3 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-600">
+                <ChevronLeft aria-hidden className="size-6" />
+              </Link>
+              <h1 id="active-table-heading" tabIndex={-1} className="line-clamp-2 min-w-0 flex-[1_1_5em] font-semibold wrap-anywhere text-gray-600">{game.name}</h1>
               {isHost ? (
                 <Button variant={alone ? "primary" : "secondary"} aria-haspopup="dialog" onClick={() => setSheet("invite")}>
                   {localMode ? "On this device" : "Invite"}
@@ -941,21 +961,6 @@ function GameRoom({ code }: { code: string }) {
             )}
             <div ref={pendingRequestStatus} role="status" />
 
-            <RoomSectionBoundary key={`early-${game.id}`} gameId={game.id} name="Early cash-outs" onRetry={refreshGameSnapshot}>
-              <div className="mb-3 empty:hidden">
-                <EarlyCashOuts
-                  snapshot={snapshot}
-                  currentPlayerId={currentPlayer.id}
-                  isHost={isHost}
-                  onApprove={handleApproveEarlyCashOut}
-                  onCancel={handleCancelEarlyCashOut}
-                  onCorrect={handleCorrectEarlyCashOut}
-                  sectionHeadingId="early-review-heading"
-                  paymentReviewSecondary={requests.length > 0}
-                />
-              </div>
-            </RoomSectionBoundary>
-
             <PlayerList
               snapshot={snapshot}
               currentPlayerId={currentPlayer.id}
@@ -965,6 +970,7 @@ function GameRoom({ code }: { code: string }) {
               onManage={(player) => setSheet({ manage: player.id })}
               onCashOut={(player) => setSheet({ cashOut: player.id })}
               onSaved={handleHostPlayerSaved}
+              paymentStatus={leftPayments}
             />
 
             {wide ? null : <div className="mt-3">{log(false)}</div>}
@@ -985,11 +991,20 @@ function GameRoom({ code }: { code: string }) {
             </div>
             {wide ? null : deck}
             {leftGame ? (
-              <p className="rounded-xl bg-(--ante-soft) p-3 text-center text-sm text-gray-700 wrap-anywhere">
-                {currentEarlyCashOut?.status === "locked"
-                  ? "You cashed out early. Your payment record is above."
-                  : `You left this game. Ask ${game.host_name} to return your existing seat to the table.`}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-(--ante-soft) px-4 py-2 wrap-anywhere">
+                <p className="py-2 font-medium">{myLeft ? `You left with ${formatMoney(myLeft.cash_out_amount)}` : `You left. ${game.host_name} can add you back.`}</p>
+                {myLeft ? <LeftPayment earlyCashOut={myLeft} players={players} currentPlayerId={currentPlayer.id} isHost={false} status={leftPayments} /> : null}
+              </div>
+            ) : hasRequestedCashOut && !isHost ? (
+              // One box, so the wide window's reversed footer keeps the line over its button.
+              <div>
+                <p id="early-cash-out-waiting" role="status" tabIndex={-1} className="rounded-xl bg-(--ante-soft) px-4 py-3 font-medium wrap-anywhere focus-visible:outline-2">
+                  Waiting for {game.host_name} to check your chips.
+                </p>
+                <Button variant="secondary" fullWidth className="mt-2 h-[54px]!" aria-haspopup="dialog" onClick={() => setSheet({ change: currentEarlyCashOut! })}>
+                  Change or cancel
+                </Button>
+              </div>
             ) : isHost ? (
               requests.length ? (
                 <Button variant="secondary" className={`mt-2 ${endGameClass}`} onClick={() => toast(answerFirst(requests.length), "error")}>End game</Button>
@@ -1030,16 +1045,22 @@ function GameRoom({ code }: { code: string }) {
       {sheet === "add-player" && isHost ? <AddPlayerSheet snapshot={snapshot} onSaved={handleHostPlayerSaved} onClose={closeSheet} /> : null}
       {picked && isHost && typeof sheet === "object" && sheet ? (
         "cashOut" in sheet ? (
-          <CashOutSheet key={picked.id} snapshot={{ ...snapshot, buyIns: buyIns.filter((entry) => !declining.has(entry.id)) }} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />
+          <CashOutSheet key={picked.id} snapshot={{ ...snapshot, buyIns: buyIns.filter((entry) => !held.has(entry.id)) }} player={picked} onCashOut={handleCashOut} onClose={closeSheet} />
+        ) : correcting ? (
+          <CashOutSheet key={correcting.id} snapshot={snapshot} player={picked} request={correcting}
+            onCashOut={(_, chips) => handleCorrectEarlyCashOut(correcting, chips)} onClose={closeSheet} />
         ) : (
           <PlayerSheet key={picked.id} snapshot={snapshot} player={picked} currentPlayerId={currentPlayer.id}
             onCashOut={() => setSheet({ cashOut: picked.id })} onFix={() => setSheet({ fix: picked.id })} onMakeHost={handleMakeHost}
             onSaved={handleHostPlayerSaved} onRemovePlayer={handleRemovePlayer} onMarkRepaid={handleMarkAdvanceRepaid} onClose={closeSheet} />
         )
       ) : null}
-      {sheet === "leave" && !isHost ? (
-        <LeaveSheet snapshot={snapshot} playerId={currentPlayer.id} leaving={leaving}
-          onRequest={handleRequestEarlyCashOut} onLeave={handleLeave} onClose={closeSheet} />
+      {(sheet === "leave" || changing) && !isHost && !leftGame ? (
+        <LeaveSheet snapshot={snapshot} playerId={currentPlayer.id} request={changing} leaving={leaving}
+          onRequest={changing
+            ? (chips) => handleCorrectEarlyCashOut(changing, chips).then(() => true, (err: Error) => { toast(err.message, "error"); return false; })
+            : handleRequestEarlyCashOut}
+          onStay={handleCancelEarlyCashOut} onLeave={handleLeave} onClose={closeSheet} />
       ) : null}
       {sheet === "buy-in" || sheet === "rebuy" ? (
         <RebuySheet kind={sheet} tableAmount={game.buy_in_amount} hostName={game.host_name}

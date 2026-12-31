@@ -226,7 +226,7 @@ test.describe("entry safeguards", () => {
     await page.goto(`/game/${code}`);
     await page.getByLabel("Your name").fill("CASEY");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
-    await expect(page.getByText(/that name is already used/i)).toBeVisible();
+    await expect(page.getByText(/there’s already a casey here/i)).toBeVisible();
     await page.getByLabel("Your name").fill("Taylor");
     await page.getByRole("button", { name: "Join without a buy-in" }).click();
     await expect(page.getByRole("button", { name: "Buy in for $20" })).toBeVisible();
