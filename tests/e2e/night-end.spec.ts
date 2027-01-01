@@ -268,7 +268,7 @@ test("the last player to count is told it is them", async ({ page }) => {
     localStorage.setItem("ante_store", JSON.stringify(store));
   });
   await page.reload();
-  await expect(page.getByText("$50 of $80 counted, just you left")).toBeVisible();
+  await expect(page.getByText("$50 of $80 counted, just you to go")).toBeVisible();
 });
 
 test("who covers keeps its button at the bottom of a phone", async ({ page }) => {

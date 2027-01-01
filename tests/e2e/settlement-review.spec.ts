@@ -82,7 +82,7 @@ test.describe("exact discrepancy at 320px", () => {
     await seed(page, fixture);
     const enlarged = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
-    const remaining = page.getByRole("button", { name: `$0 of ${total} counted, 6 players are left` });
+    const remaining = page.getByRole("button", { name: `$0 of ${total} counted, 6 players to go` });
     await expect(remaining).toBeVisible();
     await expect(page.getByRole("button", { name: "See who pays" })).toBeDisabled();
     await page.screenshot({ path: info.outputPath("partial-discrepancy-200.png"), animations: "disabled", scale: "css" });

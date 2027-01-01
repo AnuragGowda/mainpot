@@ -66,8 +66,8 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
     : split && missing.length === 0 ? `${size} split. All set.`
     : mismatch ? `${size} ${tooMuch ? "too much" : "missing"}`
     : missing.length === 0 ? `${note ? `${note} ` : ""}All ${formatMoney(pot)} counted.`
-      : `${formatMoney(counted)} of ${formatMoney(pot)} counted, ${missing.length > 1 ? `${missing.length} players are left`
-        : missing[0].id === currentPlayerId ? "just you left" : `${missing[0].name} is left`}`;
+      : `${formatMoney(counted)} of ${formatMoney(pot)} counted, ${missing.length > 1 ? `${missing.length} players to go`
+        : missing[0].id === currentPlayerId ? "just you to go" : `${missing[0].name} to go`}`;
 
   const eligible = nets.filter((player) => (tooMuch ? player.net > 0.005 : player.net < -0.005)).map((player) => player.playerId);
   const preview = buildSettlementPlan(snapshot, { allocation: { method: "proportional", roundingVersion: 2, playerIds: eligible } });

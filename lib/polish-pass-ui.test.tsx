@@ -280,7 +280,7 @@ describe("Polish pass UI contracts", () => {
 
     const missing = buildSnapshot("settling");
     missing.cashOuts.pop();
-    expect(renderToStaticMarkup(<SettlementScreen snapshot={missing} />)).toMatch(/\$\d+ of \$60 counted, Jordan is left/);
+    expect(renderToStaticMarkup(<SettlementScreen snapshot={missing} />)).toMatch(/\$\d+ of \$60 counted, Jordan to go/);
   });
 
 
