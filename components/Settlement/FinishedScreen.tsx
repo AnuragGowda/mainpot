@@ -13,7 +13,7 @@ import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import SwipeRow from "@/components/ui/SwipeRow";
-import { useToast } from "@/components/ui/Toast";
+import { ToastSlot, useToast } from "@/components/ui/Toast";
 import { getCurrentUser } from "@/lib/auth-client";
 import { backToOrigin } from "@/lib/came-from";
 import { copyText } from "@/lib/clipboard";
@@ -228,7 +228,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       // The room follows the game back to the count by itself.
       await reopenCount(game.id);
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Could not reopen the count. Please retry.", "error");
+      toast(error instanceof Error ? error.message : "Could not reopen the count, try again.", "error");
       setReopening(false);
     }
   }
@@ -429,6 +429,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       <SyncNoticeSlot />
 
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+        <ToastSlot />
         <div role="status">
           {saving ? <p className="mb-2 text-center text-sm text-gray-600">Saving…</p> : null}
           {undoable ? (

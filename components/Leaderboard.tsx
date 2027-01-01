@@ -56,7 +56,7 @@ export default function Leaderboard({ userId, you }: { userId: string; you: { na
             await removeFriend(leaving.friendship.id);
             await load();
           } catch (error) {
-            toast(error instanceof Error ? error.message : "Something went wrong.", "error");
+            toast(error instanceof Error ? error.message : "Something went wrong, try again.", "error");
           }
           setGone(null);
         },

@@ -400,7 +400,7 @@ test("hands over host authority so the old host can leave", async ({ browser }) 
     await expect(jordan.getByRole("button", { name: "End game" })).toBeVisible();
     await expect(
       jordan.getByText(
-        "You're the host now — you can manage the ledger and end the game.",
+        "You’re the host now, so you can end the game.",
       ),
     ).toBeVisible();
     await expect(jordan.getByText("Host controls", { exact: true })).toHaveCount(0);

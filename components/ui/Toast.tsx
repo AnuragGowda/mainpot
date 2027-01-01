@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -12,18 +13,18 @@ import {
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export type ToastType = "success" | "error" | "info";
+/** `quiet` is read out but not shown, for what the screen already shows. */
+export type ToastType = "success" | "error" | "info" | "quiet";
 
 interface ToastItem {
   id: number;
   message: string;
   type: ToastType;
-  inlineTarget?: HTMLElement | null;
+  inlineTarget?: HTMLElement;
 }
 
 interface ToastContextValue {
-  toast: (message: string, type?: ToastType, inlineTarget?: HTMLElement | null) => void;
-  clearSuccess: () => void;
+  toast: (message: string, type?: ToastType) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -37,23 +38,17 @@ export function useToast(): ToastContextValue {
 }
 
 const TOAST_DURATION_MS = 3000;
+/** Long enough to read what went wrong and what to do. */
+const ERROR_DURATION_MS = 6000;
 
-// The room, stage heading or ledger already shows these changes visually.
-const inlineFeedback = new Set([
-  "Table updated",
-  "Game ended — settling now",
-  "Game ended — starting settlement.",
-  "Final settlement is ready to review.",
-  "Game finalized",
-  "Payment marked sent",
-  "Payment reopened",
-]);
+const SlotContext = createContext<{ pill: ReactNode; hold: () => () => void }>({ pill: null, hold: () => () => undefined });
 
-const accentClasses: Record<ToastType, string> = {
-  success: "bg-emerald-500",
-  error: "bg-red-500",
-  info: "bg-gray-400",
-};
+/** Where a screen shows the message: in flow above its bottom bar, so it covers nothing. */
+export function ToastSlot() {
+  const { pill, hold } = useContext(SlotContext);
+  useLayoutEffect(hold, [hold]);
+  return <div role="status" className="break-words not-empty:mb-2">{pill}</div>;
+}
 
 function ToastPill({ item }: { item: ToastItem }) {
   const [visible, setVisible] = useState(false);
@@ -66,15 +61,11 @@ function ToastPill({ item }: { item: ToastItem }) {
   return (
     <div
       className={[
-        "flex items-center gap-2.5 rounded-lg bg-gray-900 px-4 py-2.5 text-sm text-white shadow-lg",
+        "app-toast flex min-h-[50px] items-center rounded-xl bg-gray-950 px-4 py-2 text-white",
         "transition-all duration-150",
         visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
       ].join(" ")}
     >
-      <span
-        aria-hidden="true"
-        className={`h-2 w-2 shrink-0 rounded-full ${accentClasses[item.type]}`}
-      />
       <span>{item.message}</span>
     </div>
   );
@@ -88,7 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!notice) return;
-    const timeout = window.setTimeout(() => setNotice(null), TOAST_DURATION_MS);
+    const timeout = window.setTimeout(() => setNotice(null), notice.type === "error" ? ERROR_DURATION_MS : TOAST_DURATION_MS);
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
@@ -98,12 +89,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeout);
   }, [announcement]);
 
-  const toast = useCallback((message: string, type: ToastType = "info", inlineTarget?: HTMLElement | null) => {
+  const [slots, setSlots] = useState(0);
+  const hold = useCallback(() => {
+    setSlots((count) => count + 1);
+    return () => setSlots((count) => count - 1);
+  }, []);
+
+  const toast = useCallback((message: string, type: ToastType = "info") => {
     nextId.current += 1;
     // A modal sheet covers everything outside it, so an error goes inside.
     const sheet = type === "error" ? [...document.querySelectorAll<HTMLElement>("dialog[open]")].at(-1) : undefined;
-    const item = { id: nextId.current, message, type, inlineTarget: inlineTarget ?? sheet };
-    if (type !== "error" && inlineFeedback.has(message)) {
+    const item = { id: nextId.current, message, type, inlineTarget: sheet };
+    if (type === "quiet") {
       const now = performance.now();
       const previous = lastAnnouncement.current;
       if (previous?.message !== message || now - previous.time >= TOAST_DURATION_MS) {
@@ -116,26 +113,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setNotice((current) => current?.type === "error" && type !== "error" ? current : item);
   }, []);
 
-  const clearSuccess = useCallback(() => {
-    setNotice((current) => current?.type === "success" ? null : current);
-  }, []);
-
-  const value = useMemo<ToastContextValue>(() => ({ toast, clearSuccess }), [toast, clearSuccess]);
+  const value = useMemo<ToastContextValue>(() => ({ toast }), [toast]);
 
   const inlineTarget = notice?.inlineTarget;
 
+  const pill = notice && !inlineTarget ? <ToastPill key={notice.id} item={notice} /> : null;
+
   return (
     <ToastContext.Provider value={value}>
-      {children}
-      <div
-        role="status"
-        data-focus-obstacle="top"
-        className={inlineTarget ? "pointer-events-none fixed" : "app-toast pointer-events-none fixed z-50 break-words"}
-      >
-        {notice && !inlineTarget ? <ToastPill key={notice.id} item={notice} /> : null}
+      <SlotContext.Provider value={{ pill, hold }}>{children}</SlotContext.Provider>
+      {/* For a screen with no slot of its own. */}
+      <div role="status" className="pointer-events-none fixed inset-x-5 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-[25.5rem] break-words">
+        {slots ? null : pill}
       </div>
       {notice && inlineTarget ? createPortal(
-        <div role={notice.type === "error" ? "alert" : undefined} className={`app-toast mt-3 break-words ${notice.type === "error" ? "sticky bottom-2" : ""}`}>
+        <div role={notice.type === "error" ? "alert" : undefined} className="sticky bottom-2 mt-3 break-words">
           <ToastPill key={notice.id} item={notice} />
         </div>,
         inlineTarget,

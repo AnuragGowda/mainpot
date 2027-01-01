@@ -168,7 +168,7 @@ export default function SettingsPage() {
       // Replace the document so this page's pending auth check cannot redirect elsewhere.
       window.location.replace("/");
     } catch {
-      toast("Could not sign out. Check your connection and try again.", "error");
+      toast("Could not sign out, check your signal and try again.", "error");
       setSigningOut(false);
     }
   }
@@ -184,7 +184,7 @@ export default function SettingsPage() {
             </>
           ) : (
             <ProfileForm userId={data.user.id} profile={data.profile}
-              onSaved={(next) => { setData((before) => before && { ...before, profile: next }); toast("Profile saved", "success"); }} />
+              onSaved={(next) => { setData((before) => before && { ...before, profile: next }); toast("Profile saved", "quiet"); }} />
           )}
 
           <ul aria-label="Account" className="mt-6 grid grid-cols-2 gap-x-4 text-gray-600">

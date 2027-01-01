@@ -67,11 +67,11 @@ export default function JoinPrompt({
       try {
         await onJoined(result.gameId);
         // Someone who asked for chips is not in yet; the waiting screen says so.
-        if (!requestOpeningBuyIn) toast("Joined!", "success");
+        if (!requestOpeningBuyIn) toast("Joined", "quiet");
       } catch {
         // The database has already committed the seat. Surface recovery rather
         // than falsely telling the player that a retry would join again.
-        toast("You joined. Reload this game to finish loading the table.", "success");
+        toast("You joined, so reload the page to see the table.", "success");
         setLoading(false);
       }
     } catch (err) {

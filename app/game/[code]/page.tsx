@@ -17,7 +17,7 @@ import { backToOrigin } from "@/lib/came-from";
 import publicStyles from "@/components/public-paper.module.css";
 import AceWait from "@/components/AceWait";
 import DesktopTop from "@/components/GameRoom/DesktopTop";
-import { useToast } from "@/components/ui/Toast";
+import { ToastSlot, useToast } from "@/components/ui/Toast";
 import PlayerList from "@/components/GameRoom/PlayerList";
 import RequestDeck, { isLeaving, requestKey, type RoomRequest } from "@/components/GameRoom/RequestDeck";
 import LeftPayment from "@/components/GameRoom/LeftPayment";
@@ -206,7 +206,6 @@ function GameRoom({ code }: { code: string }) {
   const currentPlayerRef = useRef(false);
   const isHostRef = useRef(false);
   const focusRequestedCashOut = useRef(false);
-  const pendingRequestStatus = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Local tables have no remote connection to lose or reconnect.
@@ -256,7 +255,7 @@ function GameRoom({ code }: { code: string }) {
         const gameSnapshot = await withTimeout(getGameSnapshot(game.id), "The game took too long to load.");
         if (seatToken && !cancelled) {
           clearSeatClaimFragment();
-          toast("Your recorded seat is ready.", "success");
+          toast("You’re at the table", "quiet");
         }
         if (cancelled) {
           return;
@@ -290,11 +289,12 @@ function GameRoom({ code }: { code: string }) {
               && !isHostRef.current
             ) {
               if (next.game.status === "settling") {
-                toast(previous.status === "ended" ? "The host is fixing a count." : "Game ended — starting settlement.");
+                if (previous.status === "ended") toast("The host is fixing a count.");
+                else toast("Game ended, time to count chips", "quiet");
               } else if (next.game.status === "active") {
                 toast("The host went back to the game.");
               } else if (next.game.status === "ended") {
-                toast("Final settlement is ready to review.", "success");
+                toast("Results are ready", "quiet");
               }
             }
             setSnapshot(next);
@@ -404,7 +404,7 @@ function GameRoom({ code }: { code: string }) {
       && isHost
     ) {
       toast(
-        "You're the host now — you can manage the ledger and end the game.",
+        "You’re the host now, so you can end the game.",
         "success",
       );
     }
@@ -428,7 +428,7 @@ function GameRoom({ code }: { code: string }) {
       setSyncStatus("connected");
     } catch (err) {
       setSyncStatus(navigator.onLine ? "stale" : "offline");
-      throw err instanceof Error ? err : new Error("Could not refresh the game. Please retry.", { cause: err });
+      throw err instanceof Error ? err : new Error("Could not refresh the game, try again.", { cause: err });
     }
   }, [snapshot]);
 
@@ -454,15 +454,11 @@ function GameRoom({ code }: { code: string }) {
     const label = type === "rebuy" ? "Rebuy" : "Buy-in";
     try {
       const entry = await addBuyIn(snapshot.game.id, currentPlayer.id, amount, type, frontedByPlayerId, operationKey);
-      toast(
-        entry.verified ? `${label} added` : `${label} requested. Waiting for the host.`,
-        entry.verified ? "success" : "info",
-        entry.verified ? undefined : pendingRequestStatus.current,
-      );
+      toast(entry.verified ? `${label} added` : `${label} requested. Waiting for the host.`, "quiet");
       void quietRefresh();
       return true;
     } catch (err) {
-      toast(err instanceof Error ? err.message : `Failed to add ${label.toLowerCase()}.`, "error");
+      toast(err instanceof Error ? err.message : `Could not add the ${label.toLowerCase()}, try again.`, "error");
       return false;
     } finally {
       ledgerActionInFlight.current = false;
@@ -485,7 +481,7 @@ function GameRoom({ code }: { code: string }) {
       setSnapshot((current) => current ? { ...current, buyIns: current.buyIns.filter((entry) => entry.id !== buyInId) } : current);
       await quietRefresh();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Could not undo. Check the game log.", "error");
+      toast(err instanceof Error ? err.message : "Could not undo, check the game log.", "error");
     }
   }
 
@@ -516,7 +512,7 @@ function GameRoom({ code }: { code: string }) {
       offerUndo({ message: `Added ${formatMoney(amount)} for ${player.name}`, undo: () => undoEntry(entry.id) });
       await quietRefresh();
     } catch (err) {
-      toast(offline ? "No signal. Nothing was added." : err instanceof Error ? err.message : "Failed to add the buy-in.", "error");
+      toast(offline ? "No signal, so nothing was added." : err instanceof Error ? err.message : "Could not add the buy-in, try again.", "error");
     } finally {
       setAdding((current) => new Set([...current].filter((id) => id !== player.id)));
     }
@@ -559,11 +555,11 @@ function GameRoom({ code }: { code: string }) {
     setLeaving(true);
     try {
       await leaveGame(currentPlayer.id);
-      toast("You left the game");
+      toast("You left the game", "quiet");
       await quietRefresh();
     } catch (err) {
       toast(
-        err instanceof Error ? err.message : "Failed to leave the game.",
+        err instanceof Error ? err.message : "Could not leave the game, try again.",
         "error",
       );
     } finally {
@@ -608,7 +604,7 @@ function GameRoom({ code }: { code: string }) {
       // Only this host can send a held answer.
       await flushUndo();
       await transferHost(snapshot.game.id, player.id);
-      toast(`${player.name} is the host now`, "success");
+      toast(`${player.name} is the host now`, "quiet");
       await quietRefresh();
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not hand over the table.", "error");
@@ -692,7 +688,7 @@ function GameRoom({ code }: { code: string }) {
           await sent;
           await unverifyBuyIn(request.id);
         } catch (err) {
-          toast(err instanceof Error ? err.message : "Could not undo. Check the game log.", "error");
+          toast(err instanceof Error ? err.message : "Could not undo, check the game log.", "error");
         }
         await quietRefresh();
       },
@@ -701,7 +697,7 @@ function GameRoom({ code }: { code: string }) {
       await sent;
     } catch (err) {
       void flushUndo();
-      toast(err instanceof Error ? err.message : "Failed to verify buy-in.", "error");
+      toast(err instanceof Error ? err.message : "Could not approve the buy-in, try again.", "error");
     }
     await quietRefresh();
   }
@@ -742,7 +738,7 @@ function GameRoom({ code }: { code: string }) {
           }
         : current,
     );
-    toast("Buy-in updated", "success");
+    toast("Buy-in updated", "quiet");
   }
 
   async function handleRemoveBuyIn(buyInId: string) {
@@ -766,10 +762,10 @@ function GameRoom({ code }: { code: string }) {
             }
           : current,
       );
-      toast("Advance marked repaid", "success");
+      toast("Advance marked repaid", "quiet");
     } catch (err) {
       toast(
-        err instanceof Error ? err.message : "Failed to mark the advance repaid.",
+        err instanceof Error ? err.message : "Could not mark it repaid, try again.",
         "error",
       );
     }
@@ -778,10 +774,10 @@ function GameRoom({ code }: { code: string }) {
   async function handleRemovePlayer(playerId: string) {
     try {
       await removePlayer(playerId);
-      toast("Player removed");
+      toast("Player removed", "quiet");
     } catch (err) {
       toast(
-        err instanceof Error ? err.message : "Failed to remove player.",
+        err instanceof Error ? err.message : "Could not remove the player, try again.",
         "error",
       );
     }
@@ -791,9 +787,9 @@ function GameRoom({ code }: { code: string }) {
     if (!snapshot) return;
     try {
       setSnapshot(await getGameSnapshot(snapshot.game.id));
-      toast("Table updated", "success");
+      toast("Table updated", "quiet");
     } catch {
-      toast("Entry saved. Reconnecting to refresh the table.");
+      toast("Saved, the table will update when you reconnect.");
       setSyncStatus("stale");
     }
   }
@@ -815,10 +811,10 @@ function GameRoom({ code }: { code: string }) {
         return;
       }
       await endGame(snapshot.game.id);
-      toast("Game ended — settling now");
+      toast("Game ended, time to count chips", "quiet");
     } catch (err) {
       toast(
-        err instanceof Error ? err.message : "Failed to end the game.",
+        err instanceof Error ? err.message : "Could not end the game, try again.",
         "error",
       );
     } finally {
@@ -973,7 +969,6 @@ function GameRoom({ code }: { code: string }) {
                 This browser couldn’t save a shortcut. Bookmark this page to reopen the table here.
               </p>
             )}
-            <div ref={pendingRequestStatus} role="status" />
 
             <PlayerList
               snapshot={snapshot}
@@ -1003,6 +998,7 @@ function GameRoom({ code }: { code: string }) {
           {/* On a wide window the button follows the list, so the notice goes under it and does not move it. */}
           <div className="lg:order-last">{notice}</div>
           <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-[20px] pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] lg:flex lg:flex-col-reverse">
+            <ToastSlot />
             <div role="status">
               {undoable ? (
                 <div className="mb-2 flex min-h-[50px] lg:mt-2 items-center justify-between gap-3 rounded-xl bg-gray-950 pr-1.5 pl-4 text-white">

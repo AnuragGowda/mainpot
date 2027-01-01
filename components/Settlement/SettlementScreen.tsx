@@ -105,7 +105,7 @@ function ExactAllocationField({ name, limit, value, onChange }: {
 
 /** A game being counted: chips, then the split of any difference, then the review that locks it. */
 export default function SettlementScreen({ snapshot, onRefresh }: SettlementScreenProps) {
-  const { toast, clearSuccess } = useToast();
+  const { toast } = useToast();
   const { sessionId, userId } = usePlayerIdentity();
   const [mode, setMode] = useState<SettlementMode>("entry");
   const [tab, setTab] = useState<ResultsTab>("min");
@@ -128,13 +128,11 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
   const previousStageRef = useRef<string>(stage);
 
   useLayoutEffect(() => {
-    // The last phase's success message must not sit over this one, on arrival too.
-    clearSuccess();
     if (previousStageRef.current === stage) return;
     previousStageRef.current = stage;
     stageHeadingRef.current?.focus({ preventScroll: true });
     stageHeadingRef.current?.scrollIntoView({ block: "start" });
-  }, [stage, clearSuccess]);
+  }, [stage]);
 
   // Keep the selected bank valid when the player list changes.
   useEffect(() => {
@@ -223,22 +221,22 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
     try {
       return await addCashOut(snapshot.game.id, playerId, amount, operationKey);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Failed to save cash-out.", "error");
+      toast(err instanceof Error ? err.message : "Could not save the count, try again.", "error");
       return null;
     }
   }
 
   async function handleFinalize() {
     if (tab === "bank" && !eligibleBankPlayers.some((player) => player.id === bankPlayerId)) {
-      toast("Choose an active player to act as the bank.", "error");
+      toast("Pick someone still in the game to collect the money.", "error");
       return;
     }
     setFinalizing(true);
     try {
       await markEnded(snapshot.game.id, { mode: tab, bankPlayerId: tab === "bank" ? bankPlayerId : null });
-      toast("Game finalized", "success");
+      toast("Results are ready", "quiet");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Failed to finalize the game.", "error");
+      toast(err instanceof Error ? err.message : "Could not finish the game, try again.", "error");
     } finally {
       setFinalizing(false);
     }
@@ -252,7 +250,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       await resumeGame(snapshot.game.id);
       await onRefresh?.();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Failed to go back to the game.", "error");
+      toast(err instanceof Error ? err.message : "Could not go back to the game, try again.", "error");
     } finally {
       setResuming(false);
     }
@@ -267,7 +265,7 @@ export default function SettlementScreen({ snapshot, onRefresh }: SettlementScre
       await onRefresh?.();
       setMode("results");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Failed to save the discrepancy decision.", "error");
+      toast(err instanceof Error ? err.message : "Could not save the split, try again.", "error");
     } finally {
       setAllocationSaving(false);
     }

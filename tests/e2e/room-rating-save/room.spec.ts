@@ -61,7 +61,7 @@ test("shows a rating saving, stops waiting on a stalled save and retries with th
   expect(await saves()).toHaveLength(1);
 
   await page.clock.runFor(15_000);
-  await expect(page.getByText("Saving your rating is taking too long. Tap a score to try again.")).toBeVisible();
+  await expect(page.getByText("Saving your rating is taking too long, tap a score to try again.")).toBeVisible();
   await expect(scores.nth(4)).toBeEnabled();
   await expect(thanks).toHaveCount(0);
 
@@ -70,7 +70,7 @@ test("shows a rating saving, stops waiting on a stalled save and retries with th
   const first = await storedId();
   expect(await saves()).toEqual([{ score: 5, id: first }]);
   await page.evaluate(() => window.finishRating(false));
-  await expect(page.getByText("Couldn't save your rating. Tap a score to try again.")).toBeVisible();
+  await expect(page.getByText("Couldn't save your rating, tap a score to try again.")).toBeVisible();
   await scores.nth(4).click();
   await page.evaluate(() => window.finishRating(true));
   await expect(skip).toBeVisible();

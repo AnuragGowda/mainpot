@@ -76,19 +76,16 @@ test("fits the maximum opening buy-in and keeps Leave keyboard reachable", async
   await expect(page.getByRole("dialog", { name: "Leave the game?" })).toBeVisible();
 });
 
-test("announces pending requests in flow while keeping the narrow guest dock compact", async ({ page }) => {
+test("announces pending requests to screen readers while keeping the narrow guest dock compact", async ({ page }) => {
   await openGuestSeat(page, "20");
   await page.getByRole("button", { name: "Buy in for $20" }).click();
   await page.getByRole("button", { name: "Ask Casey to approve" }).click();
-  const pendingBuyIn = page.locator("main [role=status] .app-toast").filter({ hasText: "Buy-in requested. Waiting for the host." });
-  await expect(pendingBuyIn).toBeVisible();
-  await expect(pendingBuyIn).toHaveCSS("position", "static");
+  await expect(page.getByText("Buy-in requested. Waiting for the host.", { exact: true })).toBeAttached();
 
   await page.getByRole("button", { name: "Rebuy", exact: true }).click();
   await page.getByRole("button", { name: "Ask Casey to approve" }).click();
-  const pendingRebuy = page.locator("main [role=status] .app-toast").filter({ hasText: "Rebuy requested. Waiting for the host." });
-  await expect(pendingRebuy).toBeVisible();
-  await expect(pendingRebuy).toHaveCSS("position", "static");
+  await expect(page.getByText("Rebuy requested. Waiting for the host.", { exact: true })).toBeAttached();
+  await expect(page.locator(".app-toast")).toHaveCount(0);
 
   const waiting = page.getByText("Waiting for Casey to approve $40");
   await waiting.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));

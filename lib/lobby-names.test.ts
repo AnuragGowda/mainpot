@@ -65,7 +65,7 @@ describe("lobby seat name uniqueness", () => {
     expect((await getGameSnapshot(game.gameId)).buyIns).toHaveLength(2);
     window.localStorage.setItem("ante_session_id", hostSession);
     const host = (await getGameSnapshot(game.gameId)).players.find(player => player.is_host)!;
-    await expect(removePlayer(host.id)).rejects.toThrow("Transfer the host role");
+    await expect(removePlayer(host.id)).rejects.toThrow("Make someone else the host");
     await removePlayer(guest.playerId);
     expect((await getGameSnapshot(game.gameId)).players).toHaveLength(1);
   });

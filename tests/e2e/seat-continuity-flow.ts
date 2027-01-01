@@ -70,7 +70,7 @@ export async function runSeatContinuityFlow(browser: Browser, baseURL: string) {
     await expect(manageJordan).toHaveCount(0);
 
     await guest.goto(seatLink);
-    await expect(guest.getByText("Your recorded seat is ready.", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(guest.getByText("You’re at the table", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(guest.locator("#join-prompt-name")).toHaveCount(0);
     await expect(players(guest).getByRole("listitem")).toHaveCount(1);
     await expect(ownTotal(guest)).toContainText("$20");

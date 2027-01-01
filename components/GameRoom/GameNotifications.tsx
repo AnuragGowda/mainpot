@@ -119,7 +119,7 @@ export default function GameNotifications({
       const nextSubscription = await subscribeToPush(config.publicKey);
       setSubscription(nextSubscription);
       closeAlerts();
-      toast("Game alerts are on", "success");
+      toast("Game alerts are on", "quiet");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not turn on game alerts.");
     } finally {
@@ -135,7 +135,7 @@ export default function GameNotifications({
       await unsubscribeFromPush(subscription);
       setSubscription(null);
       closeAlerts();
-      toast("Game alerts are off");
+      toast("Game alerts are off", "quiet");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not turn off game alerts.");
     } finally {

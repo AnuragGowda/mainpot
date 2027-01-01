@@ -46,17 +46,6 @@ html:has(.app-site-nav) {
   scroll-padding-top: calc(var(--app-nav-height) + var(--safe-area-top) + 0.5rem);
 }
 
-/* Use the viewport edge for one notice, away from the table action bar. */
-.app-toast {
-  inset-block-start: calc(var(--safe-area-top) + 0.75rem);
-  inset-inline-end: max(0.75rem, env(safe-area-inset-right));
-  max-inline-size: min(22rem, calc(100vw - 1.5rem));
-}
-
-body:has(.app-site-nav) .app-toast {
-  inset-block-start: calc(var(--app-nav-height) + var(--safe-area-top) + 0.75rem);
-}
-
 /* Every control answers a pointer and a finger. A background image tints whatever colour is under it. */
 @media (hover: hover) {
   :where(button, a[href], summary):not(:disabled, [data-untinted]):hover {

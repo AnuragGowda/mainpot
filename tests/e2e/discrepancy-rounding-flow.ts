@@ -53,7 +53,7 @@ export async function runDiscrepancyRoundingFlow(page: Page, failFirstRefresh = 
     };
     await page.route("**/rest/v1/**", readFailure);
     await page.getByRole("button", { name: "Check who pays" }).click();
-    await expect(page.getByText("Could not refresh the game. Please retry.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Could not refresh the game, try again.", { exact: true })).toBeVisible();
     expect(failedReads).toBeGreaterThan(0);
     await expect(page.getByRole("button", { name: "Looks right", exact: true })).toHaveCount(0);
     await page.unroute("**/rest/v1/**", readFailure);

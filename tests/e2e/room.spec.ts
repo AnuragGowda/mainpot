@@ -105,7 +105,8 @@ test("guest requests stay outside the pot until approved by button and can be de
 
   await page.getByRole("button", { name: "Buy in for $20" }).click();
   await page.getByRole("dialog", { name: "Buy in" }).getByRole("button", { name: `Ask ${host} to approve` }).click();
-  await expect(toast).toContainText("Buy-in requested. Waiting for the host.");
+  await expect(page.getByText("Buy-in requested. Waiting for the host.", { exact: true })).toBeAttached();
+  await expect(toast).toHaveCount(0);
   await expect(page.getByText(`Waiting for ${host} to approve $20`)).toBeVisible();
   await expect(inPlay).toContainText("$40 in play");
 
@@ -291,21 +292,6 @@ test("keyboard approval keeps focus on the deck, then returns it to the table", 
   await approve.press("Enter");
   await expect(deck).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "MidsummerChampionshipInvitationalXXVIII" })).toBeFocused();
-});
-
-test("entering settlement clears the previous phase's success toast", async ({ page }) => {
-  await openRoom(page, { pending: true, early: false });
-  const deck = page.getByRole("region", { name: "Requests" });
-  await deck.getByRole("button", { name: /^Change / }).click();
-  await deck.getByRole("textbox", { name: "Correct amount" }).fill("25");
-  await deck.getByRole("button", { name: "Save and approve" }).click();
-  const toast = page.locator(".app-toast").getByText("Buy-in updated");
-  await expect(toast).toBeVisible();
-  await deck.getByRole("button", { name: /^Approve / }).click();
-  await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Count chips" }).click();
-  await expect(page.getByRole("list", { name: "Cash-outs", exact: true })).toBeVisible();
-  await expect(toast).toHaveCount(0, { timeout: 500 });
 });
 
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!));

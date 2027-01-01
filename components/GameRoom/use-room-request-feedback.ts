@@ -57,7 +57,8 @@ export function useRoomRequestFeedback(snapshot: GameSnapshot | null, playerId: 
       approved.length ? decisionText(approved, "approved") : null,
       rejected.length ? decisionText(rejected, "declined") : null,
     ].filter(Boolean).join(" ");
-    toast(message, rejected.length ? "info" : "success");
+    // An approval shows on the screen. A no does not.
+    toast(message, rejected.length ? "info" : "quiet");
   }, [snapshot, playerId, quiet, toast]);
 
   return declinedEventIds;

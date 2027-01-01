@@ -19,7 +19,7 @@ export async function getCurrentUser(): Promise<User | null> {
     data: { user }, error,
   } = await supabase.auth.getUser();
   if (error && error.name !== "AuthSessionMissingError") {
-    throw new Error("Could not check your secure session. Check your connection and retry.");
+    throw new Error("Could not check your sign-in, check your signal and try again.");
   }
   return user ?? null;
 }
@@ -46,7 +46,7 @@ async function getSessionUser(): Promise<User | null> {
   }
   const { data: { session }, error } = await supabase.auth.getSession();
   if (error && error.name !== "AuthSessionMissingError") {
-    throw new Error("Could not check your secure session. Check your connection and retry.");
+    throw new Error("Could not check your sign-in, check your signal and try again.");
   }
   return session?.user ?? null;
 }
@@ -100,6 +100,6 @@ export async function signOutUser(): Promise<void> {
     .catch((error: Error) => ({ error }));
   if (error) {
     const { data: { session } } = await supabase.auth.getSession();
-    if (session) throw new Error("Could not sign out. Check your connection and try again.");
+    if (session) throw new Error("Could not sign out, check your signal and try again.");
   }
 }
