@@ -315,7 +315,7 @@ function requireLocalGameStatus(
   if (!game) throw new Error("Game not found.");
   if (game.status !== status) {
     throw new Error(status === "active"
-      ? "The active ledger is already closed."
+      ? "This game has already ended."
       : "Finalized games are read-only.");
   }
   return game;
@@ -894,7 +894,7 @@ async function removePlayerLocal(playerId: string): Promise<void> {
     requireLocalGameStatus(store, player.game_id, "active");
     const actor = store.players.find(item => item.id === currentLocalPlayerId(store, player.game_id));
     if (!actor?.is_host || actor.left_at) throw new Error("Only the active host can remove a player.");
-    if (player.is_host) throw new Error("Transfer the host role and leave instead of deleting the host seat.");
+    if (player.is_host) throw new Error("Make someone else the host before you leave.");
     addLocalEvent(store, {
       gameId: player.game_id,
       eventType: "player_removed",
@@ -1379,7 +1379,7 @@ async function markEndedLocal(gameId: string, plan?: FinalSettlementPlan): Promi
   const game = requireLocalGameStatus(store, gameId, "settling");
   const actorPlayerId = currentLocalPlayerId(store, gameId);
   const actor = store.players.find((player) => player.id === actorPlayerId);
-  if (!actor?.is_host) throw new Error("Only the host can lock the settlement.");
+  if (!actor?.is_host) throw new Error("Only the host can finish the game.");
   const normalizedPlan = normalizedSettlementPlan(plan);
   if (normalizedPlan.mode === "bank") {
     const banker = store.players.find(
@@ -1462,7 +1462,7 @@ async function requireSupabaseGameStatus(
   if (!data) throw new Error("Game not found.");
   if ((data as { status: Game["status"] }).status !== status) {
     throw new Error(status === "active"
-      ? "The active ledger is already closed."
+      ? "This game has already ended."
       : "Finalized games are read-only.");
   }
 }

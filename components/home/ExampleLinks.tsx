@@ -7,7 +7,7 @@ import { useEffect, useRef, type MouseEvent } from "react";
 export function SeeExample() {
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    // The pulse is an invitation: the first scroll or tap ends it for good.
+    // The dipping arrow is an invitation: the first scroll or tap ends it for good.
     const events = ["scroll", "pointerdown"];
     const hush = () => {
       link.current?.classList.add("quiet");
@@ -24,7 +24,10 @@ export function SeeExample() {
     heading.focus({ preventScroll: true });
     heading.dispatchEvent(new Event("restart", { bubbles: true }));
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("example")!.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+    // It plays only with its table on screen. Where the card is taller than that, go to the table.
+    const section = document.getElementById("example")!;
+    const card = section.querySelector<HTMLElement>(".st")!;
+    (card.offsetHeight > window.innerHeight ? card.querySelector(".view")! : section).scrollIntoView({ behavior: still ? "auto" : "smooth" });
   }
 
   return (

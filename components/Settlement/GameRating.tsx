@@ -9,7 +9,7 @@ import { SUPPORT_URL } from "@/lib/product";
 import { withTimeout } from "@/lib/request-timeout";
 import { randomUUID } from "@/lib/session";
 
-const STALLED = "Saving your rating is taking too long. Tap a score to try again.";
+const STALLED = "Saving your rating is taking too long, tap a score to try again.";
 export const COMMENT_MAX_LENGTH = 500;
 
 interface Rating {
@@ -88,7 +88,7 @@ export default function GameRating({ gameId }: { gameId: string }) {
     void save(async () => {
       await withTimeout(submitGameFeedback(gameId, score, id), STALLED);
       keep({ id, score });
-    }, "Couldn't save your rating. Tap a score to try again.");
+    }, "Couldn't save your rating, tap a score to try again.");
   }
 
   function send(event: FormEvent) {

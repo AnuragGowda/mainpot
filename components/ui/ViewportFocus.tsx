@@ -27,7 +27,7 @@ export default function ViewportFocus() {
       const bounds = target.getBoundingClientRect();
       if (!bounds.width || !bounds.height) return;
 
-      let top = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+      const top = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
       let bottom = document.documentElement.clientHeight;
       for (const obstacle of document.querySelectorAll<HTMLElement>(obstacles)) {
         if (obstacle.contains(target)) continue;
@@ -35,9 +35,7 @@ export default function ViewportFocus() {
         const rect = obstacle.getBoundingClientRect();
         if (!rect.width || !rect.height || rect.right <= bounds.left || rect.left >= bounds.right) continue;
 
-        if (obstacle.dataset.focusObstacle === "top" && rect.top < bottom && rect.bottom > 0) {
-          top = Math.max(top, rect.bottom);
-        } else if (rect.bottom >= bottom - 1) {
+        if (rect.bottom >= bottom - 1) {
           bottom = Math.min(bottom, rect.top);
         }
       }

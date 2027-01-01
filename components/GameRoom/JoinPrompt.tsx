@@ -9,7 +9,6 @@ import { joinGame } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
 import { getAccountName } from "@/lib/friends";
 import { getPlayerName, setAskingToJoin, setPlayerName } from "@/lib/session";
-import { markPostGameEntry } from "@/lib/push-client";
 import { formatMoney } from "@/lib/format";
 import type { Game } from "@/lib/types";
 import { PLAYER_NAME_MAX_LENGTH, validatePlayerName } from "@/lib/name-validation";
@@ -62,16 +61,15 @@ export default function JoinPrompt({
       setPlayerName(trimmedName);
       const userId = await getCurrentUserId();
       const result = await joinGame(game.code, trimmedName, userId, { requestOpeningBuyIn });
-      markPostGameEntry(game.code);
       setAskingToJoin(result.playerId, requestOpeningBuyIn);
       try {
         await onJoined(result.gameId);
         // Someone who asked for chips is not in yet; the waiting screen says so.
-        if (!requestOpeningBuyIn) toast("Joined!", "success");
+        if (!requestOpeningBuyIn) toast("Joined", "quiet");
       } catch {
         // The database has already committed the seat. Surface recovery rather
         // than falsely telling the player that a retry would join again.
-        toast("You joined. Reload this game to finish loading the table.", "success");
+        toast("You joined, so reload the page to see the table.", "success");
         setLoading(false);
       }
     } catch (err) {

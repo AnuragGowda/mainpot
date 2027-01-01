@@ -95,6 +95,26 @@ test("what you get is listed before what you pay, and the button is the first ro
   await expect(button).toHaveText("I paid Sam $30");
 });
 
+for (const chips of [
+  { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 },
+  { Maya: 20, Sam: 50, Jordan: 0, Riley: 30, Alex: 0 },
+  { Maya: 20, Sam: 50, Jordan: 0, Riley: 40, Alex: 10, Priya: 0 },
+] as Record<string, number>[]) {
+  const count = Object.keys(chips).length - 1;
+  test(`a host collecting ${count} payments sees all of the list on a short phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await openNight(page, { bank: true, chips });
+    await expect(mine(page).getByRole("checkbox")).toHaveCount(count);
+    await expect(page.getByRole("button", { name: "Mark all" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Fix a count" })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("[data-room-scroll]")).toHaveCSS("mask-image", "none");
+    const done = (await page.getByText(/payments done$/).boundingBox())!;
+    const closes = (await page.getByText(/^The game closes/).boundingBox())!;
+    expect(closes.y - done.y - done.height).toBeGreaterThanOrEqual(4);
+    expect(closes.y - done.y - done.height).toBeLessThanOrEqual(8);
+  });
+}
+
 test("the one everything goes through collects, then pays out", async ({ page }) => {
   await openNight(page, { bank: true, chips: { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 } });
   await expect(title(page)).toHaveText("Collect $20");
@@ -176,6 +196,11 @@ test("a host who took over reads who an early leaver’s payment is between", as
   await expect(page.getByRole("list", { name: "Players" })).toContainText("Maya owes Sam $10");
 });
 
+test("Play again is the filled button of a closed game", async ({ page }) => {
+  await openNight(page, { age: 5 * DAY });
+  await expect(page.getByRole("button", { name: "Play again" })).toHaveCSS("background-color", "rgb(90, 42, 107)");
+});
+
 test("the host ticks and unticks anyone’s payment, then ticks all", async ({ page }) => {
   await openNight(page);
   await expect(title(page)).toHaveText("You’re getting $20");
@@ -223,6 +248,12 @@ test("a wide window keeps the logo and You over a finished game", async ({ page 
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
 });
 
+test("the count has no Ace over its bottom bar", async ({ page }) => {
+  await openNight(page, { status: "settling" });
+  await expect(page.getByRole("button", { name: "See who pays" })).toBeVisible();
+  await expect(page.locator("svg.ace")).toHaveCount(0);
+});
+
 test("a player is asked about their own chips", async ({ page }) => {
   await openNight(page, { status: "settling", as: "Sam" });
   await expect(page.getByText("How much do you have left?")).toBeVisible();
@@ -236,7 +267,7 @@ test("the last player to count is told it is them", async ({ page }) => {
     localStorage.setItem("ante_store", JSON.stringify(store));
   });
   await page.reload();
-  await expect(page.getByText("$50 of $80 counted, just you left")).toBeVisible();
+  await expect(page.getByText("$50 of $80 counted, just you to go")).toBeVisible();
 });
 
 test("who covers keeps its button at the bottom of a phone", async ({ page }) => {

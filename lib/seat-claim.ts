@@ -21,7 +21,7 @@ async function sha256Hex(value: string): Promise<string> {
 
 function requireSupabase() {
   const client = getBrowserSupabase();
-  if (!client) throw new Error("Seat claim links need a connected Mainpot game.");
+  if (!client) throw new Error("Private links only work in an online game.");
   return client;
 }
 
@@ -51,8 +51,8 @@ export async function mintHostManagedSeatClaim(
     input_game_id: gameId,
     input_player_id: playerId,
     input_token_hash: await sha256Hex(token),
-  }), "Could not confirm the seat link. Retry to create a replacement link.");
-  if (error || typeof data !== "string") throw error ? readable(error) : new Error("Could not create a seat claim link.");
+  }), "Could not make the link, tap again.");
+  if (error || typeof data !== "string") throw error ? readable(error) : new Error("Could not make the link, try again.");
   return { token, expiresAt: data };
 }
 
@@ -63,13 +63,13 @@ export async function claimHostManagedSeat(gameId: string, token: string): Promi
     input_game_id: gameId,
     input_token: requireToken(token),
     input_session_id: getSessionId(),
-  }), "Could not confirm the seat claim. Reload this same link to safely retry.");
-  if (error || !data || typeof data !== "object") throw error ? readable(error) : new Error("Could not claim this seat.");
+  }), "Could not open the link, reload this page to try again.");
+  if (error || !data || typeof data !== "object") throw error ? readable(error) : new Error("Could not open this link, try again.");
   const row = data as { game_id?: unknown; player_id?: unknown };
   if (typeof row.game_id !== "string" || typeof row.player_id !== "string") {
-    throw new Error("Could not confirm the claimed seat.");
+    throw new Error("Could not open the link, try again.");
   }
-  if (row.game_id !== gameId) throw new Error("This seat claim link is for another game.");
+  if (row.game_id !== gameId) throw new Error("This link is for another game.");
   return { gameId: row.game_id, playerId: row.player_id };
 }
 
@@ -93,11 +93,11 @@ export function pastedSeatClaimPath(invite: string, origin: string): string | nu
   try {
     url = new URL(invite.trim(), origin);
   } catch {
-    throw new Error("This seat link is invalid. Ask the host for a new link.");
+    throw new Error("This link does not work, ask the host for a new one.");
   }
   const code = /^\/game\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(url.pathname)?.[1];
   if (!code || url.origin !== origin || !SEAT_TOKEN_PATTERN.test(token)) {
-    throw new Error("This seat link is invalid here. Open the host’s original link or ask for a new one.");
+    throw new Error("This link does not work here, ask the host for a new one.");
   }
   return `/game/${code.toUpperCase()}#seat=${token}`;
 }

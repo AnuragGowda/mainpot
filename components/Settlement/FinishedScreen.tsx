@@ -12,7 +12,7 @@ import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
 import SwipeRow from "@/components/ui/SwipeRow";
-import { useToast } from "@/components/ui/Toast";
+import { ToastSlot, useToast } from "@/components/ui/Toast";
 import { getCurrentUser } from "@/lib/auth-client";
 import { backToOrigin } from "@/lib/came-from";
 import { copyText } from "@/lib/clipboard";
@@ -56,7 +56,7 @@ function CheckRow({ payment, label, checked, disabled, saving, onToggle }: {
     <li>
       <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
         <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
-          className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
+          className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left [@media(max-height:749px)]:min-h-12 focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
@@ -225,7 +225,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       // The room follows the game back to the count by itself.
       await reopenCount(game.id);
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Could not reopen the count. Please retry.", "error");
+      toast(error instanceof Error ? error.message : "Could not reopen the count, try again.", "error");
       setReopening(false);
     }
   }
@@ -267,6 +267,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const showEnd = closed || (ended ?? mineDone);
   useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
   const result = showEnd || (!me && resolved);
+  const offerStats = guest && me && (isHost || !game.host_is_anonymous);
   // With nothing left to pay the result stands alone, and an open game keeps one link back to its list.
   const paidUp = known && marked === plan.payments.length && !missingDetails;
   const showPayments = !result || (!closed && (plan.payments.length ? expanded || !paidUp : missingDetails));
@@ -283,16 +284,16 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   // It marks every payment, your own too, so with nothing to open it needs no See all.
   const markAll = isHost && known && left > 0 && (listed.length ? expanded : unmarkedMine.length > 1);
   const paymentsSection = (
-    <section id="payment-ledger" aria-label="All payments" className={underAce ? "" : "mt-4"}>
+    <section id="payment-ledger" aria-label="All payments" className={underAce || !listed.length ? "" : "mt-4"}>
       {!plan.payments.length ? null : listed.length ? (
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
           className={`${countRow} focus-visible:outline-2 focus-visible:outline-(--ante-accent)`}>
           <span>{count}</span>
           <span className="app-link shrink-0">{expanded ? "Hide" : "See all"}</span>
         </button>
-      ) : <p className={countRow}>{count}</p>}
+      ) : <p className="text-gray-600">{count}</p>}
       {known && open && left > 0 && closing ? (
-        <p className="text-sm text-gray-600">The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
+        <p className={`text-sm text-gray-600 ${listed.length ? "" : "mt-1.5"}`}>The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
       ) : null}
       {canFix && fixBlocked ? <p className="mt-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p> : null}
       {expanded && listed.length ? isHost ? (
@@ -322,7 +323,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         </ul>
       ) : null}
       {markAll ? (
-        <Button variant="secondary" fullWidth className="mt-2" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Mark all</Button>
+        <Button variant="secondary" fullWidth className="mt-1" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Mark all</Button>
       ) : null}
       {missingDetails ? <p className="mt-2 text-sm text-amber-900">{missingEarlyPaymentDetails}</p> : null}
     </section>
@@ -365,7 +366,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             {/* He peeks up from behind the line under what is owed. */}
             <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,9.4vw)] leading-tight tabular-nums lg:text-5xl">{known ? heading : "Your payments"}</h1>
             <div className="ante-floor flex items-end gap-3">
-              <div className="min-w-0 flex-1 pb-(--ante-room)">
+              <div className={`min-w-0 flex-1 pb-(--ante-room) ${collector ? "[@media(max-height:749px)]:pb-1" : ""}`}>
                 {also ? <p className="font-semibold">{also}</p> : null}
                 {collector && next ? <p>Everyone pays through you.</p> : null}
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
@@ -378,7 +379,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       </div>
 
       {/* Never under about two and a half rows: with large text the title gives way first. */}
-      <ScrollList data-room-scroll className="relative min-h-[min(10rem,25dvh)] flex-1 px-5 pb-4 lg:flex-[0_1_auto]">
+      <ScrollList data-room-scroll className="relative min-h-[min(10rem,25dvh)] flex-1 px-5 pb-2 lg:flex-[0_1_auto]">
         {/* One payment needs only the button below. */}
         {!result && mine.length > 1 ? (
           <ul aria-label="Your payments" className="ante-rows">
@@ -422,6 +423,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       <SyncNoticeSlot />
 
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+        <ToastSlot />
         <div role="status">
           {saving ? <p className="mb-2 text-center text-sm text-gray-600">Saving…</p> : null}
           {undoable ? (
@@ -434,8 +436,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         {result ? (
           <div className="flex flex-wrap gap-2">
             {/* A guest host's game is deleted when it expires, with everyone's results. */}
-            {guest && me && (isHost || !game.host_is_anonymous) ? <Button className="h-[54px]! flex-1" onClick={() => setSaveStats(true)}>Save my stats</Button> : null}
-            <Button variant="secondary" className="h-[54px]! flex-1" onClick={playAgain}>Play again</Button>
+            {offerStats ? <Button className="h-[54px]! flex-1" onClick={() => setSaveStats(true)}>Save my stats</Button> : null}
+            <Button variant={closed && !offerStats ? "primary" : "secondary"} className="h-[54px]! flex-1" onClick={playAgain}>Play again</Button>
           </div>
         ) : next ? (
           <Button fullWidth className="h-auto! min-h-[54px] py-2" loading={saving} disabled={!known} // The button is disabled while saving, which drops its focus.

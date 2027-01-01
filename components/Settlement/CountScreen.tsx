@@ -2,13 +2,12 @@
 
 import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { useRef, useState, type Ref } from "react";
-import AcePeek from "@/components/AcePeek";
 import ScrollList from "@/components/ScrollList";
 import GameLogPanel from "@/components/GameRoom/GameLog";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import Button from "@/components/ui/Button";
 import Sheet from "@/components/ui/Sheet";
-import { useToast } from "@/components/ui/Toast";
+import { ToastSlot, useToast } from "@/components/ui/Toast";
 import { addBuyIn, getGameSnapshot, removeBuyIn, saveDiscrepancyAllocation, updateBuyIn } from "@/lib/data";
 import { formatMoney, round2 } from "@/lib/format";
 import { getPlayerCashOut, playerInvested, totalPot } from "@/lib/game";
@@ -67,8 +66,8 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
     : split && missing.length === 0 ? `${size} split. All set.`
     : mismatch ? `${size} ${tooMuch ? "too much" : "missing"}`
     : missing.length === 0 ? `${note ? `${note} ` : ""}All ${formatMoney(pot)} counted.`
-      : `${formatMoney(counted)} of ${formatMoney(pot)} counted, ${missing.length > 1 ? `${missing.length} players are left`
-        : missing[0].id === currentPlayerId ? "just you left" : `${missing[0].name} is left`}`;
+      : `${formatMoney(counted)} of ${formatMoney(pot)} counted, ${missing.length > 1 ? `${missing.length} players to go`
+        : missing[0].id === currentPlayerId ? "just you to go" : `${missing[0].name} to go`}`;
 
   const eligible = nets.filter((player) => (tooMuch ? player.net > 0.005 : player.net < -0.005)).map((player) => player.playerId);
   const preview = buildSettlementPlan(snapshot, { allocation: { method: "proportional", roundingVersion: 2, playerIds: eligible } });
@@ -89,7 +88,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
     await run(async () => {
       await onSaveCashOut(missing[0].id, 0, randomUUID());
       await onRefresh?.();
-    }, "Failed to save cash-out.");
+    }, "Could not save the count, try again.");
   }
 
   async function run(work: () => Promise<void>, failed: string) {
@@ -122,13 +121,13 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
     rebuyKeys.current.delete(player.id);
     await onRefresh?.();
     setNote(`Added ${formatMoney(game.buy_in_amount)} for ${player.name}.`);
-  }, "Could not add the rebuy.");
+  }, "Could not add the rebuy, try again.");
 
   const splitIt = () => run(async () => {
     if (!preview.allocation) return;
     await saveDiscrepancyAllocation(game.id, allocationRecord(preview.allocation, Math.abs(difference)));
     await onRefresh?.();
-  }, "Failed to save the split.");
+  }, "Could not save the split, try again.");
 
   /** A log correction. Counts still being typed are saved first, as for a rebuy. */
   async function correct(write: () => Promise<void>) {
@@ -171,14 +170,10 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         </div>
       </ScrollList>
 
-      {mismatch ? null : (
-        <div className="flex shrink-0 justify-end border-b border-(--ante-border) px-5">
-          <AcePeek pose={ready ? "glad" : "neutral"} />
-        </div>
-      )}
       <SyncNoticeSlot />
 
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
+        <ToastSlot />
         {mismatch && isHost ? (
           <section aria-label="The count does not add up" className="mb-3 rounded-2xl bg-white p-4 text-left shadow-[0_0_0_1px_var(--ante-border),0_4px_16px_rgb(40_20_50/0.14)]">
             <p role="status" className="text-[1.3125rem] font-bold text-red-700">{size} {tooMuch ? "too much" : "missing"}</p>

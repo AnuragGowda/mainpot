@@ -97,6 +97,6 @@ describe("host-managed seats in local mode", () => {
     for (let i = 0; i < 11; i++) await addHostPlayer(game.gameId, `Player ${i}`, 0, randomUUID());
     await expect(addHostPlayer(game.gameId, "One too many", 0, randomUUID())).rejects.toThrow("maximum");
     await endGame(game.gameId);
-    await expect(addHostPlayer(game.gameId, "Late arrival", 20, randomUUID())).rejects.toThrow("closed");
+    await expect(addHostPlayer(game.gameId, "Late arrival", 20, randomUUID())).rejects.toThrow("already ended");
   });
 });

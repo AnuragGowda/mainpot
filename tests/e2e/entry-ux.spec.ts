@@ -59,10 +59,10 @@ test.describe("entry safeguards", () => {
     await page.goto("/join");
     const room = page.getByLabel("Room code");
     await room.fill(`https://example.invalid/game/ABC234#seat=${token}`);
-    await expect(room).toHaveAccessibleDescription(/This seat link is invalid here/);
+    await expect(room).toHaveAccessibleDescription(/This link does not work here/);
     await room.press("Enter");
     await expect(room).toBeFocused();
-    await expect(room).toHaveAccessibleDescription(/This seat link is invalid here/);
+    await expect(room).toHaveAccessibleDescription(/This link does not work here/);
     await expect(page.getByRole("button", { name: "Open private seat link" })).toHaveCount(0);
   });
 

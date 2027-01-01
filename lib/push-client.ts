@@ -1,5 +1,4 @@
 import { readable } from "@/lib/readable-error";
-export const POST_GAME_ENTRY_KEY = "mainpot_post_game_entry";
 export const PWA_INSTALL_SNOOZE_KEY = "mainpot_pwa_install_snoozed_until";
 
 export interface PushConfig {
@@ -19,26 +18,6 @@ declare global {
 
   interface Navigator {
     standalone?: boolean;
-  }
-}
-
-export function markPostGameEntry(code: string): void {
-  try {
-    window.sessionStorage.setItem(POST_GAME_ENTRY_KEY, code);
-  } catch {
-    // The room still works when storage is unavailable.
-  }
-}
-
-export function consumePostGameEntry(code: string): boolean {
-  try {
-    if (window.sessionStorage.getItem(POST_GAME_ENTRY_KEY) !== code) {
-      return false;
-    }
-    window.sessionStorage.removeItem(POST_GAME_ENTRY_KEY);
-    return true;
-  } catch {
-    return false;
   }
 }
 

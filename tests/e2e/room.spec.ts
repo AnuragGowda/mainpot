@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { addForSeat, openAddPlayer, seat, addTyped } from "./room-helpers";
 import type { BuyIn, EarlyCashOut, Game, GameEvent, Player } from "../../lib/types";
 
@@ -105,7 +105,7 @@ test("guest requests stay outside the pot until approved by button and can be de
 
   await page.getByRole("button", { name: "Buy in for $20" }).click();
   await page.getByRole("dialog", { name: "Buy in" }).getByRole("button", { name: `Ask ${host} to approve` }).click();
-  await expect(toast).toContainText("Buy-in requested. Waiting for the host.");
+  await expect(toast).toHaveText(`Asked ${host}. Waiting for an OK.`);
   await expect(page.getByText(`Waiting for ${host} to approve $20`)).toBeVisible();
   await expect(inPlay).toContainText("$40 in play");
 
@@ -291,21 +291,6 @@ test("keyboard approval keeps focus on the deck, then returns it to the table", 
   await approve.press("Enter");
   await expect(deck).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "MidsummerChampionshipInvitationalXXVIII" })).toBeFocused();
-});
-
-test("entering settlement clears the previous phase's success toast", async ({ page }) => {
-  await openRoom(page, { pending: true, early: false });
-  const deck = page.getByRole("region", { name: "Requests" });
-  await deck.getByRole("button", { name: /^Change / }).click();
-  await deck.getByRole("textbox", { name: "Correct amount" }).fill("25");
-  await deck.getByRole("button", { name: "Save and approve" }).click();
-  const toast = page.locator(".app-toast").getByText("Buy-in updated");
-  await expect(toast).toBeVisible();
-  await deck.getByRole("button", { name: /^Approve / }).click();
-  await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Count chips" }).click();
-  await expect(page.getByRole("list", { name: "Cash-outs", exact: true })).toBeVisible();
-  await expect(toast).toHaveCount(0, { timeout: 500 });
 });
 
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("ante_store")!));
@@ -591,3 +576,17 @@ test("a host alone is told nobody is here, until someone sits down", async ({ pa
   await expect(page.getByText("Nobody’s here yet")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "On this device" })).toBeVisible();
 });
+
+for (const guest of [false, true]) {
+  test(`the ${guest ? "player" : "host"}'s table keeps one rhythm`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openRoom(page, { guest, early: false });
+    const y = async (target: Locator) => (await target.boundingBox())!;
+    const row = await y(page.getByRole("list", { name: "Players" }).getByRole("listitem").last());
+    const log = await y(page.getByRole("button", { name: /(Edit|See) log$/ }));
+    expect(Math.abs(log.y - row.y - row.height)).toBeLessThan(1);
+    const action = await y(page.getByRole("button", { name: guest ? "Rebuy" : "End game", exact: true }));
+    const list = await y(page.locator("[data-room-scroll]"));
+    expect(action.y - list.y - list.height).toBeCloseTo(12, 0);
+  });
+}

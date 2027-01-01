@@ -80,7 +80,7 @@ function AddFriendsSheet({ userId, profile, lists, onProfile, onChange, onClose 
   const [notice, setNotice] = useState("");
   const latest = useRef(0);
   const url = profile?.username ? `${window.location.origin}/friends?find=${encodeURIComponent(profile.username)}` : null;
-  const failed = (error: unknown) => setNotice(error instanceof Error ? error.message : "Something went wrong.");
+  const failed = (error: unknown) => setNotice(error instanceof Error ? error.message : "Something went wrong, try again.");
 
   async function pickUsername(event: FormEvent) {
     event.preventDefault();
@@ -231,9 +231,9 @@ export default function Friends({ userId, profile, total, onProfile }: {
     try {
       await acceptFriendRequest(id);
       await load();
-      toast("Friend added", "success");
+      toast("Friend added", "quiet");
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Something went wrong.", "error");
+      toast(error instanceof Error ? error.message : "Something went wrong, try again.", "error");
     } finally {
       setBusyId(null);
     }
@@ -251,7 +251,7 @@ export default function Friends({ userId, profile, total, onProfile }: {
           await action();
           await load();
         } catch (error) {
-          toast(error instanceof Error ? error.message : "Something went wrong.", "error");
+          toast(error instanceof Error ? error.message : "Something went wrong, try again.", "error");
         }
         show();
       },

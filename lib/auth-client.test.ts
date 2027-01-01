@@ -19,7 +19,7 @@ describe("secure session recovery", () => {
   });
   it("does not replace an identity when auth verification fails", async () => {
     auth.getSession.mockResolvedValue({ data: { session: null }, error: { name: "AuthRetryableFetchError", message: "Network unavailable" } });
-    await expect(ensureCurrentUser()).rejects.toThrow("Could not check your secure session");
+    await expect(ensureCurrentUser()).rejects.toThrow("Could not check your sign-in");
     expect(auth.signInAnonymously).not.toHaveBeenCalled();
   });
 });

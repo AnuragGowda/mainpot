@@ -57,10 +57,10 @@ export default function FriendLinkPage() {
     setAdding(true);
     try {
       const friends = await addFriend(userId, them!.id);
-      toast(friends ? "Friend added" : "Friend request sent", "success");
+      toast(friends ? "Friend added" : "Friend request sent", friends ? "quiet" : "success");
       router.replace("/dashboard");
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Something went wrong.", "error");
+      toast(error instanceof Error ? error.message : "Something went wrong, try again.", "error");
       setAdding(false);
     }
   }

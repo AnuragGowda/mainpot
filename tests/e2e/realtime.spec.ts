@@ -364,7 +364,7 @@ test("records a player's rebuy in the shared ledger", async ({ browser }) => {
     await rebuyDialog.getByRole("button", { name: "Ask Casey to approve" }).click();
 
     await expect(
-      guest.getByText("Rebuy requested. Waiting for the host.", { exact: true }),
+      guest.getByText(/^Asked .+\. Waiting for an OK\.$/, { exact: true }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(requests(host)).toContainText("Jordan wants to rebuy $15");
     await expect(requests(host)).toContainText("Casey paid and is still owed");
@@ -400,7 +400,7 @@ test("hands over host authority so the old host can leave", async ({ browser }) 
     await expect(jordan.getByRole("button", { name: "End game" })).toBeVisible();
     await expect(
       jordan.getByText(
-        "You're the host now — you can manage the ledger and end the game.",
+        "You’re the host now, so you can end the game.",
       ),
     ).toBeVisible();
     await expect(jordan.getByText("Host controls", { exact: true })).toHaveCount(0);

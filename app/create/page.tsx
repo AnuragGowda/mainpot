@@ -145,7 +145,6 @@ export default function CreateGamePage() {
         return;
       }
       const code = await startGame(trimmedGameName, trimmedName, parsedBuyIn);
-      toast("Game created!", "success");
       // A document navigation avoids carrying a stale Next.js client across a
       // deployment and gives the new room a clean service-worker/app shell.
       navigateToFreshAppPage(`/game/${code}`);

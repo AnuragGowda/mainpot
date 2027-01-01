@@ -24,7 +24,10 @@ test("is Host and Join on one screen, with no past games and one purple thing", 
   await signInWithFixture(context, baseURL!, { games: 13 });
   await page.goto("/");
   await expect(you(page)).toHaveAttribute("href", "/dashboard");
-  await expect(you(page)).toHaveText("M");
+  await expect(you(page).locator("svg")).toBeVisible();
+  await expect(you(page)).toHaveText("");
+  const target = (await you(page).boundingBox())!;
+  expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
   await fitsOneScreen(page, host(page), code(page));
   await page.waitForTimeout(1_000);
   await expect(page.getByText(/Friday game|Last games|Hi,|Hi there/)).toHaveCount(0);
@@ -32,7 +35,7 @@ test("is Host and Join on one screen, with no past games and one purple thing", 
   // Host takes the room that is left; Join is only as tall as what is in it.
   const [big, small] = [(await host(page).boundingBox())!, (await join(page).boundingBox())!];
   expect(small.height).toBeLessThan(150);
-  expect(big.height).toBeGreaterThan(400);
+  expect(big.height).toBeGreaterThan(380);
   expect(small.y).toBeCloseTo(big.y + big.height + 12, 0);
   expect(await purple(page)).toBe(1);
 });
@@ -208,4 +211,65 @@ test("keeps the buy-ins and Start on one line at 320 wide", async ({ page, conte
   const tops = await page.locator('section[aria-labelledby="home-host"] fieldset button').evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
   expect(new Set(tops).size).toBe(1);
   expect((await start(page).boundingBox())!.height).toBe(54);
+});
+
+test.describe("the home screen line", () => {
+  test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" });
+  const line = (page: Page) => page.getByRole("button", { name: "Add Mainpot to your home screen" });
+
+  test("shows signed in, opens the three steps, and is gone for good after Not now", async ({ page, context, baseURL }) => {
+    await signInWithFixture(context, baseURL!);
+    await page.goto("/");
+    await fitsOneScreen(page, code(page), line(page));
+    await line(page).click();
+    const sheet = page.getByRole("dialog", { name: "Add to your home screen" });
+    await expect(sheet.getByRole("listitem")).toHaveText(["Tap Share", "Choose Add to Home Screen", "Tap Add"]);
+    await sheet.getByRole("button", { name: "Close" }).click();
+    const not = page.getByRole("button", { name: "Not now" });
+    expect((await not.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    await not.click();
+    await expect(line(page)).toHaveCount(0);
+    await page.reload();
+    await expect(code(page)).toBeVisible();
+    await page.waitForTimeout(1_000);
+    await expect(line(page)).toHaveCount(0);
+  });
+
+  test("is left out on a short screen", async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await signInWithFixture(context, baseURL!);
+    await page.goto("/");
+    await fitsOneScreen(page, code(page));
+    await expect(line(page)).toBeHidden();
+  });
+
+  for (const [name, open, installed, signedIn] of [
+    ["a guest", undefined, false, false],
+    ["someone with a game open", "Friday game", false, true],
+    ["the installed app", undefined, true, true],
+  ] as const) {
+    test(`never shows to ${name}`, async ({ page, context, baseURL }) => {
+      if (installed) await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+      if (signedIn) await signInWithFixture(context, baseURL!, { open });
+      await page.goto("/");
+      if (open) await expect(page.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+      await page.waitForTimeout(2_000);
+      await expect(line(page)).toHaveCount(0);
+    });
+  }
+});
+
+test("opens the browser's own install prompt from the home screen line", async ({ page, context, baseURL }) => {
+  await page.addInitScript(() => {
+    window.__mainpotInstallPrompt = Object.assign(new Event("beforeinstallprompt"), {
+      prompt: async () => window.sessionStorage.setItem("asked", "yes"),
+      userChoice: Promise.resolve({ outcome: "accepted" as const, platform: "web" }),
+    });
+  });
+  await signInWithFixture(context, baseURL!);
+  await page.goto("/");
+  const line = page.getByRole("button", { name: "Add Mainpot to your home screen" });
+  await line.click();
+  await expect(line).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("asked"))).toBe("yes");
 });

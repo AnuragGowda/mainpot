@@ -14,7 +14,8 @@ vi.mock("@/lib/android-app", () => ({ useInAndroidApp: () => mockApp.android }))
 const mockSettled = vi.hoisted(() => new Set<string>());
 
 vi.mock("@/components/ui/Toast", () => ({
-  useToast: () => ({ toast: vi.fn(), clearSuccess: vi.fn() }),
+  useToast: () => ({ toast: vi.fn() }),
+  ToastSlot: () => null,
 }));
 
 vi.mock("@/lib/use-player-identity", () => ({
@@ -280,7 +281,7 @@ describe("Polish pass UI contracts", () => {
 
     const missing = buildSnapshot("settling");
     missing.cashOuts.pop();
-    expect(renderToStaticMarkup(<SettlementScreen snapshot={missing} />)).toMatch(/\$\d+ of \$60 counted, Jordan is left/);
+    expect(renderToStaticMarkup(<SettlementScreen snapshot={missing} />)).toMatch(/\$\d+ of \$60 counted, Jordan to go/);
   });
 
 

@@ -121,7 +121,7 @@ test("keyboard focus clears the room and cash-out docks at 390px", async ({ brow
       await dialog.getByRole("searchbox", { name: "Player name" }).fill(name);
       await addTyped(dialog, name);
     }
-    await expect(page.locator(".app-toast")).not.toContainText("Table updated");
+    await expect(page.locator(".app-toast").filter({ hasText: "Table updated" })).toHaveCount(0);
     await players(page).getByRole("button", { name: "Add $20 for Casey" }).focus();
     await page.evaluate(() => window.scrollTo(0, 0));
     for (const name of ["Jordan", "Taylor", "Morgan", "Ari", "Riley", "Sasha"]) {
@@ -134,7 +134,7 @@ test("keyboard focus clears the room and cash-out docks at 390px", async ({ brow
 
     await page.getByRole("button", { name: "End game", exact: true }).click();
     await page.getByRole("button", { name: "Count chips", exact: true }).click();
-    await expect(page.locator(".app-toast")).not.toContainText(/game ended/i);
+    await expect(page.locator(".app-toast").filter({ hasText: /game ended/i })).toHaveCount(0);
     await page.getByRole("spinbutton", { name: "Cash-out amount for Casey" }).focus();
     for (const name of ["Jordan", "Taylor", "Morgan", "Ari", "Riley", "Sasha"]) {
       await page.keyboard.press("Tab");
@@ -143,7 +143,7 @@ test("keyboard focus clears the room and cash-out docks at 390px", async ({ brow
       await expect.poll(() => isUnobscured(amount)).toBe(true);
     }
     const dock = page.getByRole("button", { name: "See who pays", exact: true });
-    const notice = page.locator(".app-toast > *");
+    const notice = page.locator(".app-toast");
     await expect(notice).toHaveCount(0);
     await expect(dock).toBeInViewport();
   } finally {

@@ -9,7 +9,7 @@ export async function restorePlayerToTable(gameId: string, playerId: string): Pr
   if (!isSupabaseConfigured) return restorePlayerToTableLocal(gameId, playerId);
 
   const client = getBrowserSupabase();
-  if (!client) throw new Error("Seat recovery requires a connected table.");
+  if (!client) throw new Error("This only works in an online game.");
 
   const { data, error } = await ledgerWrite(() => withTimeout(client.rpc("restore_player_to_table", {
     input_game_id: gameId,

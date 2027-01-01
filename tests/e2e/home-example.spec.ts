@@ -65,6 +65,15 @@ test("See an example brings the whole card into view and starts it from the firs
   await expect(card).toBeInViewport({ ratio: 0.99 });
 });
 
+test("See an example starts it on a phone held sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await expect(example(page).total).toContainText("$160");
+  await see(page).click();
+  await expect(example(page).control).toHaveAccessibleName("Pause");
+  await expect(example(page).caption).toHaveText(secondStep);
+});
+
 test("the example pauses once scrolled away, goes on from where it was, and stays paused if asked", async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto("/");
@@ -210,8 +219,8 @@ test("the last step says how to pay", async ({ page }) => {
   await expect(icon(page)).toHaveClass(/lucide-rotate-ccw/);
 });
 
-/** The pulse on the link: its delay, length and count. */
-const pulses = (page: Page) => see(page).evaluate((link) => link.getAnimations({ subtree: true }).map((animation) => {
+/** What moves on the link: its delay, length and count. */
+const dips = (page: Page) => see(page).evaluate((link) => link.getAnimations({ subtree: true }).map((animation) => {
   const { delay, duration, iterations } = animation.effect!.getTiming();
   return { delay: delay!, duration: Number(duration), iterations: iterations! };
 }));
@@ -249,24 +258,26 @@ for (const viewport of [phone, { width: 1280, height: 720 }]) {
   });
 }
 
-test("See an example pulses three times once Ace has landed, and not again after a scroll or a tap", async ({ page }) => {
+test("See an example's arrow dips twice once Ace has landed, and not again after a scroll or a tap", async ({ page }) => {
   await page.setViewportSize(phone);
   await noteAce(page);
   await page.goto("/");
-  expect(await pulses(page)).toEqual([]);
-  await expect.poll(() => pulses(page)).toHaveLength(1);
+  expect(await dips(page)).toEqual([]);
+  await expect.poll(() => dips(page)).toHaveLength(1);
   expect(await page.locator(".hp-ace svg > g").getAttribute("transform")).toContain("translate(0.0 0.0)");
-  const [pulse] = await pulses(page);
-  expect(pulse.iterations).toBe(3);
-  expect(pulse.delay + pulse.duration * pulse.iterations).toBeLessThan(4_000);
+  const [dip] = await dips(page);
+  expect(dip.iterations).toBe(2);
+  expect(dip.delay + dip.duration * dip.iterations).toBeLessThan(2_000);
+  expect(await see(page).evaluate((link) => link.getAnimations({ subtree: true }).map((animation) =>
+    (animation.effect as KeyframeEffect).target?.tagName))).toEqual(["svg"]);
   await page.evaluate(() => window.scrollBy(0, 20));
-  await expect.poll(() => pulses(page)).toEqual([]);
+  await expect.poll(() => dips(page)).toEqual([]);
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.reload();
-  await expect.poll(() => pulses(page)).toHaveLength(1);
+  await expect.poll(() => dips(page)).toHaveLength(1);
   await page.getByRole("heading", { level: 1 }).click();
-  await expect.poll(() => pulses(page)).toEqual([]);
+  await expect.poll(() => dips(page)).toEqual([]);
 });
 
 test.describe(() => {
@@ -285,7 +296,7 @@ test("with reduced motion there is no pulse", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(see(page)).toBeVisible();
-  expect(await pulses(page)).toEqual([]);
+  expect(await dips(page)).toEqual([]);
 });
 
 for (const [width, height] of [[320, 568], [375, 548], [390, 664], [390, 844], [430, 932]]) {
