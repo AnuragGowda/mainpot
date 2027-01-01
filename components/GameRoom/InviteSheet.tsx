@@ -95,7 +95,7 @@ export default function InviteSheet({ game, isHost, isLocalMode, adding, onClose
   if (isLocalMode) {
     return (
       <Sheet title="This table stays in this browser" onClose={onClose}>
-        <p className="mt-2 text-gray-600">Player seats and the ledger are saved here. Use this device to play.</p>
+        <p className="mt-2 text-gray-600">Players and buy-ins are saved here. Use this device to play.</p>
         {adding ? <div className="mt-4 flex">{panelButton("add", "Add player")}</div> : null}
         {addList}
       </Sheet>
