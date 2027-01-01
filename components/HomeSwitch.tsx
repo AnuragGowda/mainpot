@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Ace from "@/components/Ace";
 import BrandHomeLink from "@/components/BrandHomeLink";
+import PwaInstallCard from "@/components/PwaInstallCard";
 import CodeBoxes, { NO_CODE, readCodeEntry, type CodeEntry } from "@/components/CodeBoxes";
 import { closeQuestion, useCloseGame, useClosedBar } from "@/components/OpenGameFirst";
 import type { Undoable } from "@/components/GameRoom/use-undo";
@@ -308,6 +309,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
           <JoinPanel />
         </div>
       </div>
+      {signedIn && !openGames.length ? <PwaInstallCard ready={loaded && read} /> : null}
       {undoBar.bar}
     </div>
   );

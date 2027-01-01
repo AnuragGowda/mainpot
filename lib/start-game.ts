@@ -1,7 +1,6 @@
 import { getCurrentUserId } from "./auth-client";
 import { createGame, usingLocalStorage } from "./data";
 import { classifyProductOpsFailure, trackProductOpsEvent } from "./product-ops";
-import { markPostGameEntry } from "./push-client";
 import { withTimeout } from "./request-timeout";
 import { setActiveGame, setLastBuyIn, setPlayerName, setTabHint } from "./session";
 import { findHostedGames } from "./use-resumable-games";
@@ -29,7 +28,6 @@ export async function startGame(gameName: string, hostName: string, buyIn: numbe
   const { code } = await createGame(gameName, hostName, buyIn, userId);
   setActiveGame(code, { notify: false });
   setLastBuyIn(buyIn);
-  markPostGameEntry(code);
   setTabHint("ante_post_create_source_game", code);
   return code;
 }

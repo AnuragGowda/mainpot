@@ -9,7 +9,6 @@ import { joinGame } from "@/lib/data";
 import { getCurrentUserId } from "@/lib/auth-client";
 import { getAccountName } from "@/lib/friends";
 import { getPlayerName, setAskingToJoin, setPlayerName } from "@/lib/session";
-import { markPostGameEntry } from "@/lib/push-client";
 import { formatMoney } from "@/lib/format";
 import type { Game } from "@/lib/types";
 import { PLAYER_NAME_MAX_LENGTH, validatePlayerName } from "@/lib/name-validation";
@@ -62,7 +61,6 @@ export default function JoinPrompt({
       setPlayerName(trimmedName);
       const userId = await getCurrentUserId();
       const result = await joinGame(game.code, trimmedName, userId, { requestOpeningBuyIn });
-      markPostGameEntry(game.code);
       setAskingToJoin(result.playerId, requestOpeningBuyIn);
       try {
         await onJoined(result.gameId);

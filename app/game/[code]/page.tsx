@@ -33,7 +33,6 @@ import { useUndo } from "@/components/GameRoom/use-undo";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
 import GameNotifications from "@/components/GameRoom/GameNotifications";
 import { useRoomRequestFeedback } from "@/components/GameRoom/use-room-request-feedback";
-import PwaInstallCard from "@/components/PwaInstallCard";
 import SettlementScreen from "@/components/Settlement/SettlementScreen";
 import FinishedScreen from "@/components/Settlement/FinishedScreen";
 import {
@@ -916,8 +915,6 @@ function GameRoom({ code }: { code: string }) {
       ) : null}
 
       {leftGame || alone ? null : <GameNotifications isHost={isHost} />}
-      <PwaInstallCard gameCode={game.code}
-        blocked={buyIns.some((entry) => !entry.verified) || snapshot.earlyCashOuts.some((item) => item.status === "requested")} />
     </>
   );
 

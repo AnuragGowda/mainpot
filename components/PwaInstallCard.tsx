@@ -1,135 +1,101 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Share, X } from "lucide-react";
+import Sheet from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
-import {
-  consumePostGameEntry,
-  isIosDevice,
-  isStandaloneDisplay,
-  PWA_INSTALL_SNOOZE_KEY,
-  type BeforeInstallPromptEvent,
-} from "@/lib/push-client";
+import { isIosDevice, isStandaloneDisplay, PWA_INSTALL_SNOOZE_KEY } from "@/lib/push-client";
 
-const INSTALL_SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
-
-function installNudgeIsSnoozed(): boolean {
+/** Closed or added, it does not come back on this device. */
+function putAway() {
   try {
-    return Number(window.localStorage.getItem(PWA_INSTALL_SNOOZE_KEY)) > Date.now();
+    window.localStorage.setItem(PWA_INSTALL_SNOOZE_KEY, "1");
+  } catch {
+    // It still closes when storage is unavailable.
+  }
+}
+
+function wasPutAway() {
+  try {
+    return window.localStorage.getItem(PWA_INSTALL_SNOOZE_KEY) !== null;
   } catch {
     return false;
   }
 }
 
-function snoozeInstallNudge(): void {
-  try {
-    window.localStorage.setItem(
-      PWA_INSTALL_SNOOZE_KEY,
-      String(Date.now() + INSTALL_SNOOZE_MS),
-    );
-  } catch {
-    // Dismissing the card still works when storage is unavailable.
-  }
-}
+const focus = "focus-visible:outline-2 focus-visible:outline-(--ante-accent)";
 
-const action = "min-h-11 font-semibold focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-50";
-
-/** `blocked` hides the row while a request or an approval is waiting. */
-export default function PwaInstallCard({ gameCode, blocked }: { gameCode: string; blocked: boolean }) {
+/**
+ * One line at the foot of Home, on a phone tall enough for it, where Mainpot can be added to the home screen.
+ * Its room is held while it waits, so nothing moves when it appears.
+ */
+export default function PwaInstallCard({ ready }: { ready: boolean }) {
   const { toast } = useToast();
-  const entryEligibilityRef = useRef<{ gameCode: string; eligible: boolean } | null>(null);
-  const [ios, setIos] = useState(false);
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [visible, setVisible] = useState(false);
-  const [showSteps, setShowSteps] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [way, setWay] = useState<"ios" | "prompt" | null>(null);
+  const [gone, setGone] = useState(false);
+  const [steps, setSteps] = useState(false);
 
   useEffect(() => {
-    if (entryEligibilityRef.current?.gameCode !== gameCode) {
-      entryEligibilityRef.current = {
-        gameCode,
-        eligible: consumePostGameEntry(gameCode),
-      };
-    }
-    if (!entryEligibilityRef.current.eligible || installNudgeIsSnoozed()) return;
-
-    const syncInstallState = () => {
-      const nextIos = isIosDevice(
-        navigator.userAgent,
-        navigator.platform,
-        navigator.maxTouchPoints,
-      );
-      const nextPrompt = window.__mainpotInstallPrompt ?? null;
-
-      setIos(nextIos);
-      setInstallPrompt(nextPrompt);
-      setVisible(!isStandaloneDisplay() && (nextIos || nextPrompt !== null));
+    const sync = () => {
+      if (wasPutAway() || isStandaloneDisplay()) return setGone(true);
+      setWay(isIosDevice(navigator.userAgent, navigator.platform, navigator.maxTouchPoints) ? "ios"
+        : window.__mainpotInstallPrompt ? "prompt" : null);
     };
-    const handleInstalled = () => {
-      setVisible(false);
-      setInstallPrompt(null);
+    const installed = () => {
+      putAway();
+      setGone(true);
     };
-
-    syncInstallState();
-    window.addEventListener("mainpot:install-available", syncInstallState);
-    window.addEventListener("mainpot:installed", handleInstalled);
+    sync();
+    window.addEventListener("mainpot:install-available", sync);
+    window.addEventListener("mainpot:installed", installed);
     return () => {
-      window.removeEventListener("mainpot:install-available", syncInstallState);
-      window.removeEventListener("mainpot:installed", handleInstalled);
+      window.removeEventListener("mainpot:install-available", sync);
+      window.removeEventListener("mainpot:installed", installed);
     };
-  }, [gameCode]);
+  }, []);
 
-  if (!visible || blocked) return null;
+  if (gone) return null;
 
-  function dismiss() {
-    snoozeInstallNudge();
-    setVisible(false);
-    setShowSteps(false);
+  function close() {
+    putAway();
+    setGone(true);
   }
 
-  async function handleInstall() {
-    if (ios) {
-      setShowSteps(true);
-      return;
-    }
-    if (!installPrompt) return;
-
-    setBusy(true);
+  async function add() {
+    if (way === "ios") return setSteps(true);
+    const prompt = window.__mainpotInstallPrompt;
+    if (!prompt) return;
+    // A browser's prompt can be opened once.
+    delete window.__mainpotInstallPrompt;
     try {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice;
-      delete window.__mainpotInstallPrompt;
-      setInstallPrompt(null);
-      if (choice.outcome === "accepted") {
-        setVisible(false);
-        toast("Mainpot installed — it’s ready for poker night.", "success");
-      } else {
-        dismiss();
-      }
+      await prompt.prompt();
+      await prompt.userChoice;
+      close();
     } catch {
-      toast("Mainpot couldn’t open the install prompt. Try again from your browser menu.", "error");
-    } finally {
-      setBusy(false);
+      setWay(null);
+      toast("Could not open it, so add Mainpot from your browser menu.", "error");
     }
   }
 
   return (
-    <section aria-label="Add to home screen" className="mt-3 border-t border-(--ante-border) py-2 text-sm">
-      <p className="font-medium text-gray-950">Add Mainpot to your home screen</p>
-      {showSteps ? (
-        <p className="mt-1 text-gray-600">
-          Tap the browser’s <strong>Share</strong> button, choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.
-        </p>
+    <div className="h-11 shrink-0 lg:hidden [@media(max-height:619px)]:hidden">
+      {ready && way ? (
+        <div className="flex items-center justify-between text-gray-600">
+          <button type="button" onClick={() => void add()} className={`min-h-11 min-w-0 flex-1 rounded-lg text-left ${focus}`}>Add Mainpot to your home screen</button>
+          <button type="button" aria-label="Not now" onClick={close} className={`-mr-3 grid size-11 shrink-0 place-items-center rounded-lg ${focus}`}>
+            <X aria-hidden className="size-5" />
+          </button>
+        </div>
       ) : null}
-      <div className="flex flex-wrap gap-x-5">
-        {showSteps ? (
-          <button type="button" className={action} onClick={dismiss}>Got it</button>
-        ) : (
-          <>
-            <button type="button" className={`${action} text-(--ante-accent)`} disabled={busy} onClick={() => void handleInstall()}>Show me how</button>
-            <button type="button" className={`${action} text-gray-600`} disabled={busy} onClick={dismiss}>Not now</button>
-          </>
-        )}
-      </div>
-    </section>
+      {steps ? (
+        <Sheet title="Add to your home screen" onClose={() => setSteps(false)}>
+          <ol className="mt-2 list-decimal space-y-3 pl-5 text-lg">
+            <li>Tap Share <Share aria-hidden className="inline size-5 align-text-bottom" /></li>
+            <li>Choose Add to Home Screen</li>
+            <li>Tap Add</li>
+          </ol>
+        </Sheet>
+      ) : null}
+    </div>
   );
 }
