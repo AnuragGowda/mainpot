@@ -65,6 +65,15 @@ test("See an example brings the whole card into view and starts it from the firs
   await expect(card).toBeInViewport({ ratio: 0.99 });
 });
 
+test("See an example starts it on a phone held sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await expect(example(page).total).toContainText("$160");
+  await see(page).click();
+  await expect(example(page).control).toHaveAccessibleName("Pause");
+  await expect(example(page).caption).toHaveText(secondStep);
+});
+
 test("the example pauses once scrolled away, goes on from where it was, and stays paused if asked", async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto("/");
