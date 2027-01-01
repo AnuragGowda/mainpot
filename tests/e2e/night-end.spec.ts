@@ -95,13 +95,24 @@ test("what you get is listed before what you pay, and the button is the first ro
   await expect(button).toHaveText("I paid Sam $30");
 });
 
-test("a host collecting four payments sees Mark all whole on a short phone", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 664 });
-  await openNight(page, { bank: true, chips: { Maya: 20, Sam: 50, Jordan: 0, Riley: 30, Alex: 0 } });
-  await expect(mine(page).getByRole("checkbox")).toHaveCount(4);
-  await expect(page.getByRole("button", { name: "Mark all" })).toBeInViewport({ ratio: 1 });
-  await expect(page.locator("[data-room-scroll]")).toHaveCSS("mask-image", "none");
-});
+for (const chips of [
+  { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 },
+  { Maya: 20, Sam: 50, Jordan: 0, Riley: 30, Alex: 0 },
+] as Record<string, number>[]) {
+  const count = Object.keys(chips).length - 1;
+  test(`a host collecting ${count} payments sees all of the list on a short phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await openNight(page, { bank: true, chips });
+    await expect(mine(page).getByRole("checkbox")).toHaveCount(count);
+    await expect(page.getByRole("button", { name: "Mark all" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Fix a count" })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("[data-room-scroll]")).toHaveCSS("mask-image", "none");
+    const done = (await page.getByText(/payments done$/).boundingBox())!;
+    const closes = (await page.getByText(/^The game closes/).boundingBox())!;
+    expect(closes.y - done.y - done.height).toBeGreaterThanOrEqual(4);
+    expect(closes.y - done.y - done.height).toBeLessThanOrEqual(8);
+  });
+}
 
 test("the one everything goes through collects, then pays out", async ({ page }) => {
   await openNight(page, { bank: true, chips: { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 } });

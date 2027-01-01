@@ -293,7 +293,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         </button>
       ) : <p className="pt-1 text-gray-600">{count}</p>}
       {known && open && left > 0 && closing ? (
-        <p className="text-sm text-gray-600">The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
+        <p className="mt-1.5 text-sm text-gray-600">The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
       ) : null}
       {canFix && fixBlocked ? <p className="mt-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p> : null}
       {expanded && listed.length ? isHost ? (
