@@ -56,7 +56,7 @@ function CheckRow({ payment, label, checked, disabled, saving, onToggle }: {
     <li>
       <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
         <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
-          className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left [@media(max-height:749px)]:min-h-12 focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
+          className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
@@ -283,6 +283,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const countRow = "flex min-h-12 w-full items-center justify-between gap-3 text-left text-gray-600";
   // It marks every payment, your own too, so with nothing to open it needs no See all.
   const markAll = isHost && known && left > 0 && (listed.length ? expanded : unmarkedMine.length > 1);
+  const markRest = () => void mark(plan.payments.filter((payment) => !isMarked(payment)));
   const paymentsSection = (
     <section id="payment-ledger" aria-label="All payments" className={underAce || !listed.length ? "" : "mt-4"}>
       {!plan.payments.length ? null : listed.length ? (
@@ -291,9 +292,14 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           <span>{count}</span>
           <span className="app-link shrink-0">{expanded ? "Hide" : "See all"}</span>
         </button>
-      ) : <p className="text-gray-600">{count}</p>}
+      ) : (
+        <div className={countRow}>
+          <p>{count}</p>
+          {markAll ? <button type="button" disabled={saving} onClick={markRest} className={`${link} shrink-0 disabled:opacity-60`}>Mark all</button> : null}
+        </div>
+      )}
       {known && open && left > 0 && closing ? (
-        <p className={`text-sm text-gray-600 ${listed.length ? "" : "mt-1.5"}`}>The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
+        <p className="text-sm text-gray-600">The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
       ) : null}
       {canFix && fixBlocked ? <p className="mt-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p> : null}
       {expanded && listed.length ? isHost ? (
@@ -322,11 +328,28 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           ))}
         </ul>
       ) : null}
-      {markAll ? (
-        <Button variant="secondary" fullWidth className="mt-1" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Mark all</Button>
+      {markAll && listed.length ? (
+        <Button variant="secondary" fullWidth className="mt-2" disabled={saving} onClick={markRest}>Mark all</Button>
       ) : null}
       {missingDetails ? <p className="mt-2 text-sm text-amber-900">{missingEarlyPaymentDetails}</p> : null}
     </section>
+  );
+
+  // With only your own rows, they scroll alone and what follows stays in view.
+  const own = !result && mine.length > 1 && !listed.length;
+  const under = (
+    <>
+      {showPayments ? paymentsSection : null}
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        {paymentsLink ? <button type="button" onClick={() => setExpanded(true)} className={link}>Payments</button> : null}
+        {canFix && !fixBlocked ? <button type="button" disabled={reopening} onClick={() => void fixACount()} className={`${link} disabled:opacity-60`}>Fix a count</button> : null}
+      </div>
+      {expiry ? (
+        <p className="mt-2 text-sm text-gray-600">
+          Guest room access ends <time dateTime={expiry.toISOString()}>{expiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
+        </p>
+      ) : null}
+    </>
   );
 
   if (workingOut && !isHost && !closed) return <WorkingOut ready={resolved && status.phase !== "loading"} onDone={stopWorkingOut} />;
@@ -366,7 +389,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             {/* He peeks up from behind the line under what is owed. */}
             <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,9.4vw)] leading-tight tabular-nums lg:text-5xl">{known ? heading : "Your payments"}</h1>
             <div className="ante-floor flex items-end gap-3">
-              <div className={`min-w-0 flex-1 pb-(--ante-room) ${collector ? "[@media(max-height:749px)]:pb-1" : ""}`}>
+              <div className="min-w-0 flex-1 pb-(--ante-room)">
                 {also ? <p className="font-semibold">{also}</p> : null}
                 {collector && next ? <p>Everyone pays through you.</p> : null}
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
@@ -379,7 +402,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       </div>
 
       {/* Never under about two and a half rows: with large text the title gives way first. */}
-      <ScrollList data-room-scroll className="relative min-h-[min(10rem,25dvh)] flex-1 px-5 pb-2 lg:flex-[0_1_auto]">
+      <ScrollList data-room-scroll className={`relative px-5 ${own ? "min-h-[min(7.5rem,25dvh)] flex-[0_100000_auto]" : "min-h-[min(10rem,25dvh)] flex-1 pb-2 lg:flex-[0_1_auto]"}`}>
         {/* One payment needs only the button below. */}
         {!result && mine.length > 1 ? (
           <ul aria-label="Your payments" className="ante-rows">
@@ -408,17 +431,9 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             ))}
           </ul>
         ) : null}
-        {showPayments ? paymentsSection : null}
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          {paymentsLink ? <button type="button" onClick={() => setExpanded(true)} className={link}>Payments</button> : null}
-          {canFix && !fixBlocked ? <button type="button" disabled={reopening} onClick={() => void fixACount()} className={`${link} disabled:opacity-60`}>Fix a count</button> : null}
-        </div>
-        {expiry ? (
-          <p className="mt-2 text-sm text-gray-600">
-            Guest room access ends <time dateTime={expiry.toISOString()}>{expiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
-          </p>
-        ) : null}
+        {own ? null : under}
       </ScrollList>
+      {own ? <div className="min-h-18 flex-[1_100_auto] overflow-y-auto px-5 pb-2 lg:flex-none">{under}</div> : null}
 
       <SyncNoticeSlot />
 
