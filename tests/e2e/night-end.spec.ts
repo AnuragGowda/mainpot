@@ -244,6 +244,12 @@ test("a wide window keeps the logo and You over a finished game", async ({ page 
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
 });
 
+test("the count has no Ace over its bottom bar", async ({ page }) => {
+  await openNight(page, { status: "settling" });
+  await expect(page.getByRole("button", { name: "See who pays" })).toBeVisible();
+  await expect(page.locator("svg.ace")).toHaveCount(0);
+});
+
 test("a player is asked about their own chips", async ({ page }) => {
   await openNight(page, { status: "settling", as: "Sam" });
   await expect(page.getByText("How much do you have left?")).toBeVisible();

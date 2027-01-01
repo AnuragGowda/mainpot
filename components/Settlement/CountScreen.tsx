@@ -2,7 +2,6 @@
 
 import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { useRef, useState, type Ref } from "react";
-import AcePeek from "@/components/AcePeek";
 import ScrollList from "@/components/ScrollList";
 import GameLogPanel from "@/components/GameRoom/GameLog";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
@@ -171,11 +170,6 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         </div>
       </ScrollList>
 
-      {mismatch ? null : (
-        <div className="flex shrink-0 justify-end border-b border-(--ante-border) px-5">
-          <AcePeek pose={ready ? "glad" : "neutral"} />
-        </div>
-      )}
       <SyncNoticeSlot />
 
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
