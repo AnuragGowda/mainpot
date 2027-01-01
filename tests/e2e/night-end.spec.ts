@@ -86,6 +86,19 @@ test("a finished game is named in one thin bar, with Share results at its end", 
   await expect(share).toBeVisible();
 });
 
+for (const height of [664, 844]) {
+  test(`the room under one payment is Ace's, between the words and the button, ${height} tall`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height });
+    await openNight(page, { as: "Jordan" });
+    const ace = page.locator("svg.ace");
+    await expect(ace).toHaveCount(1);
+    await expect.poll(async () => (await ace.boundingBox())!.width).toBeGreaterThan(90);
+    const box = (await ace.boundingBox())!;
+    expect(box.y).toBeGreaterThan((await page.getByText(/^The game closes/).boundingBox())!.y);
+    expect(box.y + box.height).toBeLessThan((await page.getByRole("button", { name: "I paid Maya $20" }).boundingBox())!.y);
+  });
+}
+
 test("what you get is listed before what you pay, and the button is the first row not ticked", async ({ page }) => {
   await openNight(page, { bank: true, chips: { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 } });
   await expect(mine(page).getByRole("checkbox")).toHaveText([/^From Jordan/, /^Pay Sam/, /^Pay Riley/]);
