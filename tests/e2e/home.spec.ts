@@ -24,7 +24,10 @@ test("is Host and Join on one screen, with no past games and one purple thing", 
   await signInWithFixture(context, baseURL!, { games: 13 });
   await page.goto("/");
   await expect(you(page)).toHaveAttribute("href", "/dashboard");
-  await expect(you(page)).toHaveText("M");
+  await expect(you(page).locator("svg")).toBeVisible();
+  await expect(you(page)).toHaveText("");
+  const target = (await you(page).boundingBox())!;
+  expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
   await fitsOneScreen(page, host(page), code(page));
   await page.waitForTimeout(1_000);
   await expect(page.getByText(/Friday game|Last games|Hi,|Hi there/)).toHaveCount(0);

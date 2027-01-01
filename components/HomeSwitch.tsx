@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { User } from "lucide-react";
 import Ace from "@/components/Ace";
 import BrandHomeLink from "@/components/BrandHomeLink";
 import CodeBoxes, { NO_CODE, readCodeEntry, type CodeEntry } from "@/components/CodeBoxes";
@@ -36,7 +35,6 @@ const OPEN_CHECK_MS = 1_500;
  */
 function useAccount(account: boolean) {
   const [state, setState] = useState(() => ({ signedIn: account, recent: recall<string[]>("home") ?? [], loaded: !account }));
-  const [name, setName] = useState(() => recall<string>("name") ?? "");
   useEffect(() => {
     if (!account) return;
     let active = true;
@@ -49,10 +47,6 @@ function useAccount(account: boolean) {
           return;
         }
         keepFor(user.id);
-        void getAccountName().then((found) => {
-          keep("name", found ?? "");
-          if (active) setName(found ?? "");
-        }).catch(() => undefined);
         const recent = (await getUserGames(user.id, 20))
           .filter((game) => Date.now() - game.date.getTime() < MAY_STILL_BE_OPEN_MS)
           .map((game) => game.gameCode);
@@ -63,7 +57,7 @@ function useAccount(account: boolean) {
       .catch(() => { if (active) setState((current) => ({ ...current, loaded: true })); });
     return () => { active = false; };
   }, [account]);
-  return { ...state, name };
+  return state;
 }
 
 function openDetail({ status, left }: ResumableGame) {
@@ -237,9 +231,22 @@ function JoinPanel() {
   );
 }
 
+/** A person on a card, for the way to You. */
+function YouDrawing() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 44 44" className="size-11">
+      <path d="M9.5 6.2Q9.7 3.6 12.3 3.2L31.5 1.6Q34.4 1.5 34.8 4.3L38.3 35.6Q38.5 38.6 35.6 38.9L13 40.6Q10 40.7 9.8 37.8Z" transform="translate(-2 1)" fill="#d9b8e8" />
+      <g transform="translate(22 22.3) rotate(-4) scale(1.17) translate(-22 -24.6)" fill="#5a2a6b">
+        <circle cx="22" cy="16.4" r="4.9" />
+        <path d="M22 21.7C23.6 25 31 26.6 31 32.4Q31 33.8 29.6 33.8L14.4 33.8Q13 33.8 13 32.4C13 26.6 20.4 25 22 21.7Z" />
+      </g>
+    </svg>
+  );
+}
+
 /** First visits see the landing page. Anyone signed in or with a game to return to gets Host and Join. */
 export default function HomeSwitch({ account, children }: { account: boolean; children: ReactNode }) {
-  const { signedIn, recent, loaded, name } = useAccount(account);
+  const { signedIn, recent, loaded } = useAccount(account);
   const { games: openGames, read } = useResumableGames(recent);
   const [waited, setWaited] = useState(false);
   useEffect(() => {
@@ -283,8 +290,8 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
       <header className="flex min-h-[60px] flex-wrap items-center justify-between">
         <BrandHomeLink />
         {signedIn ? (
-          <Link href="/dashboard" aria-label="You" className="inline-flex size-[42px] shrink-0 items-center justify-center rounded-full bg-[#d9b8e8] text-lg font-bold text-(--ante-brand) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ante-accent)">
-            {name ? <span aria-hidden="true">{[...name][0].toUpperCase()}</span> : <User aria-hidden className="size-5" />}
+          <Link href="/dashboard" aria-label="You" className="-mr-1.5 size-11 shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-(--ante-accent)">
+            <YouDrawing />
           </Link>
         ) : (
           <Link href="/signin" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[10px] px-2 -mr-2 font-semibold text-gray-600">Sign in</Link>
