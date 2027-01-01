@@ -309,7 +309,7 @@ export default function HomeSwitch({ account, children }: { account: boolean; ch
           <JoinPanel />
         </div>
       </div>
-      {signedIn && !openGames.length ? <PwaInstallCard ready={loaded && read} /> : null}
+      {signedIn ? <PwaInstallCard ready={loaded && read && !openGames.length} /> : null}
       {undoBar.bar}
     </div>
   );

@@ -27,7 +27,7 @@ const focus = "focus-visible:outline-2 focus-visible:outline-(--ante-accent)";
 
 /**
  * One line at the foot of Home, on a phone tall enough for it, where Mainpot can be added to the home screen.
- * Its room is held while it waits, so nothing moves when it appears.
+ * Its room is held while it waits and beside an open game, so nothing moves when either appears.
  */
 export default function PwaInstallCard({ ready }: { ready: boolean }) {
   const { toast } = useToast();
