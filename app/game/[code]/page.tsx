@@ -453,7 +453,9 @@ function GameRoom({ code }: { code: string }) {
     const label = type === "rebuy" ? "Rebuy" : "Buy-in";
     try {
       const entry = await addBuyIn(snapshot.game.id, currentPlayer.id, amount, type, frontedByPlayerId, operationKey);
-      toast(entry.verified ? `${label} added` : `${label} requested. Waiting for the host.`, "quiet");
+      // The waiting line can be below the fold of a full table, so a request says it was sent.
+      if (entry.verified) toast(`${label} added`, "quiet");
+      else toast(`Asked ${snapshot.game.host_name}. Waiting for an OK.`, "success");
       void quietRefresh();
       return true;
     } catch (err) {

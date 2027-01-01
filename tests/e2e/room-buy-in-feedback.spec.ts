@@ -76,16 +76,16 @@ test("fits the maximum opening buy-in and keeps Leave keyboard reachable", async
   await expect(page.getByRole("dialog", { name: "Leave the game?" })).toBeVisible();
 });
 
-test("announces pending requests to screen readers while keeping the narrow guest dock compact", async ({ page }) => {
+test("says a request was sent while keeping the narrow guest dock compact", async ({ page }) => {
   await openGuestSeat(page, "20");
   await page.getByRole("button", { name: "Buy in for $20" }).click();
   await page.getByRole("button", { name: "Ask Casey to approve" }).click();
-  await expect(page.getByText("Buy-in requested. Waiting for the host.", { exact: true })).toBeAttached();
+  const sent = page.locator(".app-toast");
+  await expect(sent).toHaveText("Asked Casey. Waiting for an OK.");
 
   await page.getByRole("button", { name: "Rebuy", exact: true }).click();
   await page.getByRole("button", { name: "Ask Casey to approve" }).click();
-  await expect(page.getByText("Rebuy requested. Waiting for the host.", { exact: true })).toBeAttached();
-  await expect(page.locator(".app-toast")).toHaveCount(0);
+  await expect(sent).toHaveText("Asked Casey. Waiting for an OK.");
 
   const waiting = page.getByText("Waiting for Casey to approve $40");
   await waiting.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -97,4 +97,22 @@ test("announces pending requests to screen readers while keeping the narrow gues
     return Boolean(line && list && line.y >= list.y - 1 && line.y + line.height <= list.y + list.height + 1);
   }).toBe(true);
   await expect(page.getByRole("button", { name: "Leave", exact: true })).toBeVisible();
+});
+
+test("a player at a full table sees that a rebuy was sent, without scrolling", async ({ page }) => {
+  await page.addInitScript(() => { document.documentElement.style.fontSize = "100%"; });
+  await page.setViewportSize({ width: 390, height: 664 });
+  const at = new Date().toISOString();
+  const game = { id: "g", code: "FULL23", name: "Friday Night", host_name: "Maya", host_session_id: "seat-0", host_user_id: null, host_is_anonymous: false, buy_in_amount: 20, status: "active", created_at: at, expires_at: null, ended_at: null, settlement_mode: null, settlement_bank_player_id: null };
+  const players = ["Maya", "Sam", "Jordan", "Riley", "Alex", "Priya", "Devon", "Noor", "Kai"]
+    .map((name, i) => ({ id: String(i), game_id: "g", name, joined_at: at, is_host: !i, left_at: null, session_id: `seat-${i}`, user_id: null }));
+  const buyIns = players.map(({ id }) => ({ id: "b" + id, game_id: "g", player_id: id, amount: 20, type: "buy_in", verified: true, fronted_by_player_id: null, created_at: at }));
+  await page.addInitScript((store) => {
+    if (!localStorage.getItem("ante_store")) localStorage.setItem("ante_store", JSON.stringify(store));
+    localStorage.setItem("ante_session_id", "seat-1");
+  }, { games: [game], players, buyIns, earlyCashOuts: [], cashOuts: [], events: [], feedback: [] });
+  await page.goto("/game/FULL23");
+  await page.getByRole("button", { name: "Rebuy", exact: true }).click();
+  await page.getByRole("button", { name: "Ask Maya to approve" }).click();
+  await expect(page.getByText("Asked Maya. Waiting for an OK.", { exact: true })).toBeInViewport({ ratio: 1 });
 });

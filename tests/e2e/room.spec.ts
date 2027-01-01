@@ -105,8 +105,7 @@ test("guest requests stay outside the pot until approved by button and can be de
 
   await page.getByRole("button", { name: "Buy in for $20" }).click();
   await page.getByRole("dialog", { name: "Buy in" }).getByRole("button", { name: `Ask ${host} to approve` }).click();
-  await expect(page.getByText("Buy-in requested. Waiting for the host.", { exact: true })).toBeAttached();
-  await expect(toast).toHaveCount(0);
+  await expect(toast).toHaveText(`Asked ${host}. Waiting for an OK.`);
   await expect(page.getByText(`Waiting for ${host} to approve $20`)).toBeVisible();
   await expect(inPlay).toContainText("$40 in play");
 
