@@ -7,7 +7,7 @@ import { useEffect, useRef, type MouseEvent } from "react";
 export function SeeExample() {
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    // The pulse is an invitation: the first scroll or tap ends it for good.
+    // The dipping arrow is an invitation: the first scroll or tap ends it for good.
     const events = ["scroll", "pointerdown"];
     const hush = () => {
       link.current?.classList.add("quiet");
