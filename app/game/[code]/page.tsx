@@ -10,6 +10,7 @@ import Button from "@/components/ui/Button";
 import ScrollList from "@/components/ScrollList";
 import ConfirmButton from "@/components/GameRoom/ConfirmButton";
 import PageHeader from "@/components/PageHeader";
+import AceRoom from "@/components/AceRoom";
 import { SyncNotice } from "@/components/SyncNotice";
 import PlainScreen from "@/components/PlainScreen";
 import { backToOrigin } from "@/lib/came-from";
@@ -907,6 +908,8 @@ function GameRoom({ code }: { code: string }) {
   const figureLabel = "text-sm first-letter:uppercase lg:text-base";
   const bigMoney = "text-[min(2.125rem,11vw)] leading-[1.15] font-semibold tracking-tight text-gray-950 tabular-nums lg:text-6xl lg:leading-tight";
 
+  // A small table leaves a tall phone mostly empty. It sits under the rows, so none moves.
+  const roomy = !wide && !nobodyYet && players.length <= 4;
   // On a wide window these go under the button, so what arrives late does not move it.
   const extras = (
     <>
@@ -964,7 +967,7 @@ function GameRoom({ code }: { code: string }) {
             {localMode && isHost ? <p className="text-sm text-gray-600 lg:text-base">Saved on this device. Live sync is off.</p> : null}
           </header>
 
-          <ScrollList data-room-scroll className={`relative min-h-0 flex-1 px-[20px] lg:pb-4 ${wide ? "" : "[container-type:size] [--under:3rem]"} ${nobodyYet ? "flex flex-col" : "lg:flex-[0_1_auto]"}`}>
+          <ScrollList data-room-scroll className={`relative min-h-0 flex-1 px-[20px] lg:pb-4 ${wide ? "" : "[container-type:size] [--under:3rem]"} ${nobodyYet || roomy ? "flex flex-col" : ""} ${nobodyYet ? "" : "lg:flex-[0_1_auto]"}`}>
             {shortcutMissing && (
               <p role="status" className="mb-3 text-sm text-gray-700">
                 This browser couldn’t save a shortcut. Bookmark this page to reopen the table here.
@@ -994,6 +997,7 @@ function GameRoom({ code }: { code: string }) {
             ) : null}
 
             {wide ? null : <div className="not-empty:pb-4">{extras}</div>}
+            {roomy ? <AceRoom /> : null}
           </ScrollList>
 
           {/* On a wide window the button follows the list, so the notice goes under it and does not move it. */}
