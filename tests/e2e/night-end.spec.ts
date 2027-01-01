@@ -564,6 +564,30 @@ for (const [width, height] of [[390, 660], [320, 568]] as const) {
   });
 }
 
+const nine = { Maya: 20, Sam: 120, Jordan: 0, Riley: 40, Alex: 10, Priya: 0, Devon: 10, Noor: 0, Kai: 0, Lee: 0 };
+const pay = (page: Page) => page.getByRole("button", { name: /^I (paid|got) / });
+
+test("a collector keeps the title and the button on screen at 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  await openNight(page, { bank: true, chips: nine });
+  await fitsAtDoubleText(page);
+  await expect(title(page)).toBeInViewport({ ratio: 1 });
+  await expect(pay(page)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Mark all" })).toBeInViewport({ ratio: 1 });
+});
+
+for (const [width, height] of [[320, 568], [375, 548]] as const) {
+  test(`a collector keeps the title and the button whole with Undo showing on ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openNight(page, { bank: true, chips: nine });
+    await pay(page).click();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    // The block the title heads is not cut short.
+    expect(await title(page).evaluate((heading) => { const block = heading.closest("main > div")!; return block.scrollHeight - block.clientHeight; })).toBeLessThanOrEqual(1);
+    await expect(pay(page)).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test("the finished game keeps its list at 200% text with Undo showing", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await openNight(page);

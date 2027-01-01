@@ -402,7 +402,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       </div>
 
       {/* Never under about two and a half rows: with large text the title gives way first. */}
-      <ScrollList data-room-scroll className={`relative px-5 ${own ? "min-h-[min(7.5rem,25dvh)] flex-[0_1000_auto]" : "min-h-[min(10rem,25dvh)] flex-1 pb-2 lg:flex-[0_1_auto]"}`}>
+      <ScrollList data-room-scroll className={`relative px-5 ${own ? "min-h-[min(7.5rem,25dvh)] flex-[0_100000_auto]" : "min-h-[min(10rem,25dvh)] flex-1 pb-2 lg:flex-[0_1_auto]"}`}>
         {/* One payment needs only the button below. */}
         {!result && mine.length > 1 ? (
           <ul aria-label="Your payments" className="ante-rows">
@@ -433,7 +433,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         ) : null}
         {own ? null : under}
       </ScrollList>
-      {own ? <div className="flex-[1_0_auto] px-5 pb-2 lg:flex-none">{under}</div> : null}
+      {own ? <div className="min-h-18 flex-[1_100_auto] overflow-y-auto px-5 pb-2 lg:flex-none">{under}</div> : null}
 
       <SyncNoticeSlot />
 

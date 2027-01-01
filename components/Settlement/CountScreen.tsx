@@ -174,7 +174,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
       {/* Ace gets only the room the list leaves, so he never changes whether it fits. */}
       <div className="flex min-h-0 flex-[1_0_0] flex-col justify-end [container-type:size] lg:flex-[0_1000_3.5rem]">
         {mismatch ? null : (
-          <div className="hidden justify-end border-b border-(--ante-border) px-5 [@container(min-height:3.5rem)]:flex">
+          <div className="hidden justify-end border-b border-(--ante-border) px-5 [@container(min-height:3.5rem)]:flex [@media(max-height:599px)]:hidden!">
             <AcePeek pose={ready ? "glad" : "neutral"} />
           </div>
         )}
