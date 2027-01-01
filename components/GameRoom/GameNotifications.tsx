@@ -149,7 +149,7 @@ export default function GameNotifications({
         ref={triggerRef}
         type="button"
         onClick={() => setExpanded(true)}
-        className="mt-4 inline-flex min-h-11 items-center gap-2 self-start rounded-lg text-sm font-semibold text-(--ante-accent) underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-(--ante-accent)"
+        className="inline-flex min-h-11 items-center gap-2 self-start rounded-lg text-sm font-semibold text-(--ante-accent) underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-(--ante-accent)"
       >
         {subscription ? <BellRing aria-hidden size={17} /> : <Bell aria-hidden size={17} />}
         {subscription ? "Game alerts on" : "Set up game alerts"}
@@ -163,7 +163,7 @@ export default function GameNotifications({
     <section
       ref={cardRef}
       aria-labelledby="game-alerts-heading"
-      className="@container mt-4 border-t border-(--ante-border) pt-4 wrap-anywhere"
+      className="@container mt-3 border-t border-(--ante-border) pt-4 wrap-anywhere"
     >
       <h2 id="game-alerts-heading" className="font-semibold">
         {subscription

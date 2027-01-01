@@ -252,6 +252,7 @@ body {
 /* The spare middle of a screen (components/AceRoom.tsx). */
 .ace-room {
   flex: 1 0 0;
+  margin-top: 0.75rem;
   min-height: 0;
   container-type: size;
 }

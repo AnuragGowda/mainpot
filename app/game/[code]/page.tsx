@@ -909,7 +909,7 @@ function GameRoom({ code }: { code: string }) {
   const extras = (
     <>
       {myRequests.length ? (
-        <p role="status" className="mt-2 rounded-xl bg-(--ante-soft) px-4 py-3 font-medium">
+        <p role="status" className="mt-3 rounded-xl bg-(--ante-soft) px-4 py-3 font-medium">
           Waiting for {game.host_name} to approve {formatMoney(myRequests.reduce((sum, entry) => sum + entry.amount, 0))}
         </p>
       ) : null}
@@ -935,7 +935,7 @@ function GameRoom({ code }: { code: string }) {
       <div className="flex min-h-0 flex-1 gap-10 lg:gap-16 lg:pt-4">
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Capped, so a long name at large text cannot push the list and buttons off screen. */}
-          <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-2 pb-2.5">
+          <header className="max-h-[34dvh] shrink-0 overflow-y-auto px-[20px] pt-2 pb-3">
             <div className="flex min-h-11 flex-wrap items-center justify-end gap-x-3">
               {/* Where the arrow sits on the result page. */}
               <Link href="/" aria-label="Back" onClick={backToOrigin} className="-mr-1 -ml-3 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-600">
@@ -952,7 +952,7 @@ function GameRoom({ code }: { code: string }) {
                 <Button variant="secondary" className="text-red-700!" aria-haspopup="dialog" onClick={() => setSheet("leave")}>Leave</Button>
               ) : null}
             </div>
-            <p className={`mt-2.5 ${figure}`}>
+            <p className={`mt-3 ${figure}`}>
               <strong className={bigMoney}>{formatMoney(isHost ? chipsInPlay(snapshot) : playerVerifiedInvested(snapshot, currentPlayer.id))}</strong>{" "}
               <span className={figureLabel}>{isHost ? "in play" : "you put in"}</span>
             </p>
@@ -981,20 +981,20 @@ function GameRoom({ code }: { code: string }) {
 
             {/* Follows the last row, and stays at an edge of the list once that row is out of view, where the list has room for it and a row. */}
             {wide ? null : (
-              <div className="top-0 bottom-0 z-10 mt-3 bg-(--ante-canvas) [@container(min-height:8.5rem)]:sticky">{log(false)}</div>
+              <div className="top-0 bottom-0 z-10 bg-(--ante-canvas) [@container(min-height:8.5rem)]:sticky">{log(false)}</div>
             )}
 
             {nobodyYet ? (
               <NobodyYet action={localMode ? "Add player" : "Invite friends"} onAction={() => setSheet("invite")} />
             ) : null}
 
-            {wide ? null : <div className="not-empty:pb-4">{extras}</div>}
+            {wide ? null : extras}
             {roomy ? <AceRoom /> : null}
           </ScrollList>
 
           {/* On a wide window the button follows the list, so the notice goes under it and does not move it. */}
           <div className="lg:order-last">{notice}</div>
-          <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-[20px] pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] lg:flex lg:flex-col-reverse">
+          <div className="max-h-[60dvh] shrink-0 overflow-y-auto overscroll-contain px-[20px] pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))] lg:flex lg:flex-col-reverse">
             <ToastSlot />
             <div role="status">
               {undoable ? (
@@ -1022,11 +1022,11 @@ function GameRoom({ code }: { code: string }) {
               </div>
             ) : isHost ? (
               requests.length ? (
-                <Button variant="secondary" className={`mt-2 ${endGameClass}`} onClick={() => toast(answerFirst(requests.length), "error")}>End game</Button>
+                <Button variant="secondary" className={endGameClass} onClick={() => toast(answerFirst(requests.length), "error")}>End game</Button>
               ) : (
                 <ConfirmButton
                   variant="secondary"
-                  className={`mt-2 ${endGameClass}`}
+                  className={endGameClass}
                   confirmVariant="primary"
                   confirmationTitle="End the game?"
                   confirmationDescription="No more buy-ins. Time to count chips."

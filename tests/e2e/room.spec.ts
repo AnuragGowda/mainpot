@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { addForSeat, openAddPlayer, seat, addTyped } from "./room-helpers";
 import type { BuyIn, EarlyCashOut, Game, GameEvent, Player } from "../../lib/types";
 
@@ -577,3 +577,17 @@ test("a host alone is told nobody is here, until someone sits down", async ({ pa
   await expect(page.getByText("Nobody’s here yet")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "On this device" })).toBeVisible();
 });
+
+for (const guest of [false, true]) {
+  test(`the ${guest ? "player" : "host"}'s table keeps one rhythm`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openRoom(page, { guest, early: false });
+    const y = async (target: Locator) => (await target.boundingBox())!;
+    const row = await y(page.getByRole("list", { name: "Players" }).getByRole("listitem").last());
+    const log = await y(page.getByRole("button", { name: /(Edit|See) log$/ }));
+    expect(Math.abs(log.y - row.y - row.height)).toBeLessThan(1);
+    const action = await y(page.getByRole("button", { name: guest ? "Rebuy" : "End game", exact: true }));
+    const list = await y(page.locator("[data-room-scroll]"));
+    expect(action.y - list.y - list.height).toBeCloseTo(12, 0);
+  });
+}
