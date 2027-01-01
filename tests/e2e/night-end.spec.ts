@@ -98,6 +98,7 @@ test("what you get is listed before what you pay, and the button is the first ro
 for (const chips of [
   { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 },
   { Maya: 20, Sam: 50, Jordan: 0, Riley: 30, Alex: 0 },
+  { Maya: 20, Sam: 50, Jordan: 0, Riley: 40, Alex: 10, Priya: 0 },
 ] as Record<string, number>[]) {
   const count = Object.keys(chips).length - 1;
   test(`a host collecting ${count} payments sees all of the list on a short phone`, async ({ page }) => {

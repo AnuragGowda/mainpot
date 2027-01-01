@@ -56,7 +56,7 @@ function CheckRow({ payment, label, checked, disabled, saving, onToggle }: {
     <li>
       <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
         <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
-          className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left [@media(max-height:749px)]:min-h-14 focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
+          className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left [@media(max-height:749px)]:min-h-12 focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
@@ -291,9 +291,9 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
           <span>{count}</span>
           <span className="app-link shrink-0">{expanded ? "Hide" : "See all"}</span>
         </button>
-      ) : <p className="pt-1 text-gray-600">{count}</p>}
+      ) : <p className="text-gray-600">{count}</p>}
       {known && open && left > 0 && closing ? (
-        <p className="mt-1.5 text-sm text-gray-600">The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
+        <p className={`text-sm text-gray-600 ${listed.length ? "" : "mt-1.5"}`}>The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
       ) : null}
       {canFix && fixBlocked ? <p className="mt-2 text-sm text-gray-600">To fix a count, unmark the paid payments first.</p> : null}
       {expanded && listed.length ? isHost ? (
@@ -323,7 +323,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         </ul>
       ) : null}
       {markAll ? (
-        <Button variant="secondary" fullWidth className="mt-2" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Mark all</Button>
+        <Button variant="secondary" fullWidth className="mt-1" disabled={saving} onClick={() => void mark(plan.payments.filter((payment) => !isMarked(payment)))}>Mark all</Button>
       ) : null}
       {missingDetails ? <p className="mt-2 text-sm text-amber-900">{missingEarlyPaymentDetails}</p> : null}
     </section>
@@ -366,7 +366,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             {/* He peeks up from behind the line under what is owed. */}
             <h1 id="active-table-heading" tabIndex={-1} className="app-display-title text-[min(2.375rem,9.4vw)] leading-tight tabular-nums lg:text-5xl">{known ? heading : "Your payments"}</h1>
             <div className="ante-floor flex items-end gap-3">
-              <div className="min-w-0 flex-1 pb-(--ante-room)">
+              <div className={`min-w-0 flex-1 pb-(--ante-room) ${collector ? "[@media(max-height:749px)]:pb-1" : ""}`}>
                 {also ? <p className="font-semibold">{also}</p> : null}
                 {collector && next ? <p>Everyone pays through you.</p> : null}
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
