@@ -58,7 +58,7 @@ function CheckRow({ payment, label, checked, disabled, saving, onToggle }: {
     <li>
       <SwipeRow direction="right" label={checked ? "Not yet" : "Paid"} disabled={disabled || saving} onSwipe={onToggle}>
         <button type="button" role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={saving || undefined} onClick={onToggle}
-          className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
+          className="flex min-h-(--ante-row) w-full flex-wrap items-center gap-x-3 py-2 text-left [@media(max-height:749px)]:min-h-14 focus-visible:outline-2 focus-visible:outline-(--ante-accent) disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60">
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg border-[1.5px] ${checked ? "border-(--ante-accent) bg-(--ante-accent) text-white" : "border-(--ante-field-border) text-transparent"}`}>
             <Check size={18} strokeWidth={3} />
           </span>
@@ -288,14 +288,14 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   // It marks every payment, your own too, so with nothing to open it needs no See all.
   const markAll = isHost && known && left > 0 && (listed.length ? expanded : unmarkedMine.length > 1);
   const paymentsSection = (
-    <section id="payment-ledger" aria-label="All payments" className={underAce ? "" : "mt-4"}>
+    <section id="payment-ledger" aria-label="All payments" className={underAce || !listed.length ? "" : "mt-4"}>
       {!plan.payments.length ? null : listed.length ? (
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
           className={`${countRow} focus-visible:outline-2 focus-visible:outline-(--ante-accent)`}>
           <span>{count}</span>
           <span className="app-link shrink-0">{expanded ? "Hide" : "See all"}</span>
         </button>
-      ) : <p className={countRow}>{count}</p>}
+      ) : <p className="pt-1 text-gray-600">{count}</p>}
       {known && open && left > 0 && closing ? (
         <p className="text-sm text-gray-600">The game closes when everyone’s paid, or by itself on {closingDay(closing)}.</p>
       ) : null}
@@ -383,7 +383,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
       </div>
 
       {/* Never under about two and a half rows: with large text the title gives way first. */}
-      <ScrollList data-room-scroll className={`relative min-h-[min(10rem,25dvh)] flex-1 px-5 pb-4 lg:flex-[0_1_auto] ${roomy ? "flex flex-col" : ""}`}>
+      <ScrollList data-room-scroll className={`relative min-h-[min(10rem,25dvh)] flex-1 px-5 pb-2 lg:flex-[0_1_auto] ${roomy ? "flex flex-col" : ""}`}>
         {/* One payment needs only the button below. */}
         {!result && mine.length > 1 ? (
           <ul aria-label="Your payments" className="ante-rows">

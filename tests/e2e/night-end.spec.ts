@@ -108,6 +108,14 @@ test("what you get is listed before what you pay, and the button is the first ro
   await expect(button).toHaveText("I paid Sam $30");
 });
 
+test("a host collecting four payments sees Mark all whole on a short phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openNight(page, { bank: true, chips: { Maya: 20, Sam: 50, Jordan: 0, Riley: 30, Alex: 0 } });
+  await expect(mine(page).getByRole("checkbox")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "Mark all" })).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("[data-room-scroll]")).toHaveCSS("mask-image", "none");
+});
+
 test("the one everything goes through collects, then pays out", async ({ page }) => {
   await openNight(page, { bank: true, chips: { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 } });
   await expect(title(page)).toHaveText("Collect $20");
