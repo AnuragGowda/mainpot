@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Share2 } from "lucide-react";
 import Ace from "@/components/Ace";
 import AcePeek from "@/components/AcePeek";
-import AceRoom from "@/components/AceRoom";
 import PageHeader from "@/components/PageHeader";
 import ScrollList from "@/components/ScrollList";
 import { useUndo } from "@/components/GameRoom/use-undo";
@@ -32,7 +31,6 @@ import { buildSummaryText } from "@/lib/summary";
 import type { GameSnapshot } from "@/lib/types";
 import { useMarkPayments } from "@/lib/use-mark-payments";
 import { usePlayerIdentity } from "@/lib/use-player-identity";
-import { useWideScreen } from "@/lib/use-wide-screen";
 import { useSettlementPaymentStatus } from "@/lib/use-settlement-payment-status";
 import GameRating from "./GameRating";
 import SignInForm from "@/components/SignInForm";
@@ -87,7 +85,6 @@ function needsWorkingOut(snapshot: GameSnapshot) {
 export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot }) {
   const { game, players } = snapshot;
   const { toast } = useToast();
-  const wide = useWideScreen();
   const { sessionId, userId, resolved } = usePlayerIdentity();
   const me = resolveCurrentPlayer(players, sessionId, userId);
   const isHost = me?.is_host === true;
@@ -279,8 +276,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
 
   // Straight under the line Ace stands on, which is then its top line too.
   const underAce = !result && mine.length <= 1;
-  // With no list of your own the middle of a phone is empty, so he stands there instead of peeking.
-  const roomy = !wide && !result && mine.length <= 1 && !expanded;
   // Nothing is listed twice: your own stay out while the top list or the button has them.
   const listed = !result && (mine.length > 1 || next) ? plan.payments.filter((payment) => !mine.includes(payment)) : plan.payments;
   const count = !known ? "Payments" : marked === plan.payments.length ? "Paid up"
@@ -377,14 +372,14 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
                 {played ? <p className="text-gray-600">{totals} and finished with {formatMoney(finishedWith)}.</p> : null}
                 {!collector && next && mine.length > 1 ? <p className="text-gray-600">{next.transfer.fromPlayerId === me?.id ? "Mark it paid when you’re done." : "Mark it when it arrives."}</p> : null}
               </div>
-              {roomy ? null : <AcePeek pose={mineDone ? "glad" : "neutral"} />}
+              <AcePeek pose={mineDone ? "glad" : "neutral"} />
             </div>
           </>
         )}
       </div>
 
       {/* Never under about two and a half rows: with large text the title gives way first. */}
-      <ScrollList data-room-scroll className={`relative min-h-[min(10rem,25dvh)] flex-1 px-5 pb-2 lg:flex-[0_1_auto] ${roomy ? "flex flex-col" : ""}`}>
+      <ScrollList data-room-scroll className="relative min-h-[min(10rem,25dvh)] flex-1 px-5 pb-2 lg:flex-[0_1_auto]">
         {/* One payment needs only the button below. */}
         {!result && mine.length > 1 ? (
           <ul aria-label="Your payments" className="ante-rows">
@@ -423,7 +418,6 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
             Guest room access ends <time dateTime={expiry.toISOString()}>{expiry.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>.
           </p>
         ) : null}
-        {roomy ? <AceRoom pose={mineDone ? "glad" : "neutral"} /> : null}
       </ScrollList>
 
       <SyncNoticeSlot />

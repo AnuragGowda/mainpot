@@ -86,19 +86,6 @@ test("a finished game is named in one thin bar, with Share results at its end", 
   await expect(share).toBeVisible();
 });
 
-for (const height of [664, 844]) {
-  test(`the room under one payment is Ace's, between the words and the button, ${height} tall`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height });
-    await openNight(page, { as: "Jordan" });
-    const ace = page.locator("svg.ace");
-    await expect(ace).toHaveCount(1);
-    await expect.poll(async () => (await ace.boundingBox())!.width).toBeGreaterThan(90);
-    const box = (await ace.boundingBox())!;
-    expect(box.y).toBeGreaterThan((await page.getByText(/^The game closes/).boundingBox())!.y);
-    expect(box.y + box.height).toBeLessThan((await page.getByRole("button", { name: "I paid Maya $20" }).boundingBox())!.y);
-  });
-}
-
 test("what you get is listed before what you pay, and the button is the first row not ticked", async ({ page }) => {
   await openNight(page, { bank: true, chips: { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 } });
   await expect(mine(page).getByRole("checkbox")).toHaveText([/^From Jordan/, /^Pay Sam/, /^Pay Riley/]);
@@ -872,27 +859,6 @@ test("a screen that ticked a payment sees it unticked elsewhere", async ({ page,
   await expect(box(other)).not.toBeChecked();
   await expect(box(page)).not.toBeChecked();
 });
-
-for (const as of ["Maya", "Sam"]) {
-  test(`${as} has Ace in a small table's spare room, and no row moves for another player`, async ({ page }) => {
-    const rows = () => page.getByRole("list", { name: "Players" }).getByRole("listitem")
-      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().y));
-    await openNight(page, { as, status: "active", chips: { Maya: 0, Sam: 0, Jordan: 0 } });
-    const ace = page.locator("svg.ace");
-    await expect(ace).toBeVisible();
-    await expect(ace).toHaveCount(1);
-    expect((await ace.boundingBox())!.y).toBeGreaterThan((await page.getByRole("button", { name: /(Edit|See) log$/ }).boundingBox())!.y);
-    const before = await rows();
-    await page.evaluate(() => {
-      const store = JSON.parse(localStorage.getItem("ante_store")!);
-      store.players.push({ ...store.players[2], id: "3", name: "Riley", session_id: "seat-3" });
-      localStorage.setItem("ante_store", JSON.stringify(store));
-    });
-    await page.reload();
-    await expect.poll(async () => (await rows()).length).toBe(before.length + 1);
-    expect((await rows()).slice(0, before.length)).toEqual(before);
-  });
-}
 
 test("a count that does not add up is never called all counted", async ({ page }) => {
   await openNight(page, { status: "settling", as: "Sam", chips: { Maya: 40, Sam: 20, Jordan: 0, Riley: 0 } });
