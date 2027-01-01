@@ -197,6 +197,11 @@ test("a host who took over reads who an early leaver’s payment is between", as
   await expect(page.getByRole("list", { name: "Players" })).toContainText("Maya owes Sam $10");
 });
 
+test("Play again is the filled button of a closed game", async ({ page }) => {
+  await openNight(page, { age: 5 * DAY });
+  await expect(page.getByRole("button", { name: "Play again" })).toHaveCSS("background-color", "rgb(90, 42, 107)");
+});
+
 test("the host ticks and unticks anyone’s payment, then ticks all", async ({ page }) => {
   await openNight(page);
   await expect(title(page)).toHaveText("You’re getting $20");

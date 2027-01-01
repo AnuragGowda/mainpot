@@ -270,6 +270,7 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
   const showEnd = closed || (ended ?? mineDone);
   useEffect(() => { if (showEnd && marking.current && document.activeElement === document.body) focusHeading(); }, [showEnd]);
   const result = showEnd || (!me && resolved);
+  const offerStats = guest && me && (isHost || !game.host_is_anonymous);
   // With nothing left to pay the result stands alone, and an open game keeps one link back to its list.
   const paidUp = known && marked === plan.payments.length && !missingDetails;
   const showPayments = !result || (!closed && (plan.payments.length ? expanded || !paidUp : missingDetails));
@@ -440,8 +441,8 @@ export default function FinishedScreen({ snapshot }: { snapshot: GameSnapshot })
         {result ? (
           <div className="flex flex-wrap gap-2">
             {/* A guest host's game is deleted when it expires, with everyone's results. */}
-            {guest && me && (isHost || !game.host_is_anonymous) ? <Button className="h-[54px]! flex-1" onClick={() => setSaveStats(true)}>Save my stats</Button> : null}
-            <Button variant="secondary" className="h-[54px]! flex-1" onClick={playAgain}>Play again</Button>
+            {offerStats ? <Button className="h-[54px]! flex-1" onClick={() => setSaveStats(true)}>Save my stats</Button> : null}
+            <Button variant={closed && !offerStats ? "primary" : "secondary"} className="h-[54px]! flex-1" onClick={playAgain}>Play again</Button>
           </div>
         ) : next ? (
           <Button fullWidth className="h-auto! min-h-[54px] py-2" loading={saving} disabled={!known} // The button is disabled while saving, which drops its focus.
