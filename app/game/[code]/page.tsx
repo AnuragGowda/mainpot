@@ -513,7 +513,7 @@ function GameRoom({ code }: { code: string }) {
       offerUndo({ message: `Added ${formatMoney(amount)} for ${player.name}`, undo: () => undoEntry(entry.id) });
       await quietRefresh();
     } catch (err) {
-      toast(offline ? "No signal, so nothing was added." : err instanceof Error ? err.message : "Could not add the buy-in, try again.", "error");
+      toast(offline ? "No signal, so that buy-in was not added. Try again." : err instanceof Error ? err.message : "Could not add the buy-in, try again.", "error");
     } finally {
       setAdding((current) => new Set([...current].filter((id) => id !== player.id)));
     }
