@@ -95,25 +95,21 @@ test("what you get is listed before what you pay, and the button is the first ro
   await expect(button).toHaveText("I paid Sam $30");
 });
 
-for (const chips of [
-  { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 },
-  { Maya: 20, Sam: 50, Jordan: 0, Riley: 30, Alex: 0 },
-  { Maya: 20, Sam: 50, Jordan: 0, Riley: 40, Alex: 10, Priya: 0 },
-] as Record<string, number>[]) {
-  const count = Object.keys(chips).length - 1;
-  test(`a host collecting ${count} payments sees all of the list on a short phone`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 664 });
-    await openNight(page, { bank: true, chips });
-    await expect(mine(page).getByRole("checkbox")).toHaveCount(count);
-    await expect(page.getByRole("button", { name: "Mark all" })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("button", { name: "Fix a count" })).toBeInViewport({ ratio: 1 });
-    await expect(page.locator("[data-room-scroll]")).toHaveCSS("mask-image", "none");
-    const done = (await page.getByText(/payments done$/).boundingBox())!;
-    const closes = (await page.getByText(/^The game closes/).boundingBox())!;
-    expect(closes.y - done.y - done.height).toBeGreaterThanOrEqual(4);
-    expect(closes.y - done.y - done.height).toBeLessThanOrEqual(8);
-  });
-}
+test("a host collecting nine payments scrolls only the list, with Mark all under it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 660 });
+  await openNight(page, { bank: true, chips: { Maya: 20, Sam: 120, Jordan: 0, Riley: 40, Alex: 10, Priya: 0, Devon: 10, Noor: 0, Kai: 0, Lee: 0 } });
+  const rows = mine(page).getByRole("checkbox");
+  await expect(rows).toHaveCount(9);
+  expect((await rows.first().boundingBox())!.height).toBeGreaterThanOrEqual(60);
+  const markAll = page.getByRole("button", { name: "Mark all" });
+  await expect(markAll).toBeInViewport({ ratio: 1 });
+  expect((await markAll.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole("button", { name: /^I (paid|got) / })).toBeInViewport({ ratio: 1 });
+  await rows.last().evaluate((row) => row.scrollIntoView({ block: "end" }));
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  const last = (await rows.last().boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual((await markAll.boundingBox())!.y);
+});
 
 test("the one everything goes through collects, then pays out", async ({ page }) => {
   await openNight(page, { bank: true, chips: { Maya: 0, Sam: 50, Jordan: 0, Riley: 30 } });
@@ -248,11 +244,22 @@ test("a wide window keeps the logo and You over a finished game", async ({ page 
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
 });
 
-test("the count has no Ace over its bottom bar", async ({ page }) => {
-  await openNight(page, { status: "settling" });
-  await expect(page.getByRole("button", { name: "See who pays" })).toBeVisible();
-  await expect(page.locator("svg.ace")).toHaveCount(0);
-});
+for (const count of [4, 10]) {
+  test(`the count with ${count} players ${count === 4 ? "has Ace under the list, over nothing" : "leaves Ace out"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 660 });
+    const names = ["Maya", "Sam", "Jordan", "Riley", "Alex", "Priya", "Devon", "Noor", "Kai", "Lee"].slice(0, count);
+    await openNight(page, { status: "settling", chips: Object.fromEntries(names.map((name) => [name, 20])) });
+    await expect(page.getByRole("button", { name: "See who pays" })).toBeVisible();
+    const ace = page.locator("svg.ace");
+    if (count === 10) return expect(ace).toBeHidden();
+    await expect(ace).toBeVisible();
+    await page.waitForTimeout(1200);
+    const head = (await ace.boundingBox())!;
+    const list = (await page.locator("[data-room-scroll]").boundingBox())!;
+    expect(head.y).toBeGreaterThanOrEqual(list.y + list.height);
+    expect(head.y + head.height).toBeLessThanOrEqual((await page.getByRole("button", { name: "See who pays" }).boundingBox())!.y);
+  });
+}
 
 test("a player is asked about their own chips", async ({ page }) => {
   await openNight(page, { status: "settling", as: "Sam" });
@@ -541,7 +548,7 @@ async function fitsAtDoubleText(page: Page) {
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await expect(page.locator("html")).toHaveCSS("font-size", "32px");
   expect(await page.evaluate(() => ({
-    list: document.querySelector("main > div.flex-1")!.clientHeight >= 70,
+    list: document.querySelector("main > [data-room-scroll]")!.clientHeight >= 70,
     page: document.documentElement.scrollHeight - innerHeight,
     spilled: [...document.querySelectorAll("button")].filter((button) => button.clientHeight && button.scrollHeight > button.clientHeight + 2)
       .map((button) => button.textContent),

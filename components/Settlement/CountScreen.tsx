@@ -2,6 +2,7 @@
 
 import { SyncNoticeSlot } from "@/components/SyncNotice";
 import { useRef, useState, type Ref } from "react";
+import AcePeek from "@/components/AcePeek";
 import ScrollList from "@/components/ScrollList";
 import GameLogPanel from "@/components/GameRoom/GameLog";
 import RoomSectionBoundary from "@/components/GameRoom/RoomSectionBoundary";
@@ -148,7 +149,7 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         </div>
       </header>
 
-      <ScrollList ref={list} data-room-scroll className="relative min-h-0 flex-1 px-5 pb-4 lg:flex-[0_1_auto]">
+      <ScrollList ref={list} data-room-scroll className="relative min-h-0 flex-[0_1_auto] px-5 pb-4">
         <CashOutEntry ref={entryRef} snapshot={snapshot} currentPlayerId={currentPlayerId} isHost={isHost} onSaveCashOut={onSaveCashOut} />
         <div className="flex flex-wrap items-center gap-x-4">
           <div className="min-w-0 flex-1 basis-44">
@@ -170,6 +171,14 @@ export default function CountScreen({ snapshot, currentPlayerId, isHost, nets, h
         </div>
       </ScrollList>
 
+      {/* Ace gets only the room the list leaves, so he never changes whether it fits. */}
+      <div className="flex min-h-0 flex-[1_0_0] flex-col justify-end [container-type:size] lg:flex-[0_1000_3.5rem]">
+        {mismatch ? null : (
+          <div className="hidden justify-end border-b border-(--ante-border) px-5 [@container(min-height:3.5rem)]:flex">
+            <AcePeek pose={ready ? "glad" : "neutral"} />
+          </div>
+        )}
+      </div>
       <SyncNoticeSlot />
 
       <div className="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-1 pb-[calc(0.875rem+env(safe-area-inset-bottom))] text-center">
