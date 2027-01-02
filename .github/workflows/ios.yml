@@ -1,0 +1,82 @@
+# Builds the iPhone app in ios/ for the simulator, unsigned, and walks through a night.
+# The standard macOS runner is free for public repos; the larger ones are not.
+name: iOS
+
+on:
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Build and test the iPhone app
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+      TEST_RUNNER_SCREENSHOTS: ${{ github.workspace }}/screenshots
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the simulator in the background
+        # A first boot takes minutes, so it runs alongside the build.
+        run: |
+          DEVICE=$(xcrun simctl list devices available | sed -n '/^-- iOS 27.2 --/,/^-- [^i]/p' |
+            grep 'iPhone 18 Pro (' | grep -oE '[0-9A-F-]{36}' | head -1)
+          test -n "$DEVICE"
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE"
+          (xcrun simctl bootstatus "$DEVICE" > /dev/null &)
+      - name: Check Ace still matches the web's drawing
+        run: |
+          node ios/scripts/ace.mjs
+          git diff --exit-code -- ios/Shared/AceDrawing.swift
+      - name: Unit tests
+        run: swift test --package-path ios/Kit
+      - name: Generate the project
+        working-directory: ios
+        run: |
+          curl -sSLo "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Mainpot.xcodeproj -scheme Mainpot \
+            -destination "id=$DEVICE" -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 ||
+            { grep -E '(error|warning):' build.log | sort -u | head -80; tail -30 build.log; exit 1; }
+          grep -E 'warning:' build.log | sort -u | head -30 || true
+      - name: UI test
+        working-directory: ios
+        run: |
+          xcrun simctl bootstatus "$DEVICE" > /dev/null
+          xcrun simctl status_bar "$DEVICE" override --time 21:41 --batteryState charged --batteryLevel 100
+          mkdir -p "$TEST_RUNNER_SCREENSHOTS"
+          set -o pipefail
+          xcodebuild test-without-building -project Mainpot.xcodeproj -scheme Mainpot \
+            -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath build/result.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 2>&1 \
+            | grep --line-buffered -E "error:|Test Case.*(passed|failed)|Executed|Failing|never appeared|not on screen"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-result
+          path: ios/build/result.xcresult
+          retention-days: 7

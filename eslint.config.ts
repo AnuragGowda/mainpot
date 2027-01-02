@@ -9,5 +9,5 @@ export default defineConfig([
       "react-hooks/set-state-in-effect": "off",
     },
   },
-  globalIgnores([".next/**", ".next-e2e/**", "node_modules/**", "android/**"]),
+  globalIgnores([".next/**", ".next-e2e/**", "node_modules/**", "android/**", "ios/**"]),
 ]);
