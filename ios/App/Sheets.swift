@@ -10,6 +10,8 @@ struct AddPlayerSheet: View {
     @State private var error: String?
     @State private var added: String?
     @FocusState private var typing: Bool
+    @FocusState private var typingAmount: Bool
+    @ScaledMetric private var amountWidth = 104.0
 
     private var earlier: [String] {
         guard let game = model.game(gameID) else { return [] }
@@ -22,25 +24,32 @@ struct AddPlayerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SheetTitle(title: "Add player")
-            HStack(spacing: 10) {
-                TextField("Name", text: $name)
-                    .accessibilityLabel("Player name")
-                    .textInputAutocapitalization(.words)
-                    .focused($typing)
-                    .submitLabel(.done)
-                    .onSubmit {
-                        add(name)
-                        // Return gives up the keyboard; take it back for the next name.
-                        Task { typing = true }
-                    }
-                    .modifier(FieldBox())
-                AmountField {
-                    TextField("0", text: $amount)
-                        .keyboardType(.decimalPad)
-                        .accessibilityLabel("Opening buy-in")
-                        .onChange(of: amount) { _, text in amount = cleanAmount(text) }
+            HStack(alignment: .bottom, spacing: 10) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Name").font(.words(.subheadline)).accessibilityHidden(true)
+                    TextField("Name", text: $name)
+                        .accessibilityLabel("Player name")
+                        .textInputAutocapitalization(.words)
+                        .focused($typing)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            add(name)
+                            // Return gives up the keyboard; take it back for the next name.
+                            Task { typing = true }
+                        }
+                        .modifier(FieldBox(focused: typing))
                 }
-                .frame(width: 104)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Buy-in").font(.words(.subheadline)).accessibilityHidden(true)
+                    AmountField(focused: typingAmount) {
+                        TextField("0", text: $amount)
+                            .keyboardType(.decimalPad)
+                            .focused($typingAmount)
+                            .accessibilityLabel("Opening buy-in")
+                            .onChange(of: amount) { _, text in amount = cleanAmount(text) }
+                    }
+                }
+                .frame(width: amountWidth)
             }
             if let error { Text(error).font(.words(.subheadline)).foregroundStyle(.red) }
             Button("Add") { add(name) }
@@ -91,10 +100,13 @@ struct AddPlayerSheet: View {
 struct LogSheet: View {
     let gameID: String
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            SheetTitle(title: "Game log")
+                .padding(.horizontal, 20)
+                .padding(.top, 24)
+                .padding(.bottom, 8)
             List {
                 if let game = model.game(gameID) {
                     ForEach(game.log) { entry in
@@ -105,13 +117,9 @@ struct LogSheet: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .bottomBar {}
-            .navigationTitle("Game log")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } }
-            }
         }
-        .presentationDetents([.medium, .large])
+        // Tall enough that a night's first entries stay clear of the Undo capsule.
+        .presentationDetents([.fraction(0.65), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(.white)
         .font(.words(.body))

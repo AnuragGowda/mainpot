@@ -25,42 +25,39 @@ struct BlockButton: ButtonStyle {
     }
 }
 
-/// The underlined plum link.
+/// A plain plum text button.
 struct LinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.words(.body, bold: true))
-            .underline()
             .foregroundStyle(Color.plum)
-            .frame(minHeight: 44)
+            .frame(minWidth: 44, minHeight: 44)
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(.rect)
     }
 }
 
-/// The dark bar with Undo, above whatever the screen keeps at the bottom.
+/// The floating capsule with Undo, above whatever the screen keeps at the bottom.
 struct NoticeBar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if let notice = model.notice {
-            HStack {
-                Text(notice.message).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 14) {
+                Text(notice.message)
                 if let undo = notice.undo {
                     Button("Undo") {
                         model.notice = nil
                         undo()
                     }
-                    .font(.words(.body, bold: true))
-                    .frame(minWidth: 56, minHeight: 44)
+                    .buttonStyle(LinkStyle())
                 }
             }
-            .foregroundStyle(.white)
-            .tint(.white)
-            .padding(.leading, 16)
-            .padding(.trailing, 6)
-            .padding(.vertical, 3)
-            .background(Color.ink, in: .rect(cornerRadius: 12))
+            .font(.words(.subheadline))
+            .padding(.leading, 18)
+            .padding(.trailing, notice.undo == nil ? 18 : 10)
+            .frame(minHeight: 48)
+            .glassEffect()
             .task(id: notice.id) {
                 try? await Task.sleep(for: .seconds(6))
                 if !Task.isCancelled, model.notice?.id == notice.id { model.notice = nil }
@@ -74,12 +71,12 @@ extension View {
     func bottomBar(@ViewBuilder _ content: () -> some View) -> some View {
         let content = content()
         return safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 8) {
-                NoticeBar()
-                content
+            // Each part pads itself, so an empty bar takes no room and hides nothing.
+            VStack(spacing: 0) {
+                NoticeBar().padding(.top, 8)
+                content.padding(.vertical, 10)
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
             .background(.white)
         }
@@ -131,15 +128,18 @@ struct SheetTitle: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack {
             Text(title)
                 .font(.words(.title2, bold: true))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            Button("Close") { dismiss() }
-                .font(.words(.body, bold: true))
-                .foregroundStyle(Color.muted)
-                .frame(minHeight: 44)
+            Button("Close", systemImage: "xmark") { dismiss() }
+                .labelStyle(.iconOnly)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.ink)
+                .frame(width: 28, height: 30)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
         }
     }
 }
@@ -158,30 +158,42 @@ struct ScreenTitle: View {
     }
 }
 
-/// A box for money, opening the number pad.
+/// A filled field for money, the dollar sign beside the number.
 struct AmountField<Field: View>: View {
     var error = false
+    var focused = false
+    var saved = false
     @ViewBuilder var field: Field
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             Text("$").foregroundStyle(Color.muted).accessibilityHidden(true)
             field
+            if saved {
+                Image(systemName: "checkmark")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color.plum)
+                    .accessibilityLabel("Saved")
+            }
         }
         .font(.words(.title3, bold: true))
-        .padding(.horizontal, 12)
-        .frame(minHeight: 48)
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(error ? Color.red : .fieldBorder))
+        .modifier(FieldBox(focused: focused, error: error))
     }
 }
 
-/// A labelled text box.
+/// A filled text field, ringed in plum while typing.
 struct FieldBox: ViewModifier {
+    var focused = false
+    var error = false
+
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 14)
             .frame(minHeight: 50)
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.fieldBorder))
+            .background(Color.soft, in: .rect(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(error ? Color.red : focused ? .plum : .clear, lineWidth: 2)
+            }
     }
 }
 
@@ -274,14 +286,12 @@ struct TableEdge: View {
     }
 }
 
-/// Ace peeking up from behind a line, cut off at its edge.
-struct AcePeek: View {
+/// Ace standing on the line below him.
+struct AceOnLine: View {
     var body: some View {
         Ace()
-            .frame(width: 64)
-            // Full height, so the edge cuts him off instead of shrinking him.
+            .frame(width: 52)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(width: 72, height: 52, alignment: .top)
-            .clipped()
+            .padding(.horizontal, 4)
     }
 }

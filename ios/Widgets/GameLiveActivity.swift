@@ -33,17 +33,21 @@ struct GameLiveActivity: Widget {
             .activitySystemActionForegroundColor(.plum)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    figure(context.state.total, "In play")
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    figure("\(context.state.players)", context.state.players == 1 ? "player" : "players")
-                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.attributes.name)
-                        .font(.words(.subheadline, bold: true))
-                        .foregroundStyle(Color.lilac)
-                        .lineLimit(1)
+                    VStack(spacing: 0) {
+                        Text(context.attributes.name)
+                            .font(.words(.subheadline, bold: true))
+                            .foregroundStyle(Color.lilac)
+                            .lineLimit(1)
+                        Text(context.state.total)
+                            .font(.words(.largeTitle, bold: true))
+                            .foregroundStyle(.white)
+                            .contentTransition(.numericText())
+                        Text("In play · \(context.state.playersText)")
+                            .font(.words(.footnote))
+                            .foregroundStyle(Color.lilac)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
             } compactLeading: {
                 spade
@@ -63,14 +67,5 @@ struct GameLiveActivity: Widget {
         Image(systemName: "suit.spade.fill")
             .foregroundStyle(Color.lilac)
             .accessibilityLabel("Mainpot")
-    }
-
-    private func figure(_ value: String, _ label: String) -> some View {
-        VStack {
-            Text(value).font(.words(.title, bold: true)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.words(.footnote)).foregroundStyle(Color.lilac)
-        }
-        .padding(.horizontal, 6)
-        .accessibilityElement(children: .combine)
     }
 }

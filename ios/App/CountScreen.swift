@@ -14,6 +14,7 @@ struct CountScreen: View {
     @State private var panel: Panel?
     @State private var note = ""
     @FocusState private var typing: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var tooMuch: Bool { game.difference < 0 }
     private var size: String { money(abs(game.difference)) }
@@ -42,10 +43,7 @@ struct CountScreen: View {
             ForEach(game.players) { player in
                 row(player).tableRow()
             }
-            LogLine(game: game, words: "Buy-ins wrong?") { panel = .log }.plainRow()
-            if !(mismatch && wholeBuyIns != nil && tooMuch) {
-                Button("Add a rebuy") { panel = .forgot }.buttonStyle(LinkStyle()).plainRow()
-            }
+            corrections.plainRow()
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -54,8 +52,10 @@ struct CountScreen: View {
             // The number pad takes the room; the totals come back with Done.
             if typing == nil { footer }
         }
+        // One way back: to the table.
+        .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarLeading) {
                 Button("Keep playing") { model.change(game.id) { try $0.keepPlaying() } }
             }
             ToolbarItemGroup(placement: .keyboard) {
@@ -74,6 +74,23 @@ struct CountScreen: View {
         }
     }
 
+    /// The ways to put a buy-in right.
+    private var corrections: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
+            Text("Buy-ins wrong?")
+                .font(.words(.subheadline))
+                .foregroundStyle(Color.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Edit log") { panel = .log }.buttonStyle(LinkStyle())
+            if !(mismatch && wholeBuyIns != nil && tooMuch) {
+                Button("Add a rebuy") { panel = .forgot }.buttonStyle(LinkStyle())
+            }
+        }
+    }
+
     private var next: String? {
         guard let index = game.players.firstIndex(where: { $0.id == typing }) else { return nil }
         return game.players.dropFirst(index + 1).first?.id
@@ -88,21 +105,13 @@ struct CountScreen: View {
         NameRow {
             Text(player.name + (player.id == game.host.id ? " (you)" : "")).font(.words(.title3, bold: true))
         } trailing: {
-            if game.count(player.id) != nil {
-                Image(systemName: "checkmark")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(Color.plum)
-                    .accessibilityLabel("Saved")
-            }
-            AmountField {
+            AmountField(focused: typing == player.id, saved: game.count(player.id) != nil) {
                 TextField("", text: Binding(get: { text(player.id) }, set: { typed(player.id, $0) }))
                     .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
                     .focused($typing, equals: player.id)
                     .accessibilityLabel("Cash-out amount for \(player.name)")
             }
-            .frame(minWidth: 128, maxWidth: 160)
-            .fixedSize(horizontal: true, vertical: false)
+            .frame(width: typeSize.isAccessibilitySize ? nil : 150)
         }
     }
 
@@ -120,7 +129,7 @@ struct CountScreen: View {
         } else {
             VStack(spacing: 6) {
                 if game.canSeeWhoPays {
-                    AcePeek()
+                    AceOnLine()
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .overlay(alignment: .bottom) { Color.hairline.frame(height: 1) }
                 }

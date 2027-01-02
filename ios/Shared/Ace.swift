@@ -9,9 +9,9 @@ struct Ace: View {
         let shapes = pose == .glad ? AceDrawing.glad : AceDrawing.won
         ZStack {
             ForEach(shapes.indices, id: \.self) { index in
-                // The card and the last shape are lilac, the face and corner letter plum.
+                // The card and the tongue are lilac, the face and corner letter plum.
                 AceShape(commands: shapes[index].commands, values: shapes[index].values)
-                    .fill(index == 0 || index == 5 ? Color.lilac : .plum, style: FillStyle(eoFill: index == 1))
+                    .fill(index == 0 || index == 6 ? Color.lilac : .plum, style: FillStyle(eoFill: index == 1))
             }
         }
         .aspectRatio(330.0 / 378.0, contentMode: .fit)

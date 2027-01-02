@@ -30,7 +30,7 @@ struct NewGameScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    ScreenTitle(title: "New game")
+                    SheetTitle(title: "New game")
                     labelled("Name", .name) {
                         TextField("Name", text: $name)
                             .focused($focus, equals: .name)
@@ -56,7 +56,7 @@ struct NewGameScreen: View {
                     if other {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Buy-in amount").font(.words(.subheadline))
-                            AmountField(error: errors[.buyIn] != nil) {
+                            AmountField(error: errors[.buyIn] != nil, focused: focus == .buyIn) {
                                 TextField("Buy-in amount", text: $buyIn)
                                     .keyboardType(.decimalPad)
                                     .focused($focus, equals: .buyIn)
@@ -75,13 +75,14 @@ struct NewGameScreen: View {
                     Button("Start game", action: start).buttonStyle(BlockButton())
                 }
                 .padding(.horizontal, 20)
+                .padding(.top, 24)
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if focus == nil { TableEdge() }
             }
+            .toolbarVisibility(.hidden, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") { focus = nil }
@@ -98,7 +99,7 @@ struct NewGameScreen: View {
     private func labelled(_ label: String, _ field: Field, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.words(.subheadline)).accessibilityHidden(true)
-            content().modifier(FieldBox())
+            content().modifier(FieldBox(focused: focus == field))
             if let error = errors[field] { Text(error).font(.words(.subheadline)).foregroundStyle(.red) }
         }
     }

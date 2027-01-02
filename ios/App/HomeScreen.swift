@@ -81,12 +81,10 @@ struct HomeScreen: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(detail(game))
                 Spacer(minLength: 12)
-                // He stands behind the lower block.
+                // He stands on the lower block.
                 Ace()
-                    .frame(width: 190)
+                    .frame(width: 140)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(height: 150, alignment: .top)
-                    .clipped()
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(maxWidth: .infinity, minHeight: 300, alignment: .topLeading)

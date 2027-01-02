@@ -19,7 +19,7 @@ struct RoomScreen: View {
                     .font(.words(.largeTitle, bold: true))
                     .contentTransition(.numericText(value: Double(game.total)))
                     .animation(.snappy, value: game.total)
-                Text("Saved on this device. Live sync is off.").font(.words(.subheadline)).foregroundStyle(Color.muted)
+                Text("Saved on this device.").font(.words(.subheadline)).foregroundStyle(Color.muted)
             }
             .accessibilityElement(children: .combine)
             .plainRow()
@@ -89,14 +89,17 @@ struct RoomScreen: View {
 /// The latest entry, and the way into the log.
 struct LogLine: View {
     let game: Game
-    var words: String?
     let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 12))
         Button(action: open) {
-            HStack {
-                Text(words ?? latest).foregroundStyle(Color.muted).frame(maxWidth: .infinity, alignment: .leading)
-                Text("Edit log").font(.words(.body, bold: true)).underline().foregroundStyle(Color.plum)
+            layout {
+                Text(latest).foregroundStyle(Color.muted).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Edit log").font(.words(.body, bold: true)).foregroundStyle(Color.plum)
             }
             .font(.words(.subheadline))
             .frame(minHeight: 44)

@@ -130,6 +130,13 @@ final class NightTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         keep("15-island-gone")
         app.activate()
+        // Two buttons on one row must each open only their own sheet.
+        tap("Add a rebuy")
+        see("Who forgot a rebuy?")
+        tap("Close")
+        tap("Edit log")
+        see("Game log")
+        tap("Close")
         count("Maya", "80")
         tap("Next")
         app.textFields["Cash-out amount for Sam"].typeText("20")

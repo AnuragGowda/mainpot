@@ -12,7 +12,7 @@ struct ReviewScreen: View {
 
     var body: some View {
         List {
-            ScreenTitle(title: "Who pays who", detail: "Check it before everyone sees it.").plainRow()
+            ScreenTitle(title: "Who pays who", detail: "Check it before you lock it in.").plainRow()
             ForEach(payments, id: \.self) { transfer in
                 HStack {
                     Text("\(game.name(of: transfer.from)) pays \(game.name(of: transfer.to))")
@@ -47,8 +47,10 @@ struct ReviewScreen: View {
             Button("Looks right") { model.change(game.id) { try $0.finish(bank: bank) } }
                 .buttonStyle(BlockButton())
         }
+        // One way back: to the count.
+        .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Button("Fix a count", action: fix) }
+            ToolbarItem(placement: .topBarLeading) { Button("Fix a count", action: fix) }
         }
     }
 
@@ -66,7 +68,6 @@ struct ReviewScreen: View {
                 } label: {
                     Text("Other ways")
                         .font(.words(.body, bold: true))
-                        .underline()
                         .foregroundStyle(Color.plum)
                         .frame(minHeight: 44)
                 }

@@ -97,7 +97,7 @@ struct FinishedScreen: View {
                     .foregroundStyle(Color.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 12)
-                    AcePeek()
+                    AceOnLine()
                 }
                 .overlay(alignment: .bottom) { Color.rule.frame(height: 1) }
             }
@@ -149,7 +149,7 @@ struct FinishedScreen: View {
         let paid = game.isPaid(transfer)
         return Button { toggle(transfer) } label: {
             HStack(spacing: 12) {
-                Image(systemName: paid ? "checkmark.square.fill" : "square")
+                Image(systemName: paid ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
                     .foregroundStyle(paid ? Color.plum : .fieldBorder)
                 Text(label)
