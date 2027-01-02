@@ -38,20 +38,9 @@ const blink = (frame: Frame) => frame.map((shape, i) => {
 
 ALL.around = DRAWINGS.neutral;
 
-/** A happy eye has all four of its corners low down; an oval one has them all round. */
-const arched = (eye: number[]) => {
-  const all = eye.filter((_, k) => k % 2), corners = all.filter((_, k) => k % 3 === 0);
-  return Math.max(...corners) - Math.min(...corners) < (Math.max(...all) - Math.min(...all)) / 2;
-};
-
-/** `v` of the way from one drawing to another. Oval and happy eyes cannot blend, so he shuts one and opens the other. */
-export const between = (from: Frame, frame: Frame, v: number): Frame => from.map((shape, i) => {
-  let a = shape, b = frame[i], u = v;
-  if ((i === 3 || i === 4) && arched(a) !== arched(b)) {
-    [a, b, u] = v < 0.5 ? [a, blink(from)[i], 2 * v] : [blink(frame)[i], b, 2 * v - 1];
-  }
-  return a.map((value, k) => value + (b[k] - value) * u);
-});
+/** `v` of the way from one drawing to another. */
+export const between = (from: Frame, frame: Frame, v: number): Frame =>
+  from.map((shape, i) => shape.map((value, k) => value + (frame[i][k] - value) * v));
 
 const pathData = (commands: string, values: number[]) => {
   let i = 0, path = "";
@@ -68,7 +57,7 @@ export const acePaths = (pose: AcePose) => ALL[pose].map((shape, i) => pathData(
 /** Draws into an empty `<svg>` and moves it. `visible` pauses the blinking when off screen. */
 export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => boolean) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  svg.innerHTML = `<g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 || i === 5 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g>`;
+  svg.innerHTML = `<g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g>`;
   const group = svg.firstElementChild!;
   const paths = [...group.children];
   let current = ALL[pose].map((shape) => [...shape]);
