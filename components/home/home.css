@@ -1,3 +1,7 @@
+/* The status bar and the top overscroll take the body's colour, here the plum of the hero under them. */
+body:has(.hp) {
+  background: var(--ante-brand);
+}
 .hp {
   container-type: inline-size;
   overflow: hidden;
