@@ -60,7 +60,7 @@ test("shows one card, four friends and the finished games for a long history", a
   await fitsWidth(page);
 
   const section = page.getByRole("region", { name: "Friends" });
-  await expect(section.getByRole("link", { name: "You’re 5th of 6" })).toHaveAttribute("href", "/dashboard/stats");
+  await expect(section.getByRole("link", { name: /^Leaderboard ?5th$/ })).toHaveAttribute("href", "/dashboard/stats");
   await expect(section.getByRole("list", { name: "Leaderboard" })).toHaveCount(0);
   // Ace stands on the line under the heading.
   const ace = (await section.locator(".ace").boundingBox())!;
@@ -308,7 +308,7 @@ test("puts requests to answer first and waiting ones last", async ({ page, conte
   expect(writes.filter((write) => write.path.startsWith("rpc/respond"))).toEqual([]);
 
   await requests.filter({ hasText: "Anurag" }).getByRole("button", { name: "Accept" }).click();
-  await expect(section.getByRole("link", { name: /of 4$/ })).toBeVisible();
+  await expect(section.getByRole("link", { name: /^Leaderboard ?2nd$/ })).toBeVisible();
   await expect(requests).toHaveCount(1);
   expect(writes.find((write) => write.path === "rpc/respond_to_friend_request")!.body).toMatchObject({ input_friendship_id: "f-asker0", input_status: "accepted" });
 
@@ -370,7 +370,7 @@ test("says yes at the link of someone who already asked", async ({ page, context
   const { writes } = await signInWithFixture(context, baseURL!, { incoming: ["Anurag"] });
   await page.goto("/friends?find=asker0");
   await page.getByRole("button", { name: "Add friend" }).click();
-  await expect(page.getByRole("region", { name: "Friends" }).getByRole("link", { name: "You’re tied for 1st of 2" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Friends" }).getByRole("link", { name: /^Leaderboard ?Tied 1st$/ })).toBeVisible();
   expect(writes.some((write) => write.path === "friendships")).toBe(false);
   await page.goto("/friends?find=asker0");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("You and Anurag are already friends.");

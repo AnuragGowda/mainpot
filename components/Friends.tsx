@@ -55,10 +55,10 @@ function Who({ profile, detail }: { profile: Profile; detail?: string }) {
 const ORDINALS: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
 const ordinals = new Intl.PluralRules("en-US", { type: "ordinal" });
 
-/** Where your total puts you among your friends'. */
+/** Your place among your friends' totals: "2nd", or "Tied 1st". */
 function standing(yours: number, theirs: number[]) {
   const place = 1 + theirs.filter((total) => total > yours).length;
-  return `You’re ${theirs.includes(yours) ? "tied for " : ""}${place}${ORDINALS[ordinals.select(place)]} of ${theirs.length + 1}`;
+  return `${theirs.includes(yours) ? "Tied " : ""}${place}${ORDINALS[ordinals.select(place)]}`;
 }
 
 /** A QR code and link of your own for someone beside or away from you, then a search. */
@@ -317,7 +317,8 @@ export default function Friends({ userId, profile, total, onProfile }: {
           ) : null}
           {mine.length ? (
             <Link href="/dashboard/stats" className="flex min-h-[52px] items-center justify-between gap-3 border-b border-(--ante-border) py-1 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ante-accent)">
-              {totals && total !== null ? standing(total, mine.map((item) => totals[item.profile.id] ?? 0)) : "Leaderboard"}
+              Leaderboard
+              {totals && total !== null ? <span className="ml-auto font-normal text-gray-600">{standing(total, mine.map((item) => totals[item.profile.id] ?? 0))}</span> : null}
               <ChevronRight aria-hidden className="size-5 shrink-0 text-gray-600" />
             </Link>
           ) : null}
