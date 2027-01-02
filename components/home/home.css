@@ -1,4 +1,4 @@
-/* The status bar and the top overscroll take the body's colour, here the plum of the hero under them. */
+/* The installed app's status bar takes the body's colour, here the plum of the hero. Pulling past either end shows it too. */
 body:has(.hp) {
   background: var(--ante-brand);
 }
