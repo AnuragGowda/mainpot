@@ -351,3 +351,20 @@ test("on a computer the hero buttons stand clear of the striped edge", async ({ 
     - parseFloat(getComputedStyle(hero, "::after").height)
     - hero.querySelector(".hp-actions a")!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(32);
 });
+
+test("the strip behind the notch has the colour of the page under it", async ({ page }) => {
+  await page.setViewportSize(phone);
+  const topPixel = async (path: string) => {
+    await page.goto(path);
+    await page.addStyleTag({ content: ":root { --safe-area-top: 59px !important; }" });
+    return (await page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } })).toString("base64");
+  };
+  const painted = (color: string) => page.evaluate((fill) => {
+    document.body.innerHTML = "";
+    document.documentElement.style.background = document.body.style.background = fill;
+  }, color).then(async () => (await page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } })).toString("base64"));
+  expect(await topPixel("/")).toBe(await painted("#5a2a6b"));
+  expect(await topPixel("/join")).toBe(await painted("#fff"));
+  // black-translucent draws a white clock over these white pages.
+  await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).not.toHaveAttribute("content", "black-translucent");
+});

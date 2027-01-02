@@ -39,7 +39,6 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
     title: "Mainpot",
   },
   ...publicShareMetadata(undefined, title, HOME_DESCRIPTION, "Mainpot: enjoy poker night, we’ll keep track."),
