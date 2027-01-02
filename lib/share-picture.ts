@@ -77,7 +77,7 @@ export async function drawResults({ gameName, date, results }: PictureInput): Pr
   context.translate(WIDTH - EDGE - 390 * scale, header - 18 - 378 * scale);
   context.scale(scale, scale);
   acePaths("glad").forEach((path, i) => {
-    context.fillStyle = i === 0 ? LILAC : BRAND;
+    context.fillStyle = i === 0 || i === 6 ? LILAC : BRAND;
     context.fill(new Path2D(path), i === 1 ? "evenodd" : "nonzero");
   });
   context.restore();

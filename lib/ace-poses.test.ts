@@ -31,3 +31,10 @@ describe("Ace's eyes", () => {
     for (const i of [3, 4]) spans(drawing[i]).forEach((span, k) => expect(span).toBeCloseTo(spans(DRAWINGS.glad[i])[k], 0));
   });
 });
+
+describe("Ace's tongue", () => {
+  it.each(Object.entries(DRAWINGS))("%s shows it only when laughing", (name, drawing) => {
+    const points = new Set(drawing[6].filter((_, i) => !(i % 2)).map((x, i) => `${x} ${drawing[6][2 * i + 1]}`));
+    expect(points.size > 1).toBe(name === "won");
+  });
+});

@@ -6,7 +6,7 @@ export default function HeroAce() {
   return (
     <span className="hp-ace">
       <Ace entrance="pop" tappable label="Ace, the Mainpot card">
-        {acePaths("neutral").map((d, i) => <path key={i} d={d} fill={`var(${i === 0 ? "--ace-body" : "--ace-face"})`} fillRule={i === 1 ? "evenodd" : undefined} />)}
+        {acePaths("neutral").map((d, i) => <path key={i} d={d} fill={`var(${i === 0 || i === 6 ? "--ace-body" : "--ace-face"})`} fillRule={i === 1 ? "evenodd" : undefined} />)}
       </Ace>
     </span>
   );

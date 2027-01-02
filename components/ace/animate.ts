@@ -57,7 +57,7 @@ export const acePaths = (pose: AcePose) => ALL[pose].map((shape, i) => pathData(
 /** Draws into an empty `<svg>` and moves it. `visible` pauses the blinking when off screen. */
 export function createAce(svg: SVGSVGElement, pose: AcePose, visible: () => boolean) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  svg.innerHTML = `<g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g>`;
+  svg.innerHTML = `<g>${SHAPES.map((_, i) => `<path fill="var(${i === 0 || i === 6 ? "--ace-body" : "--ace-face"})"${i === 1 ? ' fill-rule="evenodd"' : ""}/>`).join("")}</g>`;
   const group = svg.firstElementChild!;
   const paths = [...group.children];
   let current = ALL[pose].map((shape) => [...shape]);
