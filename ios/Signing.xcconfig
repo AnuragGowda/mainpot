@@ -1,0 +1,6 @@
+// The name Apple knows the app by. To sign it as your own, set both in Local.xcconfig,
+// which is not committed.
+MAINPOT_ID = app.mainpot.ios
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

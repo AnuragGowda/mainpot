@@ -1,0 +1,92 @@
+name: Mainpot
+options:
+  minimumXcodeGenVersion: 2.49.1
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: 1
+    TARGETED_DEVICE_FAMILY: 1
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+packages:
+  MainpotKit:
+    path: Kit
+
+targetTemplates:
+  Bundle:
+    platform: iOS
+    sources:
+      - Shared
+      # The web's own font files.
+      - path: ../components/share-fonts
+        includes: ["*.ttf", "*.txt"]
+        buildPhase: resources
+
+targets:
+  Mainpot:
+    type: application
+    templates: [Bundle]
+    sources: [App]
+    dependencies:
+      - package: MainpotKit
+      - target: MainpotWidgets
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: $(MAINPOT_ID)
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/Mainpot-Info.plist
+      properties:
+        CFBundleDisplayName: Mainpot
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
+        UIAppFonts: &fonts [gabarito-500.ttf, gabarito-800.ttf, caprasimo-400.ttf]
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Light
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+
+  MainpotWidgets:
+    type: app-extension
+    templates: [Bundle]
+    sources: [Widgets]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: $(MAINPOT_ID).widgets
+    info:
+      path: Generated/MainpotWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: Mainpot
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: *fonts
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  MainpotUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Mainpot
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: $(MAINPOT_ID).uitests
+      GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Mainpot:
+    build:
+      targets:
+        Mainpot: all
+    test:
+      targets: [MainpotUITests]

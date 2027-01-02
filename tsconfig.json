@@ -41,6 +41,7 @@
   "exclude": [
     "node_modules",
     "android",
+    "ios",
     "scripts/sw.ts"
   ]
 }
