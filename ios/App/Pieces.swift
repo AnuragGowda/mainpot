@@ -279,6 +279,8 @@ struct AcePeek: View {
     var body: some View {
         Ace()
             .frame(width: 64)
+            // Full height, so the edge cuts him off instead of shrinking him.
+            .fixedSize(horizontal: false, vertical: true)
             .frame(width: 72, height: 52, alignment: .top)
             .clipped()
     }

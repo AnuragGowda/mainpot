@@ -64,7 +64,11 @@ struct ReviewScreen: View {
                         Button("All through \(player.name)") { bank = player.id }
                     }
                 } label: {
-                    Text("Other ways").font(.words(.body, bold: true)).underline().frame(minHeight: 44)
+                    Text("Other ways")
+                        .font(.words(.body, bold: true))
+                        .underline()
+                        .foregroundStyle(Color.plum)
+                        .frame(minHeight: 44)
                 }
             }
         }

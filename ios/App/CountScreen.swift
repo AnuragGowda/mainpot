@@ -64,8 +64,6 @@ struct CountScreen: View {
                 Button("Done") { typing = nil }
             }
         }
-        .onAppear(perform: fill)
-        .onChange(of: game.id) { fill() }
         .sensoryFeedback(.warning, trigger: mismatch) { _, now in now }
         .sheet(item: $panel) { panel in
             switch panel {
@@ -81,22 +79,23 @@ struct CountScreen: View {
         return game.players.dropFirst(index + 1).first?.id
     }
 
-    private func fill() {
-        drafts = game.players.reduce(into: [:]) { $0[$1.id] = game.count($1.id).map(boxText) ?? "" }
+    /// What is being typed, else the saved count.
+    private func text(_ playerID: String) -> String {
+        drafts[playerID] ?? game.count(playerID).map(boxText) ?? ""
     }
 
     private func row(_ player: MainpotKit.Player) -> some View {
         NameRow {
             Text(player.name + (player.id == game.host.id ? " (you)" : "")).font(.words(.title3, bold: true))
         } trailing: {
-            Image(systemName: "checkmark")
-                .font(.title3.weight(.bold))
-                .foregroundStyle(Color.plum)
-                .opacity(game.count(player.id) == nil ? 0 : 1)
-                .accessibilityLabel("Saved")
-                .accessibilityHidden(game.count(player.id) == nil)
+            if game.count(player.id) != nil {
+                Image(systemName: "checkmark")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(Color.plum)
+                    .accessibilityLabel("Saved")
+            }
             AmountField {
-                TextField("", text: Binding(get: { drafts[player.id] ?? "" }, set: { typed(player.id, $0) }))
+                TextField("", text: Binding(get: { text(player.id) }, set: { typed(player.id, $0) }))
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .focused($typing, equals: player.id)
@@ -111,11 +110,8 @@ struct CountScreen: View {
         let clean = cleanAmount(text)
         drafts[playerID] = clean
         note = ""
-        if clean.isEmpty {
-            model.change(game.id) { try $0.setCount(playerID, nil) }
-        } else if let amount = cents(clean) {
-            model.change(game.id) { try $0.setCount(playerID, amount) }
-        }
+        // Nothing readable in the box forgets the count, so the tick never vouches for another amount.
+        model.change(game.id) { try $0.setCount(playerID, cents(clean)) }
     }
 
     @ViewBuilder private var footer: some View {
@@ -130,8 +126,9 @@ struct CountScreen: View {
                 }
                 if onlyZeroLeft {
                     Button(status) {
-                        model.change(game.id) { try $0.setCount(game.missingCounts[0].id, 0) }
-                        fill()
+                        let id = game.missingCounts[0].id
+                        drafts[id] = nil
+                        model.change(game.id) { try $0.setCount(id, 0) }
                     }
                     .font(.words(.body, bold: true))
                     .foregroundStyle(Color.ink)

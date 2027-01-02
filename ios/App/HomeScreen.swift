@@ -84,6 +84,7 @@ struct HomeScreen: View {
                 // He stands behind the lower block.
                 Ace()
                     .frame(width: 190)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(height: 150, alignment: .top)
                     .clipped()
                     .frame(maxWidth: .infinity, alignment: .trailing)
