@@ -1,4 +1,4 @@
-const SHELL_CACHE = "mainpot-shell-v6";
+const SHELL_CACHE = "mainpot-shell-v7";
 const OFFLINE_URL = "/offline.html";
 const SHELL_ASSETS = [
   OFFLINE_URL,

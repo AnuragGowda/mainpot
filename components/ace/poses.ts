@@ -76,12 +76,10 @@ const lean: Body = {
   right: { x: 242 },
 };
 
-/** The nose as it is, with a small flat mouth where the smile's eight curves run. */
+/** A short flat line for a mouth, built like the smile's outline. */
 const flatMouth = [
-  ...features[1].slice(0, 20),
-  ...[203.6, 189.4, 204.2, 197, 204.6, 201, 208, 201, 212, 201, 216, 201, 223, 201, 223, 212, 216, 212, 209, 212, 202, 212, 196, 212,
-    190, 212, 183, 212, 176, 212, 169, 212, 169, 201, 176, 201, 180, 201, 184, 201, 187.6, 201, 188.6, 197, 189.4, 189, 188.9, 179.7],
-  ...features[1].slice(68),
+  176, 213.5, 183.4, 213.5, 190.7, 213.5, 198, 213.5, 205.3, 213.5, 212.7, 213.5, 220, 213.5, 223.9, 213.5, 227, 210.4, 227, 206.5, 227, 202.6, 223.9, 199.5,
+  220, 199.5, 212.7, 199.5, 205.3, 199.5, 198, 199.5, 198, 199.5, 198, 199.5, 198, 199.5, 190.7, 199.5, 183.4, 199.5, 176, 199.5, 172.1, 199.5, 169, 202.6, 169, 206.5, 169, 210.4, 172.1, 213.5, 176, 213.5,
 ];
 
 /** The glad eyes turned over, so they close without smiling. */
@@ -96,7 +94,7 @@ const sleep: Body = {
   tilt: 6, bend: 8, move: [0, 14],
   left: { x: 165.5 },
   right: { x: 241 },
-  face: [features[0], flatMouth, shut(DRAWINGS.glad[3]), shut(DRAWINGS.glad[4]), features[4]],
+  face: [features[0], features[1], shut(DRAWINGS.glad[3]), shut(DRAWINGS.glad[4]), flatMouth, features[5].map((_, i) => (i % 2 ? 206.5 : 198))],
 };
 
 /** Tipped the other way, giving whatever is on his left more room. */

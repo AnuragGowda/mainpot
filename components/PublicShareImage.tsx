@@ -16,7 +16,7 @@ const SPADE = svg("0 0 24 25", `<path fill="#fff" d="${SPADE_PATH}"/>`);
 const CHIP = svg("0 0 48 48", `<g fill="none"><circle cx="24" cy="24" r="16.5" stroke="#fff" stroke-width="15"/><circle cx="24" cy="24" r="18.5" stroke="#9a6fae" stroke-width="6.5" stroke-dasharray="9.7 9.67" transform="rotate(-105 24 24)"/></g>`);
 
 const ace = (pose: AcePose) => svg("60 0 330 378", acePaths(pose)
-  .map((path, i) => `<path fill="${i === 0 || i === 5 ? LILAC : PLUM}" fill-rule="evenodd" d="${path}"/>`)
+  .map((path, i) => `<path fill="${i === 0 || i === 6 ? LILAC : PLUM}" fill-rule="evenodd" d="${path}"/>`)
   .join(""));
 
 const font = (file: string) => readFile(join(process.cwd(), "components/share-fonts", file));
