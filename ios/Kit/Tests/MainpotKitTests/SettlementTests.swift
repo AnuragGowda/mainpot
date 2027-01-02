@@ -74,6 +74,18 @@ private func net(_ id: String, _ dollars: Double) -> Net { Net(id: id, cents: In
 }
 
 @Suite struct Money {
+    @Test func onlyTheDigitsZeroToNineAreMoney() {
+        #expect(cents("١٢") == nil)
+        #expect(cents("１２") == nil)
+        #expect(cents("1.١") == nil)
+        #expect(cleanAmount("١٢") == "")
+    }
+
+    @Test func tooManyDecimalsIsNotTooLarge() {
+        #expect(buyInError("99999999.123") == "Enter a valid amount.")
+        #expect(buyInError("100000000") == "Enter an amount no greater than $99,999,999.99.")
+    }
+
     @Test func tableMoney() {
         #expect(money(4000) == "$40")
         #expect(money(1250) == "$12.50")

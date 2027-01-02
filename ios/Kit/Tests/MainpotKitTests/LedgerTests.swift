@@ -93,6 +93,86 @@ private func night() throws -> (Game, [String]) {
         try game.reopenCount(at: locked)
         #expect(game.status == .settling)
     }
+
+    @Test func aBuyInBelowNothingOrTooLargeSeatsNobody() throws {
+        var (game, _) = try night()
+        #expect(throws: LedgerError("Enter the buy-in.")) { try game.addPlayer("Casey", buyIn: -1) }
+        #expect(throws: LedgerError("Enter the buy-in.")) { try game.addPlayer("Casey", buyIn: maxCents + 1) }
+        #expect(game.players.count == 4)
+        #expect(game.total == 8000)
+    }
+
+    /// A night of four at $20, counted, with any difference split.
+    private func counted(_ counts: [Int]) throws -> (Game, [String]) {
+        var (game, ids) = try night()
+        try game.startCounting()
+        for (id, count) in zip(ids, counts) { try game.setCount(id, count) }
+        if game.difference != 0 { try game.split() }
+        return (game, ids)
+    }
+
+    @Test func anAgreedWholeDollarSplitReachesResultsAndPayments() throws {
+        var (game, ids) = try counted([3500, 2500, 2500, 0])
+        try game.finish(bank: nil)
+        #expect(game.results.map(\.cents) == [1200, 400, 400, -2000])
+        #expect(game.payments == [
+            Transfer(from: ids[3], to: ids[0], cents: 1200),
+            Transfer(from: ids[3], to: ids[1], cents: 400),
+            Transfer(from: ids[3], to: ids[2], cents: 400),
+        ])
+    }
+
+    @Test func anAgreedSplitInCentsReachesResultsAndPayments() throws {
+        var (game, ids) = try counted([3500, 2500, 2550, 0])
+        try game.finish(bank: nil)
+        #expect(game.results.map(\.cents) == [1177, 431, 392, -2000])
+        #expect(game.payments == [
+            Transfer(from: ids[3], to: ids[0], cents: 1177),
+            Transfer(from: ids[3], to: ids[2], cents: 431),
+            Transfer(from: ids[3], to: ids[1], cents: 392),
+        ])
+    }
+
+    @Test func closingEvenGivesEveryoneBackWhatTheyPutIn() throws {
+        var (game, ids) = try night()
+        try game.addBuyIn(ids[2])
+        try game.closeEven()
+        #expect(game.status == .ended)
+        #expect(ids.map { game.count($0) } == [2000, 2000, 4000, 2000])
+        #expect(game.results.map(\.cents) == [0, 0, 0, 0])
+        #expect(game.payments == [])
+        #expect(!game.isOpen())
+    }
+
+    @Test func everyonePaysThroughOnePlayer() throws {
+        var (game, ids) = try counted([1000, 3500, 3000, 500])
+        try game.finish(bank: ids[0])
+        #expect(game.payments == [
+            Transfer(from: ids[0], to: ids[1], cents: 1500),
+            Transfer(from: ids[0], to: ids[2], cents: 1000),
+            Transfer(from: ids[3], to: ids[0], cents: 1500),
+        ])
+    }
+
+    @Test func equalAmountsKeepTheOrderAtTheTable() throws {
+        var (game, ids) = try counted([3000, 3000, 1000, 1000])
+        try game.finish(bank: nil)
+        #expect(game.results.map(\.id) == ids)
+        #expect(game.payments == [
+            Transfer(from: ids[2], to: ids[0], cents: 1000),
+            Transfer(from: ids[3], to: ids[1], cents: 1000),
+        ])
+    }
+
+    @Test func noWayBackToTheCountAfterTwoDays() throws {
+        var (game, _) = try counted([4000, 2000, 0, 2000])
+        let locked = Date(timeIntervalSince1970: 1_000_000)
+        try game.finish(bank: nil, at: locked)
+        #expect(game.canReopenCount(at: locked.addingTimeInterval(47 * 3600)))
+        #expect(!game.canReopenCount(at: locked.addingTimeInterval(48 * 3600)))
+        #expect(throws: LedgerError.self) { try game.reopenCount(at: locked.addingTimeInterval(48 * 3600)) }
+        #expect(game.status == .ended)
+    }
 }
 
 @Suite struct Saving {
@@ -104,6 +184,24 @@ private func night() throws -> (Game, [String]) {
         saved.playerName = "Maya"
         try saved.write(to: file)
         #expect(try Saved.load(from: file) == saved)
+    }
+
+    @Test func aFinishedGameSurvivesARestart() throws {
+        var (game, ids) = try night()
+        try game.startCounting()
+        for (id, count) in zip(ids, [3500, 2500, 2500, 0]) { try game.setCount(id, count) }
+        try game.split()
+        try game.finish(bank: ids[1])
+        game.mark(game.payments[0], paid: true)
+        var saved = Saved()
+        saved.games = [game]
+        try saved.write(to: file)
+        let back = try #require(try Saved.load(from: file).games.first)
+        #expect(back == game)
+        #expect(ids.map { back.count($0) } == [3500, 2500, 2500, 0])
+        #expect(back.results.map(\.cents) == [1200, 400, 400, -2000])
+        #expect(back.bank == ids[1])
+        #expect(back.payments.map { back.isPaid($0) } == [true, false, false])
     }
 
     @Test func aDamagedFileIsNeverReplaced() throws {

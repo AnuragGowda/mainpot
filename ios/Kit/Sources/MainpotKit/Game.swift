@@ -78,6 +78,7 @@ public struct Game: Codable, Equatable, Identifiable, Sendable {
         try require(.active, "This game has already ended.")
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if let error = playerNameError(name) { throw LedgerError(error) }
+        guard buyIn >= 0, buyIn <= maxCents else { throw LedgerError("Enter the buy-in.") }
         if players.contains(where: { nameKey($0.name) == nameKey(name) }) {
             throw LedgerError("There’s already a \(name) here.")
         }
