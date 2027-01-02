@@ -14,7 +14,7 @@ const LILAC = "#d9b8e8";
 const WHITE = "#fff";
 
 /** His happy face: the eyes, and the spade nose with the mouth under it. */
-const [, , nose, leftEye, rightEye] = DRAWINGS.glad.map((values, shape) => {
+const [, , nose, leftEye, rightEye, mouth] = DRAWINGS.glad.map((values, shape) => {
   let i = 0;
   return [...SHAPES[shape]].map((command) => command + values.slice(i, (i += COORDINATES_PER_COMMAND[command])).join(" ")).join("");
 });
@@ -25,8 +25,8 @@ const bold = (path: string, [x, y]: [number, number], by: number, dx: number, dy
 
 /** A small icon gets the same shapes, heavier and further apart. */
 const face = (small: boolean, color: string) => `<g fill="${color}"${small ? ` stroke="${color}"` : ""}>` + (small
-  ? bold(leftEye, [145, 118], 1.12, -9, -8, 3) + bold(rightEye, [239, 112], 1.12, 9, -8, 3) + bold(nose, [194, 177], 1.05, 0, 4, 5)
-  : [leftEye, rightEye, nose].map((path) => `<path d="${path}"/>`).join("")) + "</g>";
+  ? bold(leftEye, [145, 118], 1.12, -9, -8, 3) + bold(rightEye, [239, 112], 1.12, 9, -8, 3) + [nose, mouth].map((path) => bold(path, [194, 177], 1.05, 0, 4, 5)).join("")
+  : [leftEye, rightEye, nose, mouth].map((path) => `<path d="${path}"/>`).join("")) + "</g>";
 
 /** The point of the drawing put in the middle of a 512 square. */
 const place = ([x, y]: [number, number], scale: number, turn = 0) =>
